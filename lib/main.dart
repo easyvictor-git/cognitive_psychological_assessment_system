@@ -290,11 +290,11 @@ class AssessmentPage extends StatelessWidget {
       {'title': 'Stroop', 'route': '/stroop', 'sub': '色词干扰', 'icon': Icons.palette, 'color': Colors.red[400]},
       {'title': 'Dot-Probe', 'route': '/dot_probe', 'sub': '注意偏向', 'icon': Icons.center_focus_strong, 'color': Colors.blue[600]},
       {'title': '记忆翻牌', 'route': '/card', 'sub': '视觉显像', 'icon': Icons.grid_view, 'color': Colors.green[600]},
-      {'title': 'IGT 决策', 'sub': '风险博弈', 'icon': Icons.casino, 'color': Colors.amber[700]},
-      {'title': 'Go/No-Go', 'sub': '抑制控制', 'icon': Icons.traffic, 'color': Colors.deepOrange},
-      {'title': 'N-Back', 'sub': '工作记忆', 'icon': Icons.layers, 'color': Colors.indigo},
+      {'title': 'IGT 决策', 'route': '/igt', 'sub': '风险博弈', 'icon': Icons.casino, 'color': Colors.amber[700]},
+      {'title': 'Go/No-Go', 'route': '/gonogo', 'sub': '抑制控制', 'icon': Icons.traffic, 'color': Colors.deepOrange},
+      {'title': 'N-Back', 'route': '/nback', 'sub': '工作记忆', 'icon': Icons.layers, 'color': Colors.indigo},
       {'title': '连线测试', 'sub': 'TMT执行功能', 'icon': Icons.gesture, 'color': Colors.blueGrey},
-      {'title': '情绪识别', 'sub': 'Ekman脸谱', 'icon': Icons.face, 'color': Colors.purple[300]},
+      {'title': '情绪识别', 'route': '/fert', 'sub': 'Ekman脸谱', 'icon': Icons.face, 'color': Colors.purple[300]},
     ];
 
     return SingleChildScrollView(

@@ -1,0 +1,1022 @@
+import 'dart:async';
+import 'dart:math';
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+// =============================================================================
+// 1. 基础入口与配置
+// =============================================================================
+
+class NBackPage extends StatelessWidget {
+  const NBackPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const ConfigurationView();
+  }
+}
+
+// =============================================================================
+// 2. 数据模型 (核心逻辑)
+// =============================================================================
+
+enum StimulusType { numbers, letters, positions }
+
+class NBackParams {
+  String label;
+  int nValue; // 核心难度: 1-Back, 2-Back...
+  int stimulusDurationMs; // 刺激呈现时间
+  int interStimulusIntervalMs; // 两个刺激之间的空白间隔 (ISI)
+  double lureRate; // 诱饵率 (0.0 - 0.5)
+  StimulusType type;
+
+  NBackParams({
+    required this.label,
+    required this.nValue,
+    required this.stimulusDurationMs,
+    required this.interStimulusIntervalMs,
+    required this.lureRate,
+    required this.type,
+  });
+
+  /// 难度系数，用于计算加权分
+  double get difficultyScoreMultiplier {
+    double nFactor = pow(2.0, nValue - 1).toDouble();
+    double speedFactor = 1500 / interStimulusIntervalMs;
+    return nFactor * speedFactor * (1 + lureRate);
+  }
+
+  static NBackParams fromLevel(int level) {
+    switch (level) {
+      case 1:
+        return NBackParams(label: "Level 1", nValue: 1, stimulusDurationMs: 1000, interStimulusIntervalMs: 2500, lureRate: 0.0, type: StimulusType.numbers);
+      case 2:
+        return NBackParams(label: "Level 2", nValue: 1, stimulusDurationMs: 800, interStimulusIntervalMs: 1500, lureRate: 0.1, type: StimulusType.numbers);
+      case 3:
+        return NBackParams(label: "Level 3", nValue: 2, stimulusDurationMs: 1000, interStimulusIntervalMs: 2000, lureRate: 0.1, type: StimulusType.letters);
+      case 4:
+        return NBackParams(label: "Level 4", nValue: 2, stimulusDurationMs: 800, interStimulusIntervalMs: 1500, lureRate: 0.3, type: StimulusType.letters);
+      case 5:
+        return NBackParams(label: "Level 5", nValue: 3, stimulusDurationMs: 1000, interStimulusIntervalMs: 2000, lureRate: 0.2, type: StimulusType.numbers);
+      default:
+        return NBackParams(label: "Level $level", nValue: 3, stimulusDurationMs: 800, interStimulusIntervalMs: 1500, lureRate: 0.4, type: StimulusType.numbers);
+    }
+  }
+}
+
+class TrialData {
+  final dynamic stimulus;
+  final bool isTarget;
+  final bool isLure;
+  final int nValueSnapshot;
+
+  bool? userResponded;
+  bool isCorrect;
+  int reactionTimeMs;
+  NBackParams paramsSnapshot;
+
+  TrialData({
+    required this.stimulus,
+    required this.isTarget,
+    required this.isLure,
+    required this.nValueSnapshot,
+    required this.paramsSnapshot,
+    this.userResponded = false,
+    this.isCorrect = false,
+    this.reactionTimeMs = 0,
+  });
+}
+
+// =============================================================================
+// 3. 配置页面 (Configuration View)
+// =============================================================================
+
+class ConfigurationView extends StatefulWidget {
+  const ConfigurationView({super.key});
+
+  @override
+  State<ConfigurationView> createState() => _ConfigurationViewState();
+}
+
+class _ConfigurationViewState extends State<ConfigurationView> {
+  // 全局设定
+  double _maxDuration = 120; // 秒
+  double _maxTrials = 40;
+  bool _isAdaptive = true;
+
+  // 难度设定
+  bool _usePreset = true;
+  int _presetLevel = 1;
+
+  // 自定义参数容器
+  double _customNValue = 1.0;
+  double _customISI = 2000.0;
+  double _customLure = 0.0;
+  int _stimulusTypeIdx = 0; // 0:Num, 1:Let, 2:Pos
+
+  void _applyPresetToCustomVars(int level) {
+    NBackParams p = NBackParams.fromLevel(level);
+    setState(() {
+      _customNValue = p.nValue.toDouble();
+      _customISI = p.interStimulusIntervalMs.toDouble();
+      _customLure = p.lureRate;
+      _stimulusTypeIdx = p.type == StimulusType.numbers ? 0 : (p.type == StimulusType.letters ? 1 : 2);
+    });
+  }
+
+  void _onCustomChanged() {
+    setState(() {
+      _usePreset = false;
+    });
+  }
+
+  void _startGame() {
+    NBackParams startParams;
+    if (_usePreset) {
+      startParams = NBackParams.fromLevel(_presetLevel);
+    } else {
+      StimulusType type = StimulusType.values[_stimulusTypeIdx];
+
+      // Calculate duration carefully to avoid Double -> Int errors
+      int duration = (_customISI * 0.4).toInt();
+      if (duration < 500) {
+        duration = 500;
+      }
+      if (duration > 1000) {
+        duration = 1000;
+      }
+
+      startParams = NBackParams(
+        label: "Custom",
+        nValue: _customNValue.toInt(),
+        stimulusDurationMs: duration,
+        interStimulusIntervalMs: _customISI.toInt(),
+        lureRate: _customLure,
+        type: type,
+      );
+    }
+
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (context) => TutorialView(
+        maxDuration: _maxDuration.toInt(),
+        maxTrials: _maxTrials.toInt(),
+        isAdaptive: _isAdaptive,
+        startParams: startParams,
+        startLevelInt: _usePreset ? _presetLevel : null,
+      ),
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text("N-Back 测评配置"), centerTitle: true),
+      body: Row(
+        children: [
+          // 左侧：基础配置
+          Expanded(
+            flex: 4,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildHeader("1. 全局限制"),
+                  _buildSlider("测评时长 (秒)", _maxDuration, 30, 300, 10.0, (v) => setState(() => _maxDuration = v), "${_maxDuration.toInt()}s"),
+                  _buildSlider("最大题数", _maxTrials, 20, 100, 10.0, (v) => setState(() => _maxTrials = v), "${_maxTrials.toInt()}"),
+                  const SizedBox(height: 20),
+
+                  _buildHeader("2. 模式选择"),
+                  SwitchListTile(
+                    title: const Text("自适应难度 (Adaptive)", style: TextStyle(fontWeight: FontWeight.bold)),
+                    subtitle: Text(_isAdaptive ? "开启：根据正确率自动升降级，触发瓶颈判定提前结束。" : "关闭：仅升级不降级 (普通通关模式)。"),
+                    activeTrackColor: Colors.teal,
+                    activeColor: Colors.white,
+                    value: _isAdaptive,
+                    onChanged: (v) => setState(() => _isAdaptive = v),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const VerticalDivider(width: 1),
+          // 右侧：难度配置
+          Expanded(
+            flex: 6,
+            child: Container(
+              color: Colors.white,
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildHeader("3. 难度参数 (互斥配置)"),
+
+                  // 预设等级选择器
+                  const Text("方式 A: 选择预设等级", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey)),
+                  const SizedBox(height: 10),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: List.generate(5, (index) {
+                        int level = index + 1;
+                        bool selected = _usePreset && _presetLevel == level;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 8.0),
+                          child: FilterChip(
+                            label: Text("Level $level"),
+                            selected: selected,
+                            onSelected: (bool v) {
+                              if (v) {
+                                setState(() {
+                                  _usePreset = true;
+                                  _presetLevel = level;
+                                  _applyPresetToCustomVars(level);
+                                });
+                              }
+                            },
+                            checkmarkColor: Colors.white,
+                            selectedColor: Colors.teal,
+                            labelStyle: TextStyle(color: selected ? Colors.white : Colors.black),
+                          ),
+                        );
+                      }),
+                    ),
+                  ),
+
+                  const Divider(height: 40),
+
+                  // 自定义参数
+                  Row(
+                    children: [
+                      const Text("方式 B: 自定义维度", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey)),
+                      if (!_usePreset)
+                        Container(
+                          margin: const EdgeInsets.only(left: 10),
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(color: Colors.orange.shade100, borderRadius: BorderRadius.circular(4)),
+                          child: const Text("自定义模式已激活", style: TextStyle(fontSize: 10, color: Colors.deepOrange)),
+                        )
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+
+                  _buildSlider("记忆深度 (N-Back)", _customNValue, 1, 4, 1.0, (v) {
+                    _onCustomChanged();
+                    setState(() => _customNValue = v);
+                  }, "${_customNValue.toInt()}-Back"),
+
+                  _buildSlider("刺激间隔 (ISI)", _customISI, 1000, 3000, 250.0, (v) {
+                    _onCustomChanged();
+                    setState(() => _customISI = v);
+                  }, "${_customISI.toInt()}ms"),
+
+                  // 修复点：这里传入 0.1 作为 step，现在 _buildSlider 接受 double
+                  _buildSlider("干扰诱饵率", _customLure, 0.0, 0.5, 0.1, (v) {
+                    _onCustomChanged();
+                    setState(() => _customLure = v);
+                  }, "${(_customLure*100).toInt()}%"),
+
+                  const SizedBox(height: 10),
+                  const Text("刺激类型", style: TextStyle(fontSize: 14, color: Colors.black54)),
+                  SegmentedButton<int>(
+                    segments: const [
+                      ButtonSegment(value: 0, label: Text("数字")),
+                      ButtonSegment(value: 1, label: Text("字母")),
+                      ButtonSegment(value: 2, label: Text("九宫格")),
+                    ],
+                    selected: {_stimulusTypeIdx},
+                    onSelectionChanged: (Set<int> newSelection) {
+                      _onCustomChanged();
+                      setState(() => _stimulusTypeIdx = newSelection.first);
+                    },
+                  ),
+
+                  const Spacer(),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 56,
+                    child: ElevatedButton(
+                      onPressed: _startGame,
+                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0F766E), foregroundColor: Colors.white),
+                      child: const Text("进入教程说明", style: TextStyle(fontSize: 18)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          )
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeader(String title) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.teal)),
+    );
+  }
+
+  // 修复点：将 int div 改为 double step，并正确计算 divisions
+  Widget _buildSlider(String label, double val, double min, double max, double step, Function(double) onChanged, String display) {
+    // 动态计算分割数
+    int divisions = ((max - min) / step).round();
+    if (divisions <= 0) {
+      divisions = 1;
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(label, style: const TextStyle(fontSize: 14)),
+            Text(display, style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.teal)),
+          ],
+        ),
+        Slider(
+          value: val,
+          min: min,
+          max: max,
+          divisions: divisions,
+          activeColor: Colors.teal,
+          onChanged: onChanged,
+        ),
+      ],
+    );
+  }
+}
+
+// =============================================================================
+// 4. 教程页面 (Tutorial)
+// =============================================================================
+
+class TutorialView extends StatelessWidget {
+  final int maxDuration;
+  final int maxTrials;
+  final bool isAdaptive;
+  final NBackParams startParams;
+  final int? startLevelInt;
+
+  const TutorialView({
+    super.key,
+    required this.maxDuration,
+    required this.maxTrials,
+    required this.isAdaptive,
+    required this.startParams,
+    this.startLevelInt,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    int n = startParams.nValue;
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(40),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.memory, size: 64, color: Colors.teal),
+              const SizedBox(height: 24),
+              Text("任务说明: $n-Back 记忆测试", style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 40),
+
+              Text("屏幕上会逐个显示${startParams.type == StimulusType.positions ? '方块位置' : '字符'}。", style: const TextStyle(fontSize: 18)),
+              const SizedBox(height: 10),
+
+              // 视觉化解释
+              Container(
+                margin: const EdgeInsets.symmetric(vertical: 20),
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.grey.shade300)),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text("当前出现的图像", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.teal.shade700)),
+                    const Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: Icon(Icons.compare_arrows)),
+                    Text("与 $n 个之前的图像", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.teal.shade700)),
+                  ],
+                ),
+              ),
+
+              Text("如果两者完全相同，请立即点击屏幕下方的【包含】按钮！", style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const Text("如果不同，请不要做任何操作，等待下一个。", style: TextStyle(fontSize: 16, color: Colors.grey)),
+
+              const SizedBox(height: 40),
+              if (isAdaptive)
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: Colors.orange.shade50, borderRadius: BorderRadius.circular(8)),
+                  child: const Text("⚠ 难度自适应开启：如果您的表现变化，系统会自动调整 N 的大小或速度。", style: TextStyle(color: Colors.deepOrange)),
+                ),
+
+              const Spacer(),
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => NBackGameEngine(
+                    maxDuration: maxDuration,
+                    maxTrials: maxTrials,
+                    isAdaptive: isAdaptive,
+                    startParams: startParams,
+                    initialLevel: startLevelInt,
+                  )));
+                },
+                style: ElevatedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 50, vertical: 15),
+                    backgroundColor: Colors.teal,
+                    foregroundColor: Colors.white
+                ),
+                child: const Text("开始测评", style: TextStyle(fontSize: 20)),
+              )
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// =============================================================================
+// 5. 游戏引擎 (Game Engine)
+// =============================================================================
+
+class NBackGameEngine extends StatefulWidget {
+  final int maxDuration;
+  final int maxTrials;
+  final bool isAdaptive;
+  final NBackParams startParams;
+  final int? initialLevel;
+
+  const NBackGameEngine({
+    super.key,
+    required this.maxDuration,
+    required this.maxTrials,
+    required this.isAdaptive,
+    required this.startParams,
+    this.initialLevel,
+  });
+
+  @override
+  State<NBackGameEngine> createState() => _NBackGameEngineState();
+}
+
+class _NBackGameEngineState extends State<NBackGameEngine> {
+  // 游戏状态
+  late NBackParams _params;
+  int _level = 1;
+  bool _usingLevelSystem = false;
+
+  List<TrialData> _history = []; // 完整历史
+  List<dynamic> _stimulusStream = []; // 当前所有已经展示过的刺激流
+
+  Timer? _gameLoopTimer;
+  Timer? _totalTimer;
+  bool _isActive = true;
+
+  // 每一道题的微观状态
+  dynamic _currentStimulus;
+  bool _isStimulusVisible = false; // 控制闪烁 (Show -> Blank -> Next)
+  bool _waitingForNextProcess = false; // 是否在ISI期间
+  DateTime? _stimulusOnsetTime;
+  bool _userRespondedInThisTrial = false;
+
+  // 自适应逻辑变量
+  int _trialsInCurrentBlock = 0;
+  final int _blockSize = 10; // 每10题检查一次表现
+  List<int> _levelChangeHistory = []; // 记录调整方向: 1升, -1降
+
+  @override
+  void initState() {
+    super.initState();
+    _params = widget.startParams;
+    if (widget.initialLevel != null) {
+      _level = widget.initialLevel!;
+      _usingLevelSystem = true;
+    }
+
+    _totalTimer = Timer(Duration(seconds: widget.maxDuration), () {
+      _endGame("达到时间上限");
+    });
+
+    _startNextTrialProcess();
+  }
+
+  @override
+  void dispose() {
+    _gameLoopTimer?.cancel();
+    _totalTimer?.cancel();
+    super.dispose();
+  }
+
+  // --- 核心逻辑：生成下一个刺激 ---
+  void _startNextTrialProcess() async {
+    if (!_isActive) return;
+
+    // 检查是否达到题目上限
+    if (_history.length >= widget.maxTrials) {
+      _endGame("达到题目数量上限");
+      return;
+    }
+
+    // 1. 生成新的刺激 (算法保证一定概率出现 Target)
+    dynamic nextStim;
+    bool isTarget = false;
+    bool isLure = false;
+    int n = _params.nValue;
+
+    // 只有当历史长度 >= n 时才可能出现Target
+    if (_stimulusStream.length >= n) {
+      // 30% 概率生成 Target (匹配 n 之前的)
+      if (Random().nextDouble() < 0.3) {
+        nextStim = _stimulusStream[_stimulusStream.length - n];
+        isTarget = true;
+      } else {
+        // 生成非 Target
+        // 尝试生成 Lure (诱饵): 匹配 n-1 或 n+1
+        if (_params.lureRate > 0 && Random().nextDouble() < _params.lureRate) {
+          List<int> offsets = [n-1, n+1];
+          offsets.shuffle();
+          for (int offset in offsets) {
+            if (offset > 0 && _stimulusStream.length >= offset) {
+              dynamic lureCandidate = _stimulusStream[_stimulusStream.length - offset];
+              if (lureCandidate != _stimulusStream[_stimulusStream.length - n]) {
+                nextStim = lureCandidate;
+                isLure = true;
+                break;
+              }
+            }
+          }
+        }
+
+        // 如果还没生成 (不是Lure 或 Lure生成失败)，随机生成一个新的
+        if (nextStim == null) {
+          do {
+            nextStim = _generateRandomStimulus();
+          } while (nextStim == _stimulusStream[_stimulusStream.length - n]); // 确保不是 Target
+        }
+      }
+    } else {
+      nextStim = _generateRandomStimulus();
+    }
+
+    _stimulusStream.add(nextStim);
+
+    // 2. 更新微观状态，开始呈现
+    setState(() {
+      _currentStimulus = nextStim;
+      _isStimulusVisible = true;
+      _waitingForNextProcess = false;
+      _userRespondedInThisTrial = false;
+      _stimulusOnsetTime = DateTime.now();
+    });
+
+    // 3. 设定定时器：刺激呈现结束后 -> 进入 ISI (空白)
+    _gameLoopTimer = Timer(Duration(milliseconds: _params.stimulusDurationMs), () {
+      if (!_isActive) return;
+      setState(() {
+        _isStimulusVisible = false; // 变空白
+      });
+
+      // 4. ISI 结束后 -> 结算本题 -> 下一题
+      int remainingWait = _params.interStimulusIntervalMs - _params.stimulusDurationMs;
+      if (remainingWait < 100) {
+        remainingWait = 100;
+      }
+
+      _gameLoopTimer = Timer(Duration(milliseconds: remainingWait), () {
+        _finalizeTrial(nextStim, isTarget, isLure);
+      });
+    });
+  }
+
+  dynamic _generateRandomStimulus() {
+    if (_params.type == StimulusType.numbers) {
+      return Random().nextInt(9) + 1; // 1-9
+    } else if (_params.type == StimulusType.letters) {
+      const letters = "ABCDEFGHJKLMNPQRSTVWXYZ"; // 去掉容易混淆的
+      return letters[Random().nextInt(letters.length)];
+    } else {
+      return Random().nextInt(9); // 0-8 for grid positions
+    }
+  }
+
+  // --- 用户交互 ---
+  void _handleMatchPress() {
+    if (!_isActive || _waitingForNextProcess || _userRespondedInThisTrial) return;
+
+    // 允许在刺激可见时或ISI期间按键
+    setState(() {
+      _userRespondedInThisTrial = true;
+    });
+  }
+
+  // --- 结算逻辑 ---
+  void _finalizeTrial(dynamic stim, bool isTarget, bool isLure) {
+    if (!_isActive) return;
+
+    int rt = 0;
+    if (_userRespondedInThisTrial && _stimulusOnsetTime != null) {
+      rt = 600; // Demo
+    }
+
+    bool correct = false;
+    if (isTarget) {
+      correct = _userRespondedInThisTrial;
+    } else {
+      correct = !_userRespondedInThisTrial;
+    }
+
+    _history.add(TrialData(
+      stimulus: stim,
+      isTarget: isTarget,
+      isLure: isLure,
+      userResponded: _userRespondedInThisTrial,
+      isCorrect: correct,
+      reactionTimeMs: rt,
+      nValueSnapshot: _params.nValue,
+      paramsSnapshot: _params,
+    ));
+
+    _trialsInCurrentBlock++;
+
+    // 检查自适应调整
+    if (_trialsInCurrentBlock >= _blockSize) {
+      _checkAdaptation();
+      _trialsInCurrentBlock = 0;
+    } else {
+      _startNextTrialProcess();
+    }
+  }
+
+  void _checkAdaptation() {
+    // 获取最近一个Block的准确率
+    List<TrialData> recent = _history.sublist(_history.length - _blockSize);
+    int correctCount = recent.where((t) => t.isCorrect).length;
+    double accuracy = correctCount / _blockSize;
+
+    if (widget.isAdaptive) {
+      // 阈值：>80% 升级, <50% 降级
+      if (accuracy >= 0.8) {
+        bool canUp = _adjustDifficulty(1);
+        if (!canUp && _level == 5) {
+          _endGame("达到最高难度且表现优秀 (Ceiling)");
+        } else if (canUp) {
+          _startNextTrialProcess();
+        } else {
+          _startNextTrialProcess();
+        }
+      } else if (accuracy < 0.5) {
+        bool canDown = _adjustDifficulty(-1);
+        if (!canDown && _level == 1) {
+          _endGame("降至最低难度仍无法完成 (Floor)");
+        } else if (canDown) {
+          _startNextTrialProcess();
+        } else {
+          _startNextTrialProcess();
+        }
+      } else {
+        _levelChangeHistory.add(0);
+        _startNextTrialProcess(); // 维持
+      }
+
+      // 震荡检测 Logic
+      if (_levelChangeHistory.length >= 4) {
+        var last4 = _levelChangeHistory.sublist(_levelChangeHistory.length - 4);
+        if (!last4.contains(0) && (last4[0] != last4[1] || last4[1] != last4[2])) {
+          // 震荡检测通过
+        }
+      }
+    } else {
+      // 普通模式：表现好升级，表现差不动
+      if (accuracy >= 0.8) {
+        _adjustDifficulty(1);
+      }
+      _startNextTrialProcess();
+    }
+  }
+
+  bool _adjustDifficulty(int direction) {
+    if (_usingLevelSystem) {
+      int nextLevel = _level + direction;
+      if (nextLevel < 1 || nextLevel > 5) return false;
+
+      setState(() {
+        _level = nextLevel;
+        _params = NBackParams.fromLevel(_level);
+      });
+      _levelChangeHistory.add(direction);
+
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(direction > 0 ? "难度提升! Level $_level" : "难度降低. Level $_level"),
+        duration: const Duration(milliseconds: 500),
+        backgroundColor: direction > 0 ? Colors.green : Colors.orange,
+      ));
+      return true;
+    } else {
+      // 自定义模式
+      if (direction > 0) {
+        // 提速
+        _params.interStimulusIntervalMs = (_params.interStimulusIntervalMs * 0.9).round().clamp(1000, 3000);
+        _params.stimulusDurationMs = (_params.stimulusDurationMs * 0.9).round().clamp(500, 1000);
+      } else {
+        // 降速
+        _params.interStimulusIntervalMs = (_params.interStimulusIntervalMs * 1.1).round().clamp(1000, 3000);
+        _params.stimulusDurationMs = (_params.stimulusDurationMs * 1.1).round().clamp(500, 1000);
+      }
+      setState(() {});
+      return true;
+    }
+  }
+
+  void _endGame(String reason) {
+    if (!_isActive) return;
+    _isActive = false;
+    _gameLoopTimer?.cancel();
+    _totalTimer?.cancel();
+
+    Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => ReportView(
+      results: _history,
+      endReason: reason,
+    )));
+  }
+
+  // --- 界面构建 ---
+  Widget _buildStimulusDisplay() {
+    if (!_isStimulusVisible) return const SizedBox.shrink();
+
+    double size = 200;
+
+    // 位置 N-Back (九宫格)
+    if (_params.type == StimulusType.positions) {
+      int pos = _currentStimulus as int;
+      return SizedBox(
+        width: 300, height: 300,
+        child: GridView.count(
+          crossAxisCount: 3,
+          mainAxisSpacing: 10, crossAxisSpacing: 10,
+          children: List.generate(9, (index) {
+            bool isActive = index == pos;
+            return Container(
+              decoration: BoxDecoration(
+                  color: isActive ? Colors.teal : Colors.grey.shade200,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.grey.shade300)
+              ),
+            );
+          }),
+        ),
+      );
+    }
+    // 数字或字母
+    else {
+      return Container(
+        width: size, height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 20)]
+        ),
+        child: Text(
+          "$_currentStimulus",
+          style: const TextStyle(fontSize: 100, fontWeight: FontWeight.bold, color: Colors.teal),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text("N=${_params.nValue} | 进度 ${_history.length}/${widget.maxTrials}"),
+        leading: IconButton(icon: const Icon(Icons.close), onPressed: () => _endGame("用户主动退出")),
+      ),
+      body: Column(
+        children: [
+          // 上半部分：刺激呈现区
+          Expanded(
+            flex: 6,
+            child: Center(
+              child: _buildStimulusDisplay(),
+            ),
+          ),
+
+          // 下半部分：操作区
+          Expanded(
+            flex: 4,
+            child: Container(
+              width: double.infinity,
+              color: Colors.white,
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                children: [
+                  Text(_userRespondedInThisTrial ? "已记录" : "", style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold)),
+                  const Spacer(),
+                  SizedBox(
+                    width: 300, height: 80,
+                    child: ElevatedButton.icon(
+                      onPressed: _handleMatchPress,
+                      icon: const Icon(Icons.touch_app, size: 30),
+                      label: const Text("匹配 (Match)", style: TextStyle(fontSize: 24)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _userRespondedInThisTrial ? Colors.grey : const Color(0xFF0F766E),
+                        foregroundColor: Colors.white,
+                        elevation: _userRespondedInThisTrial ? 0 : 5,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text("如果当前图像与 ${_params.nValue} 个之前的一样，请点击！", style: const TextStyle(color: Colors.grey)),
+                  const Spacer(),
+                ],
+              ),
+            ),
+          )
+        ],
+      ),
+    );
+  }
+}
+
+// =============================================================================
+// 6. 报告页面 (Report View)
+// =============================================================================
+
+class ReportView extends StatelessWidget {
+  final List<TrialData> results;
+  final String endReason;
+
+  const ReportView({super.key, required this.results, required this.endReason});
+
+  Map<String, dynamic> _calculateStats() {
+    int hits = 0;
+    int misses = 0;
+    int falseAlarms = 0;
+    int correctRejections = 0;
+
+    double totalWeightedScore = 0;
+
+    for (var r in results) {
+      if (r.isTarget) {
+        if (r.userResponded == true) {
+          hits++;
+          totalWeightedScore += 100 * r.paramsSnapshot.difficultyScoreMultiplier;
+        } else {
+          misses++;
+        }
+      } else {
+        if (r.userResponded == true) {
+          falseAlarms++;
+          totalWeightedScore -= 50;
+        } else {
+          correctRejections++;
+          totalWeightedScore += 10;
+        }
+      }
+    }
+
+    int total = results.length;
+    double accuracy = total == 0 ? 0 : (hits + correctRejections) / total * 100;
+
+    return {
+      "score": totalWeightedScore.toInt(),
+      "acc": accuracy.toStringAsFixed(1),
+      "hit": hits,
+      "miss": misses,
+      "fa": falseAlarms,
+      "cr": correctRejections,
+      "n_max": results.isEmpty ? 0 : results.map((e) => e.nValueSnapshot).reduce(max)
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final stats = _calculateStats();
+
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(title: const Text("测评报告"), centerTitle: true),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          children: [
+            // 头部总分
+            Container(
+              padding: const EdgeInsets.all(32),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [Color(0xFF0F766E), Color(0xFF14B8A6)]),
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 10, offset: Offset(0, 4))],
+              ),
+              child: Column(
+                children: [
+                  const Text("认知记忆综合评分", style: TextStyle(color: Colors.white70, fontSize: 16)),
+                  Text("${stats['score']}", style: const TextStyle(color: Colors.white, fontSize: 56, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(12)),
+                    child: Text(endReason, style: const TextStyle(color: Colors.white, fontSize: 12)),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 30),
+
+            // 关键指标卡片
+            Row(
+              children: [
+                _buildStatBox("正确率", "${stats['acc']}%", Colors.blue),
+                const SizedBox(width: 16),
+                _buildStatBox("最高难度", "${stats['n_max']}-Back", Colors.orange),
+              ],
+            ),
+
+            const SizedBox(height: 30),
+
+            // 详细统计表
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Colors.grey.shade200)
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text("反应矩阵详情", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 20),
+                  _buildMatrixRow("目标出现 (Target)", "命中: ${stats['hit']}", "漏报: ${stats['miss']}", Colors.green, Colors.red),
+                  const Divider(height: 30),
+                  _buildMatrixRow("非目标 (Non-Target)", "正确拒斥: ${stats['cr']}", "虚报: ${stats['fa']}", Colors.blue, Colors.orange),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 30),
+
+            // 解释文字
+            const Text("结果解读", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 10),
+            const Text(
+              "• 命中 (Hit)：成功在合适的时机按下了按钮，代表有效的工作记忆更新能力。\n"
+                  "• 漏报 (Miss)：没有识别出出现的重复项，可能是因为记忆消退或注意力涣散。\n"
+                  "• 虚报 (False Alarm)：在不需要按的时候按了。在N-Back中，这通常发生在受到干扰项（如 2-Back任务中出现了 1-Back的重复）影响时，反映了抗干扰能力的强弱。",
+              style: TextStyle(color: Colors.black87, height: 1.5, fontSize: 14),
+            ),
+
+            const SizedBox(height: 40),
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: OutlinedButton(
+                onPressed: () => context.go('/'),
+                child: const Text("返回主页"),
+              ),
+            )
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStatBox(String label, String val, Color color) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 24),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.grey.shade100), boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)]),
+        child: Column(
+          children: [
+            Text(val, style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: color)),
+            const SizedBox(height: 4),
+            Text(label, style: const TextStyle(color: Colors.grey)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMatrixRow(String title, String v1, String v2, Color c1, Color c2) {
+    return Row(
+      children: [
+        SizedBox(width: 100, child: Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: Colors.grey))),
+        Expanded(child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+          decoration: BoxDecoration(color: c1.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
+          child: Text(v1, style: TextStyle(color: c1, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
+        )),
+        const SizedBox(width: 10),
+        Expanded(child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+          decoration: BoxDecoration(color: c2.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
+          child: Text(v2, style: TextStyle(color: c2, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
+        )),
+      ],
+    );
+  }
+}
