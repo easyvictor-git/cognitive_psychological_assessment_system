@@ -1,7 +1,16 @@
 import 'dart:async';
 import 'dart:math';
+import 'package:epstudio_sdk_flutter/epstudio_sdk_flutter.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+
+import '../Colors/app_style.dart';
+import '../Routers/router.dart';
+import '../States/global_state.dart';
+import '../Widget/commom_tip.dart';
 
 // =============================================================================
 // 1. 基础入口与配置
@@ -114,6 +123,46 @@ class _ConfigurationViewState extends State<ConfigurationView> {
   double _customLure = 0.0;
   int _stimulusTypeIdx = 0; // 0:Num, 1:Let, 2:Pos
 
+  @override
+  void initState() {
+    super.initState();
+    _initNbackParams();
+  }
+
+  /// 初始化 N-Back 参数（从本地存储读取，若无则默认）
+  Future<void> _initNbackParams() async {
+    final defaultParams = {
+      'maxDuration': 120,
+      'maxTrials': 40,
+      'isAdaptive': true,
+      'usePreset': true,
+      'presetLevel': 1,
+      'customNValue': 1.0,
+      'customISI': 2000.0,
+      'customLure': 0.0,
+      'stimulusTypeIdx': 0,
+    };
+
+    final params = await globalState.loadGameParams('nback', defaultParams);
+
+    setState(() {
+      _maxDuration = (params['maxDuration'] as num?)?.toDouble() ?? 120;
+      _maxTrials = (params['maxTrials'] as num?)?.toDouble() ?? 40;
+      _isAdaptive = params['isAdaptive'] as bool? ?? true;
+      _usePreset = params['usePreset'] as bool? ?? true;
+      _presetLevel = params['presetLevel'] as int? ?? 1;
+      _customNValue = (params['customNValue'] as num?)?.toDouble() ?? 1.0;
+      _customISI = (params['customISI'] as num?)?.toDouble() ?? 2000.0;
+      _customLure = (params['customLure'] as num?)?.toDouble() ?? 0.0;
+      _stimulusTypeIdx = params['stimulusTypeIdx'] as int? ?? 0;
+
+      // 若使用预设，应用预设参数覆盖自定义
+      if (_usePreset) {
+        _applyPresetToCustomVars(_presetLevel);
+      }
+    });
+  }
+
   void _applyPresetToCustomVars(int level) {
     NBackParams p = NBackParams.fromLevel(level);
     setState(() {
@@ -169,6 +218,7 @@ class _ConfigurationViewState extends State<ConfigurationView> {
 
   @override
   Widget build(BuildContext context) {
+    bool fromSetting = context.select((GlobalState gs) => gs.fromSetting);
     return Scaffold(
       appBar: AppBar(title: const Text("N-Back 测评配置"), centerTitle: true),
       body: Row(
@@ -190,7 +240,7 @@ class _ConfigurationViewState extends State<ConfigurationView> {
                   SwitchListTile(
                     title: const Text("自适应难度 (Adaptive)", style: TextStyle(fontWeight: FontWeight.bold)),
                     subtitle: Text(_isAdaptive ? "开启：根据正确率自动升降级，触发瓶颈判定提前结束。" : "关闭：仅升级不降级 (普通通关模式)。"),
-                    activeTrackColor: Colors.teal,
+                    activeTrackColor: AppStyle.primaryBlue,
                     activeColor: Colors.white,
                     value: _isAdaptive,
                     onChanged: (v) => setState(() => _isAdaptive = v),
@@ -235,7 +285,7 @@ class _ConfigurationViewState extends State<ConfigurationView> {
                               }
                             },
                             checkmarkColor: Colors.white,
-                            selectedColor: Colors.teal,
+                            selectedColor: AppStyle.primaryBlue,
                             labelStyle: TextStyle(color: selected ? Colors.white : Colors.black),
                           ),
                         );
@@ -296,9 +346,30 @@ class _ConfigurationViewState extends State<ConfigurationView> {
                     width: double.infinity,
                     height: 56,
                     child: ElevatedButton(
-                      onPressed: _startGame,
-                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0F766E), foregroundColor: Colors.white),
-                      child: const Text("进入教程说明", style: TextStyle(fontSize: 18)),
+                      onPressed: () {
+                        if (fromSetting) {
+                          globalState.saveGameParams("nback", {
+                            "maxDuration": _maxDuration.toInt(),
+                            "maxTrials": _maxTrials.toInt(),
+                            "isAdaptive": _isAdaptive,
+                            "usePreset": _usePreset,
+                            "presetLevel": _presetLevel,
+                            "customNValue": _customNValue,
+                            "customISI": _customISI,
+                            "customLure": _customLure,
+                            "stimulusTypeIdx": _stimulusTypeIdx,
+                          });
+                        } else {
+                          _startGame();
+                        }
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppStyle.primaryBlue,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 2,
+                      ),
+                      child: Text(fromSetting ? "保存" : "进入教程说明", style: const TextStyle(fontSize: 18)),
                     ),
                   ),
                 ],
@@ -313,7 +384,7 @@ class _ConfigurationViewState extends State<ConfigurationView> {
   Widget _buildHeader(String title) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
-      child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.teal)),
+      child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppStyle.primaryBlue)),
     );
   }
 
@@ -332,7 +403,7 @@ class _ConfigurationViewState extends State<ConfigurationView> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(label, style: const TextStyle(fontSize: 14)),
-            Text(display, style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.teal)),
+            Text(display, style: const TextStyle(fontWeight: FontWeight.bold, color: AppStyle.primaryBlue)),
           ],
         ),
         Slider(
@@ -340,7 +411,7 @@ class _ConfigurationViewState extends State<ConfigurationView> {
           min: min,
           max: max,
           divisions: divisions,
-          activeColor: Colors.teal,
+          activeColor: AppStyle.primaryBlue,
           onChanged: onChanged,
         ),
       ],
@@ -378,7 +449,7 @@ class TutorialView extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.memory, size: 64, color: Colors.teal),
+              const Icon(Icons.memory, size: 64, color: AppStyle.primaryBlue),
               const SizedBox(height: 24),
               Text("任务说明: $n-Back 记忆测试", style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
               const SizedBox(height: 40),
@@ -394,9 +465,9 @@ class TutorialView extends StatelessWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text("当前出现的图像", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.teal.shade700)),
+                    Text("当前出现的图像", style: TextStyle(fontWeight: FontWeight.bold, color: AppStyle.primaryBlue)),
                     const Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: Icon(Icons.compare_arrows)),
-                    Text("与 $n 个之前的图像", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.teal.shade700)),
+                    Text("与 $n 个之前的图像", style: TextStyle(fontWeight: FontWeight.bold, color: AppStyle.primaryBlue)),
                   ],
                 ),
               ),
@@ -413,28 +484,54 @@ class TutorialView extends StatelessWidget {
                 ),
 
               const Spacer(),
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => NBackGameEngine(
-                    maxDuration: maxDuration,
-                    maxTrials: maxTrials,
-                    isAdaptive: isAdaptive,
-                    startParams: startParams,
-                    initialLevel: startLevelInt,
-                  )));
-                },
-                style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 50, vertical: 15),
-                    backgroundColor: Colors.teal,
-                    foregroundColor: Colors.white
+              SizedBox(
+                width: double.infinity,
+                height: 56,
+                child: ElevatedButton(
+                  onPressed: () async {
+                    Map params = await initCommonParamsDeviceId();
+                    if (params['deviceId'] != '') {
+                      if (globalState.devicesList.any((element) => (element.address == params['deviceId'] && element.isConnecting))) {
+                        await EPStudioSdkFlutter.instance.startRecord();
+                      } else {
+                        EasyLoading.showToast("请连接设备");
+                        return;
+                      }
+                    } else {
+                      EasyLoading.showToast("请添加设备");
+                      return;
+                    }
+                    Navigator.push(context, MaterialPageRoute(builder: (context) => NBackGameEngine(
+                      maxDuration: maxDuration,
+                      maxTrials: maxTrials,
+                      isAdaptive: isAdaptive,
+                      startParams: startParams,
+                      initialLevel: startLevelInt,
+                    )));
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppStyle.primaryBlue,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    elevation: 10,
+                  ),
+                  child: const Text("开始测评", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 ),
-                child: const Text("开始测评", style: TextStyle(fontSize: 20)),
               )
+
             ],
           ),
         ),
       ),
     );
+  }
+
+  Future<Map> initCommonParamsDeviceId() async {
+    final defaultParams = {
+      'deviceId': "",
+    };
+    final params = await globalState.loadGameParams('common_params_deviceId', defaultParams);
+    return params;
   }
 }
 
@@ -730,16 +827,38 @@ class _NBackGameEngineState extends State<NBackGameEngine> {
     }
   }
 
-  void _endGame(String reason) {
+  Future<void> _endGame(String reason) async {
     if (!_isActive) return;
     _isActive = false;
     _gameLoopTimer?.cancel();
     _totalTimer?.cancel();
 
-    Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => ReportView(
-      results: _history,
-      endReason: reason,
-    )));
+    bool exportReport = await globalState.initParams();
+    Map params = await initCommonParamsDeviceId();
+    if (params['deviceId'] != '') {
+      if (globalState.devicesList.any((element) => (element.address == params['deviceId']))) {
+        EasyLoading.show(status: "数据停止记录");
+        await EPStudioSdkFlutter.instance.stopRecord();
+        if (EasyLoading.isShow) {
+          EasyLoading.dismiss();
+        }
+      }
+    }
+    if (exportReport) {
+      Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+              builder: (context) => ReportView(
+                results: _history,
+                endReason: reason,
+              )));
+    } else {
+      showCommonDialog(
+          context: context,
+          onHomePressed: () async {
+            context.go('/');
+          });
+    }
   }
 
   // --- 界面构建 ---
@@ -760,7 +879,7 @@ class _NBackGameEngineState extends State<NBackGameEngine> {
             bool isActive = index == pos;
             return Container(
               decoration: BoxDecoration(
-                  color: isActive ? Colors.teal : Colors.grey.shade200,
+                  color: isActive ? AppStyle.primaryBlue : Colors.grey.shade200,
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: Colors.grey.shade300)
               ),
@@ -781,7 +900,7 @@ class _NBackGameEngineState extends State<NBackGameEngine> {
         ),
         child: Text(
           "$_currentStimulus",
-          style: const TextStyle(fontSize: 100, fontWeight: FontWeight.bold, color: Colors.teal),
+          style: const TextStyle(fontSize: 100, fontWeight: FontWeight.bold, color: AppStyle.primaryBlue),
         ),
       );
     }
@@ -789,55 +908,78 @@ class _NBackGameEngineState extends State<NBackGameEngine> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text("N=${_params.nValue} | 进度 ${_history.length}/${widget.maxTrials}"),
-        leading: IconButton(icon: const Icon(Icons.close), onPressed: () => _endGame("用户主动退出")),
-      ),
-      body: Column(
-        children: [
-          // 上半部分：刺激呈现区
-          Expanded(
-            flex: 6,
-            child: Center(
-              child: _buildStimulusDisplay(),
-            ),
+    return WillPopScope(
+        child: Scaffold(
+          appBar: AppBar(
+            title: Text(
+                "N=${_params.nValue} | 进度 ${_history.length}/${widget.maxTrials}"),
+            leading: IconButton(
+                icon: const Icon(Icons.close),
+                onPressed: () => _endGame("用户主动退出")),
           ),
-
-          // 下半部分：操作区
-          Expanded(
-            flex: 4,
-            child: Container(
-              width: double.infinity,
-              color: Colors.white,
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                children: [
-                  Text(_userRespondedInThisTrial ? "已记录" : "", style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold)),
-                  const Spacer(),
-                  SizedBox(
-                    width: 300, height: 80,
-                    child: ElevatedButton.icon(
-                      onPressed: _handleMatchPress,
-                      icon: const Icon(Icons.touch_app, size: 30),
-                      label: const Text("匹配 (Match)", style: TextStyle(fontSize: 24)),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: _userRespondedInThisTrial ? Colors.grey : const Color(0xFF0F766E),
-                        foregroundColor: Colors.white,
-                        elevation: _userRespondedInThisTrial ? 0 : 5,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text("如果当前图像与 ${_params.nValue} 个之前的一样，请点击！", style: const TextStyle(color: Colors.grey)),
-                  const Spacer(),
-                ],
+          body: Column(
+            children: [
+              // 上半部分：刺激呈现区
+              Expanded(
+                flex: 6,
+                child: Center(
+                  child: _buildStimulusDisplay(),
+                ),
               ),
-            ),
-          )
-        ],
-      ),
-    );
+
+              // 下半部分：操作区
+              Expanded(
+                flex: 4,
+                child: Container(
+                  width: double.infinity,
+                  color: Colors.white,
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    children: [
+                      Text(_userRespondedInThisTrial ? "已记录" : "",
+                          style: const TextStyle(
+                              color: AppStyle.primaryBlue,
+                              fontWeight: FontWeight.bold)),
+                      const Spacer(),
+                      SizedBox(
+                        width: 300,
+                        height: 80,
+                        child: ElevatedButton.icon(
+                          onPressed: _handleMatchPress,
+                          icon: const Icon(Icons.touch_app, size: 30),
+                          label: const Text("匹配 (Match)",
+                              style: TextStyle(fontSize: 24)),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: _userRespondedInThisTrial
+                                ? Colors.grey
+                                : AppStyle.primaryBlue,
+                            foregroundColor: Colors.white,
+                            elevation: _userRespondedInThisTrial ? 0 : 5,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text("如果当前图像与 ${_params.nValue} 个之前的一样，请点击！",
+                          style: const TextStyle(color: Colors.grey)),
+                      const Spacer(),
+                    ],
+                  ),
+                ),
+              )
+            ],
+          ),
+        ),
+        onWillPop: () async {
+          return false;
+        });
+  }
+
+  Future<Map> initCommonParamsDeviceId() async {
+    final defaultParams = {
+      'deviceId': "",
+    };
+    final params = await globalState.loadGameParams('common_params_deviceId', defaultParams);
+    return params;
   }
 }
 
@@ -907,7 +1049,7 @@ class ReportView extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(32),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(colors: [Color(0xFF0F766E), Color(0xFF14B8A6)]),
+                gradient: const LinearGradient(colors: [Color(0xFF0066CC), Color(0xFF00BBCC)]),
                 borderRadius: BorderRadius.circular(24),
                 boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 10, offset: Offset(0, 4))],
               ),
@@ -975,6 +1117,13 @@ class ReportView extends StatelessWidget {
               width: double.infinity,
               height: 50,
               child: OutlinedButton(
+                style: ButtonStyle(
+                  backgroundColor: MaterialStateProperty.all(AppStyle.primaryBlue),
+                  foregroundColor: MaterialStateProperty.all(Colors.white),
+                  shape: MaterialStateProperty.all(
+                    RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
+                  ),
+                ),
                 onPressed: () => context.go('/'),
                 child: const Text("返回主页"),
               ),

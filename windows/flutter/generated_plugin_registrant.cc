@@ -6,6 +6,12 @@
 
 #include "generated_plugin_registrant.h"
 
+#include <epstudio_base_flutter/e_p_studio_base_flutter_plugin_c_api.h>
+#include <permission_handler_windows/permission_handler_windows_plugin.h>
 
 void RegisterPlugins(flutter::PluginRegistry* registry) {
+  EPStudioBaseFlutterPluginCApiRegisterWithRegistrar(
+      registry->GetRegistrarForPlugin("EPStudioBaseFlutterPluginCApi"));
+  PermissionHandlerWindowsPluginRegisterWithRegistrar(
+      registry->GetRegistrarForPlugin("PermissionHandlerWindowsPlugin"));
 }

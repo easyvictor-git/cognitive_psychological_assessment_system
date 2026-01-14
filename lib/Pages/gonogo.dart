@@ -1,7 +1,15 @@
 import 'dart:async';
 import 'dart:math';
+import 'package:epstudio_sdk_flutter/epstudio_sdk_flutter.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+
+import '../Colors/app_style.dart';
+import '../Routers/router.dart';
+import '../States/global_state.dart';
+import '../Widget/commom_tip.dart';
 
 // =============================================================================
 // 1. 基础入口与配置
@@ -27,14 +35,14 @@ enum VisualStimulusMode {
   faces,    // 细微的面部表情 (笑脸 vs 中性) + 颜色无差异
 }
 
-class DifficultyParams {
+class GoNoGoDifficultyParams {
   String label; // "Level 1" or "Custom"
   double timePressure; // 0.0 - 1.0
   double inhibitionLoad; // 0.0 - 1.0
   double perceptionLoad; // 0.0 - 1.0 (现在控制视觉处理的深度)
   double unpredictability; // 0.0 - 1.0
 
-  DifficultyParams({
+  GoNoGoDifficultyParams({
     required this.label,
     required this.timePressure,
     required this.inhibitionLoad,
@@ -42,9 +50,9 @@ class DifficultyParams {
     required this.unpredictability,
   });
 
-  static DifficultyParams fromLevel(int level) {
+  static GoNoGoDifficultyParams fromLevel(int level) {
     double val = (level - 1) / 4.0;
-    return DifficultyParams(
+    return GoNoGoDifficultyParams(
       label: "Level $level",
       timePressure: val,
       inhibitionLoad: val,
@@ -91,7 +99,7 @@ class TrialResult {
   final bool isGoTrial;
   final bool userResponded;
   final int reactionTimeMs;
-  final DifficultyParams difficultySnapshot;
+  final GoNoGoDifficultyParams difficultySnapshot;
   final bool isCorrect;
 
   TrialResult({
@@ -129,11 +137,45 @@ class _ConfigurationViewState extends State<ConfigurationView> {
   @override
   void initState() {
     super.initState();
-    _applyPresetLevel(1);
+    _initGonogoParams();
+  }
+
+  /// 初始化 Go/No-Go 配置参数（本地存储优先）
+  Future<void> _initGonogoParams() async {
+    final defaultParams = {
+      'maxDuration': 60,
+      'maxTrials': 50,
+      'isAdaptive': true,
+      'presetLevel': 1,
+      'usePreset': true,
+      'dimTime': 0.0,
+      'dimInhibit': 0.0,
+      'dimPercept': 0.0,
+      'dimPredict': 0.0,
+    };
+
+    final params = await globalState.loadGameParams('gonogo', defaultParams);
+
+    setState(() {
+      _maxDuration = (params['maxDuration'] as num?)?.toDouble() ?? 60;
+      _maxTrials = (params['maxTrials'] as num?)?.toDouble() ?? 50;
+      _isAdaptive = params['isAdaptive'] as bool? ?? true;
+      _presetLevel = params['presetLevel'] as int? ?? 1;
+      _usePreset = params['usePreset'] as bool? ?? true;
+      _dimTime = (params['dimTime'] as num?)?.toDouble() ?? 0.0;
+      _dimInhibit = (params['dimInhibit'] as num?)?.toDouble() ?? 0.0;
+      _dimPercept = (params['dimPercept'] as num?)?.toDouble() ?? 0.0;
+      _dimPredict = (params['dimPredict'] as num?)?.toDouble() ?? 0.0;
+
+      // 如果使用预设，套用预设覆盖自定义维度
+      if (_usePreset) {
+        _applyPresetLevel(_presetLevel);
+      }
+    });
   }
 
   void _applyPresetLevel(int level) {
-    DifficultyParams p = DifficultyParams.fromLevel(level);
+    GoNoGoDifficultyParams p = GoNoGoDifficultyParams.fromLevel(level);
     setState(() {
       _presetLevel = level;
       _usePreset = true;
@@ -155,11 +197,11 @@ class _ConfigurationViewState extends State<ConfigurationView> {
   }
 
   void _startGame() {
-    DifficultyParams startParams;
+    GoNoGoDifficultyParams startParams;
     if (_usePreset) {
-      startParams = DifficultyParams.fromLevel(_presetLevel);
+      startParams = GoNoGoDifficultyParams.fromLevel(_presetLevel);
     } else {
-      startParams = DifficultyParams(
+      startParams = GoNoGoDifficultyParams(
         label: "Custom",
         timePressure: _dimTime,
         inhibitionLoad: _dimInhibit,
@@ -169,7 +211,7 @@ class _ConfigurationViewState extends State<ConfigurationView> {
     }
 
     Navigator.of(context).push(MaterialPageRoute(
-      builder: (context) => TutorialView(
+      builder: (context) => GonogoTutorialView(
         maxDuration: _maxDuration.toInt(),
         maxTrials: _maxTrials.toInt(),
         isAdaptive: _isAdaptive,
@@ -181,6 +223,7 @@ class _ConfigurationViewState extends State<ConfigurationView> {
 
   @override
   Widget build(BuildContext context) {
+    bool fromSetting = context.select((GlobalState gs) => gs.fromSetting);
     return Scaffold(
       appBar: AppBar(
         title: const Text("测评配置中心", style: TextStyle(fontWeight: FontWeight.bold)),
@@ -276,14 +319,30 @@ class _ConfigurationViewState extends State<ConfigurationView> {
               width: double.infinity,
               height: 56,
               child: ElevatedButton(
-                onPressed: _startGame,
+                onPressed: () {
+                  if (fromSetting) {
+                    globalState.saveGameParams("gonogo", {
+                      "maxDuration": _maxDuration.toInt(),
+                      "maxTrials": _maxTrials.toInt(),
+                      "isAdaptive": _isAdaptive,
+                      "presetLevel": _presetLevel,
+                      "usePreset": _usePreset,
+                      "dimTime": _dimTime,
+                      "dimInhibit": _dimInhibit,
+                      "dimPercept": _dimPercept,
+                      "dimPredict": _dimPredict,
+                    });
+                  } else {
+                    _startGame();
+                  }
+                },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF3B82F6),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   elevation: 4,
                   shadowColor: const Color(0xFF3B82F6).withOpacity(0.4),
                 ),
-                child: const Text("进入测评说明", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
+                child: Text(fromSetting ? "保存" : "进入测评说明", style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
               ),
             ),
             const SizedBox(height: 20),
@@ -363,14 +422,14 @@ class SliderTypeA extends StatelessWidget {
 // 4. 教程说明页面 (Tutorial View)
 // =============================================================================
 
-class TutorialView extends StatelessWidget {
+class GonogoTutorialView extends StatelessWidget {
   final int maxDuration;
   final int maxTrials;
   final bool isAdaptive;
-  final DifficultyParams startParams;
+  final GoNoGoDifficultyParams startParams;
   final int? startLevelInt;
 
-  const TutorialView({
+  const GonogoTutorialView({
     super.key,
     required this.maxDuration,
     required this.maxTrials,
@@ -440,8 +499,20 @@ class TutorialView extends StatelessWidget {
                 width: double.infinity,
                 height: 56,
                 child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => ClinicalGameEngine(
+                  onPressed: () async {
+                    Map params = await initCommonParamsDeviceId();
+                    if (params['deviceId'] != '') {
+                      if (globalState.devicesList.any((element) => (element.address == params['deviceId'] && element.isConnecting))) {
+                        await EPStudioSdkFlutter.instance.startRecord();
+                      } else {
+                        EasyLoading.showToast("请连接设备");
+                        return;
+                      }
+                    } else {
+                      EasyLoading.showToast("请添加设备");
+                      return;
+                    }
+                    Navigator.push(context, MaterialPageRoute(builder: (context) => ClinicalGameEngine(
                       maxDuration: maxDuration,
                       maxTrials: maxTrials,
                       isAdaptive: isAdaptive,
@@ -449,7 +520,12 @@ class TutorialView extends StatelessWidget {
                       initialLevel: startLevelInt,
                     )));
                   },
-                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF3B82F6), foregroundColor: Colors.white),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppStyle.primaryBlue,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    elevation: 2,
+                  ),
                   child: const Text("开始正式测评", style: TextStyle(fontSize: 18)),
                 ),
               )
@@ -514,6 +590,15 @@ class TutorialView extends StatelessWidget {
       ),
     );
   }
+
+  Future<Map> initCommonParamsDeviceId() async {
+    final defaultParams = {
+      'deviceId': "",
+    };
+    final params = await globalState.loadGameParams('common_params_deviceId', defaultParams);
+    return params;
+  }
+
 }
 
 // =============================================================================
@@ -524,7 +609,7 @@ class ClinicalGameEngine extends StatefulWidget {
   final int maxDuration;
   final int maxTrials;
   final bool isAdaptive;
-  final DifficultyParams startParams;
+  final GoNoGoDifficultyParams startParams;
   final int? initialLevel;
 
   const ClinicalGameEngine({
@@ -542,7 +627,7 @@ class ClinicalGameEngine extends StatefulWidget {
 
 class _ClinicalGameEngineState extends State<ClinicalGameEngine> {
   List<TrialResult> _history = [];
-  late DifficultyParams _currentParams;
+  late GoNoGoDifficultyParams _currentParams;
   int _currentLevel = 1;
   bool _usingLevelSystem = false;
 
@@ -650,7 +735,7 @@ class _ClinicalGameEngineState extends State<ClinicalGameEngine> {
 
       if (prevLevel != _currentLevel) {
         setState(() {
-          _currentParams = DifficultyParams.fromLevel(_currentLevel);
+          _currentParams = GoNoGoDifficultyParams.fromLevel(_currentLevel);
         });
 
         ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -665,7 +750,7 @@ class _ClinicalGameEngineState extends State<ClinicalGameEngine> {
       // 自定义模式下简单调整
       double factor = increase ? 0.05 : -0.05;
       setState(() {
-        _currentParams = DifficultyParams(
+        _currentParams = GoNoGoDifficultyParams(
           label: "Custom (Adj)",
           timePressure: (_currentParams.timePressure + factor).clamp(0.0, 1.0),
           inhibitionLoad: (_currentParams.inhibitionLoad + factor).clamp(0.0, 1.0),
@@ -732,17 +817,39 @@ class _ClinicalGameEngineState extends State<ClinicalGameEngine> {
     _scheduleNextTrial();
   }
 
-  void _finishGame(String reason) {
+  Future<void> _finishGame(String reason) async {
     if (!_isGameActive) return;
     _isGameActive = false;
     _loopTimer?.cancel();
     _gameDurationTimer?.cancel();
 
-    Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => ReportView(
-      results: _history,
-      endReason: reason,
-      isAdaptive: widget.isAdaptive,
-    )));
+    bool exportReport = await globalState.initParams();
+    Map params = await initCommonParamsDeviceId();
+    if (params['deviceId'] != '') {
+      if (globalState.devicesList.any((element) => (element.address == params['deviceId']))) {
+        EasyLoading.show(status: "数据停止记录");
+        await EPStudioSdkFlutter.instance.stopRecord();
+        if (EasyLoading.isShow) {
+          EasyLoading.dismiss();
+        }
+      }
+    }
+    if (exportReport) {
+      Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+              builder: (context) => ReportView(
+                results: _history,
+                endReason: reason,
+                isAdaptive: widget.isAdaptive,
+              )));
+    } else {
+      showCommonDialog(
+          context: context,
+          onHomePressed: () async {
+            context.go('/');
+          });
+    }
   }
 
   // --- 新增：核心视觉呈现逻辑 ---
@@ -818,46 +925,61 @@ class _ClinicalGameEngineState extends State<ClinicalGameEngine> {
     else if (mode == VisualStimulusMode.letters) hintText = "看到字母 P 点击！看到 R 不点！";
     else hintText = "看到笑脸 😊 点击！脸没表情不要点！";
 
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.close),
-          onPressed: () => _finishGame("用户主动退出"),
-          tooltip: "结束测评",
-        ),
-        title: Text("测评进行中 ${_history.length}/${widget.maxTrials}"),
-        actions: [
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.only(right: 16.0),
-              child: Text(
-                _usingLevelSystem ? "Lv.$_currentLevel" : "Custom",
-                style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.blue),
-              ),
+    return WillPopScope(
+        child: Scaffold(
+          backgroundColor: Colors.white,
+          appBar: AppBar(
+            leading: IconButton(
+              icon: const Icon(Icons.close),
+              onPressed: () => _finishGame("用户主动退出"),
+              tooltip: "结束测评",
             ),
-          )
-        ],
-      ),
-      body: Stack(
-        children: [
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: _handleTap,
-            child: Center(
-              child: _buildStimulusContent(),
-            ),
+            title: Text("测评进行中 ${_history.length}/${widget.maxTrials}"),
+            actions: [
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 16.0),
+                  child: Text(
+                    _usingLevelSystem ? "Lv.$_currentLevel" : "Custom",
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, color: Colors.blue),
+                  ),
+                ),
+              )
+            ],
           ),
-          Positioned(
-            bottom: 50, left: 0, right: 0,
-            child: Center(
-              child: Text(hintText,
-                  style: const TextStyle(color: Colors.grey, fontSize: 16)),
-            ),
-          )
-        ],
-      ),
-    );
+          body: Stack(
+            children: [
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _handleTap,
+                child: Center(
+                  child: _buildStimulusContent(),
+                ),
+              ),
+              Positioned(
+                bottom: 50,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: Text(hintText,
+                      style: const TextStyle(color: Colors.grey, fontSize: 16)),
+                ),
+              )
+            ],
+          ),
+        ),
+        onWillPop: () async {
+          return false;
+        });
+  }
+
+  Future<Map> initCommonParamsDeviceId() async {
+    final defaultParams = {
+      'deviceId': "",
+    };
+    final params = await globalState.loadGameParams('common_params_deviceId', defaultParams);
+    return params;
   }
 }
 
@@ -991,7 +1113,16 @@ class ReportView extends StatelessWidget {
               width: double.infinity,
               height: 50,
               child: OutlinedButton(
-                onPressed: () => context.go('/'),
+                style: ButtonStyle(
+                  backgroundColor: MaterialStateProperty.all(AppStyle.primaryBlue),
+                  foregroundColor: MaterialStateProperty.all(Colors.white),
+                  shape: MaterialStateProperty.all(
+                    RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
+                  ),
+                ),
+                onPressed: () async {
+                  context.go('/');
+                },
                 child: const Text("返回主页"),
               ),
             )
@@ -1058,5 +1189,13 @@ class ReportView extends StatelessWidget {
         )
       ],
     );
+  }
+
+  Future<Map> initCommonParamsDeviceId() async {
+    final defaultParams = {
+      'deviceId': "",
+    };
+    final params = await globalState.loadGameParams('common_params_deviceId', defaultParams);
+    return params;
   }
 }

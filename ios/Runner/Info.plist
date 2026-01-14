@@ -24,6 +24,42 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+    <key>LSSupportsOpeningDocumentsInPlace</key>
+    <true/>
+    <key>NSAppleMusicUsageDescription</key>
+    <string>Music!</string>
+    <key>NSBluetoothAlwaysUsageDescription</key>
+    <string>app将通过蓝牙扫描连接肌电设备，并接收肌电设备采集到的数据</string>
+    <key>NSBluetoothPeripheralUsageDescription</key>
+    <string>app将通过蓝牙扫描连接肌电设备，并接收肌电设备采集到的数据</string>
+    <key>NSCalendarsUsageDescription</key>
+    <string>Calendars</string>
+    <key>NSCameraUsageDescription</key>
+    <string>app使用camera</string>
+    <key>NSContactsUsageDescription</key>
+    <string>contacts</string>
+    <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+    <string>app将使用您的位置信息</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>app将使用您的位置信息</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>microphone</string>
+    <key>NSMotionUsageDescription</key>
+    <string>motion</string>
+    <key>NSPhotoLibraryUsageDescription</key>
+    <string>photos</string>
+    <key>NSRemindersUsageDescription</key>
+    <string>reminders</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>speech</string>
+    <key>UIBackgroundModes</key>
+    <array>
+        <string>fetch</string>
+        <string>bluetooth-central</string>
+        <string>bluetooth-peripheral</string>
+    </array>
+    <key>UIFileSharingEnabled</key>
+    <true/>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>
@@ -41,6 +77,10 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+    <key>UIViewControllerBasedStatusBarAppearance</key>
+    <false/>
+    <key>kTCCServiceMediaLibrary</key>
+    <string>media</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>

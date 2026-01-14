@@ -1,11 +1,17 @@
 import 'dart:async';
 import 'dart:math';
+import 'package:cognitive_psychological_assessment_system/Routers/router.dart';
+import 'package:cognitive_psychological_assessment_system/Widget/commom_tip.dart';
+import 'package:epstudio_sdk_flutter/epstudio_sdk_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
 import '../Colors/app_style.dart';
+import '../States/global_state.dart';
 
 class StroopPage extends StatelessWidget {
   const StroopPage({super.key});
@@ -29,7 +35,30 @@ class _StroopConfigPageState extends State<StroopConfigPage> {
   int _startLevel = 1;
 
   @override
+  void initState() {
+    // TODO: implement initState
+    super.initState();
+
+    initStroopParams();
+  }
+
+  /// 初始化 Stroop 游戏参数
+  Future<void> initStroopParams() async {
+    final defaultParams = {
+      'totalTrials': 20,
+      'startLevel': 1,
+    };
+    final params = await globalState.loadGameParams('stroop', defaultParams);
+
+    setState(() {
+      _totalTrials = params['totalTrials'] as int? ?? 20;
+      _startLevel = params['startLevel'] as int? ?? 1;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    bool fromSetting = context.select((GlobalState globalState) => globalState.fromSetting);
     // 使用 LayoutBuilder + SingleChildScrollView 解决高度溢出问题
     return Scaffold(
       backgroundColor: AppStyle.bg,
@@ -37,7 +66,7 @@ class _StroopConfigPageState extends State<StroopConfigPage> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
-        title: const Text("Stroop 任务配置", style: TextStyle(color: AppStyle.textMain, fontWeight: FontWeight.bold)),
+        title: Text(fromSetting ? "Stroop 任务配置" : "Stroop 任务", style: TextStyle(color: AppStyle.textMain, fontWeight: FontWeight.bold)),
       ),
       body: LayoutBuilder(
           builder: (context, constraints) {
@@ -49,7 +78,7 @@ class _StroopConfigPageState extends State<StroopConfigPage> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Column(
+                      fromSetting ? Column(
                         children: [
                           // 信息卡片
                           Container(
@@ -121,8 +150,7 @@ class _StroopConfigPageState extends State<StroopConfigPage> {
                               )
                           ),
                         ],
-                      ),
-
+                      ) : Container(),
                       // 底部开始按钮区域
                       Column(
                         children: [
@@ -137,10 +165,30 @@ class _StroopConfigPageState extends State<StroopConfigPage> {
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                 elevation: 2,
                               ),
-                              onPressed: () {
-                                Navigator.push(context, MaterialPageRoute(builder: (context) => StroopGamePage(totalTrials: _totalTrials, isEliteMode: _startLevel == 2)));
+                              onPressed: () async {
+                                if (fromSetting) {//保存
+                                  globalState.saveGameParams("stroop", {
+                                    "totalTrials" : _totalTrials,
+                                    "startLevel" : _startLevel
+                                  });
+                                } else {
+                                  Map params = await initCommonParamsDeviceId();
+                                  if (params['deviceId'] != '') {
+                                    if (globalState.devicesList.any((element) => (element.address == params['deviceId'] && element.isConnecting))) {
+                                      await EPStudioSdkFlutter.instance.startRecord();
+                                    } else {
+                                      EasyLoading.showToast("请连接设备");
+                                      return;
+                                    }
+                                  } else {
+                                    EasyLoading.showToast("请添加设备");
+                                    return;
+                                  }
+
+                                  Navigator.push(context, MaterialPageRoute(builder: (context) => StroopGamePage(totalTrials: _totalTrials, isEliteMode: _startLevel == 2)));
+                                }
                               },
-                              child: const Text("开始测评", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                              child: Text(fromSetting ? "保存" : "开始测评", style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                             ),
                           ),
                           const SizedBox(height: 20),
@@ -154,6 +202,14 @@ class _StroopConfigPageState extends State<StroopConfigPage> {
           }
       ),
     );
+  }
+
+  Future<Map> initCommonParamsDeviceId() async {
+    final defaultParams = {
+      'deviceId': "",
+    };
+    final params = await globalState.loadGameParams('common_params_deviceId', defaultParams);
+    return params;
   }
 
   Widget _buildConfigCard({required String title, required Widget child}) {
@@ -173,11 +229,86 @@ class _StroopConfigPageState extends State<StroopConfigPage> {
   }
 }
 
-// ================= 2. 游戏主界面 (Adaptive Logic - 修复溢出版) =================
+// ================= 2. 引导说明页 (CardInstructionPage) =================
+
+class StroopInstructionPage extends StatelessWidget {
+  StroopInstructionPage({super.key, required this.totalTrials, required this.isEliteMode});
+  int totalTrials;
+  bool isEliteMode;
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 120, height: 120,
+                decoration: BoxDecoration(color: const Color(0xFFEBE9FE), borderRadius: BorderRadius.circular(60)),
+                child: const Icon(Icons.psychology_outlined, size: 60, color: AppStyle.primaryBlue),
+              ),
+              const SizedBox(height: 32),
+              const Text("任务说明", style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 24),
+              const Text(
+                "考察抑制控制与选择性注意。\n\n"
+                    "请忽略词语本身的意义，只关注它的印刷颜色。请又快又准地选择这个词语的颜色。\n\n"
+                    "(例如，您看到用蓝色印刷的“红”字时，正确答案是“蓝”。)",
+                style: TextStyle(fontSize: 16, height: 1.6, color: Colors.black87),
+                textAlign: TextAlign.center,
+              ),
+              const Spacer(),
+              SizedBox(
+                width: double.infinity,
+                height: 56,
+                child: FilledButton(
+                  onPressed: () async {
+                    Map params = await initCommonParamsDeviceId();
+                    if (params['deviceId'] != '') {
+                      if (globalState.devicesList.any((element) => (element.address == params['deviceId'] && element.isConnecting))) {
+                        await EPStudioSdkFlutter.instance.startRecord();
+                      } else {
+                        EasyLoading.showToast("请连接设备");
+                        return;
+                      }
+                    } else {
+                      EasyLoading.showToast("请添加设备");
+                      return;
+                    }
+
+                    Navigator.push(context, MaterialPageRoute(builder: (context) => StroopGamePage(totalTrials: totalTrials, isEliteMode: isEliteMode)));
+                  },
+                  style: FilledButton.styleFrom(
+                      backgroundColor: AppStyle.primaryBlue,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))
+                  ),
+                  child: const Text("开始测评", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<Map> initCommonParamsDeviceId() async {
+    final defaultParams = {
+      'deviceId': "",
+    };
+    final params = await globalState.loadGameParams('common_params_deviceId', defaultParams);
+    return params;
+  }
+}
+
+// ================= 3. 游戏主界面 (Adaptive Logic - 修复溢出版) =================
 class StroopGamePage extends StatefulWidget {
-  final int totalTrials;
-  final bool isEliteMode;
-  const StroopGamePage({super.key, required this.totalTrials, required this.isEliteMode});
+  int totalTrials;
+  bool isEliteMode;
+  StroopGamePage({super.key, required this.totalTrials, required this.isEliteMode});
 
   @override
   State<StroopGamePage> createState() => _StroopGamePageState();
@@ -353,11 +484,28 @@ class _StroopGamePageState extends State<StroopGamePage> with TickerProviderStat
     });
   }
 
-  void _finishGame() {
-    Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (c) => StroopResultPage(logs: _logs))
-    );
+  Future<void> _finishGame() async {
+    bool exportReport = await globalState.initParams();
+    Map params = await initCommonParamsDeviceId();
+    if (params['deviceId'] != '') {
+      if (globalState.devicesList.any((element) => (element.address == params['deviceId']))) {
+        EasyLoading.show(status: "数据停止记录");
+        await EPStudioSdkFlutter.instance.stopRecord();
+        if (EasyLoading.isShow) {
+          EasyLoading.dismiss();
+        }
+      }
+    }
+    if (exportReport) {
+      Navigator.pushReplacement(context,
+          MaterialPageRoute(builder: (c) => StroopResultPage(logs: _logs)));
+    } else {
+      showCommonDialog(
+          context: context,
+          onHomePressed: () async {
+            context.go('/');
+          },);
+    }
   }
 
   @override
@@ -366,163 +514,185 @@ class _StroopGamePageState extends State<StroopGamePage> with TickerProviderStat
     final size = MediaQuery.of(context).size;
     final isSortScreen = size.height < 600;
 
-    return Scaffold(
-      backgroundColor: AppStyle.bg,
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        centerTitle: true,
-        title:  Text("任务进行中 ($_trialsDone/${widget.totalTrials})", style: const TextStyle(color: AppStyle.textSub, fontSize: 14)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text("退出", style: TextStyle(color: AppStyle.textSub)),
-          )
-        ],
-      ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            // 顶部信息
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  _buildStatusChip(Icons.timer_outlined, "${_timeLimitMs}ms 限时", Colors.blueGrey),
-                  _buildStatusChip(Icons.trending_up, "Level $_currentStage", AppStyle.primaryBlue),
-                ],
-              ),
-            ),
-
-            // 进度条
-            Container(
-              height: 6,
-              margin: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(3),
-                child: AnimatedBuilder(
-                  animation: _timerController,
-                  builder: (context, child) {
-                    return LinearProgressIndicator(
-                      value: 1.0 - _timerController.value,
-                      backgroundColor: Colors.grey[300],
-                      valueColor: AlwaysStoppedAnimation(
-                          Color.lerp(AppStyle.success, AppStyle.error, _timerController.value)!
-                      ),
-                    );
-                  },
+    return WillPopScope(
+      onWillPop: () async {
+        return false;
+      },
+      child: Scaffold(
+        backgroundColor: AppStyle.bg,
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          centerTitle: true,
+          title:  Text("任务进行中 ($_trialsDone/${widget.totalTrials})", style: const TextStyle(color: AppStyle.textSub, fontSize: 14)),
+          actions: [
+            TextButton(
+              onPressed: () async {
+                // context.go('/');
+                bool exportReport = await globalState.initParams();
+                showCommonDialog(
+                    context: context,
+                    onHomePressed: () async {
+                      Map params = await initCommonParamsDeviceId();
+                      if (params['deviceId'] != '') {
+                        if (globalState.devicesList.any((element) => (element.address == params['deviceId']))) {
+                          EasyLoading.show(status: "数据停止记录");
+                          await EPStudioSdkFlutter.instance.stopRecord();
+                          if (EasyLoading.isShow) {
+                            EasyLoading.dismiss();
+                          }
+                        }
+                      }
+                      context.go('/');
+                    });
+              },
+              child: const Text("退出", style: TextStyle(color: AppStyle.textSub)),
+            )
+          ],
+        ),
+        body: SafeArea(
+          child: Column(
+            children: [
+              // 顶部信息
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    _buildStatusChip(Icons.timer_outlined, "${_timeLimitMs}ms 限时", Colors.blueGrey),
+                    _buildStatusChip(Icons.trending_up, "Level $_currentStage", AppStyle.primaryBlue),
+                  ],
                 ),
               ),
-            ),
+              // 进度条
+              Container(
+                height: 6,
+                margin: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(3),
+                  child: AnimatedBuilder(
+                    animation: _timerController,
+                    builder: (context, child) {
+                      return LinearProgressIndicator(
+                        value: 1.0 - _timerController.value,
+                        backgroundColor: Colors.grey[300],
+                        valueColor: AlwaysStoppedAnimation(
+                            Color.lerp(AppStyle.success, AppStyle.error, _timerController.value)!
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
 
-            // 自适应的中间刺激区域
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(20.0),
-                child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      // 动态计算圆的大小，不超过宽度的80%，也不超过高度的80%
-                      double circleSize = min(constraints.maxWidth, constraints.maxHeight) * 0.9;
-                      if (circleSize > 300) circleSize = 300; // 最大限制
+              // 自适应的中间刺激区域
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(20.0),
+                  child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        // 动态计算圆的大小，不超过宽度的80%，也不超过高度的80%
+                        double circleSize = min(constraints.maxWidth, constraints.maxHeight) * 0.9;
+                        if (circleSize > 300) circleSize = 300; // 最大限制
 
-                      return Center(
-                        child: Container(
-                          width: circleSize,
-                          height: circleSize,
-                          alignment: Alignment.center,
-                          decoration: const BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Colors.white,
-                              boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 30, spreadRadius: 5)]
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (_currentStage >= 4)
-                                Container(
-                                  margin: const EdgeInsets.only(bottom: 8),
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                  decoration: BoxDecoration(
-                                      color: _isRuleReadWord ? AppStyle.textMain : Colors.grey[200],
-                                      borderRadius: BorderRadius.circular(20)
-                                  ),
-                                  child: Text(
-                                    _isRuleReadWord ? "读文字含义" : "选字体颜色",
-                                    style: TextStyle(
-                                        fontSize: isSortScreen ? 10 : 12,
-                                        fontWeight: FontWeight.bold,
-                                        color: _isRuleReadWord ? Colors.white : Colors.black87
+                        return Center(
+                          child: Container(
+                            width: circleSize,
+                            height: circleSize,
+                            alignment: Alignment.center,
+                            decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Colors.white,
+                                boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 30, spreadRadius: 5)]
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (_currentStage >= 4)
+                                  Container(
+                                    margin: const EdgeInsets.only(bottom: 8),
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                    decoration: BoxDecoration(
+                                        color: _isRuleReadWord ? AppStyle.textMain : Colors.grey[200],
+                                        borderRadius: BorderRadius.circular(20)
+                                    ),
+                                    child: Text(
+                                      _isRuleReadWord ? "读文字含义" : "选字体颜色",
+                                      style: TextStyle(
+                                          fontSize: isSortScreen ? 10 : 12,
+                                          fontWeight: FontWeight.bold,
+                                          color: _isRuleReadWord ? Colors.white : Colors.black87
+                                      ),
                                     ),
                                   ),
-                                ),
 
-                              // 刺激字
-                              Flexible(
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(8.0),
-                                    child: Text(
-                                      _word,
-                                      style: TextStyle(
-                                          fontSize: 100, // 基础字号，通过FittedBox自动缩放
-                                          fontWeight: FontWeight.w900,
-                                          color: _inkColor,
-                                          height: 1.0
+                                // 刺激字
+                                Flexible(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(8.0),
+                                      child: Text(
+                                        _word,
+                                        style: TextStyle(
+                                            fontSize: 100, // 基础字号，通过FittedBox自动缩放
+                                            fontWeight: FontWeight.w900,
+                                            color: _inkColor,
+                                            height: 1.0
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
+                        );
+                      }
+                  ),
+                ),
+              ),
+
+              // 底部选项按钮
+              // 使用 Container 限制高度，防止过度溢出
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      // 计算按钮宽度
+                      double w = (constraints.maxWidth - 16) / 2;
+                      return Wrap(
+                        spacing: 16,
+                        runSpacing: 16,
+                        alignment: WrapAlignment.center,
+                        children: _options.map((opt) {
+                          return SizedBox(
+                            width: w,
+                            height: isSortScreen ? 56 : 72, // 小屏幕时按钮变矮
+                            child: ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                  backgroundColor: Colors.white,
+                                  foregroundColor: AppStyle.primaryBlue,
+                                  shadowColor: Colors.black12,
+                                  elevation: 2,
+                                  padding: EdgeInsets.zero,
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(16),
+                                      side: BorderSide(color: Colors.grey.withOpacity(0.2), width: 1)
+                                  )
+                              ),
+                              onPressed: () => _handleResponse(opt),
+                              child: Text(opt.label, style: TextStyle(fontSize: isSortScreen ? 20 : 24, color: AppStyle.textMain, fontWeight: FontWeight.bold)),
+                            ),
+                          );
+                        }).toList(),
                       );
                     }
                 ),
-              ),
-            ),
-
-            // 底部选项按钮
-            // 使用 Container 限制高度，防止过度溢出
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-              child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    // 计算按钮宽度
-                    double w = (constraints.maxWidth - 16) / 2;
-                    return Wrap(
-                      spacing: 16,
-                      runSpacing: 16,
-                      alignment: WrapAlignment.center,
-                      children: _options.map((opt) {
-                        return SizedBox(
-                          width: w,
-                          height: isSortScreen ? 56 : 72, // 小屏幕时按钮变矮
-                          child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.white,
-                                foregroundColor: AppStyle.primaryBlue,
-                                shadowColor: Colors.black12,
-                                elevation: 2,
-                                padding: EdgeInsets.zero,
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(16),
-                                    side: BorderSide(color: Colors.grey.withOpacity(0.2), width: 1)
-                                )
-                            ),
-                            onPressed: () => _handleResponse(opt),
-                            child: Text(opt.label, style: TextStyle(fontSize: isSortScreen ? 20 : 24, color: AppStyle.textMain, fontWeight: FontWeight.bold)),
-                          ),
-                        );
-                      }).toList(),
-                    );
-                  }
-              ),
-            )
-          ],
+              )
+            ],
+          ),
         ),
       ),
     );
@@ -541,6 +711,14 @@ class _StroopGamePageState extends State<StroopGamePage> with TickerProviderStat
       ),
     );
   }
+
+  Future<Map> initCommonParamsDeviceId() async {
+    final defaultParams = {
+      'deviceId': "",
+    };
+    final params = await globalState.loadGameParams('common_params_deviceId', defaultParams);
+    return params;
+  }
 }
 
 // 数据类
@@ -558,7 +736,7 @@ class TrialLog {
   TrialLog({required this.stage, required this.rt, required this.isCorrect, required this.difficultyWeight});
 }
 
-// ================= 3. 结果报告页面 (Result Dashboard) =================
+// ================= 4. 结果报告页面 (Result Dashboard) =================
 class StroopResultPage extends StatelessWidget {
   final List<TrialLog> logs;
   const StroopResultPage({super.key, required this.logs});
@@ -677,10 +855,12 @@ class StroopResultPage extends StatelessWidget {
               height: 52,
               child: OutlinedButton(
                 onPressed: () => context.go('/'),
-                style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Colors.grey, width: 1),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    foregroundColor: AppStyle.textMain
+                style: ButtonStyle(
+                  backgroundColor: MaterialStateProperty.all(AppStyle.primaryBlue),
+                  foregroundColor: MaterialStateProperty.all(Colors.white),
+                  shape: MaterialStateProperty.all(
+                    RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
+                  ),
                 ),
                 child: const Text("返回主页", style: TextStyle(fontWeight: FontWeight.bold)),
               ),
@@ -709,7 +889,7 @@ class StroopResultPage extends StatelessWidget {
   }
 }
 
-// ================= 4. 自定义图表 =================
+// ================= 5. 自定义图表 =================
 class TrendChartPainter extends CustomPainter {
   final List<TrialLog> logs;
   TrendChartPainter({required this.logs});

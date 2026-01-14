@@ -1,8 +1,16 @@
 import 'dart:async';
 import 'dart:math';
 import 'dart:ui'; // 用于在大脑中模糊图片
+import 'package:epstudio_sdk_flutter/epstudio_sdk_flutter.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+
+import '../Colors/app_style.dart';
+import '../Routers/router.dart';
+import '../States/global_state.dart';
+import '../Widget/commom_tip.dart';
 
 // ==========================================
 // 1. 全局配置与数据模型
@@ -124,12 +132,39 @@ class _ConfigPageState extends State<ConfigPage> {
   @override
   void initState() {
     super.initState();
-    // 默认 Level 3
-    _config.difficultyFactor = 0.5;
+    _initFertParams();
+  }
+
+  /// 初始化 FERT 参数：本地存储优先，未找到则使用默认值
+  Future<void> _initFertParams() async {
+    final defaultParams = {
+      'maxDuration': 120,
+      'maxTrials': 20,
+      'isAdaptive': true,
+      'startLevel': 3,
+      'difficultyFactor': 0.5,
+      'usePresetLevel': true,
+    };
+
+    final params = await globalState.loadGameParams('fert', defaultParams);
+
+    setState(() {
+      _config.maxDuration = params['maxDuration'] as int? ?? 120;
+      _config.maxTrials = params['maxTrials'] as int? ?? 20;
+      _config.isAdaptive = params['isAdaptive'] as bool? ?? true;
+      _config.startLevel = params['startLevel'] as int? ?? 3;
+      _config.difficultyFactor = (params['difficultyFactor'] as num?)?.toDouble() ?? 0.5;
+      _usePresetLevel = params['usePresetLevel'] as bool? ?? true;
+
+      if (_usePresetLevel) {
+        _config.difficultyFactor = (_config.startLevel - 1) / 4.0;
+      }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    bool fromSetting = context.select((GlobalState gs) => gs.fromSetting);
     return Scaffold(
       backgroundColor: const Color(0xFFF5F6FA),
       appBar: AppBar(
@@ -163,7 +198,7 @@ class _ConfigPageState extends State<ConfigPage> {
                       ? "启用：系统将根据表现自动调整表情的模糊程度和显示时间。"
                       : "关闭：难度固定，仅在线性进阶时调整。"),
                   value: _config.isAdaptive,
-                  activeColor: const Color(0xFF5E60CE),
+                  activeColor: AppStyle.primaryBlue,
                   onChanged: (v) => setState(() => _config.isAdaptive = v),
                 ),
               ]),
@@ -182,7 +217,7 @@ class _ConfigPageState extends State<ConfigPage> {
                           Radio<bool>(
                             value: true,
                             groupValue: _usePresetLevel,
-                            activeColor: const Color(0xFF5E60CE),
+                            activeColor: AppStyle.primaryBlue,
                             onChanged: (v) => setState(() {
                               _usePresetLevel = true;
                               _config.difficultyFactor = (_config.startLevel - 1) / 4.0;
@@ -196,7 +231,7 @@ class _ConfigPageState extends State<ConfigPage> {
                           value: _config.startLevel.toDouble(),
                           min: 1, max: 5, divisions: 4,
                           label: "Lv.${_config.startLevel}",
-                          activeColor: const Color(0xFF5E60CE),
+                          activeColor: AppStyle.primaryBlue,
                           onChanged: (v) {
                             setState(() {
                               _config.startLevel = v.toInt();
@@ -227,7 +262,7 @@ class _ConfigPageState extends State<ConfigPage> {
                         Radio<bool>(
                           value: false,
                           groupValue: _usePresetLevel,
-                          activeColor: const Color(0xFF5E60CE),
+                          activeColor: AppStyle.primaryBlue,
                           onChanged: (v) => setState(() => _usePresetLevel = false),
                         ),
                         const Text("自定义难度系数", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
@@ -259,13 +294,24 @@ class _ConfigPageState extends State<ConfigPage> {
                 height: 56,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF5E60CE),
+                    backgroundColor: AppStyle.primaryBlue,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                   ),
                   onPressed: () {
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => InstructionPage(config: _config)));
+                    if (fromSetting) {
+                      globalState.saveGameParams("fert", {
+                        "maxDuration": _config.maxDuration,
+                        "maxTrials": _config.maxTrials,
+                        "isAdaptive": _config.isAdaptive,
+                        "startLevel": _config.startLevel,
+                        "difficultyFactor": _config.difficultyFactor,
+                        "usePresetLevel": _usePresetLevel,
+                      });
+                    } else {
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => FertInstructionPage(config: _config)));
+                    }
                   },
-                  child: const Text("下一步：查看说明", style: TextStyle(fontSize: 18, color: Colors.white)),
+                  child: Text(fromSetting ? "保存" : "下一步：查看说明", style: const TextStyle(fontSize: 18, color: Colors.white)),
                 ),
               ),
               const SizedBox(height: 40),
@@ -307,12 +353,12 @@ class _ConfigPageState extends State<ConfigPage> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(label, style: const TextStyle(fontSize: 15)),
-            Text(valueLabel, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF5E60CE))),
+            Text(valueLabel, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppStyle.primaryBlue)),
           ],
         ),
         Slider(
           value: value, min: min, max: max,
-          activeColor: const Color(0xFF5E60CE),
+          activeColor: AppStyle.primaryBlue,
           onChanged: onChanged,
         ),
       ],
@@ -321,12 +367,12 @@ class _ConfigPageState extends State<ConfigPage> {
 }
 
 // ==========================================
-// 3. 说明页面 (InstructionPage)
+// 3. 说明页面 (FertInstructionPage)
 // ==========================================
 
-class InstructionPage extends StatelessWidget {
+class FertInstructionPage extends StatelessWidget {
   final AppConfig config;
-  const InstructionPage({super.key, required this.config});
+  const FertInstructionPage({super.key, required this.config});
 
   @override
   Widget build(BuildContext context) {
@@ -339,7 +385,7 @@ class InstructionPage extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.face_retouching_natural, size: 80, color: Color(0xFF5E60CE)),
+              const Icon(Icons.face_retouching_natural, size: 80, color: AppStyle.primaryBlue),
               const SizedBox(height: 32),
               const Text("测评说明", style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
               const SizedBox(height: 24),
@@ -348,20 +394,35 @@ class InstructionPage extends StatelessWidget {
                     "请忽略它们的颜色，仔细观察五官特征，判断其表达的情绪（快乐、悲伤、愤怒或惊讶），并点击下方对应的文字。\n\n"
                     "随着难度增加，脸部会变得**模糊**且消失得更快，请根据直觉作答。",
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 18, height: 1.6, color: Colors.black87),
+                style: TextStyle(fontSize: 16, height: 1.6, color: Colors.black87),
               ),
-              const SizedBox(height: 48),
+              const Spacer(),
               SizedBox(
-                width: 200, height: 56,
+                width: double.infinity,
+                height: 56,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF5E60CE),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+                    backgroundColor: AppStyle.primaryBlue,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    elevation: 10,
                   ),
-                  onPressed: () {
-                    Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => GameEnginePage(config: config)));
+                  onPressed: () async {
+                    Map params = await initCommonParamsDeviceId();
+                    if (params['deviceId'] != '') {
+                      if (globalState.devicesList.any((element) => (element.address == params['deviceId'] && element.isConnecting))) {
+                        await EPStudioSdkFlutter.instance.startRecord();
+                      } else {
+                        EasyLoading.showToast("请连接设备");
+                        return;
+                      }
+                    } else {
+                      EasyLoading.showToast("请添加设备");
+                      return;
+                    }
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => GameEnginePage(config: config)));
                   },
-                  child: const Text("开始测评", style: TextStyle(fontSize: 18, color: Colors.white)),
+                  child: const Text("开始测评", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 ),
               ),
             ],
@@ -370,6 +431,15 @@ class InstructionPage extends StatelessWidget {
       ),
     );
   }
+
+  Future<Map> initCommonParamsDeviceId() async {
+    final defaultParams = {
+      'deviceId': "",
+    };
+    final params = await globalState.loadGameParams('common_params_deviceId', defaultParams);
+    return params;
+  }
+
 }
 
 // ==========================================
@@ -574,12 +644,34 @@ class _GameEnginePageState extends State<GameEnginePage> {
     return null;
   }
 
-  void _finishGame(String reason) {
+  Future<void> _finishGame(String reason) async {
     _mainTimer?.cancel();
     _exposureTimer?.cancel();
-    Navigator.pushReplacement(context, MaterialPageRoute(
-        builder: (_) => ReportPage(logs: _logs, endReason: reason, config: widget.config)
-    ));
+
+    bool exportReport = await globalState.initParams();
+    Map params = await initCommonParamsDeviceId();
+    if (params['deviceId'] != '') {
+      if (globalState.devicesList.any((element) => (element.address == params['deviceId']))) {
+        EasyLoading.show(status: "数据停止记录");
+        await EPStudioSdkFlutter.instance.stopRecord();
+        if (EasyLoading.isShow) {
+          EasyLoading.dismiss();
+        }
+      }
+    }
+    if (exportReport) {
+      Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+              builder: (_) => ReportPage(
+                  logs: _logs, endReason: reason, config: widget.config)));
+    } else {
+      showCommonDialog(
+          context: context,
+          onHomePressed: () async {
+            context.go('/');
+          });
+    }
   }
 
   @override
@@ -596,58 +688,71 @@ class _GameEnginePageState extends State<GameEnginePage> {
 
     var params = _currentParams;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text("剩余时间: ${_secondsLeft}s"),
-        centerTitle: true,
-        leading: IconButton(icon: const Icon(Icons.close), onPressed: () => _finishGame("用户主动退出")),
-        actions: [
-          Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Center(child: Text("题目: $_trialsCompleted/${widget.config.maxTrials}"))
-          )
-        ],
-      ),
-      body: Stack(
-        children: [
-          // 调试信息 (正式版可隐藏)
-          Positioned(
-            top: 10, right: 10,
-            child: Opacity(
-              opacity: 0.3,
-              child: Text(
-                  "Diff:${_currentDifficulty.toStringAsFixed(2)} | Blur:${params['blur'].toStringAsFixed(1)} | Time:${params['time']}ms",
-                  style: const TextStyle(fontSize: 10)
-              ),
-            ),
+    return WillPopScope(
+        child: Scaffold(
+          appBar: AppBar(
+            title: Text("剩余时间: ${_secondsLeft}s"),
+            centerTitle: true,
+            leading: IconButton(
+                icon: const Icon(Icons.close),
+                onPressed: () => _finishGame("用户主动退出")),
+            actions: [
+              Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Center(
+                      child: Text(
+                          "题目: $_trialsCompleted/${widget.config.maxTrials}")))
+            ],
           ),
-
-          // 1. 刺激展示区
-          Center(
-            child: _isIntermission
-                ? const SizedBox(
-                width: 40, height: 40,
-                child: CircularProgressIndicator(strokeWidth: 3, color: Color(0xFF5E60CE))
-            )
-                : _buildStimulusDisplay(params),
-          ),
-
-          // 2. 纯文字选项区域
-          Positioned(
-            bottom: 40, left: 0, right: 0,
-            child: Center(
-              child: Container(
-                constraints: BoxConstraints(maxWidth: isLandscape ? 800 : 500),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: EmotionType.values.map((e) => _buildOptionTextBtn(e)).toList(),
+          body: Stack(
+            children: [
+              // 调试信息 (正式版可隐藏)
+              Positioned(
+                top: 10,
+                right: 10,
+                child: Opacity(
+                  opacity: 0.3,
+                  child: Text(
+                      "Diff:${_currentDifficulty.toStringAsFixed(2)} | Blur:${params['blur'].toStringAsFixed(1)} | Time:${params['time']}ms",
+                      style: const TextStyle(fontSize: 10)),
                 ),
               ),
-            ),
+
+              // 1. 刺激展示区
+              Center(
+                child: _isIntermission
+                    ? const SizedBox(
+                        width: 40,
+                        height: 40,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 3, color: AppStyle.primaryBlue))
+                    : _buildStimulusDisplay(params),
+              ),
+
+              // 2. 纯文字选项区域
+              Positioned(
+                bottom: 40,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: Container(
+                    constraints:
+                        BoxConstraints(maxWidth: isLandscape ? 800 : 500),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: EmotionType.values
+                          .map((e) => _buildOptionTextBtn(e))
+                          .toList(),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
-    );
+        ),
+        onWillPop: () async {
+          return false;
+        });
   }
 
   Widget _buildStimulusDisplay(Map<String, dynamic> params) {
@@ -698,7 +803,7 @@ class _GameEnginePageState extends State<GameEnginePage> {
   Widget _buildOptionTextBtn(EmotionType type) {
     final cfg = emotionMap[type]!;
     // 按钮颜色设为中性，不给提示
-    const btnColor = Color(0xFF5E60CE);
+    const btnColor = AppStyle.primaryBlue;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -738,6 +843,14 @@ class _GameEnginePageState extends State<GameEnginePage> {
         ),
       ),
     );
+  }
+
+  Future<Map> initCommonParamsDeviceId() async {
+    final defaultParams = {
+      'deviceId': "",
+    };
+    final params = await globalState.loadGameParams('common_params_deviceId', defaultParams);
+    return params;
   }
 }
 
@@ -780,10 +893,10 @@ class ReportPage extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(32),
                 decoration: BoxDecoration(
-                    gradient: const LinearGradient(colors: [Color(0xFF5E60CE), Color(0xFF8E90F0)]),
+                    gradient: const LinearGradient(colors: [Color(0xFF0066CC), Color(0xFF00BBCC)]),
                     borderRadius: BorderRadius.circular(24),
                     boxShadow: [
-                      BoxShadow(color: const Color(0xFF5E60CE).withOpacity(0.3), blurRadius: 15, offset: const Offset(0, 8))
+                      BoxShadow(color: AppStyle.primaryBlue.withOpacity(0.3), blurRadius: 15, offset: const Offset(0, 8))
                     ]
                 ),
                 child: Row(
@@ -888,6 +1001,13 @@ class ReportPage extends StatelessWidget {
               SizedBox(
                 height: 50,
                 child: OutlinedButton(
+                    style: ButtonStyle(
+                      backgroundColor: MaterialStateProperty.all(AppStyle.primaryBlue),
+                      foregroundColor: MaterialStateProperty.all(Colors.white),
+                      shape: MaterialStateProperty.all(
+                        RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
+                      ),
+                    ),
                     onPressed: () => context.go('/'),
                     child: const Text("返回主页")
                 ),

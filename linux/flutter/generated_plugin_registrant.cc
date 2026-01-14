@@ -6,6 +6,10 @@
 
 #include "generated_plugin_registrant.h"
 
+#include <epstudio_base_flutter/e_p_studio_base_flutter_plugin.h>
 
 void fl_register_plugins(FlPluginRegistry* registry) {
+  g_autoptr(FlPluginRegistrar) epstudio_base_flutter_registrar =
+      fl_plugin_registry_get_registrar_for_plugin(registry, "EPStudioBaseFlutterPlugin");
+  e_p_studio_base_flutter_plugin_register_with_registrar(epstudio_base_flutter_registrar);
 }

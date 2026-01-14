@@ -1,9 +1,15 @@
 import 'dart:async';
 import 'dart:math';
+import 'package:epstudio_sdk_flutter/epstudio_sdk_flutter.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
 import '../Colors/app_style.dart';
+import '../Routers/router.dart';
+import '../States/global_state.dart';
+import '../Widget/commom_tip.dart';
 
 class IgtPage extends StatelessWidget {
   const IgtPage({super.key});
@@ -50,14 +56,14 @@ class TrialLog {
 }
 
 // 游戏配置传输对象
-class GameConfig {
+class IgtGameConfig {
   final int maxDuration;
   final int maxTrials;
   final bool isAdaptive;
   final double startPenaltyClarity; // 对应难度参数
   final int startLevelDisplay; // 仅用于显示初始Level，如果是自定义则为-1
 
-  GameConfig({
+  IgtGameConfig({
     required this.maxDuration,
     required this.maxTrials,
     required this.isAdaptive,
@@ -86,6 +92,44 @@ class _ConfigPageState extends State<ConfigPage> {
   int? _selectedPresetIndex = 2; // 默认 Level 3
   double _customClarity = 2.0; // 对应 Level 3 的参数
 
+  @override
+  void initState() {
+    super.initState();
+    _initIgtParams();
+  }
+
+  /// 初始化 IGT 参数（从本地存储获取，如无则使用默认值）
+  Future<void> _initIgtParams() async {
+    final defaultParams = {
+      'maxDuration': 120,
+      'maxTrials': 50,
+      'useAdaptive': true,
+      'selectedPresetIndex': 2, // Level 3
+      'customClarity': 2.0,
+    };
+
+    final params = await globalState.loadGameParams('igt', defaultParams);
+
+    setState(() {
+      _maxDuration = (params['maxDuration'] as num?)?.toDouble() ?? 120;
+      _maxTrials = (params['maxTrials'] as num?)?.toDouble() ?? 50;
+      _useAdaptive = params['useAdaptive'] as bool? ?? true;
+
+      // 处理预设索引：-1 表示自定义
+      int? savedIdx = params['selectedPresetIndex'] as int?;
+      _selectedPresetIndex = (savedIdx == -1) ? null : (savedIdx ?? 2);
+
+      _customClarity = (params['customClarity'] as num?)?.toDouble() ?? 2.0;
+
+      // 如果有预设索引，按预设覆盖自定义值
+      if (_selectedPresetIndex != null &&
+          _selectedPresetIndex! >= 0 &&
+          _selectedPresetIndex! < kPresets.length) {
+        _customClarity = kPresets[_selectedPresetIndex!].penaltyClarity;
+      }
+    });
+  }
+
   void _onPresetChanged(int? index) {
     if (index == null) return;
     setState(() {
@@ -103,6 +147,8 @@ class _ConfigPageState extends State<ConfigPage> {
 
   @override
   Widget build(BuildContext context) {
+    bool fromSetting = context.select((GlobalState globalState) => globalState.fromSetting);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text("风险决策任务配置", style: TextStyle(fontWeight: FontWeight.bold)),
@@ -185,16 +231,26 @@ class _ConfigPageState extends State<ConfigPage> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
                 onPressed: () {
-                  final config = GameConfig(
-                    maxDuration: _maxDuration.toInt(),
-                    maxTrials: _maxTrials.toInt(),
-                    isAdaptive: _useAdaptive,
-                    startPenaltyClarity: _customClarity,
-                    startLevelDisplay: _selectedPresetIndex != null ? kPresets[_selectedPresetIndex!].level : -1,
-                  );
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => InstructionPage(config: config)));
+                  if (fromSetting) {
+                    globalState.saveGameParams("igt", {
+                      "maxDuration": _maxDuration.toInt(),
+                      "maxTrials": _maxTrials.toInt(),
+                      "useAdaptive": _useAdaptive,
+                      "selectedPresetIndex": _selectedPresetIndex ?? -1, // null 保存为 -1 表示自定义
+                      "customClarity": _customClarity,
+                    });
+                  } else {
+                    final config = IgtGameConfig(
+                      maxDuration: _maxDuration.toInt(),
+                      maxTrials: _maxTrials.toInt(),
+                      isAdaptive: _useAdaptive,
+                      startPenaltyClarity: _customClarity,
+                      startLevelDisplay: _selectedPresetIndex != null ? kPresets[_selectedPresetIndex!].level : -1,
+                    );
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => InstructionPage(config: config)));
+                  }
                 },
-                child: const Text("下一步", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                child: Text(fromSetting ? "保存" : "下一步", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               ),
             ),
           ],
@@ -235,7 +291,7 @@ class _ConfigPageState extends State<ConfigPage> {
 // ==========================================
 
 class InstructionPage extends StatelessWidget {
-  final GameConfig config;
+  final IgtGameConfig config;
   const InstructionPage({super.key, required this.config});
 
   @override
@@ -285,14 +341,26 @@ class InstructionPage extends StatelessWidget {
                 width: double.infinity,
                 height: 56,
                 child: FilledButton(
-                  onPressed: () {
-                    Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => GameEnginePage(config: config)));
+                  onPressed: () async {
+                    Map params = await initCommonParamsDeviceId();
+                    if (params['deviceId'] != '') {
+                      if (globalState.devicesList.any((element) => (element.address == params['deviceId'] && element.isConnecting))) {
+                        await EPStudioSdkFlutter.instance.startRecord();
+                      } else {
+                        EasyLoading.showToast("请连接设备");
+                        return;
+                      }
+                    } else {
+                      EasyLoading.showToast("请添加设备");
+                      return;
+                    }
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => GameEnginePage(config: config)));
                   },
                   style: FilledButton.styleFrom(
                       backgroundColor: AppStyle.primaryBlue,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))
                   ),
-                  child: const Text("开始测评"),
+                  child: const Text("开始测评", style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 ),
               ),
             ],
@@ -301,6 +369,14 @@ class InstructionPage extends StatelessWidget {
       ),
     );
   }
+
+  Future<Map> initCommonParamsDeviceId() async {
+    final defaultParams = {
+      'deviceId': "",
+    };
+    final params = await globalState.loadGameParams('common_params_deviceId', defaultParams);
+    return params;
+  }
 }
 
 // ==========================================
@@ -308,7 +384,7 @@ class InstructionPage extends StatelessWidget {
 // ==========================================
 
 class GameEnginePage extends StatefulWidget {
-  final GameConfig config;
+  final IgtGameConfig config;
   const GameEnginePage({super.key, required this.config});
 
   @override
@@ -482,11 +558,33 @@ class _GameEnginePageState extends State<GameEnginePage> {
     ));
   }
 
-  void _finishGame(String reason) {
+  Future<void> _finishGame(String reason) async {
     _timer?.cancel();
-    Navigator.pushReplacement(context, MaterialPageRoute(
-        builder: (_) => ReportPage(logs: _logs, endReason: reason, totalMoney: _money)
-    ));
+
+    bool exportReport = await globalState.initParams();
+    Map params = await initCommonParamsDeviceId();
+    if (params['deviceId'] != '') {
+      if (globalState.devicesList.any((element) => (element.address == params['deviceId']))) {
+        EasyLoading.show(status: "数据停止记录");
+        await EPStudioSdkFlutter.instance.stopRecord();
+        if (EasyLoading.isShow) {
+          EasyLoading.dismiss();
+        }
+      }
+    }
+    if (exportReport) {
+      Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+              builder: (_) => ReportPage(
+                  logs: _logs, endReason: reason, totalMoney: _money)));
+    } else {
+      showCommonDialog(
+          context: context,
+          onHomePressed: () async {
+            context.go('/');
+          });
+    }
   }
 
   @override
@@ -510,119 +608,144 @@ class _GameEnginePageState extends State<GameEnginePage> {
     // 4. 计算宽高比，让卡牌看起来像扑克牌 (长方形) 而不是正方形
     final double cardAspectRatio = 0.7; // 宽/高 = 0.7
 
-    return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.close),
-          onPressed: () => _finishGame("用户主动退出"),
-        ),
-        title: Text("剩余: ${_secondsLeft}s"),
-        actions: [
-          Center(child: Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: Text("${_trialsCount}/${widget.config.maxTrials} 题", style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.grey)),
-          ))
-        ],
-      ),
-      body: Column(
-        children: [
-          // 仪表盘
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
-            color: Colors.white,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+    return WillPopScope(
+        child: Scaffold(
+          appBar: AppBar(
+            leading: IconButton(
+              icon: const Icon(Icons.close),
+              onPressed: () => _finishGame("用户主动退出"),
+            ),
+            title: Text("剩余: ${_secondsLeft}s"),
+            actions: [
+              Center(
+                  child: Padding(
+                padding: const EdgeInsets.only(right: 16),
+                child: Text("${_trialsCount}/${widget.config.maxTrials} 题",
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, color: Colors.grey)),
+              ))
+            ],
+          ),
+          body: Column(
+            children: [
+              // 仪表盘
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+                color: Colors.white,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text("当前资金", style: TextStyle(fontSize: 14, color: Colors.grey)),
-                    Text("\$$_money", style: TextStyle(
-                        fontSize: 32,
-                        fontWeight: FontWeight.bold,
-                        color: _money >= 2000 ? AppStyle.primaryBlue : const Color(0xFFE53935)
-                    )),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text("当前资金",
+                            style: TextStyle(fontSize: 14, color: Colors.grey)),
+                        Text("\$$_money",
+                            style: TextStyle(
+                                fontSize: 32,
+                                fontWeight: FontWeight.bold,
+                                color: _money >= 2000
+                                    ? AppStyle.primaryBlue
+                                    : const Color(0xFFE53935))),
+                      ],
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 8),
+                      decoration: BoxDecoration(
+                          color: AppStyle.secondaryBlue,
+                          borderRadius: BorderRadius.circular(20)),
+                      child: Text("当前难度 Lv.$_currentSyntheticLevel",
+                          style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: AppStyle.primaryBlue)),
+                    )
                   ],
                 ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  decoration: BoxDecoration(
-                      color: AppStyle.secondaryBlue,
-                      borderRadius: BorderRadius.circular(20)
-                  ),
-                  child: Text("当前难度 Lv.$_currentSyntheticLevel", style: const TextStyle(fontWeight: FontWeight.bold, color: AppStyle.primaryBlue)),
-                )
-              ],
-            ),
-          ),
+              ),
 
-          Expanded(
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                // 居中的卡牌区域
-                Center(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: maxContainerWidth),
-                    child: Padding(
-                      padding: const EdgeInsets.all(24.0),
-                      child: GridView.count(
-                        shrinkWrap: true, // 让Grid根据内容收缩高度，配合Center使用
-                        physics: const NeverScrollableScrollPhysics(), // 在Pad上通常不需要滚动
-                        crossAxisCount: gridCrossCount,
-                        mainAxisSpacing: 24,
-                        crossAxisSpacing: 24,
-                        childAspectRatio: cardAspectRatio,
-                        children: [
-                          _buildDeck("A", const Color(0xFFEF5350)), // 红
-                          _buildDeck("B", const Color(0xFFAB47BC)), // 紫
-                          _buildDeck("C", const Color(0xFF26A69A)), // 青
-                          _buildDeck("D", const Color(0xFFFFA726)), // 橙
-                        ],
+              Expanded(
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    // 居中的卡牌区域
+                    Center(
+                      child: ConstrainedBox(
+                        constraints:
+                            BoxConstraints(maxWidth: maxContainerWidth),
+                        child: Padding(
+                          padding: const EdgeInsets.all(24.0),
+                          child: GridView.count(
+                            shrinkWrap: true,
+                            // 让Grid根据内容收缩高度，配合Center使用
+                            physics: const NeverScrollableScrollPhysics(),
+                            // 在Pad上通常不需要滚动
+                            crossAxisCount: gridCrossCount,
+                            mainAxisSpacing: 24,
+                            crossAxisSpacing: 24,
+                            childAspectRatio: cardAspectRatio,
+                            children: [
+                              _buildDeck("A", const Color(0xFFEF5350)), // 红
+                              _buildDeck("B", const Color(0xFFAB47BC)), // 紫
+                              _buildDeck("C", const Color(0xFF26A69A)), // 青
+                              _buildDeck("D", const Color(0xFFFFA726)), // 橙
+                            ],
+                          ),
+                        ),
                       ),
                     ),
-                  ),
+
+                    // 反馈动画层 (保持在Stack最上层)
+                    if (_lastFeedback != null)
+                      Positioned(
+                        top: 20, // 稍微上移，避免遮挡牌
+                        child: AnimatedOpacity(
+                          opacity: 1.0,
+                          duration: const Duration(milliseconds: 200),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 32, vertical: 12),
+                            decoration: BoxDecoration(
+                                color: _feedbackColor,
+                                borderRadius: BorderRadius.circular(50),
+                                boxShadow: [
+                                  BoxShadow(
+                                      color: Colors.black.withOpacity(0.2),
+                                      blurRadius: 10,
+                                      offset: const Offset(0, 4))
+                                ]),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                    _lastFeedback!.startsWith('+')
+                                        ? Icons.arrow_upward
+                                        : Icons.arrow_downward,
+                                    color: Colors.white,
+                                    size: 28),
+                                const SizedBox(width: 8),
+                                Text(
+                                  _lastFeedback!,
+                                  style: const TextStyle(
+                                      fontSize: 32,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.white),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      )
+                  ],
                 ),
-
-                // 反馈动画层 (保持在Stack最上层)
-                if (_lastFeedback != null)
-                  Positioned(
-                    top: 20, // 稍微上移，避免遮挡牌
-                    child: AnimatedOpacity(
-                      opacity: 1.0,
-                      duration: const Duration(milliseconds: 200),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
-                        decoration: BoxDecoration(
-                            color: _feedbackColor,
-                            borderRadius: BorderRadius.circular(50),
-                            boxShadow: [
-                              BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 10, offset: const Offset(0, 4))
-                            ]
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                                _lastFeedback!.startsWith('+') ? Icons.arrow_upward : Icons.arrow_downward,
-                                color: Colors.white, size: 28
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              _lastFeedback!,
-                              style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: Colors.white),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  )
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
-      ),
-    );
+        ),
+        onWillPop: () async {
+          return false;
+        });
   }
 
   Widget _buildDeck(String label, Color color) {
@@ -662,6 +785,14 @@ class _GameEnginePageState extends State<GameEnginePage> {
         ),
       ),
     );
+  }
+
+  Future<Map> initCommonParamsDeviceId() async {
+    final defaultParams = {
+      'deviceId': "",
+    };
+    final params = await globalState.loadGameParams('common_params_deviceId', defaultParams);
+    return params;
   }
 }
 // ==========================================
@@ -730,6 +861,13 @@ class ReportPage extends StatelessWidget {
               width: double.infinity,
               height: 56,
               child: FilledButton(
+                style: ButtonStyle(
+                  backgroundColor: MaterialStateProperty.all(AppStyle.primaryBlue),
+                  foregroundColor: MaterialStateProperty.all(Colors.white),
+                  shape: MaterialStateProperty.all(
+                    RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
+                  ),
+                ),
                 onPressed: () => context.go('/'),
                 child: const Text("返回主页"),
               ),
@@ -815,7 +953,7 @@ class ReportPage extends StatelessWidget {
                     color: AppStyle.primaryBlue.withOpacity(0.2 + (log.difficultyLevel/5)*0.8)
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 2),
               // 资金柱
               Container(
                 width: 8,

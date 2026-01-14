@@ -1,10 +1,16 @@
 import 'dart:async';
 import 'dart:math';
+import 'package:epstudio_sdk_flutter/epstudio_sdk_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
 import '../Colors/app_style.dart';
+import '../Routers/router.dart';
+import '../States/global_state.dart';
+import '../Widget/commom_tip.dart';
 
 class DotProbePage extends StatelessWidget {
   const DotProbePage({super.key});
@@ -18,14 +24,14 @@ class DotProbePage extends StatelessWidget {
 // ================= 数据模型 =================
 
 /// 难度参数包
-class DifficultyParams {
+class DotProbeDifficultyParams {
   int level; // 0 代表自定义
   int stimDuration; // 刺激呈现时间 (ms) - 时间维度
   double probeOpacity; // 探测点不透明度 (0.1 - 1.0) - 视觉维度
   bool isDiscrimination; // 是否为辨别任务 (箭头 vs 圆点) - 认知维度
   int responseWindow; // 有效反应窗口 (ms)
 
-  DifficultyParams({
+  DotProbeDifficultyParams({
     required this.level,
     required this.stimDuration,
     required this.probeOpacity,
@@ -34,45 +40,45 @@ class DifficultyParams {
   });
 
   // 预设等级工厂
-  static DifficultyParams fromLevel(int level) {
+  static DotProbeDifficultyParams fromLevel(int level) {
     switch (level) {
       case 1:
-        return DifficultyParams(
+        return DotProbeDifficultyParams(
             level: 1,
             stimDuration: 1000,
             probeOpacity: 1.0,
             isDiscrimination: false,
             responseWindow: 3000);
       case 2:
-        return DifficultyParams(
+        return DotProbeDifficultyParams(
             level: 2,
             stimDuration: 750,
             probeOpacity: 0.8,
             isDiscrimination: false,
             responseWindow: 2000);
       case 3: // 临床标准
-        return DifficultyParams(
+        return DotProbeDifficultyParams(
             level: 3,
             stimDuration: 500,
             probeOpacity: 0.6,
             isDiscrimination: false,
             responseWindow: 1500);
       case 4:
-        return DifficultyParams(
+        return DotProbeDifficultyParams(
             level: 4,
             stimDuration: 250,
             probeOpacity: 0.4,
             isDiscrimination: true,
             responseWindow: 1000);
       case 5: // 极限挑战
-        return DifficultyParams(
+        return DotProbeDifficultyParams(
             level: 5,
             stimDuration: 100,
             probeOpacity: 0.2,
             isDiscrimination: true,
             responseWindow: 800);
       default:
-        return DifficultyParams(
+        return DotProbeDifficultyParams(
             level: 1,
             stimDuration: 1000,
             probeOpacity: 1.0,
@@ -83,13 +89,13 @@ class DifficultyParams {
 }
 
 /// 全局配置传输对象
-class GameConfig {
+class DotProbeGameConfig {
   final int maxDurationSeconds;
   final int maxTrials;
   final bool adaptiveEnabled;
-  final DifficultyParams startParams;
+  final DotProbeDifficultyParams startParams;
 
-  GameConfig({
+  DotProbeGameConfig({
     required this.maxDurationSeconds,
     required this.maxTrials,
     required this.adaptiveEnabled,
@@ -137,19 +143,56 @@ class _ConfigPageState extends State<ConfigPage> {
   bool _adaptiveEnabled = true;
   int _selectedLevel = 3;
 
-  late TextEditingController _ctrlStimTime;
-  late TextEditingController _ctrlWindow;
+  late TextEditingController _ctrlStimTime = TextEditingController();
+  late TextEditingController _ctrlWindow = TextEditingController();
   double _opacityVal = 0.6;
   bool _isDiscrTask = false;
 
   @override
   void initState() {
     super.initState();
-    _applyLevelToParams(3);
+    initDotprobeParams();
+  }
+
+  /// 初始化 Dotprobe 游戏参数
+  Future<void> initDotprobeParams() async {
+    final defaultParams = {
+      'maxDuration': 300,
+      'maxTrials': 40,
+      'adaptiveEnabled': true,
+      'selectedLevel': 3,
+      'stimDuration': 500,
+      'responseWindow': 1500,
+      'opacityVal': 0.6,
+      'isDiscrTask': false,
+    };
+    final params = await globalState.loadGameParams('dotprobe', defaultParams);
+
+    setState(() {
+      _maxDuration = (params['maxDuration'] as num?)?.toDouble() ?? 300;
+      _maxTrials = (params['maxTrials'] as num?)?.toDouble() ?? 40;
+      _adaptiveEnabled = params['adaptiveEnabled'] as bool? ?? true;
+      _selectedLevel = params['selectedLevel'] as int? ?? 3;
+      
+      // 如果加载的等级是自定义（0），使用保存的参数值
+      // 否则使用预设等级的参数
+      if (_selectedLevel == 0) {
+        // 自定义模式：使用保存的参数值
+        _opacityVal = (params['opacityVal'] as num?)?.toDouble() ?? 0.6;
+        _isDiscrTask = params['isDiscrTask'] as bool? ?? false;
+        int stimDuration = params['stimDuration'] as int? ?? 500;
+        int responseWindow = params['responseWindow'] as int? ?? 1500;
+        _ctrlStimTime = TextEditingController(text: stimDuration.toString());
+        _ctrlWindow = TextEditingController(text: responseWindow.toString());
+      } else {
+        // 预设等级：应用等级参数
+        _applyLevelToParams(_selectedLevel);
+      }
+    });
   }
 
   void _applyLevelToParams(int level) {
-    DifficultyParams p = DifficultyParams.fromLevel(level);
+    DotProbeDifficultyParams p = DotProbeDifficultyParams.fromLevel(level);
     _ctrlStimTime = TextEditingController(text: p.stimDuration.toString());
     _ctrlWindow = TextEditingController(text: p.responseWindow.toString());
     _opacityVal = p.probeOpacity;
@@ -169,6 +212,8 @@ class _ConfigPageState extends State<ConfigPage> {
 
   @override
   Widget build(BuildContext context) {
+    bool fromSetting = context.select((GlobalState globalState) => globalState.fromSetting);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text("Dot-Probe 任务配置",
@@ -375,7 +420,6 @@ class _ConfigPageState extends State<ConfigPage> {
             ),
 
             const SizedBox(height: 40),
-
             SizedBox(
               width: double.infinity,
               height: 56,
@@ -389,10 +433,28 @@ class _ConfigPageState extends State<ConfigPage> {
                   // Fix: withValues
                   shadowColor: AppStyle.primaryBlue.withOpacity(0.4),
                 ),
-                onPressed: _startGame,
-                child: const Text("进入测评说明",
+                onPressed: (){
+                  if (fromSetting) {
+                    // 保存参数
+                    final stimDuration = int.tryParse(_ctrlStimTime.text) ?? 500;
+                    final responseWindow = int.tryParse(_ctrlWindow.text) ?? 1500;
+                    globalState.saveGameParams("dotprobe", {
+                      "maxDuration": _maxDuration.toInt(),
+                      "maxTrials": _maxTrials.toInt(),
+                      "adaptiveEnabled": _adaptiveEnabled,
+                      "selectedLevel": _selectedLevel,
+                      "stimDuration": stimDuration,
+                      "responseWindow": responseWindow,
+                      "opacityVal": _opacityVal,
+                      "isDiscrTask": _isDiscrTask,
+                    });
+                  } else {
+                    _startGame();
+                  }
+                },
+                child: Text(fromSetting ? "保存" : "进入测评说明",
                     style:
-                    TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               ),
             ),
             const SizedBox(height: 20),
@@ -403,7 +465,7 @@ class _ConfigPageState extends State<ConfigPage> {
   }
 
   void _startGame() {
-    DifficultyParams params = DifficultyParams(
+    DotProbeDifficultyParams params = DotProbeDifficultyParams(
       level: _selectedLevel,
       stimDuration: int.tryParse(_ctrlStimTime.text) ?? 500,
       responseWindow: int.tryParse(_ctrlWindow.text) ?? 1500,
@@ -411,7 +473,7 @@ class _ConfigPageState extends State<ConfigPage> {
       isDiscrimination: _isDiscrTask,
     );
 
-    GameConfig config = GameConfig(
+    DotProbeGameConfig config = DotProbeGameConfig(
       maxDurationSeconds: _maxDuration.toInt(),
       maxTrials: _maxTrials.toInt(),
       adaptiveEnabled: _adaptiveEnabled,
@@ -419,7 +481,7 @@ class _ConfigPageState extends State<ConfigPage> {
     );
 
     Navigator.push(context,
-        MaterialPageRoute(builder: (context) => InstructionPage(config: config)));
+        MaterialPageRoute(builder: (context) => DotProbeInstructionPage(config: config)));
   }
 
   Widget _buildSectionHeader(String title) {
@@ -499,28 +561,29 @@ class _ConfigPageState extends State<ConfigPage> {
 }
 
 // ================= 2. 指导说明页 =================
-class InstructionPage extends StatelessWidget {
-  final GameConfig config;
-  const InstructionPage({super.key, required this.config});
+class DotProbeInstructionPage extends StatelessWidget {
+  final DotProbeGameConfig config;
+  const DotProbeInstructionPage({super.key, required this.config});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppStyle.primaryBlue, // 全屏蓝底，专注感
+      backgroundColor: Colors.white, // 全屏蓝底，专注感
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(32.0),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.touch_app, size: 80, color: Colors.white),
+              Container(
+                width: 120, height: 120,
+                decoration: BoxDecoration(color: const Color(0xFFEBE9FE), borderRadius: BorderRadius.circular(60)),
+                child: const Icon(Icons.touch_app, size: 60, color: AppStyle.primaryBlue),
+              ),
               const SizedBox(height: 32),
-              const Text("任务说明",
-                  style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold)),
+              const Text("任务说明", style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
               const SizedBox(height: 24),
+
 
               // 演示卡片
               Container(
@@ -530,12 +593,19 @@ class InstructionPage extends StatelessWidget {
                     borderRadius: BorderRadius.circular(20)),
                 child: Column(
                   children: [
-                    const Text("1. 屏幕中间将出现注视点 +",
-                        style: TextStyle(fontSize: 16)),
-                    const SizedBox(height: 12),
-                    const Text("2. 随后会有词语简短闪现", style: TextStyle(fontSize: 16)),
-                    const SizedBox(height: 12),
-                    const Text("3. 词语消失后会出现圆点 ●", style: TextStyle(fontSize: 16)),
+                    const Text(
+                      "1. 屏幕中间将出现注视点 +\n\n"
+                          "2. 随后会有词语简短闪现\n\n"
+                          "3. 词语消失后会出现圆点 ●",
+                      style: TextStyle(fontSize: 16, height: 1.6, color: Colors.black87),
+                      textAlign: TextAlign.center,
+                    ),
+                    // const Text("1. 屏幕中间将出现注视点 +",
+                    //     style: TextStyle(fontSize: 16)),
+                    // const SizedBox(height: 12),
+                    // const Text("2. 随后会有词语简短闪现", style: TextStyle(fontSize: 16)),
+                    // const SizedBox(height: 12),
+                    // const Text("3. 词语消失后会出现圆点 ●", style: TextStyle(fontSize: 16)),
                     const SizedBox(height: 24),
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -584,20 +654,36 @@ class InstructionPage extends StatelessWidget {
                 height: 56,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: AppStyle.primaryBlue,
+                    backgroundColor: AppStyle.primaryBlue,
+                    foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12)),
                   ),
-                  onPressed: () {
-                    Navigator.pushReplacement(
+                  onPressed: () async {
+                    final navigator = Navigator.of(context);
+                    if (!navigator.mounted) {
+                      // 导航正在进行中，跳过本次操作
+                      return;
+                    }
+
+                    Map deviceParams = await initCommonParamsDeviceId();
+                    if (deviceParams['deviceId'] != '') {
+                      if (globalState.devicesList.any((element) => (element.address == deviceParams['deviceId'] && element.isConnecting))) {
+                        await EPStudioSdkFlutter.instance.startRecord();
+                      } else {
+                        EasyLoading.showToast("请连接设备");
+                        return;
+                      }
+                    } else {
+                      EasyLoading.showToast("请添加设备");
+                      return;
+                    }
+                    Navigator.push(
                         context,
                         MaterialPageRoute(
                             builder: (context) => GamePage(config: config)));
                   },
-                  child: const Text("开始测评",
-                      style:
-                      TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  child: const Text("开始测评", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 ),
               ),
             ],
@@ -608,11 +694,19 @@ class InstructionPage extends StatelessWidget {
   }
 
   Widget constSpacer() => const Expanded(child: SizedBox());
+
+  Future<Map> initCommonParamsDeviceId() async {
+    final defaultParams = {
+      'deviceId': "",
+    };
+    final params = await globalState.loadGameParams('common_params_deviceId', defaultParams);
+    return params;
+  }
 }
 
 // ================= 3. 游戏主逻辑 (The Game Engine) =================
 class GamePage extends StatefulWidget {
-  final GameConfig config;
+  final DotProbeGameConfig config;
   const GamePage({super.key, required this.config});
 
   @override
@@ -623,7 +717,7 @@ enum GameState { fixation, stimulus, probe, feedback }
 
 class _GamePageState extends State<GamePage> {
   GameState _state = GameState.fixation;
-  late DifficultyParams _currentParams;
+  late DotProbeDifficultyParams _currentParams;
   final List<TrialLog> _logs = [];
 
   Timer? _timer;
@@ -806,7 +900,7 @@ class _GamePageState extends State<GamePage> {
     // Fix: Add brace
     if (newLevel != _currentParams.level) {
       setState(() {
-        _currentParams = DifficultyParams.fromLevel(newLevel);
+        _currentParams = DotProbeDifficultyParams.fromLevel(newLevel);
         _consecutiveWins = 0;
         _consecutiveLosses = 0;
         _levelHistory.add(newLevel);
@@ -814,17 +908,36 @@ class _GamePageState extends State<GamePage> {
     }
   }
 
-  void _finishGame(String reason) {
-    Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-            builder: (context) =>
-                ResultPage(logs: _logs, endReason: reason)));
+  Future<void> _finishGame(String reason) async {
+    bool exportReport = await globalState.initParams();
+    Map params = await initCommonParamsDeviceId();
+    if (params['deviceId'] != '') {
+      if (globalState.devicesList.any((element) => (element.address == params['deviceId']))) {
+        EasyLoading.show(status: "数据停止记录");
+        await EPStudioSdkFlutter.instance.stopRecord();
+        if (EasyLoading.isShow) {
+          EasyLoading.dismiss();
+        }
+      }
+    }
+    if (exportReport) {
+      Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+              builder: (context) =>
+                  ResultPage(logs: _logs, endReason: reason)));
+    } else {
+      showCommonDialog(
+          context: context,
+          onHomePressed: () async {
+            context.go('/');
+          });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return WillPopScope(child: Scaffold(
       backgroundColor: AppStyle.bg,
       appBar: AppBar(
         automaticallyImplyLeading: false,
@@ -929,7 +1042,9 @@ class _GamePageState extends State<GamePage> {
           ],
         ),
       ),
-    );
+    ), onWillPop: () async {
+      return false;
+    });
   }
 
   Widget _buildProbeDot() {
@@ -968,6 +1083,14 @@ class _GamePageState extends State<GamePage> {
           style: TextStyle(
               color: color, fontSize: 12, fontWeight: FontWeight.bold)),
     );
+  }
+
+  Future<Map> initCommonParamsDeviceId() async {
+    final defaultParams = {
+      'deviceId': "",
+    };
+    final params = await globalState.loadGameParams('common_params_deviceId', defaultParams);
+    return params;
   }
 }
 
@@ -1127,8 +1250,13 @@ class ResultPage extends StatelessWidget {
               height: 52,
               child: OutlinedButton(
                 onPressed: () => context.go('/'),
-                style: OutlinedButton.styleFrom(
-                    foregroundColor: AppStyle.textMain),
+                style: ButtonStyle(
+                  backgroundColor: MaterialStateProperty.all(AppStyle.primaryBlue),
+                  foregroundColor: MaterialStateProperty.all(Colors.white),
+                  shape: MaterialStateProperty.all(
+                    RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
+                  ),
+                ),
                 child: const Text("返回主页"),
               ),
             ),

@@ -1,9 +1,15 @@
 import 'dart:async';
 import 'dart:math';
+import 'package:epstudio_sdk_flutter/epstudio_sdk_flutter.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
 import '../Colors/app_style.dart';
+import '../Routers/router.dart';
+import '../States/global_state.dart';
+import '../Widget/commom_tip.dart';
 
 class CardPage extends StatelessWidget {
   const CardPage({super.key});
@@ -110,6 +116,53 @@ class _ConfigPageState extends State<ConfigPage> {
   int _customCols = 2;
   int _customPeek = 3;
 
+  @override
+  void initState() {
+    super.initState();
+    initCardParams();
+  }
+
+  /// 初始化 Card 游戏参数
+  Future<void> initCardParams() async {
+    final defaultParams = {
+      'maxDuration': 180,
+      'maxTrials': 10,
+      'useAdaptive': true,
+      'selectedPresetIndex': 0,
+      'customRows': 2,
+      'customCols': 2,
+      'customPeek': 3,
+    };
+
+    final params = await globalState.loadGameParams('card', defaultParams);
+
+    setState(() {
+      _maxDuration = (params['maxDuration'] as num?)?.toDouble() ?? 180;
+      _maxTrials = (params['maxTrials'] as num?)?.toDouble() ?? 10;
+      _useAdaptive = params['useAdaptive'] as bool? ?? true;
+      
+      // 处理 selectedPresetIndex：-1 表示自定义模式，应该设置为 null
+      int? savedIndex = params['selectedPresetIndex'] as int?;
+      if (savedIndex == -1) {
+        _selectedPresetIndex = null; // 自定义模式
+      } else {
+        _selectedPresetIndex = savedIndex ?? 0;
+      }
+      
+      _customRows = params['customRows'] as int? ?? 2;
+      _customCols = params['customCols'] as int? ?? 2;
+      _customPeek = params['customPeek'] as int? ?? 3;
+      
+      // 如果选择了预设等级，应用预设参数
+      if (_selectedPresetIndex != null && _selectedPresetIndex! >= 0 && _selectedPresetIndex! < kPresets.length) {
+        var p = kPresets[_selectedPresetIndex!];
+        _customRows = p.rows;
+        _customCols = p.cols;
+        _customPeek = p.prePeekTime;
+      }
+    });
+  }
+
   void _onPresetChanged(int? index) {
     if (index == null) return;
     setState(() {
@@ -131,6 +184,8 @@ class _ConfigPageState extends State<ConfigPage> {
 
   @override
   Widget build(BuildContext context) {
+    bool fromSetting = context.select((GlobalState globalState) => globalState.fromSetting);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text("测评参数配置", style: TextStyle(fontWeight: FontWeight.bold)),
@@ -163,6 +218,7 @@ class _ConfigPageState extends State<ConfigPage> {
               title: const Text("开启自适应调节"),
               subtitle: const Text("根据表现自动升降级，或提前终止"),
               value: _useAdaptive,
+              activeColor: AppStyle.primaryBlue,
               // 修复：activeColor 在部分版本弃用，移除后会自动使用 Theme 的种子色
               onChanged: (v) => setState(() => _useAdaptive = v),
             ),
@@ -228,27 +284,40 @@ class _ConfigPageState extends State<ConfigPage> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
                 onPressed: () {
-                  // 再次检查奇偶性
-                  if ((_customRows * _customCols) % 2 != 0) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text("错误：行 x 列必须是偶数，无法配对"))
+                  if (fromSetting) {
+                    // 保存参数
+                    globalState.saveGameParams("card", {
+                      "maxDuration": _maxDuration.toInt(),
+                      "maxTrials": _maxTrials.toInt(),
+                      "useAdaptive": _useAdaptive,
+                      "selectedPresetIndex": _selectedPresetIndex ?? -1, // null 保存为 -1 表示自定义模式
+                      "customRows": _customRows,
+                      "customCols": _customCols,
+                      "customPeek": _customPeek,
+                    });
+                  } else {
+                    // 再次检查奇偶性
+                    if ((_customRows * _customCols) % 2 != 0) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text("错误：行 x 列必须是偶数，无法配对"))
+                      );
+                      return;
+                    }
+
+                    final config = GameConfiguration(
+                        maxDurationSeconds: _maxDuration.toInt(),
+                        maxTrials: _maxTrials.toInt(),
+                        useAdaptive: _useAdaptive,
+                        startRows: _customRows,
+                        startCols: _customCols,
+                        startLevelIndex: _selectedPresetIndex ?? -1,
+                        prePeekTime: _customPeek
                     );
-                    return;
+
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => CardInstructionPage(config: config)));
                   }
-
-                  final config = GameConfiguration(
-                      maxDurationSeconds: _maxDuration.toInt(),
-                      maxTrials: _maxTrials.toInt(),
-                      useAdaptive: _useAdaptive,
-                      startRows: _customRows,
-                      startCols: _customCols,
-                      startLevelIndex: _selectedPresetIndex ?? -1,
-                      prePeekTime: _customPeek
-                  );
-
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => InstructionPage(config: config)));
                 },
-                child: const Text("下一步", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                child: Text(fromSetting ? "保存" : "下一步", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               ),
             ),
           ],
@@ -308,12 +377,12 @@ class _ConfigPageState extends State<ConfigPage> {
 }
 
 // ==========================================
-// 2. 引导说明页 (InstructionPage)
+// 2. 引导说明页 (CardInstructionPage)
 // ==========================================
 
-class InstructionPage extends StatelessWidget {
+class CardInstructionPage extends StatelessWidget {
   final GameConfiguration config;
-  const InstructionPage({super.key, required this.config});
+  const CardInstructionPage({super.key, required this.config});
 
   @override
   Widget build(BuildContext context) {
@@ -345,14 +414,27 @@ class InstructionPage extends StatelessWidget {
                 width: double.infinity,
                 height: 56,
                 child: FilledButton(
-                  onPressed: () {
-                    Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => GameEnginePage(config: config)));
+                  onPressed: () async {
+                    Map params = await initCommonParamsDeviceId();
+                    if (params['deviceId'] != '') {
+                      if (globalState.devicesList.any((element) => (element.address == params['deviceId'] && element.isConnecting))) {
+                        await EPStudioSdkFlutter.instance.startRecord();
+                      } else {
+                        EasyLoading.showToast("请连接设备");
+                        return;
+                      }
+                    } else {
+                      EasyLoading.showToast("请添加设备");
+                      return;
+                    }
+
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => GameEnginePage(config: config)));
                   },
                   style: FilledButton.styleFrom(
                       backgroundColor: AppStyle.primaryBlue,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))
                   ),
-                  child: const Text("开始测评"),
+                  child: const Text("开始测评", style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 ),
               ),
             ],
@@ -360,6 +442,14 @@ class InstructionPage extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<Map> initCommonParamsDeviceId() async {
+    final defaultParams = {
+      'deviceId': "",
+    };
+    final params = await globalState.loadGameParams('common_params_deviceId', defaultParams);
+    return params;
   }
 }
 
@@ -650,7 +740,7 @@ class _GameEnginePageState extends State<GameEnginePage> {
     return null;
   }
 
-  void _finishAssessment(String reason) {
+  Future<void> _finishAssessment(String reason) async {
     _globalTimer?.cancel();
     _gameTimer?.cancel();
 
@@ -664,9 +754,33 @@ class _GameEnginePageState extends State<GameEnginePage> {
       ));
     }
 
-    Navigator.pushReplacement(context, MaterialPageRoute(
-        builder: (_) => ReportPage(history: _history, endReason: reason, totalTimeUsed: widget.config.maxDurationSeconds - _remainingTotalTime)
-    ));
+    bool exportReport = await globalState.initParams();
+    Map params = await initCommonParamsDeviceId();
+    if (params['deviceId'] != '') {
+      if (globalState.devicesList.any((element) => (element.address == params['deviceId']))) {
+        EasyLoading.show(status: "数据停止记录");
+        await EPStudioSdkFlutter.instance.stopRecord();
+        if (EasyLoading.isShow) {
+          EasyLoading.dismiss();
+        }
+      }
+    }
+    if (exportReport) {
+      Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+              builder: (_) => ReportPage(
+                  history: _history,
+                  endReason: reason,
+                  totalTimeUsed: widget.config.maxDurationSeconds -
+                      _remainingTotalTime)));
+    } else {
+      showCommonDialog(
+          context: context,
+          onHomePressed: () async {
+            context.go('/');
+          });
+    }
   }
 
   @override
@@ -678,79 +792,96 @@ class _GameEnginePageState extends State<GameEnginePage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-            icon: const Icon(Icons.close),
-            onPressed: () => _finishAssessment("用户提前终止")
-        ),
-        title: Text("进度: ${_completedTrialsCount + 1} / ${widget.config.maxTrials}"),
-        actions: [
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.only(right: 16),
-              child: Text(
-                "${_remainingTotalTime}s",
-                style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: _remainingTotalTime < 30 ? Colors.red : AppStyle.primaryBlue
-                ),
-              ),
-            ),
-          )
-        ],
-      ),
-      body: Column(
-        children: [
-          // 状态栏
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 24),
-            color: Colors.white,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                _buildStatItem(Icons.grid_view, "${_currentRows}x$_currentCols"),
-                _buildStatItem(Icons.touch_app, "$_moves 步"),
-                _buildStatItem(Icons.warning_amber, "$_errors 误"),
-              ],
-            ),
-          ),
-
-          Expanded(
-            child: Center(
-              child: _isPeekMode
-                  ? Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.visibility, size: 60, color: AppStyle.primaryBlue),
-                  const SizedBox(height: 16),
-                  Text("记忆时间", style: TextStyle(fontSize: 20, color: Colors.grey[600])),
-                  Text("$_peekSecondsLeft", style: const TextStyle(fontSize: 60, fontWeight: FontWeight.bold, color: Color(0xFF2B2D42))),
-                ],
-              )
-                  : Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: AspectRatio(
-                  aspectRatio: _currentCols / (_currentRows * 1.17), // 动态调整比例
-                  child: GridView.builder(
-                    physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: _currentCols,
-                      crossAxisSpacing: 8,
-                      mainAxisSpacing: 8,
-                      childAspectRatio: 0.85,
-                    ),
-                    itemCount: _cards.length,
-                    itemBuilder: (ctx, idx) => _buildCard(_cards[idx], idx),
+    return WillPopScope(
+        child: Scaffold(
+          appBar: AppBar(
+            leading: IconButton(
+                icon: const Icon(Icons.close),
+                onPressed: () => _finishAssessment("用户提前终止")),
+            title: Text(
+                "进度: ${_completedTrialsCount + 1} / ${widget.config.maxTrials}"),
+            actions: [
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 16),
+                  child: Text(
+                    "${_remainingTotalTime}s",
+                    style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: _remainingTotalTime < 30
+                            ? Colors.red
+                            : AppStyle.primaryBlue),
                   ),
                 ),
+              )
+            ],
+          ),
+          body: Column(
+            children: [
+              // 状态栏
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(vertical: 12, horizontal: 24),
+                color: Colors.white,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    _buildStatItem(
+                        Icons.grid_view, "${_currentRows}x$_currentCols"),
+                    _buildStatItem(Icons.touch_app, "$_moves 步"),
+                    _buildStatItem(Icons.warning_amber, "$_errors 误"),
+                  ],
+                ),
               ),
-            ),
-          )
-        ],
-      ),
-    );
+
+              Expanded(
+                child: Center(
+                  child: _isPeekMode
+                      ? Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.visibility,
+                                size: 60, color: AppStyle.primaryBlue),
+                            const SizedBox(height: 16),
+                            Text("记忆时间",
+                                style: TextStyle(
+                                    fontSize: 20, color: Colors.grey[600])),
+                            Text("$_peekSecondsLeft",
+                                style: const TextStyle(
+                                    fontSize: 60,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF2B2D42))),
+                          ],
+                        )
+                      : Padding(
+                          padding: const EdgeInsets.all(16.0),
+                          child: AspectRatio(
+                            aspectRatio:
+                                _currentCols / (_currentRows * 1.17), // 动态调整比例
+                            child: GridView.builder(
+                              physics: const NeverScrollableScrollPhysics(),
+                              gridDelegate:
+                                  SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: _currentCols,
+                                crossAxisSpacing: 8,
+                                mainAxisSpacing: 8,
+                                childAspectRatio: 0.85,
+                              ),
+                              itemCount: _cards.length,
+                              itemBuilder: (ctx, idx) =>
+                                  _buildCard(_cards[idx], idx),
+                            ),
+                          ),
+                        ),
+                ),
+              )
+            ],
+          ),
+        ),
+        onWillPop: () async {
+          return false;
+        });
   }
 
   Widget _buildCard(CardModel card, int index) {
@@ -779,6 +910,14 @@ class _GameEnginePageState extends State<GameEnginePage> {
 
   Widget _buildStatItem(IconData icon, String text) {
     return Row(children: [ Icon(icon, size: 16, color: Colors.grey), const SizedBox(width:4), Text(text, style: const TextStyle(fontWeight: FontWeight.bold))]);
+  }
+
+  Future<Map> initCommonParamsDeviceId() async {
+    final defaultParams = {
+      'deviceId': "",
+    };
+    final params = await globalState.loadGameParams('common_params_deviceId', defaultParams);
+    return params;
   }
 }
 
@@ -842,14 +981,20 @@ class ReportPage extends StatelessWidget {
               width: double.infinity,
               height: 56,
               child: FilledButton(
+                style: ButtonStyle(
+                  backgroundColor: MaterialStateProperty.all(AppStyle.primaryBlue),
+                  foregroundColor: MaterialStateProperty.all(Colors.white),
+                  shape: MaterialStateProperty.all(
+                    RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
+                  ),
+                ),
                 onPressed: () => context.go('/'), // 返回到Config，因为之前的路由被Replace了，这里pop可能需要调整，或者这里直接pushConfig
                 child: const Text("返回主页"),
               ),
             ),
             TextButton(
                 onPressed: (){
-                  context.go('/');
-                  context.push('/card');
+                  context.pop('/card_instruction_page');
                 },
                 child: const Text("重新测评")
             )
