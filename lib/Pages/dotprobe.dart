@@ -233,7 +233,7 @@ class _ConfigPageState extends State<ConfigPage> {
                   .copyWith(color: AppStyle.primaryBlue),
               child: const Row(
                 children: [
-                  Icon(Icons.psychology, color: Colors.white, size: 36),
+                  Icon(Icons.center_focus_strong, color: Colors.white, size: 36),
                   SizedBox(width: 16),
                   Expanded(
                     child: Column(
@@ -578,10 +578,10 @@ class DotProbeInstructionPage extends StatelessWidget {
               Container(
                 width: 120, height: 120,
                 decoration: BoxDecoration(color: const Color(0xFFEBE9FE), borderRadius: BorderRadius.circular(60)),
-                child: const Icon(Icons.touch_app, size: 60, color: AppStyle.primaryBlue),
+                child: Icon(Icons.center_focus_strong, size: 60, color: Colors.blue[600]),
               ),
               const SizedBox(height: 32),
-              const Text("任务说明", style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+              const Text("任务说明: Dot-Probe 注意偏向", style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
               const SizedBox(height: 24),
 
 

@@ -248,10 +248,10 @@ class StroopInstructionPage extends StatelessWidget {
               Container(
                 width: 120, height: 120,
                 decoration: BoxDecoration(color: const Color(0xFFEBE9FE), borderRadius: BorderRadius.circular(60)),
-                child: const Icon(Icons.psychology_outlined, size: 60, color: AppStyle.primaryBlue),
+                child: Icon(Icons.palette, size: 60, color: Colors.red[400]),
               ),
               const SizedBox(height: 32),
-              const Text("任务说明", style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+              const Text("任务说明: Stroop 色调干扰", style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
               const SizedBox(height: 24),
               const Text(
                 "考察抑制控制与选择性注意。\n\n"

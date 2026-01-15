@@ -220,7 +220,7 @@ class _ConfigurationViewState extends State<ConfigurationView> {
   Widget build(BuildContext context) {
     bool fromSetting = context.select((GlobalState gs) => gs.fromSetting);
     return Scaffold(
-      appBar: AppBar(title: const Text("N-Back 测评配置"), centerTitle: true),
+      appBar: AppBar(title: const Text("N-Back 任务配置"), centerTitle: true),
       body: Row(
         children: [
           // 左侧：基础配置
@@ -449,7 +449,11 @@ class TutorialView extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.memory, size: 64, color: AppStyle.primaryBlue),
+              Container(
+                width: 120, height: 120,
+                decoration: BoxDecoration(color: AppStyle.secondaryBlue, borderRadius: BorderRadius.circular(60)),
+                child: const Icon(Icons.layers, size: 60, color: Colors.indigo),
+              ),
               const SizedBox(height: 24),
               Text("任务说明: $n-Back 记忆测试", style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
               const SizedBox(height: 40),

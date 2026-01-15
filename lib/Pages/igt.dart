@@ -151,7 +151,7 @@ class _ConfigPageState extends State<ConfigPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text("风险决策任务配置", style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text("IGT 决策 任务配置", style: TextStyle(fontWeight: FontWeight.bold)),
         centerTitle: true,
         backgroundColor: Colors.white,
         elevation: 0,
@@ -305,12 +305,12 @@ class InstructionPage extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
-                width: 100, height: 100,
-                decoration: BoxDecoration(color: AppStyle.secondaryBlue, borderRadius: BorderRadius.circular(50)),
-                child: const Icon(Icons.currency_exchange, size: 50, color: AppStyle.primaryBlue),
+                width: 120, height: 120,
+                decoration: BoxDecoration(color: AppStyle.secondaryBlue, borderRadius: BorderRadius.circular(60)),
+                child: Icon(Icons.casino, size: 60, color: Colors.amber[700]),
               ),
               const SizedBox(height: 32),
-              const Text("任务说明", style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
+              const Text("任务说明: IGT决策", style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
               const SizedBox(height: 24),
               const Text(
                 "屏幕上有 A、B、C、D 四叠纸牌。\n\n"

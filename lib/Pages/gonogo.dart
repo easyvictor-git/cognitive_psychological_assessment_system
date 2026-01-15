@@ -226,7 +226,7 @@ class _ConfigurationViewState extends State<ConfigurationView> {
     bool fromSetting = context.select((GlobalState gs) => gs.fromSetting);
     return Scaffold(
       appBar: AppBar(
-        title: const Text("测评配置中心", style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text("Go/No-Go 任务配置", style: TextStyle(fontWeight: FontWeight.bold)),
         backgroundColor: Colors.white,
         centerTitle: true,
         elevation: 0,
@@ -473,9 +473,13 @@ class GonogoTutorialView extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.psychology_outlined, size: 60, color: Color(0xFF3B82F6)),
+              Container(
+                width: 120, height: 120,
+                decoration: BoxDecoration(color: AppStyle.secondaryBlue, borderRadius: BorderRadius.circular(60)),
+                child: const Icon(Icons.traffic, size: 60, color: Colors.deepOrange),
+              ),
               const SizedBox(height: 20),
-              const Text("任务说明", style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+              const Text("任务说明: Go/No-Go 抑制控制", style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
               const SizedBox(height: 40),
 
               // 动态生成教程卡片

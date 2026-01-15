@@ -188,7 +188,7 @@ class _ConfigPageState extends State<ConfigPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text("测评参数配置", style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text("记忆翻盘 任务配置", style: TextStyle(fontWeight: FontWeight.bold)),
         centerTitle: true,
         backgroundColor: Colors.white,
         elevation: 0,
@@ -397,10 +397,10 @@ class CardInstructionPage extends StatelessWidget {
               Container(
                 width: 120, height: 120,
                 decoration: BoxDecoration(color: const Color(0xFFEBE9FE), borderRadius: BorderRadius.circular(60)),
-                child: const Icon(Icons.psychology, size: 60, color: AppStyle.primaryBlue),
+                child: Icon(Icons.grid_view, size: 60, color: Colors.green[600]),
               ),
               const SizedBox(height: 32),
-              const Text("任务说明", style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+              const Text("任务说明: 记忆翻牌", style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
               const SizedBox(height: 24),
               const Text(
                 "请仔细观察屏幕上的卡片，开局时会有短暂的时间展示所有图案。\n\n"

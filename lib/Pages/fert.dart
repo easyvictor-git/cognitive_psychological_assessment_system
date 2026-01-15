@@ -168,7 +168,7 @@ class _ConfigPageState extends State<ConfigPage> {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F6FA),
       appBar: AppBar(
-        title: const Text("FERT 表情捕捉测评 (Emoji版)", style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold)),
+        title: const Text("情绪识别 任务配置", style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold)),
         backgroundColor: Colors.white,
         elevation: 0,
       ),
@@ -387,9 +387,13 @@ class FertInstructionPage extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.face_retouching_natural, size: 80, color: AppStyle.primaryBlue),
+              Container(
+                width: 120, height: 120,
+                decoration: BoxDecoration(color: AppStyle.secondaryBlue, borderRadius: BorderRadius.circular(60)),
+                child: Icon(Icons.face, size: 60, color: Colors.purple[300]),
+              ),
               const SizedBox(height: 32),
-              const Text("测评说明", style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+              const Text("任务说明: 情绪识别", style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
               const SizedBox(height: 24),
               const Text(
                 "本次测试中，屏幕中央会闪现不同样子的“脸”。\n\n"
