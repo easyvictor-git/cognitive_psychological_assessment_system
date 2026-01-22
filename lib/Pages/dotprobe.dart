@@ -156,32 +156,43 @@ class _ConfigPageState extends State<ConfigPage> {
 
   /// 初始化 Dotprobe 游戏参数
   Future<void> initDotprobeParams() async {
+    // 1. 加载全局通用设置
+    final globalDefaultParams = {
+      'exportReport': true,
+      'maxGameTimeSec': 100,
+      'maxGameTrials': 20,
+      'enableAutoProgression': true,
+      'showInstructions': true,
+    };
+    final globalParams = await globalState.loadGameParams('common_params', globalDefaultParams);
+    
+    // 2. 加载游戏特定设置
     final defaultParams = {
-      'maxDuration': 300,
-      'maxTrials': 40,
-      'adaptiveEnabled': true,
+      'maxDuration': globalParams['maxGameTimeSec'] as int? ?? 120,
+      'maxTrials': globalParams['maxGameTrials'] as int? ?? 20,
+      'adaptiveEnabled': globalParams['enableAutoProgression'] as bool? ?? true,
       'selectedLevel': 3,
       'stimDuration': 500,
       'responseWindow': 1500,
       'opacityVal': 0.6,
       'isDiscrTask': false,
     };
-    final params = await globalState.loadGameParams('dotprobe', defaultParams);
+    final gameParams = await globalState.loadGameParams('dotprobe', defaultParams);
 
     setState(() {
-      _maxDuration = (params['maxDuration'] as num?)?.toDouble() ?? 300;
-      _maxTrials = (params['maxTrials'] as num?)?.toDouble() ?? 40;
-      _adaptiveEnabled = params['adaptiveEnabled'] as bool? ?? true;
-      _selectedLevel = params['selectedLevel'] as int? ?? 3;
+      _maxDuration = (gameParams['maxDuration'] as num?)?.toDouble() ?? (globalParams['maxGameTimeSec'] as int? ?? 120).toDouble();
+      _maxTrials = (gameParams['maxTrials'] as num?)?.toDouble() ?? (globalParams['maxGameTrials'] as int? ?? 20).toDouble();
+      _adaptiveEnabled = gameParams['adaptiveEnabled'] as bool? ?? true;
+      _selectedLevel = gameParams['selectedLevel'] as int? ?? 3;
       
       // 如果加载的等级是自定义（0），使用保存的参数值
       // 否则使用预设等级的参数
       if (_selectedLevel == 0) {
         // 自定义模式：使用保存的参数值
-        _opacityVal = (params['opacityVal'] as num?)?.toDouble() ?? 0.6;
-        _isDiscrTask = params['isDiscrTask'] as bool? ?? false;
-        int stimDuration = params['stimDuration'] as int? ?? 500;
-        int responseWindow = params['responseWindow'] as int? ?? 1500;
+        _opacityVal = (gameParams['opacityVal'] as num?)?.toDouble() ?? 0.6;
+        _isDiscrTask = gameParams['isDiscrTask'] as bool? ?? false;
+        int stimDuration = gameParams['stimDuration'] as int? ?? 500;
+        int responseWindow = gameParams['responseWindow'] as int? ?? 1500;
         _ctrlStimTime = TextEditingController(text: stimDuration.toString());
         _ctrlWindow = TextEditingController(text: responseWindow.toString());
       } else {
@@ -264,7 +275,7 @@ class _ConfigPageState extends State<ConfigPage> {
                   _buildSliderRow("最长时长 (秒)", _maxDuration, 60, 600, 60,
                           (v) => setState(() => _maxDuration = v)),
                   const Divider(height: 32, thickness: 0.5),
-                  _buildSliderRow("题目上限 (个)", _maxTrials, 10, 100, 10,
+                  _buildSliderRow("题目上限 (个)", _maxTrials, 1, 200, 1,
                           (v) => setState(() => _maxTrials = v)),
                   const Divider(height: 32, thickness: 0.5),
                   SwitchListTile(

@@ -10,6 +10,7 @@ import '../Colors/app_style.dart';
 import '../Routers/router.dart';
 import '../States/global_state.dart';
 import '../Widget/commom_tip.dart';
+import 'difficulty.dart';
 
 class CardPage extends StatelessWidget {
   const CardPage({super.key});
@@ -114,7 +115,7 @@ class _ConfigPageState extends State<ConfigPage> {
   // 自定义参数缓冲
   int _customRows = 2;
   int _customCols = 2;
-  int _customPeek = 3;
+  int _customPeek = 1;
 
   @override
   void initState() {
@@ -124,43 +125,76 @@ class _ConfigPageState extends State<ConfigPage> {
 
   /// 初始化 Card 游戏参数
   Future<void> initCardParams() async {
+    // 1. 加载全局通用设置
+    final globalDefaultParams = {
+      'exportReport': true,
+      'maxGameTimeSec': 100,
+      'maxGameTrials': 20,
+      'enableAutoProgression': true,
+      'showInstructions': true,
+    };
+    final globalParams = await globalState.loadGameParams('common_params', globalDefaultParams);
+    
+    // 2. 加载游戏特定设置
     final defaultParams = {
-      'maxDuration': 180,
-      'maxTrials': 10,
-      'useAdaptive': true,
+      'maxDuration': globalParams['maxGameTimeSec'] as int? ?? 120,
+      'maxTrials': globalParams['maxGameTrials'] as int? ?? 20,
+      'useAdaptive': globalParams['enableAutoProgression'] as bool? ?? true,
       'selectedPresetIndex': 0,
       'customRows': 2,
       'customCols': 2,
-      'customPeek': 3,
+      'customPeek': 1, // 默认预看时间等级为1（对应1s）
     };
 
-    final params = await globalState.loadGameParams('card', defaultParams);
+    final gameParams = await globalState.loadGameParams('card', defaultParams);
 
     setState(() {
-      _maxDuration = (params['maxDuration'] as num?)?.toDouble() ?? 180;
-      _maxTrials = (params['maxTrials'] as num?)?.toDouble() ?? 10;
-      _useAdaptive = params['useAdaptive'] as bool? ?? true;
+      _maxDuration = (gameParams['maxDuration'] as num?)?.toDouble() ?? (globalParams['maxGameTimeSec'] as int? ?? 120).toDouble();
+      _maxTrials = (gameParams['maxTrials'] as num?)?.toDouble() ?? (globalParams['maxGameTrials'] as int? ?? 20).toDouble();
+      _useAdaptive = gameParams['useAdaptive'] as bool? ?? (globalParams['enableAutoProgression'] as bool? ?? false);
       
       // 处理 selectedPresetIndex：-1 表示自定义模式，应该设置为 null
-      int? savedIndex = params['selectedPresetIndex'] as int?;
+      int? savedIndex = gameParams['selectedPresetIndex'] as int?;
       if (savedIndex == -1) {
         _selectedPresetIndex = null; // 自定义模式
       } else {
         _selectedPresetIndex = savedIndex ?? 0;
       }
       
-      _customRows = params['customRows'] as int? ?? 2;
-      _customCols = params['customCols'] as int? ?? 2;
-      _customPeek = params['customPeek'] as int? ?? 3;
-      
-      // 如果选择了预设等级，应用预设参数
-      if (_selectedPresetIndex != null && _selectedPresetIndex! >= 0 && _selectedPresetIndex! < kPresets.length) {
-        var p = kPresets[_selectedPresetIndex!];
-        _customRows = p.rows;
-        _customCols = p.cols;
-        _customPeek = p.prePeekTime;
-      }
+      _customRows = gameParams['customRows'] as int? ?? 2;
+      _customCols = gameParams['customCols'] as int? ?? 2;
+      _customPeek = gameParams['customPeek'] as int? ?? 1;
+      // // 如果选择了预设等级，应用预设参数
+      // if (_selectedPresetIndex != null && _selectedPresetIndex! >= 0 && _selectedPresetIndex! < kPresets.length) {
+      //   var p = kPresets[_selectedPresetIndex!];
+      //   _customRows = p.rows;
+      //   _customCols = p.cols;
+      //   _customPeek = p.prePeekTime;
+      // }
     });
+  }
+
+  // 新增：开始游戏方法，与其他游戏保持一致
+  void _startGame() {
+    // 再次检查奇偶性
+    if ((_customRows * _customCols) % 2 != 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("错误：行 x 列必须是偶数，无法配对"))
+      );
+      return;
+    }
+
+    final config = GameConfiguration(
+        maxDurationSeconds: _maxDuration.toInt(),
+        maxTrials: _maxTrials.toInt(),
+        useAdaptive: _useAdaptive,
+        startRows: _customRows,
+        startCols: _customCols,
+        startLevelIndex: _selectedPresetIndex ?? -1,
+        prePeekTime: _customPeek
+    );
+
+    Navigator.push(context, MaterialPageRoute(builder: (_) => CardInstructionPage(config: config)));
   }
 
   void _onPresetChanged(int? index) {
@@ -198,20 +232,20 @@ class _ConfigPageState extends State<ConfigPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildSectionHeader("基本限制"),
-            _buildSliderParams(
-                "最大测评时长 (秒)",
-                _maxDuration, 60, 600,
-                    (v) => setState(() => _maxDuration = v)
-            ),
-            _buildSliderParams(
-                "最多题目数 (局)",
-                _maxTrials, 1, 30,
-                    (v) => setState(() => _maxTrials = v),
-                isInt: true
-            ),
-
-            const SizedBox(height: 24),
+            // _buildSectionHeader("基本限制"),
+            // _buildSliderParams(
+            //     "最大测评时长 (秒)",
+            //     _maxDuration, 60, 600,
+            //         (v) => setState(() => _maxDuration = v)
+            // ),
+            // _buildSliderParams(
+            //     "最多题目数 (局)",
+            //     _maxTrials, 1, 200,
+            //         (v) => setState(() => _maxTrials = v),
+            //     isInt: true
+            // ),
+            //
+            // const SizedBox(height: 24),
             _buildSectionHeader("自适应难度"),
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
@@ -223,56 +257,257 @@ class _ConfigPageState extends State<ConfigPage> {
               onChanged: (v) => setState(() => _useAdaptive = v),
             ),
 
-            const SizedBox(height: 24),
-            _buildSectionHeader("起始难度设置"),
-
-            // 下拉选择 Preset
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.grey.shade300),
-              ),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<int>(
-                  isExpanded: true,
-                  value: _selectedPresetIndex,
-                  hint: const Text("自定义模式 (Custom)"),
-                  items: List.generate(kPresets.length, (index) {
-                    var p = kPresets[index];
-                    return DropdownMenuItem(
-                      value: index,
-                      child: Text("Level ${p.level} (${p.rows}x${p.cols}, 预看${p.prePeekTime}s)"),
-                    );
-                  }),
-                  onChanged: _onPresetChanged,
-                ),
-              ),
-            ),
+            // const SizedBox(height: 24),
+            // _buildSectionHeader("起始难度设置"),
+            //
+            // // 下拉选择 Preset
+            // Container(
+            //   padding: const EdgeInsets.symmetric(horizontal: 16),
+            //   decoration: BoxDecoration(
+            //     color: Colors.white,
+            //     borderRadius: BorderRadius.circular(12),
+            //     border: Border.all(color: Colors.grey.shade300),
+            //   ),
+            //   child: DropdownButtonHideUnderline(
+            //     child: DropdownButton<int>(
+            //       isExpanded: true,
+            //       value: _selectedPresetIndex,
+            //       hint: const Text("自定义模式 (Custom)"),
+            //       items: List.generate(kPresets.length, (index) {
+            //         var p = kPresets[index];
+            //         return DropdownMenuItem(
+            //           value: index,
+            //           child: Text("Level ${p.level} (${p.rows}x${p.cols}, 预看${p.prePeekTime}s)"),
+            //         );
+            //       }),
+            //       onChanged: _onPresetChanged,
+            //     ),
+            //   ),
+            // ),
 
             const SizedBox(height: 16),
-            const Text("微调参数 (调整下方滑块将自动切换为自定义模式)",
-                style: TextStyle(fontSize: 12, color: Colors.grey)),
-
-            const SizedBox(height: 8),
-            _buildManualControl("行数 (Rows)", _customRows, 2, 6, (v) {
-              _customRows = v.toInt();
-              _onCustomParamChanged();
-            }),
-            _buildManualControl("列数 (Cols)", _customCols, 2, 5, (v) {
-              _customCols = v.toInt();
-              // 保证总数为偶数，否则无法两两配对
-              if ((_customRows * _customCols) % 2 != 0) {
-                // 简单修正逻辑
-                _customCols = _customCols == 5 ? 4 : _customCols + 1;
-              }
-              _onCustomParamChanged();
-            }),
-            _buildManualControl("预看时间 (秒)", _customPeek, 0, 15, (v) {
-              _customPeek = v.toInt();
-              _onCustomParamChanged();
-            }),
+            // 卡片对数选项
+            const Text("卡片对数", style: TextStyle(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 16),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  // 2对 (2x2)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8.0),
+                    child: FilterChip(
+                      label: Text("2对 (2x2)"),
+                      selected: _customRows == 2 && _customCols == 2,
+                      onSelected: (bool v) {
+                        if (v) {
+                          setState(() {
+                            _customRows = 2;
+                            _customCols = 2;
+                            _onCustomParamChanged();
+                          });
+                        }
+                      },
+                      checkmarkColor: Colors.white,
+                      selectedColor: AppStyle.primaryBlue,
+                      labelStyle: TextStyle(color: (_customRows == 2 && _customCols == 2) ? Colors.white : Colors.black),
+                    ),
+                  ),
+                  // 3对 (2x3)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8.0),
+                    child: FilterChip(
+                      label: Text("3对 (2x3)"),
+                      selected: _customRows == 2 && _customCols == 3,
+                      onSelected: (bool v) {
+                        if (v) {
+                          setState(() {
+                            _customRows = 2;
+                            _customCols = 3;
+                            _onCustomParamChanged();
+                          });
+                        }
+                      },
+                      checkmarkColor: Colors.white,
+                      selectedColor: AppStyle.primaryBlue,
+                      labelStyle: TextStyle(color: (_customRows == 2 && _customCols == 3) ? Colors.white : Colors.black),
+                    ),
+                  ),
+                  // 6对 (3x4)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8.0),
+                    child: FilterChip(
+                      label: Text("6对 (3x4)"),
+                      selected: _customRows == 3 && _customCols == 4,
+                      onSelected: (bool v) {
+                        if (v) {
+                          setState(() {
+                            _customRows = 3;
+                            _customCols = 4;
+                            _onCustomParamChanged();
+                          });
+                        }
+                      },
+                      checkmarkColor: Colors.white,
+                      selectedColor: AppStyle.primaryBlue,
+                      labelStyle: TextStyle(color: (_customRows == 3 && _customCols == 4) ? Colors.white : Colors.black),
+                    ),
+                  ),
+                  // 8对 (4x4)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8.0),
+                    child: FilterChip(
+                      label: Text("8对 (4x4)"),
+                      selected: _customRows == 4 && _customCols == 4,
+                      onSelected: (bool v) {
+                        if (v) {
+                          setState(() {
+                            _customRows = 4;
+                            _customCols = 4;
+                            _onCustomParamChanged();
+                          });
+                        }
+                      },
+                      checkmarkColor: Colors.white,
+                      selectedColor: AppStyle.primaryBlue,
+                      labelStyle: TextStyle(color: (_customRows == 4 && _customCols == 4) ? Colors.white : Colors.black),
+                    ),
+                  ),
+                  // 10对 (4x5)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8.0),
+                    child: FilterChip(
+                      label: Text("10对 (4x5)"),
+                      selected: _customRows == 4 && _customCols == 5,
+                      onSelected: (bool v) {
+                        if (v) {
+                          setState(() {
+                            _customRows = 4;
+                            _customCols = 5;
+                            _onCustomParamChanged();
+                          });
+                        }
+                      },
+                      checkmarkColor: Colors.white,
+                      selectedColor: AppStyle.primaryBlue,
+                      labelStyle: TextStyle(color: (_customRows == 4 && _customCols == 5) ? Colors.white : Colors.black),
+                    ),
+                  ),
+                  // 15对 (5x6)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8.0),
+                    child: FilterChip(
+                      label: Text("15对 (5x6)"),
+                      selected: _customRows == 5 && _customCols == 6,
+                      onSelected: (bool v) {
+                        if (v) {
+                          setState(() {
+                            _customRows = 5;
+                            _customCols = 6;
+                            _onCustomParamChanged();
+                          });
+                        }
+                      },
+                      checkmarkColor: Colors.white,
+                      selectedColor: AppStyle.primaryBlue,
+                      labelStyle: TextStyle(color: (_customRows == 5 && _customCols == 6) ? Colors.white : Colors.black),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text("提示: 2对最简单，15对最复杂", style: TextStyle(fontSize: 12, color: AppStyle.textSub)),
+            
+            const SizedBox(height: 24),
+            // 预看时间选项
+            const Text("预看时间", style: TextStyle(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 16),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  // 1s
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8.0),
+                    child: FilterChip(
+                      label: Text("1s"),
+                      selected: _customPeek == 1,
+                      onSelected: (bool v) {
+                        if (v) {
+                          setState(() {
+                            _customPeek = 1;
+                            _onCustomParamChanged();
+                          });
+                        }
+                      },
+                      checkmarkColor: Colors.white,
+                      selectedColor: AppStyle.primaryBlue,
+                      labelStyle: TextStyle(color: _customPeek == 1 ? Colors.white : Colors.black),
+                    ),
+                  ),
+                  // 0.7s
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8.0),
+                    child: FilterChip(
+                      label: Text("0.7s"),
+                      selected: _customPeek == 0,
+                      onSelected: (bool v) {
+                        if (v) {
+                          setState(() {
+                            _customPeek = 0;
+                            _onCustomParamChanged();
+                          });
+                        }
+                      },
+                      checkmarkColor: Colors.white,
+                      selectedColor: AppStyle.primaryBlue,
+                      labelStyle: TextStyle(color: _customPeek == 0 ? Colors.white : Colors.black),
+                    ),
+                  ),
+                  // 0.4s
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8.0),
+                    child: FilterChip(
+                      label: Text("0.4s"),
+                      selected: _customPeek == -1,
+                      onSelected: (bool v) {
+                        if (v) {
+                          setState(() {
+                            _customPeek = -1;
+                            _onCustomParamChanged();
+                          });
+                        }
+                      },
+                      checkmarkColor: Colors.white,
+                      selectedColor: AppStyle.primaryBlue,
+                      labelStyle: TextStyle(color: _customPeek == -1 ? Colors.white : Colors.black),
+                    ),
+                  ),
+                  // 0.1s
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8.0),
+                    child: FilterChip(
+                      label: Text("0.1s"),
+                      selected: _customPeek == -2,
+                      onSelected: (bool v) {
+                        if (v) {
+                          setState(() {
+                            _customPeek = -2;
+                            _onCustomParamChanged();
+                          });
+                        }
+                      },
+                      checkmarkColor: Colors.white,
+                      selectedColor: AppStyle.primaryBlue,
+                      labelStyle: TextStyle(color: _customPeek == -2 ? Colors.white : Colors.black),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text("提示: 1s最简单，0.1s最复杂", style: TextStyle(fontSize: 12, color: AppStyle.textSub)),
 
             const SizedBox(height: 48),
             SizedBox(
@@ -296,25 +531,8 @@ class _ConfigPageState extends State<ConfigPage> {
                       "customPeek": _customPeek,
                     });
                   } else {
-                    // 再次检查奇偶性
-                    if ((_customRows * _customCols) % 2 != 0) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text("错误：行 x 列必须是偶数，无法配对"))
-                      );
-                      return;
-                    }
-
-                    final config = GameConfiguration(
-                        maxDurationSeconds: _maxDuration.toInt(),
-                        maxTrials: _maxTrials.toInt(),
-                        useAdaptive: _useAdaptive,
-                        startRows: _customRows,
-                        startCols: _customCols,
-                        startLevelIndex: _selectedPresetIndex ?? -1,
-                        prePeekTime: _customPeek
-                    );
-
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => CardInstructionPage(config: config)));
+                    // 调用开始游戏方法
+                    _startGame();
                   }
                 },
                 child: Text(fromSetting ? "保存" : "下一步", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
@@ -358,31 +576,43 @@ class _ConfigPageState extends State<ConfigPage> {
     );
   }
 
-  Widget _buildManualControl(String label, int val, double min, double max, Function(double) onChanged) {
-    return Row(
-      children: [
-        Expanded(flex: 3, child: Text(label, style: const TextStyle(color: Colors.black87))),
-        Expanded(
-          flex: 5,
-          child: Slider(
-            value: val.toDouble(),
-            min: min, max: max, divisions: (max - min).toInt(),
-            onChanged: (v) => setState(() => onChanged(v)),
-          ),
-        ),
-        Expanded(flex: 1, child: Text("$val", style: const TextStyle(fontWeight: FontWeight.bold))),
-      ],
-    );
-  }
+
 }
 
 // ==========================================
 // 2. 引导说明页 (CardInstructionPage)
 // ==========================================
 
-class CardInstructionPage extends StatelessWidget {
+class CardInstructionPage extends StatefulWidget {
   final GameConfiguration config;
   const CardInstructionPage({super.key, required this.config});
+
+  @override
+  State<CardInstructionPage> createState() => _CardInstructionPageState();
+}
+
+class _CardInstructionPageState extends State<CardInstructionPage> {
+  bool _showInstructions = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadGlobalSettings();
+  }
+
+  Future<void> _loadGlobalSettings() async {
+    final globalDefaultParams = {
+      'exportReport': true,
+      'maxGameTimeSec': 100,
+      'maxGameTrials': 20,
+      'enableAutoProgression': true,
+      'showInstructions': true,
+    };
+    final globalParams = await globalState.loadGameParams('common_params', globalDefaultParams);
+    setState(() {
+      _showInstructions = globalParams['showInstructions'] as bool? ?? true;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -400,15 +630,16 @@ class CardInstructionPage extends StatelessWidget {
                 child: Icon(Icons.grid_view, size: 60, color: Colors.green[600]),
               ),
               const SizedBox(height: 32),
-              const Text("任务说明: 记忆翻牌", style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+              Text("${_showInstructions ? "任务说明:" : ""} 记忆翻牌", style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
               const SizedBox(height: 24),
-              const Text(
-                "请仔细观察屏幕上的卡片，开局时会有短暂的时间展示所有图案。\n\n"
-                    "翻转盖住的卡片，寻找相同的图案进行配对。\n\n"
-                    "如果开启了自适应模式，系统会根据您的速度和准确率自动调整难度。",
-                style: TextStyle(fontSize: 16, height: 1.6, color: Colors.black87),
-                textAlign: TextAlign.center,
-              ),
+              if (_showInstructions)
+                const Text(
+                  "请仔细观察屏幕上的卡片，开局时会有短暂的时间展示所有图案。\n\n"
+                      "翻转盖住的卡片，寻找相同的图案进行配对。\n\n"
+                      "如果开启了自适应模式，系统会根据您的速度和准确率自动调整难度。",
+                  style: TextStyle(fontSize: 16, height: 1.6, color: Colors.black87),
+                  textAlign: TextAlign.center,
+                ),
               const Spacer(),
               SizedBox(
                 width: double.infinity,
@@ -428,7 +659,7 @@ class CardInstructionPage extends StatelessWidget {
                       return;
                     }
 
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => GameEnginePage(config: config)));
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => GameEnginePage(config: widget.config)));
                   },
                   style: FilledButton.styleFrom(
                       backgroundColor: AppStyle.primaryBlue,
@@ -475,6 +706,10 @@ class _GameEnginePageState extends State<GameEnginePage> {
   // 自适应逻辑状态
   int _currentLevelIdx = 0; // 对应 kPresets 的索引 (如果是自定义则为-1，但在逻辑处理时会尽量匹配)
   List<int> _adaptationHistory = []; // 记录升降历史: 1=升, -1=降, 0=保
+  
+  // 动态难度调整状态
+  List<int> _currentLevels = [1, 1]; // 当前难度等级 [卡片对数等级, 预看时间等级]
+  final List<int> _maxLevels = [6, 4]; // 最大难度等级 [卡片对数等级, 预看时间等级]
 
   // 当前局状态
   List<CardModel> _cards = [];
@@ -508,8 +743,116 @@ class _GameEnginePageState extends State<GameEnginePage> {
       _currentPeek = widget.config.prePeekTime;
     }
 
+    // 初始化动态难度调整状态
+    _updateLevelsFromParams();
+
     _startGlobalTimer();
     _setupNewBoard();
+  }
+
+  /// 根据当前游戏参数更新难度等级
+  void _updateLevelsFromParams() {
+    // 计算卡片对数
+    int pairs = (_currentRows * _currentCols) ~/ 2;
+    // 根据卡片对数确定等级（1-6）
+    int pairsLevel;
+    switch(pairs) {
+      case 2:
+        pairsLevel = 1;
+        break;
+      case 3:
+        pairsLevel = 2;
+        break;
+      case 6:
+        pairsLevel = 3;
+        break;
+      case 8:
+        pairsLevel = 4;
+        break;
+      case 10:
+        pairsLevel = 5;
+        break;
+      case 15:
+        pairsLevel = 6;
+        break;
+      default:
+        pairsLevel = 1;
+    }
+    
+    // 根据预看时间确定等级（1-4）
+    int peekLevel;
+    switch(_currentPeek) {
+      case 1:
+        peekLevel = 1; // 1s
+        break;
+      case 0:
+        peekLevel = 2; // 0.7s
+        break;
+      case -1:
+        peekLevel = 3; // 0.4s
+        break;
+      case -2:
+        peekLevel = 4; // 0.1s
+        break;
+      default:
+        peekLevel = 1;
+    }
+    
+    _currentLevels = [pairsLevel, peekLevel];
+  }
+
+  /// 根据难度等级更新游戏参数
+  void _updateParamsFromLevels() {
+    // 根据卡片对数等级确定行数和列数
+    int pairsLevel = _currentLevels[0];
+    switch(pairsLevel) {
+      case 1:
+        _currentRows = 2;
+        _currentCols = 2;
+        break;
+      case 2:
+        _currentRows = 2;
+        _currentCols = 3;
+        break;
+      case 3:
+        _currentRows = 3;
+        _currentCols = 4;
+        break;
+      case 4:
+        _currentRows = 4;
+        _currentCols = 4;
+        break;
+      case 5:
+        _currentRows = 4;
+        _currentCols = 5;
+        break;
+      case 6:
+        _currentRows = 5;
+        _currentCols = 6;
+        break;
+      default:
+        _currentRows = 2;
+        _currentCols = 2;
+    }
+    
+    // 根据预看时间等级确定预看时间
+    int peekLevel = _currentLevels[1];
+    switch(peekLevel) {
+      case 1:
+        _currentPeek = 1; // 1s
+        break;
+      case 2:
+        _currentPeek = 0; // 0.7s
+        break;
+      case 3:
+        _currentPeek = -1; // 0.4s
+        break;
+      case 4:
+        _currentPeek = -2; // 0.1s
+        break;
+      default:
+        _currentPeek = 1;
+    }
   }
 
   void _applyPresetLevel(int idx) {
@@ -545,10 +888,28 @@ class _GameEnginePageState extends State<GameEnginePage> {
     }
     deck.shuffle();
 
+    // 计算实际预看时间（毫秒）
+    int peekTimeMs;
+    switch(_currentPeek) {
+      case 1:
+        peekTimeMs = 1000; // 1s
+        break;
+      case 0:
+        peekTimeMs = 700; // 0.7s
+        break;
+      case -1:
+        peekTimeMs = 400; // 0.4s
+        break;
+      case -2:
+        peekTimeMs = 100; // 0.1s
+        break;
+      default:
+        peekTimeMs = 1000; // 默认1s
+    }
+
     setState(() {
       _cards = deck;
       _isPeekMode = true;
-      _peekSecondsLeft = _currentPeek;
       _moves = 0;
       _errors = 0;
       _trialSecondsElapsed = 0;
@@ -557,17 +918,15 @@ class _GameEnginePageState extends State<GameEnginePage> {
     });
 
     // 2. 预看倒计时
-    if (_currentPeek > 0) {
-      _gameTimer = Timer.periodic(const Duration(seconds: 1), (t) {
-        setState(() {
-          if (_peekSecondsLeft > 0) {
-            _peekSecondsLeft--;
-          } else {
+    if (peekTimeMs > 0) {
+      // 使用毫秒级计时器
+      Future.delayed(Duration(milliseconds: peekTimeMs), () {
+        if (mounted) {
+          setState(() {
             _isPeekMode = false;
-            t.cancel();
             _startGamePlayTimer();
-          }
-        });
+          });
+        }
       });
     } else {
       setState(() => _isPeekMode = false);
@@ -636,8 +995,31 @@ class _GameEnginePageState extends State<GameEnginePage> {
         return;
       }
 
-      // 自适应调整
+      // 动态难度调整
       if (widget.config.useAdaptive) {
+        // 计算错误率
+        double errorRate = _moves > 0 ? _errors / _moves : 0;
+        
+        // 根据错误率决定难度调整方向
+        String operation;
+        if (errorRate < 0.2) {
+          // 错误率低，表现良好，上升难度
+          operation = 'up';
+        } else if (errorRate > 0.5) {
+          // 错误率高，表现较差，下降难度
+          operation = 'down';
+        } else {
+          // 错误率适中，保持难度
+          operation = 'stay';
+        }
+        
+        // 调整难度
+        if (operation == 'up' || operation == 'down') {
+          _currentLevels = adjustDifficulty(_maxLevels, _currentLevels, operation);
+          _updateParamsFromLevels();
+        }
+        
+        // 原有的自适应逻辑
         String? stopReason = _processAdaptiveLogic();
         if (stopReason != null) {
           _finishAssessment(stopReason);
@@ -692,20 +1074,7 @@ class _GameEnginePageState extends State<GameEnginePage> {
     // 平均每对错误率
     double errPerPair = _errors / pairs;
 
-    print("Adaptive: Level $_currentLevelIdx | Sec/Pair: ${secPerPair.toStringAsFixed(1)} | Err/Pair: ${errPerPair.toStringAsFixed(1)}");
-
-    int direction = 0; // 0: maintain, 1: up, -1: down
-
-    // 判据根据经验调整
-    if (errPerPair <= 0.3 && secPerPair < 5.0) {
-      direction = 1; // 表现好 -> 提升
-    } else if (errPerPair > 0.8 || secPerPair > 10.0) {
-      direction = -1; // 表现差 -> 降低
-    } else {
-      direction = 0; // 保持
-    }
-
-    _adaptationHistory.add(direction);
+    print("Adaptive: Levels $_currentLevels | Sec/Pair: ${secPerPair.toStringAsFixed(1)} | Err/Pair: ${errPerPair.toStringAsFixed(1)}");
 
     // 终止条件检查 1: 震荡 (Up, Down, Up, Down)
     // 简化检测：如果在过去4次里变向了3次
@@ -719,24 +1088,21 @@ class _GameEnginePageState extends State<GameEnginePage> {
       if (oscillating) return "检测到能力边界震荡，测评完成";
     }
 
-    // 执行调整
-    if (direction == 1) {
-      if (_currentLevelIdx < kPresets.length - 1) {
-        _applyPresetLevel(_currentLevelIdx + 1);
-      } else {
-        // 终止条件 2: 已经最高最高，且还要升
+    // 终止条件 2: 已经达到最高难度，且表现优异
+    if (_currentLevels[0] == _maxLevels[0] && _currentLevels[1] == _maxLevels[1]) {
+      if (errPerPair <= 0.3 && secPerPair < 5.0) {
         return "表现优异，已达最高难度";
       }
-    } else if (direction == -1) {
-      if (_currentLevelIdx > 0) {
-        _applyPresetLevel(_currentLevelIdx - 1);
-      } else {
-        // 终止条件 3: 已经最低，且还要降
+    }
+
+    // 终止条件 3: 已经达到最低难度，且表现较差
+    if (_currentLevels[0] == 1 && _currentLevels[1] == 1) {
+      if (errPerPair > 0.8 || secPerPair > 10.0) {
         return "达到基础难度边界，测评结束";
       }
     }
 
-    // 如果方向是0，或者调整成功，继续游戏
+    // 如果没有终止条件，继续游戏
     return null;
   }
 

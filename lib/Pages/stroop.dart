@@ -12,6 +12,7 @@ import 'package:provider/provider.dart';
 
 import '../Colors/app_style.dart';
 import '../States/global_state.dart';
+import 'difficulty.dart';
 
 class StroopPage extends StatelessWidget {
   const StroopPage({super.key});
@@ -32,7 +33,10 @@ class StroopConfigPage extends StatefulWidget {
 
 class _StroopConfigPageState extends State<StroopConfigPage> {
   int _totalTrials = 20;
-  int _startLevel = 1;
+  int _startLevel = 4; // 默认第4级，对应1250ms
+  bool _adaptiveEnabled = true;
+  int _colorCount = 4; // 默认4种颜色
+  double _conflictRate = 0.75; // 默认75%的概率不一致
 
   @override
   void initState() {
@@ -44,15 +48,32 @@ class _StroopConfigPageState extends State<StroopConfigPage> {
 
   /// 初始化 Stroop 游戏参数
   Future<void> initStroopParams() async {
-    final defaultParams = {
-      'totalTrials': 20,
-      'startLevel': 1,
+    // 1. 加载全局通用设置
+    final globalDefaultParams = {
+      'exportReport': true,
+      'maxGameTimeSec': 100,
+      'maxGameTrials': 20,
+      'enableAutoProgression': true,
+      'showInstructions': true,
     };
-    final params = await globalState.loadGameParams('stroop', defaultParams);
+    final globalParams = await globalState.loadGameParams('common_params', globalDefaultParams);
+    
+    // 2. 加载游戏特定设置
+    final defaultParams = {
+      'totalTrials': globalParams['maxGameTrials'] as int? ?? 20,
+      'startLevel': 4, // 默认第4级，对应1250ms
+      'adaptiveEnabled': globalParams['enableAutoProgression'] as bool? ?? true,
+      'colorCount': 4, // 默认4种颜色
+      'conflictRate': 0.75, // 默认75%的概率不一致
+    };
+    final gameParams = await globalState.loadGameParams('stroop', defaultParams);
 
     setState(() {
-      _totalTrials = params['totalTrials'] as int? ?? 20;
-      _startLevel = params['startLevel'] as int? ?? 1;
+      _totalTrials = gameParams['totalTrials'] as int? ?? (globalParams['maxGameTrials'] as int? ?? 20);
+      _startLevel = gameParams['startLevel'] as int? ?? 1;
+      _adaptiveEnabled = gameParams['adaptiveEnabled'] as bool? ?? (globalParams['enableAutoProgression'] as bool? ?? false);
+      _colorCount = gameParams['colorCount'] as int? ?? 4;
+      _conflictRate = gameParams['conflictRate'] as double? ?? 0.75;
     });
   }
 
@@ -112,41 +133,156 @@ class _StroopConfigPageState extends State<StroopConfigPage> {
 
                           // 配置项 1: 题目数量
                           _buildConfigCard(
-                              title: "测试长度 (Length)",
+                              title: "自适应难度",
                               child: Column(
                                 children: [
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      const Text("题目总数", style: TextStyle(fontWeight: FontWeight.w600)),
-                                      Text("$_totalTrials 题", style: const TextStyle(color: AppStyle.primaryBlue, fontWeight: FontWeight.bold)),
-                                    ],
-                                  ),
-                                  Slider(
-                                    value: _totalTrials.toDouble(),
-                                    min: 10,
-                                    max: 50,
-                                    divisions: 4,
-                                    activeColor: AppStyle.primaryBlue,
-                                    onChanged: (v) => setState(() => _totalTrials = v.toInt()),
+                                  // Row(
+                                  //   mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  //   children: [
+                                  //     const Text("题目总数", style: TextStyle(fontWeight: FontWeight.w600)),
+                                  //     Text("$_totalTrials 题", style: const TextStyle(color: AppStyle.primaryBlue, fontWeight: FontWeight.bold)),
+                                  //   ],
+                                  // ),
+                                  // Slider(
+                                  //   value: _totalTrials.toDouble(),
+                                  //   min: 1,
+                                  //   max: 200,
+                                  //   divisions: 199,
+                                  //   activeColor: AppStyle.primaryBlue,
+                                  //   onChanged: (v) => setState(() => _totalTrials = v.toInt()),
+                                  // ),
+                                  // const Divider(height: 32, thickness: 0.5),
+                                  SwitchListTile(
+                                    title: const Text("自适应难度调节",
+                                        style: TextStyle(fontWeight: FontWeight.w600)),
+                                    subtitle: const Text("根据表现动态调整难度 (ABM)",
+                                        style:
+                                        TextStyle(fontSize: 12, color: AppStyle.textSub)),
+                                    value: _adaptiveEnabled,
+                                    // Fix: activeColor -> activeTrackColor
+                                    activeTrackColor: AppStyle.primaryBlue,
+                                    onChanged: (v) => setState(() => _adaptiveEnabled = v),
                                   )
                                 ],
                               )
                           ),
                           const SizedBox(height: 16),
-                          // 配置项 2: 难度偏好
+                          // 配置项 2: 时间难度等级
                           _buildConfigCard(
-                              title: "起始模式 (Mode)",
-                              child: SizedBox(
-                                width: double.infinity,
-                                child: CupertinoSlidingSegmentedControl<int>(
-                                  groupValue: _startLevel,
-                                  children: const {
-                                    1: Padding(padding: EdgeInsets.symmetric(horizontal: 10, vertical: 10), child: Text("临床标准")),
-                                    2: Padding(padding: EdgeInsets.symmetric(horizontal: 10, vertical: 10), child: Text("高压进阶")),
-                                  },
-                                  onValueChanged: (v) => setState(() => _startLevel = v!),
-                                ),
+                              title: "时间难度等级 (Level)",
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text("选择起始时间难度等级", style: TextStyle(fontWeight: FontWeight.w600)),
+                                  const SizedBox(height: 16),
+                                  SingleChildScrollView(
+                                    scrollDirection: Axis.horizontal,
+                                    child: Row(
+                                      children: List.generate(7, (index) {
+                                        int level = index + 1;
+                                        int timeMs = 2000 - (index * 250);
+                                        bool selected = _startLevel == level;
+                                        return Padding(
+                                          padding: const EdgeInsets.only(right: 8.0),
+                                          child: FilterChip(
+                                            label: Text("Level $level ($timeMs ms)"),
+                                            selected: selected,
+                                            onSelected: (bool v) {
+                                              if (v) {
+                                                setState(() {
+                                                  _startLevel = level;
+                                                });
+                                              }
+                                            },
+                                            checkmarkColor: Colors.white,
+                                            selectedColor: AppStyle.primaryBlue,
+                                            labelStyle: TextStyle(color: selected ? Colors.white : Colors.black),
+                                          ),
+                                        );
+                                      }),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  const Text("提示: 临床标准对应 Level 3 (1500ms), 高压模式对应 Level 7 (500ms)", style: TextStyle(fontSize: 12, color: AppStyle.textSub)),
+                                ],
+                              )
+                          ),
+                          const SizedBox(height: 16),
+                          // 配置项 3: 颜色数量
+                          _buildConfigCard(
+                              title: "颜色数量",
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text("选择颜色数量", style: TextStyle(fontWeight: FontWeight.w600)),
+                                  const SizedBox(height: 16),
+                                  SingleChildScrollView(
+                                    scrollDirection: Axis.horizontal,
+                                    child: Row(
+                                      children: [2, 3, 4, 5, 6].map((count) {
+                                        bool selected = _colorCount == count;
+                                        return Padding(
+                                          padding: const EdgeInsets.only(right: 8.0),
+                                          child: FilterChip(
+                                            label: Text("$count 种颜色"),
+                                            selected: selected,
+                                            onSelected: (bool v) {
+                                              if (v) {
+                                                setState(() {
+                                                  _colorCount = count;
+                                                });
+                                              }
+                                            },
+                                            checkmarkColor: Colors.white,
+                                            selectedColor: AppStyle.primaryBlue,
+                                            labelStyle: TextStyle(color: selected ? Colors.white : Colors.black),
+                                          ),
+                                        );
+                                      }).toList(),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  const Text("提示: 2种颜色最简单，6种颜色最复杂", style: TextStyle(fontSize: 12, color: AppStyle.textSub)),
+                                ],
+                              )
+                          ),
+                          const SizedBox(height: 16),
+                          // 配置项 4: 冲突率设置
+                          _buildConfigCard(
+                              title: "冲突率设置",
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text("选择字意和颜色不一致的概率", style: TextStyle(fontWeight: FontWeight.w600)),
+                                  const SizedBox(height: 16),
+                                  SingleChildScrollView(
+                                    scrollDirection: Axis.horizontal,
+                                    child: Row(
+                                      children: [0.25, 0.5, 0.75, 1.0].map((rate) {
+                                        bool selected = _conflictRate == rate;
+                                        return Padding(
+                                          padding: const EdgeInsets.only(right: 8.0),
+                                          child: FilterChip(
+                                            label: Text("${(rate * 100).toInt()}%"),
+                                            selected: selected,
+                                            onSelected: (bool v) {
+                                              if (v) {
+                                                setState(() {
+                                                  _conflictRate = rate;
+                                                });
+                                              }
+                                            },
+                                            checkmarkColor: Colors.white,
+                                            selectedColor: AppStyle.primaryBlue,
+                                            labelStyle: TextStyle(color: selected ? Colors.white : Colors.black),
+                                          ),
+                                        );
+                                      }).toList(),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  const Text("提示: 25%最简单，100%最复杂", style: TextStyle(fontSize: 12, color: AppStyle.textSub)),
+                                ],
                               )
                           ),
                         ],
@@ -169,7 +305,10 @@ class _StroopConfigPageState extends State<StroopConfigPage> {
                                 if (fromSetting) {//保存
                                   globalState.saveGameParams("stroop", {
                                     "totalTrials" : _totalTrials,
-                                    "startLevel" : _startLevel
+                                    "startLevel" : _startLevel,
+                                    "adaptiveEnabled" : _adaptiveEnabled,
+                                    "colorCount" : _colorCount,
+                                    "conflictRate" : _conflictRate
                                   });
                                 } else {
                                   Map params = await initCommonParamsDeviceId();
@@ -185,7 +324,7 @@ class _StroopConfigPageState extends State<StroopConfigPage> {
                                     return;
                                   }
 
-                                  Navigator.push(context, MaterialPageRoute(builder: (context) => StroopGamePage(totalTrials: _totalTrials, isEliteMode: _startLevel == 2)));
+                                  Navigator.push(context, MaterialPageRoute(builder: (context) => StroopGamePage(totalTrials: _totalTrials, timeDifficultyLevel: _startLevel, adaptiveEnabled: _adaptiveEnabled, colorCount: _colorCount, conflictRate: _conflictRate)));
                                 }
                               },
                               child: Text(fromSetting ? "保存" : "开始测评", style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
@@ -231,10 +370,41 @@ class _StroopConfigPageState extends State<StroopConfigPage> {
 
 // ================= 2. 引导说明页 (CardInstructionPage) =================
 
-class StroopInstructionPage extends StatelessWidget {
-  StroopInstructionPage({super.key, required this.totalTrials, required this.isEliteMode});
+class StroopInstructionPage extends StatefulWidget {
+  StroopInstructionPage({super.key, required this.totalTrials, required this.timeDifficultyLevel, required this.adaptiveEnabled, required this.colorCount, required this.conflictRate});
   int totalTrials;
-  bool isEliteMode;
+  int timeDifficultyLevel;
+  bool adaptiveEnabled;
+  int colorCount;
+  double conflictRate;
+
+  @override
+  State<StroopInstructionPage> createState() => _StroopInstructionPageState();
+}
+
+class _StroopInstructionPageState extends State<StroopInstructionPage> {
+  bool _showInstructions = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadGlobalSettings();
+  }
+
+  Future<void> _loadGlobalSettings() async {
+    final globalDefaultParams = {
+      'exportReport': true,
+      'maxGameTimeSec': 100,
+      'maxGameTrials': 20,
+      'enableAutoProgression': true,
+      'showInstructions': true,
+    };
+    final globalParams = await globalState.loadGameParams('common_params', globalDefaultParams);
+    setState(() {
+      _showInstructions = globalParams['showInstructions'] as bool? ?? true;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -251,15 +421,16 @@ class StroopInstructionPage extends StatelessWidget {
                 child: Icon(Icons.palette, size: 60, color: Colors.red[400]),
               ),
               const SizedBox(height: 32),
-              const Text("任务说明: Stroop 色调干扰", style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+              Text("${_showInstructions ? "任务说明:" : ""} Stroop 色调干扰", style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
               const SizedBox(height: 24),
-              const Text(
-                "考察抑制控制与选择性注意。\n\n"
-                    "请忽略词语本身的意义，只关注它的印刷颜色。请又快又准地选择这个词语的颜色。\n\n"
-                    "(例如，您看到用蓝色印刷的“红”字时，正确答案是“蓝”。)",
-                style: TextStyle(fontSize: 16, height: 1.6, color: Colors.black87),
-                textAlign: TextAlign.center,
-              ),
+              if (_showInstructions)
+                const Text(
+                  "考察抑制控制与选择性注意。\n\n"
+                      "请忽略词语本身的意义，只关注它的印刷颜色。请又快又准地选择这个词语的颜色。\n\n"
+                      "(例如，您看到用蓝色印刷的“红”字时，正确答案是“蓝”。)",
+                  style: TextStyle(fontSize: 16, height: 1.6, color: Colors.black87),
+                  textAlign: TextAlign.center,
+                ),
               const Spacer(),
               SizedBox(
                 width: double.infinity,
@@ -279,7 +450,7 @@ class StroopInstructionPage extends StatelessWidget {
                       return;
                     }
 
-                    Navigator.push(context, MaterialPageRoute(builder: (context) => StroopGamePage(totalTrials: totalTrials, isEliteMode: isEliteMode)));
+                    Navigator.push(context, MaterialPageRoute(builder: (context) => StroopGamePage(totalTrials: widget.totalTrials, timeDifficultyLevel: widget.timeDifficultyLevel, adaptiveEnabled: widget.adaptiveEnabled, colorCount: widget.colorCount, conflictRate: widget.conflictRate)));
                   },
                   style: FilledButton.styleFrom(
                       backgroundColor: AppStyle.primaryBlue,
@@ -307,8 +478,11 @@ class StroopInstructionPage extends StatelessWidget {
 // ================= 3. 游戏主界面 (Adaptive Logic - 修复溢出版) =================
 class StroopGamePage extends StatefulWidget {
   int totalTrials;
-  bool isEliteMode;
-  StroopGamePage({super.key, required this.totalTrials, required this.isEliteMode});
+  int timeDifficultyLevel;
+  bool adaptiveEnabled;
+  int colorCount;
+  double conflictRate;
+  StroopGamePage({super.key, required this.totalTrials, required this.timeDifficultyLevel, required this.adaptiveEnabled, required this.colorCount, required this.conflictRate});
 
   @override
   State<StroopGamePage> createState() => _StroopGamePageState();
@@ -318,8 +492,11 @@ class _StroopGamePageState extends State<StroopGamePage> with TickerProviderStat
   final List<TrialLog> _logs = [];
 
   int _currentStage = 1;
+  List<int> _currentLevels = [4, 3, 3]; // 默认难度等级: [时间等级, 颜色等级, 冲突率等级]
+  final List<int> _maxLevels = [7, 5, 4]; // 最大难度等级: [时间等级, 颜色等级, 冲突率等级]
   int _timeLimitMs = 3000;
-  int _consecutiveWins = 0;
+  int _currentColorCount = 4;
+  double _currentConflictRate = 0.75;
 
   String _word = '';
   Color _inkColor = Colors.black;
@@ -333,13 +510,29 @@ class _StroopGamePageState extends State<StroopGamePage> with TickerProviderStat
   @override
   void initState() {
     super.initState();
-    if (widget.isEliteMode) {
-      _currentStage = 3;
-      _timeLimitMs = 1500;
-    }
+    // 根据widget参数初始化难度等级
+    _currentLevels = [
+      widget.timeDifficultyLevel,
+      widget.colorCount - 1, // 颜色数量转换为等级 (2→1, 6→5)
+      (widget.conflictRate / 0.25).round() // 冲突率转换为等级 (0.25→1, 1.0→4)
+    ];
+    
+    // 根据难度等级更新参数
+    _updateParamsFromLevels();
+    
+    _currentStage = 1;
     _timerController = AnimationController(vsync: this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _nextTrial();
+    });
+  }
+
+  // 根据难度等级更新参数
+  void _updateParamsFromLevels() {
+    setState(() {
+      _timeLimitMs = 2000 - (_currentLevels[0] - 1) * 250; // 1→2000ms, 8→250ms
+      _currentColorCount = _currentLevels[1] + 1; // 1→2 colors, 5→6 colors
+      _currentConflictRate = _currentLevels[2] * 0.25; // 1→25%, 4→100%
     });
   }
 
@@ -365,17 +558,22 @@ class _StroopGamePageState extends State<StroopGamePage> with TickerProviderStat
     _isRuleReadWord = switchRule;
 
     // 逻辑：颜色生成
-    final colors = {
+    final allColors = {
       '红': Colors.red,
       '黄': Colors.orange[700]!,
       '蓝': AppStyle.primaryBlue,
       '绿': AppStyle.success,
+      '紫': Colors.purple,
+      '橙': Colors.orange,
     };
-    final keys = colors.keys.toList();
+    // 根据当前颜色数量选择相应数量的颜色
+    final selectedColors = Map.fromEntries(
+      allColors.entries.take(_currentColorCount)
+    );
+    final keys = selectedColors.keys.toList();
 
-    double conflictRate = 0.3;
-    if (_currentStage == 2) conflictRate = 1.0;
-    if (_currentStage >= 3) conflictRate = 0.7;
+    // 使用当前冲突率
+    double conflictRate = _currentConflictRate;
 
     String wordText = keys[rng.nextInt(keys.length)];
     Color inkVal;
@@ -383,12 +581,12 @@ class _StroopGamePageState extends State<StroopGamePage> with TickerProviderStat
     if (rng.nextDouble() < conflictRate) {
       List<String> otherKeys = List.from(keys)..remove(wordText);
       String colorKey = otherKeys[rng.nextInt(otherKeys.length)];
-      inkVal = colors[colorKey]!;
+      inkVal = selectedColors[colorKey]!;
     } else {
-      inkVal = colors[wordText]!;
+      inkVal = selectedColors[wordText]!;
     }
 
-    _options = keys.map((k) => ColorOption(k, colors[k]!)).toList();
+    _options = keys.map((k) => ColorOption(k, selectedColors[k]!)).toList();
     if (_currentStage >= 3) {
       _options.shuffle();
     }
@@ -438,15 +636,12 @@ class _StroopGamePageState extends State<StroopGamePage> with TickerProviderStat
       difficultyWeight: _calculateDifficultyWeight(),
     ));
 
-    if (isCorrect) {
-      _consecutiveWins++;
-      if (_consecutiveWins >= 3 && rt < _timeLimitMs * 0.7) {
-        _increaseDifficulty();
-        _consecutiveWins = 0;
-      }
-    } else {
-      _decreaseDifficulty();
-      _consecutiveWins = 0;
+    if (widget.adaptiveEnabled) {
+      // 使用用户写的adjustDifficulty算法调整难度
+      String operation = isCorrect ? "up" : "down";
+      _currentLevels = adjustDifficulty(_maxLevels, _currentLevels, operation);
+      // 根据新的难度等级更新参数
+      _updateParamsFromLevels();
     }
 
     Future.delayed(const Duration(milliseconds: 150), _nextTrial);
@@ -458,31 +653,7 @@ class _StroopGamePageState extends State<StroopGamePage> with TickerProviderStat
     return stageBase * timeBonus;
   }
 
-  void _increaseDifficulty() {
-    setState(() {
-      if (_timeLimitMs > 600) {
-        _timeLimitMs -= 200;
-      } else {
-        if (_currentStage < 5) {
-          _currentStage++;
-          _timeLimitMs = 2000;
-        }
-      }
-    });
-  }
 
-  void _decreaseDifficulty() {
-    setState(() {
-      if (_timeLimitMs < 3000) {
-        _timeLimitMs += 400;
-      } else {
-        if (_currentStage > 1) {
-          _currentStage--;
-          _timeLimitMs = 1500;
-        }
-      }
-    });
-  }
 
   Future<void> _finishGame() async {
     bool exportReport = await globalState.initParams();
@@ -561,7 +732,7 @@ class _StroopGamePageState extends State<StroopGamePage> with TickerProviderStat
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     _buildStatusChip(Icons.timer_outlined, "${_timeLimitMs}ms 限时", Colors.blueGrey),
-                    _buildStatusChip(Icons.trending_up, "Level $_currentStage", AppStyle.primaryBlue),
+                    // _buildStatusChip(Icons.trending_up, "Level $_currentStage", AppStyle.primaryBlue),
                   ],
                 ),
               ),

@@ -135,26 +135,37 @@ class _ConfigPageState extends State<ConfigPage> {
     _initFertParams();
   }
 
-  /// 初始化 FERT 参数：本地存储优先，未找到则使用默认值
+  /// 初始化 FERT 游戏参数
   Future<void> _initFertParams() async {
+    // 1. 加载全局通用设置
+    final globalDefaultParams = {
+      'exportReport': true,
+      'maxGameTimeSec': 100,
+      'maxGameTrials': 20,
+      'enableAutoProgression': true,
+      'showInstructions': true,
+    };
+    final globalParams = await globalState.loadGameParams('common_params', globalDefaultParams);
+    
+    // 2. 加载游戏特定设置
     final defaultParams = {
-      'maxDuration': 120,
-      'maxTrials': 20,
-      'isAdaptive': true,
+      'maxDuration': globalParams['maxGameTimeSec'] as int? ?? 120,
+      'maxTrials': globalParams['maxGameTrials'] as int? ?? 20,
+      'isAdaptive': globalParams['enableAutoProgression'] as bool? ?? true,
       'startLevel': 3,
       'difficultyFactor': 0.5,
       'usePresetLevel': true,
     };
 
-    final params = await globalState.loadGameParams('fert', defaultParams);
+    final gameParams = await globalState.loadGameParams('fert', defaultParams);
 
     setState(() {
-      _config.maxDuration = params['maxDuration'] as int? ?? 120;
-      _config.maxTrials = params['maxTrials'] as int? ?? 20;
-      _config.isAdaptive = params['isAdaptive'] as bool? ?? true;
-      _config.startLevel = params['startLevel'] as int? ?? 3;
-      _config.difficultyFactor = (params['difficultyFactor'] as num?)?.toDouble() ?? 0.5;
-      _usePresetLevel = params['usePresetLevel'] as bool? ?? true;
+      _config.maxDuration = gameParams['maxDuration'] as int? ?? (globalParams['maxGameTimeSec'] as int? ?? 120);
+      _config.maxTrials = gameParams['maxTrials'] as int? ?? (globalParams['maxGameTrials'] as int? ?? 20);
+      _config.isAdaptive = gameParams['isAdaptive'] as bool? ?? (globalParams['enableAutoProgression'] as bool? ?? false);
+      _config.startLevel = gameParams['startLevel'] as int? ?? 3;
+      _config.difficultyFactor = (gameParams['difficultyFactor'] as num?)?.toDouble() ?? 0.5;
+      _usePresetLevel = gameParams['usePresetLevel'] as bool? ?? true;
 
       if (_usePresetLevel) {
         _config.difficultyFactor = (_config.startLevel - 1) / 4.0;
@@ -184,7 +195,7 @@ class _ConfigPageState extends State<ConfigPage> {
                   setState(() => _config.maxDuration = v.toInt());
                 }),
                 const Divider(),
-                _buildSliderRow("测评题目数量", "${_config.maxTrials}题", _config.maxTrials.toDouble(), 5, 50, (v) {
+                _buildSliderRow("测评题目数量", "${_config.maxTrials}题", _config.maxTrials.toDouble(), 1, 200, (v) {
                   setState(() => _config.maxTrials = v.toInt());
                 }),
               ]),

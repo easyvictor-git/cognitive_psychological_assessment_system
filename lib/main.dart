@@ -523,19 +523,31 @@ class AssessmentPage extends StatelessWidget {
           Map params = {};
 
           String title = item['title'];
+          final globalDefaultParams = {
+            'exportReport': true,
+            'maxGameTimeSec': 100,
+            'maxGameTrials': 20,
+            'enableAutoProgression': true,
+            'showInstructions': true,
+          };
+          final globalParams = await globalState.loadGameParams('common_params', globalDefaultParams);
+
           switch(title){
             case "Stroop":
               final defaultParams = {
-                'totalTrials': 20,
-                'startLevel': 1,
+                'totalTrials': globalParams["maxGameTrials"] ?? 20,
+                'startLevel': 4,
+                "adaptiveEnabled": globalParams["enableAutoProgression"] ?? true,
+                "colorCount": 4,
+                "conflictRate": 0.75
               };
               params = await globalState.loadGameParams('stroop', defaultParams);
               break;
             case "Dot-Probe":
               final defaultParams = {
-                'maxDuration': 300,
-                'maxTrials': 40,
-                'adaptiveEnabled': true,
+                'maxDuration': globalParams["maxGameTimeSec"] ?? 120,
+                'maxTrials': globalParams["maxGameTrials"] ?? 20,
+                'adaptiveEnabled': globalParams["enableAutoProgression"] ?? true,
                 'selectedLevel': 3,
                 'stimDuration': 500,
                 'responseWindow': 1500,
@@ -546,13 +558,13 @@ class AssessmentPage extends StatelessWidget {
               break;
             case "记忆翻牌":
               final defaultParams = {
-                'maxDuration': 180,
-                'maxTrials': 10,
-                'useAdaptive': true,
+                'maxDuration': globalParams["maxGameTimeSec"] ?? 120,
+                'maxTrials': globalParams["maxGameTrials"] ?? 20,
+                'useAdaptive': globalParams["enableAutoProgression"] ?? true,
                 'selectedPresetIndex': 0,
                 'customRows': 2,
                 'customCols': 2,
-                'customPeek': 3,
+                'customPeek': 1,
               };
               params = await globalState.loadGameParams('card', defaultParams);
 
@@ -564,9 +576,9 @@ class AssessmentPage extends StatelessWidget {
               break;
             case "IGT 决策":
               final defaultParams = {
-                'maxDuration': 120,
-                'maxTrials': 50,
-                'useAdaptive': true,
+                'maxDuration': globalParams["maxGameTimeSec"] ?? 120,
+                'maxTrials': globalParams["maxGameTrials"] ?? 20,
+                'useAdaptive': globalParams["enableAutoProgression"] ?? true,
                 'selectedPresetIndex': 2, // Level 3
                 'customClarity': 2.0,
               };
@@ -575,24 +587,29 @@ class AssessmentPage extends StatelessWidget {
               break;
             case "Go/No-Go":
               final defaultParams = {
-                'maxDuration': 60,
-                'maxTrials': 50,
-                'isAdaptive': true,
+                'maxDuration': globalParams["maxGameTimeSec"] ?? 120,
+                'maxTrials': globalParams["maxGameTrials"] ?? 20,
+                'isAdaptive': globalParams["enableAutoProgression"] ?? true,
                 'presetLevel': 1,
                 'usePreset': true,
                 'dimTime': 0.0,
                 'dimInhibit': 0.0,
                 'dimPercept': 0.0,
                 'dimPredict': 0.0,
+                "stimulusDurationLevel": 1,
+                "stimulusDurationMs":2000,
+                "goProportionLevel":1,
+                "goProportion":0.5,
+                "imageSimilarityLevel":1,
+                "imageSimilarity":"high_contrast"
               };
-
               params = await globalState.loadGameParams('gonogo', defaultParams);
               break;
             case "N-Back":
               final defaultParams = {
-                'maxDuration': 120,
-                'maxTrials': 40,
-                'isAdaptive': true,
+                'maxDuration': globalParams["maxGameTimeSec"] ?? 120,
+                'maxTrials': globalParams["maxGameTrials"] ?? 20,
+                'isAdaptive': globalParams["enableAutoProgression"] ?? true,
                 'usePreset': true,
                 'presetLevel': 1,
                 'customNValue': 1.0,
@@ -608,8 +625,8 @@ class AssessmentPage extends StatelessWidget {
               break;
             case "情绪识别":
               final defaultParams = {
-                'maxDuration': 120,
-                'maxTrials': 20,
+                'maxDuration': globalParams["maxGameTimeSec"] ?? 120,
+                'maxTrials': globalParams["maxGameTrials"] ?? 20,
                 'isAdaptive': true,
                 'startLevel': 3,
                 'difficultyFactor': 0.5,
@@ -1244,7 +1261,7 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(border: Border.all(color: Colors.white24), borderRadius: BorderRadius.circular(20)),
-                    child: Text(deviceInfo != null && deviceInfo.isConnecting ? "CONNECTED" : "DISCONNECTED", style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                    child: Text(deviceInfo != null && deviceInfo.isConnecting ? "DISCONNECTED" : "CONNECTED", style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
                   ),
                 )
               ],

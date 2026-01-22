@@ -41,6 +41,10 @@ class _TaskSettingsState extends State<TaskSettings> {
   Future<void> initCommonParams() async {
     final defaultParams = {
       'exportReport': true,
+      'maxGameTimeSec': 100,
+      'maxGameTrials': 20,
+      'enableAutoProgression': true,
+      'showInstructions': true,
     };
     final params = await globalState.loadGameParams('common_params', defaultParams);
     setState(() {

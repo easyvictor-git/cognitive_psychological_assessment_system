@@ -100,26 +100,37 @@ class _ConfigPageState extends State<ConfigPage> {
 
   /// 初始化 IGT 参数（从本地存储获取，如无则使用默认值）
   Future<void> _initIgtParams() async {
+    // 1. 加载全局通用设置
+    final globalDefaultParams = {
+      'exportReport': true,
+      'maxGameTimeSec': 100,
+      'maxGameTrials': 20,
+      'enableAutoProgression': true,
+      'showInstructions': true,
+    };
+    final globalParams = await globalState.loadGameParams('common_params', globalDefaultParams);
+    
+    // 2. 加载游戏特定设置
     final defaultParams = {
-      'maxDuration': 120,
-      'maxTrials': 50,
-      'useAdaptive': true,
+      'maxDuration': globalParams['maxGameTimeSec'] as int? ?? 120,
+      'maxTrials': globalParams['maxGameTrials'] as int? ?? 20,
+      'useAdaptive': globalParams['enableAutoProgression'] as bool? ?? true,
       'selectedPresetIndex': 2, // Level 3
       'customClarity': 2.0,
     };
 
-    final params = await globalState.loadGameParams('igt', defaultParams);
+    final gameParams = await globalState.loadGameParams('igt', defaultParams);
 
     setState(() {
-      _maxDuration = (params['maxDuration'] as num?)?.toDouble() ?? 120;
-      _maxTrials = (params['maxTrials'] as num?)?.toDouble() ?? 50;
-      _useAdaptive = params['useAdaptive'] as bool? ?? true;
+      _maxDuration = (gameParams['maxDuration'] as num?)?.toDouble() ?? (globalParams['maxGameTimeSec'] as int? ?? 120).toDouble();
+      _maxTrials = (gameParams['maxTrials'] as num?)?.toDouble() ?? (globalParams['maxGameTrials'] as int? ?? 20).toDouble();
+      _useAdaptive = gameParams['useAdaptive'] as bool? ?? (globalParams['enableAutoProgression'] as bool? ?? false);
 
       // 处理预设索引：-1 表示自定义
-      int? savedIdx = params['selectedPresetIndex'] as int?;
+      int? savedIdx = gameParams['selectedPresetIndex'] as int?;
       _selectedPresetIndex = (savedIdx == -1) ? null : (savedIdx ?? 2);
 
-      _customClarity = (params['customClarity'] as num?)?.toDouble() ?? 2.0;
+      _customClarity = (gameParams['customClarity'] as num?)?.toDouble() ?? 2.0;
 
       // 如果有预设索引，按预设覆盖自定义值
       if (_selectedPresetIndex != null &&
@@ -163,7 +174,7 @@ class _ConfigPageState extends State<ConfigPage> {
           children: [
             _buildSectionHeader("基本限制"),
             _buildSliderItem("测评时长", _maxDuration, 60, 300, "秒", (v) => setState(() => _maxDuration = v)),
-            _buildSliderItem("题目数量", _maxTrials, 20, 100, "次", (v) => setState(() => _maxTrials = v)),
+            _buildSliderItem("题目数量", _maxTrials, 1, 200, "次", (v) => setState(() => _maxTrials = v)),
 
             const SizedBox(height: 24),
             _buildSectionHeader("自适应模式"),

@@ -17,12 +17,12 @@ class GlobalState with ChangeNotifier {
   //更新设备列表数据
   void updateDevicesList(List<DeviceInfo> data) async {
     _devicesList = data;
-    if (_devicesList.isNotEmpty) {
-      for (var element in _devicesList) {
-        DeviceInfo deviceInfo = element;
-        print("deviceInfo : ${deviceInfo.toJSON()}");
-      }
-    }
+    // if (_devicesList.isNotEmpty) {
+    //   for (var element in _devicesList) {
+    //     DeviceInfo deviceInfo = element;
+    //     print("deviceInfo : ${deviceInfo.toJSON()}");
+    //   }
+    // }
     // print("_devicesList : ${_devicesList}");
     notifyListeners();
   }
@@ -92,7 +92,7 @@ class GlobalState with ChangeNotifier {
       final jsonString = prefs.getString(gameName);
       if (jsonString != null && jsonString.isNotEmpty) {
         final params = jsonDecode(jsonString) as Map<String, dynamic>;
-        // debugPrint('加载游戏参数成功: $gameName = $jsonString');
+        debugPrint('加载游戏参数成功: $gameName = $jsonString');
         return params;
       } else {
         // debugPrint('未找到游戏参数，使用默认值: $gameName');
@@ -111,7 +111,12 @@ class GlobalState with ChangeNotifier {
   Future<bool> initParams() async {
     final defaultParams = {
       'exportReport': true,
+      'maxGameTimeSec': 100,
+      'maxGameTrials': 20,
+      'enableAutoProgression': true,
+      'showInstructions': true,
     };
+
     final params = await loadGameParams('common_params', defaultParams);
     bool exportReport = params['exportReport'] as bool? ?? true;
     return exportReport;

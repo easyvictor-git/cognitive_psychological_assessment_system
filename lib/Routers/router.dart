@@ -1,4 +1,5 @@
 import 'package:cognitive_psychological_assessment_system/Pages/Setings/task_settings.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/config.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/card.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/dotprobe.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/fert.dart';
@@ -32,7 +33,8 @@ final GoRouter router = GoRouter(
     // Task Settings
     GoRoute(
       path: '/task_settings',
-      builder: (BuildContext context, GoRouterState state) => const TaskSettings(),
+      // builder: (BuildContext context, GoRouterState state) => const TaskSettings(),
+      builder: (BuildContext context, GoRouterState state) => const AdminDashboardApp(),
     ),
     // 色词干扰
     GoRoute(
@@ -44,7 +46,7 @@ final GoRouter router = GoRouter(
       builder: (BuildContext context, GoRouterState state) {
         final parameter = state.extra as Map;
         print("parameter : ${parameter}");
-        return StroopGamePage(totalTrials: parameter["totalTrials"], isEliteMode: parameter["startLevel"] == 2,);
+        return StroopGamePage(totalTrials: parameter["totalTrials"], timeDifficultyLevel: parameter["startLevel"] as int? ?? 4, adaptiveEnabled: parameter["adaptiveEnabled"] ?? true, colorCount: parameter["colorCount"] as int? ?? 4, conflictRate: parameter["conflictRate"] as double? ?? 0.75);
       },
     ),
     GoRoute(
@@ -52,7 +54,7 @@ final GoRouter router = GoRouter(
       builder: (BuildContext context, GoRouterState state) {
         final parameter = state.extra as Map;
         print("parameter : ${parameter}");
-        return StroopInstructionPage(totalTrials: parameter["totalTrials"], isEliteMode: parameter["startLevel"] == 2,);
+        return StroopInstructionPage(totalTrials: parameter["totalTrials"], timeDifficultyLevel: parameter["startLevel"] as int? ?? 4, adaptiveEnabled: parameter["adaptiveEnabled"] ?? true, colorCount: parameter["colorCount"] as int? ?? 4, conflictRate: parameter["conflictRate"] as double? ?? 0.75);
       },
     ),
     // 记忆翻牌
@@ -78,7 +80,7 @@ final GoRouter router = GoRouter(
 
         int _customRows = parameter['customRows'] as int? ?? 2;
         int _customCols = parameter['customCols'] as int? ?? 2;
-        int _customPeek = parameter['customPeek'] as int? ?? 3;
+        int _customPeek = parameter['customPeek'] as int? ?? 1;
 
         final List<PresetLevel> kPresets = [
           const PresetLevel(1, 2, 2, 3), // L1: 4张, 预看3s
@@ -91,12 +93,12 @@ final GoRouter router = GoRouter(
         ];
 
         // 如果选择了预设等级，应用预设参数
-        if (_selectedPresetIndex != null && _selectedPresetIndex! >= 0 && _selectedPresetIndex! < kPresets.length) {
-          var p = kPresets[_selectedPresetIndex!];
-          _customRows = p.rows;
-          _customCols = p.cols;
-          _customPeek = p.prePeekTime;
-        }
+        // if (_selectedPresetIndex != null && _selectedPresetIndex! >= 0 && _selectedPresetIndex! < kPresets.length) {
+        //   var p = kPresets[_selectedPresetIndex!];
+        //   _customRows = p.rows;
+        //   _customCols = p.cols;
+        //   _customPeek = p.prePeekTime;
+        // }
 
         final config = GameConfiguration(
             maxDurationSeconds: (parameter['maxDuration'] as num?)?.toInt()?? 180,
@@ -107,7 +109,6 @@ final GoRouter router = GoRouter(
             startLevelIndex: _selectedPresetIndex ?? -1,
             prePeekTime: _customPeek
         );
-
         return CardInstructionPage(config: config);
       },
     ),
@@ -215,7 +216,11 @@ final GoRouter router = GoRouter(
             maxDuration: (parameter['maxDuration'] as num?)?.toInt() ?? 60,
             maxTrials: (parameter['maxTrials'] as num?)?.toInt() ?? 50,
             isAdaptive: parameter['isAdaptive'] as bool? ?? true,
-            startParams: startParams);
+            startParams: startParams,
+            startLevelInt: _usePreset ? _presetLevel : null,
+            stimulusDurationMs: parameter['stimulusDurationMs'] as int? ?? 2000,
+            goProportion: (parameter['goProportion'] as num?)?.toDouble() ?? 0.5,
+            imageSimilarity: parameter['imageSimilarity'] as String? ?? 'high_contrast');
       },
     ),
     // Nback
