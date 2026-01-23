@@ -888,28 +888,34 @@ class _GameEnginePageState extends State<GameEnginePage> {
     }
     deck.shuffle();
 
-    // 计算实际预看时间（毫秒）
-    int peekTimeMs;
+    // 计算基础预看时间（秒），根据当前预看时间等级参数调整
+    double basePeekTimeSeconds;
     switch(_currentPeek) {
       case 1:
-        peekTimeMs = 1000; // 1s
+        basePeekTimeSeconds = 1.0; // 1s
         break;
       case 0:
-        peekTimeMs = 700; // 0.7s
+        basePeekTimeSeconds = 0.7; // 0.7s
         break;
       case -1:
-        peekTimeMs = 400; // 0.4s
+        basePeekTimeSeconds = 0.4; // 0.4s
         break;
       case -2:
-        peekTimeMs = 100; // 0.1s
+        basePeekTimeSeconds = 0.1; // 0.1s
         break;
       default:
-        peekTimeMs = 1000; // 默认1s
+        basePeekTimeSeconds = 1.0; // 默认1s
     }
-
+    
+    // 计算实际预看时间：倒计时时间 = 基础预看时间 * 行数 * 列数
+    double peekTimeSecondsDouble = basePeekTimeSeconds * _currentRows * _currentCols;
+    int peekTimeSeconds = peekTimeSecondsDouble.round(); // 四舍五入为整数
+    int peekTimeMs = peekTimeSeconds * 1000; // 转换为毫秒
+    
     setState(() {
       _cards = deck;
       _isPeekMode = true;
+      _peekSecondsLeft = peekTimeSeconds; // 初始化倒计时时间
       _moves = 0;
       _errors = 0;
       _trialSecondsElapsed = 0;
@@ -919,13 +925,24 @@ class _GameEnginePageState extends State<GameEnginePage> {
 
     // 2. 预看倒计时
     if (peekTimeMs > 0) {
-      // 使用毫秒级计时器
-      Future.delayed(Duration(milliseconds: peekTimeMs), () {
+      // 实现真正的倒计时
+      Timer.periodic(const Duration(seconds: 1), (timer) {
         if (mounted) {
           setState(() {
-            _isPeekMode = false;
-            _startGamePlayTimer();
+            _peekSecondsLeft--;
           });
+          
+          if (_peekSecondsLeft <= 0) {
+            timer.cancel();
+            if (mounted) {
+              setState(() {
+                _isPeekMode = false;
+                _startGamePlayTimer();
+              });
+            }
+          }
+        } else {
+          timer.cancel();
         }
       });
     } else {

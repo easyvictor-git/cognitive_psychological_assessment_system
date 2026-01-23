@@ -118,18 +118,10 @@ class ConfigurationView extends StatefulWidget {
 }
 
 class _ConfigurationViewState extends State<ConfigurationView> {
-  double _maxDuration = 60;
-  double _maxTrials = 50;
-  bool _isAdaptive = true;
+  double _maxDuration = 60; // 总时间
+  double _maxTrials = 50; // 总题目数
+  bool _isAdaptive = true; // 自适应难度
 
-  int _presetLevel = 1;
-  bool _usePreset = true;
-
-  double _dimTime = 0.0;
-  double _dimInhibit = 0.0;
-  double _dimPercept = 0.0;
-  double _dimPredict = 0.0;
-  
   // 刺激呈现时间长度
   int _stimulusDurationLevel = 1; // 起始时间难度等级，分九级
   int _stimulusDurationMs = 2000; // 对应的时间值（毫秒）
@@ -163,12 +155,6 @@ class _ConfigurationViewState extends State<ConfigurationView> {
       'maxDuration': globalParams['maxGameTimeSec'] as int? ?? 120,
       'maxTrials': globalParams['maxGameTrials'] as int? ?? 20,
       'isAdaptive': globalParams['enableAutoProgression'] as bool? ?? true,
-      'presetLevel': 1,
-      'usePreset': true,
-      'dimTime': 0.0,
-      'dimInhibit': 0.0,
-      'dimPercept': 0.0,
-      'dimPredict': 0.0,
       'stimulusDurationLevel': 1,
       'stimulusDurationMs': 2000,
       'goProportionLevel': 1,
@@ -183,12 +169,6 @@ class _ConfigurationViewState extends State<ConfigurationView> {
       _maxDuration = (globalParams['maxGameTimeSec'] as int? ?? 120).toDouble();
       _maxTrials = (globalParams['maxGameTrials'] as int? ?? 20).toDouble();
       _isAdaptive = (globalParams['enableAutoProgression'] as bool? ?? false);
-      _presetLevel = gameParams['presetLevel'] as int? ?? 1;
-      _usePreset = gameParams['usePreset'] as bool? ?? true;
-      _dimTime = (gameParams['dimTime'] as num?)?.toDouble() ?? 0.0;
-      _dimInhibit = (gameParams['dimInhibit'] as num?)?.toDouble() ?? 0.0;
-      _dimPercept = (gameParams['dimPercept'] as num?)?.toDouble() ?? 0.0;
-      _dimPredict = (gameParams['dimPredict'] as num?)?.toDouble() ?? 0.0;
       _stimulusDurationLevel = gameParams['stimulusDurationLevel'] as int? ?? 1;
       _stimulusDurationMs = gameParams['stimulusDurationMs'] as int? ?? 2000;
       _goProportionLevel = gameParams['goProportionLevel'] as int? ?? 1;
@@ -196,32 +176,6 @@ class _ConfigurationViewState extends State<ConfigurationView> {
       _imageSimilarityLevel = gameParams['imageSimilarityLevel'] as int? ?? 1;
       _imageSimilarity = gameParams['imageSimilarity'] as String? ?? 'high_contrast';
 
-      // 如果使用预设，套用预设覆盖自定义维度
-      // if (_usePreset) {
-      //   _applyPresetLevel(_presetLevel);
-      // }
-    });
-  }
-
-  void _applyPresetLevel(int level) {
-    GoNoGoDifficultyParams p = GoNoGoDifficultyParams.fromLevel(level);
-    setState(() {
-      _presetLevel = level;
-      _usePreset = true;
-      _dimTime = p.timePressure;
-      _dimInhibit = p.inhibitionLoad;
-      _dimPercept = p.perceptionLoad;
-      _dimPredict = p.unpredictability;
-    });
-  }
-
-  void _onDimensionChanged(String dim, double val) {
-    setState(() {
-      _usePreset = false;
-      if (dim == 'time') _dimTime = val;
-      if (dim == 'inhibit') _dimInhibit = val;
-      if (dim == 'percept') _dimPercept = val;
-      if (dim == 'predict') _dimPredict = val;
     });
   }
 
@@ -231,12 +185,6 @@ class _ConfigurationViewState extends State<ConfigurationView> {
       'maxDuration': _maxDuration.toInt(),
       'maxTrials': _maxTrials.toInt(),
       'isAdaptive': _isAdaptive,
-      'usePreset': _usePreset,
-      'presetLevel': _presetLevel,
-      'dimTime': _dimTime,
-      'dimInhibit': _dimInhibit,
-      'dimPercept': _dimPercept,
-      'dimPredict': _dimPredict,
       'stimulusDurationMs': _stimulusDurationMs,
       'goProportion': _goProportion,
       'imageSimilarity': _imageSimilarity,
@@ -319,7 +267,7 @@ class _ConfigurationViewState extends State<ConfigurationView> {
                                   _stimulusDurationLevel = level;
                                   _stimulusDurationMs = durationMs;
                                   // 同步更新时间压力参数
-                                  _dimTime = (level-1) / 7.0;
+                                  // _dimTime = (level-1) / 7.0;
                                 });
                               }
                             },
@@ -371,7 +319,7 @@ class _ConfigurationViewState extends State<ConfigurationView> {
                                   _goProportionLevel = level;
                                   _goProportion = proportion;
                                   // 同步更新抑制负荷参数
-                                  _dimInhibit = (level-1) / 3.0;
+                                  // _dimInhibit = (level-1) / 3.0;
                                 });
                               }
                             },
@@ -419,7 +367,7 @@ class _ConfigurationViewState extends State<ConfigurationView> {
                                   _imageSimilarityLevel = 1;
                                   _imageSimilarity = "high_contrast";
                                   // 同步更新感知辨别参数
-                                  _dimPercept = 0.0;
+                                  // _dimPercept = 0.0;
                                 });
                               }
                             },
@@ -440,7 +388,7 @@ class _ConfigurationViewState extends State<ConfigurationView> {
                                   _imageSimilarityLevel = 2;
                                   _imageSimilarity = "moderate_similarity";
                                   // 同步更新感知辨别参数
-                                  _dimPercept = 0.5;
+                                  // _dimPercept = 0.5;
                                 });
                               }
                             },
@@ -461,7 +409,7 @@ class _ConfigurationViewState extends State<ConfigurationView> {
                                   _imageSimilarityLevel = 3;
                                   _imageSimilarity = "high_similarity";
                                   // 同步更新感知辨别参数
-                                  _dimPercept = 0.8;
+                                  // _dimPercept = 0.8;
                                 });
                               }
                             },
@@ -490,12 +438,6 @@ class _ConfigurationViewState extends State<ConfigurationView> {
                       "maxDuration": _maxDuration.toInt(),
                       "maxTrials": _maxTrials.toInt(),
                       "isAdaptive": _isAdaptive,
-                      "presetLevel": _presetLevel,
-                      "usePreset": _usePreset,
-                      "dimTime": _dimTime,
-                      "dimInhibit": _dimInhibit,
-                      "dimPercept": _dimPercept,
-                      "dimPredict": _dimPredict,
                       "stimulusDurationLevel": _stimulusDurationLevel,
                       "stimulusDurationMs": _stimulusDurationMs,
                       "goProportionLevel": _goProportionLevel,
@@ -869,28 +811,28 @@ class _ClinicalGameEngineState extends State<ClinicalGameEngine> {
   final List<int> _adaptationDirHistory = [];
 
   // 新增：动态参数调整相关变量
-  List<int> _currentDifficulty = [1, 1, 1]; // [刺激时间长度等级, Go占比等级, 图像相似度等级]
+  late List<int> _currentDifficulty; // [刺激时间长度等级, Go占比等级, 图像相似度等级]
   final List<int> _maxDifficulty = [8, 4, 3]; // 最大难度等级
   final List<int> _minDifficulty = [1, 1, 1]; // 最小难度等级
 
   // 刺激时间长度等级映射 (1-8)
   final Map<int, int> _stimulusDurationMap = {
     1: 2000,
-    2: 1800,
-    3: 1600,
-    4: 1400,
-    5: 1200,
-    6: 1000,
-    7: 800,
-    8: 600,
+    2: 1750,
+    3: 1500,
+    4: 1250,
+    5: 1000,
+    6: 750,
+    7: 500,
+    8: 250,
   };
 
   // Go占比等级映射 (1-4)
   final Map<int, double> _goProportionMap = {
     1: 0.5,
-    2: 0.6,
-    3: 0.7,
-    4: 0.8,
+    2: 0.65,
+    3: 0.8,
+    4: 0.95,
   };
 
   // 图像相似度等级映射 (1-3)
@@ -900,10 +842,55 @@ class _ClinicalGameEngineState extends State<ClinicalGameEngine> {
     3: "high_similarity",
   };
 
+  // 根据传入的参数计算对应的难度等级
+  List<int> _calculateDifficultyLevels() {
+
+    // 计算刺激时间长度等级
+    int stimulusDurationLevel = 1;
+    if (widget.stimulusDurationMs != null) {
+      int duration = widget.stimulusDurationMs!;
+      for (int i = 8; i >= 1; i--) {
+        if (_stimulusDurationMap[i]! == duration) {
+          stimulusDurationLevel = i;
+          break;
+        }
+      }
+    }
+
+    // 计算Go占比等级
+    int goProportionLevel = 1;
+    if (widget.goProportion != null) {
+      double proportion = widget.goProportion!;
+      for (int i = 4; i >= 1; i--) {
+        if (_goProportionMap[i]! == proportion) {
+          goProportionLevel = i;
+          break;
+        }
+      }
+    }
+
+    // 计算图像相似度等级
+    int imageSimilarityLevel = 1;
+    if (widget.imageSimilarity != null) {
+      String similarity = widget.imageSimilarity!;
+      for (int i = 3; i >= 1; i--) {
+        if (_imageSimilarityMap[i]! == similarity) {
+          imageSimilarityLevel = i;
+          break;
+        }
+      }
+    }
+
+    return [stimulusDurationLevel, goProportionLevel, imageSimilarityLevel];
+  }
+
   @override
   void initState() {
     super.initState();
     _currentParams = widget.startParams;
+
+    // 根据传入的参数计算当前难度等级
+    _currentDifficulty = _calculateDifficultyLevels();
 
     if (widget.initialLevel != null) {
       _currentLevel = widget.initialLevel!;
@@ -1170,6 +1157,7 @@ class _ClinicalGameEngineState extends State<ClinicalGameEngine> {
         height: size,
         decoration: BoxDecoration(
           shape: _isGoTrial ? BoxShape.circle : BoxShape.rectangle,
+          borderRadius: _isGoTrial ? null : BorderRadius.circular(20),
           color: stimulusColor,
         ),
       );
@@ -1189,6 +1177,7 @@ class _ClinicalGameEngineState extends State<ClinicalGameEngine> {
         height: size,
         decoration: BoxDecoration(
           shape: BoxShape.rectangle,
+          borderRadius: BorderRadius.circular(20),
           color: stimulusColor,
         ),
         child: Center(

@@ -21,10 +21,14 @@ List<int> adjustDifficulty(List<int> maxLevels, List<int> currentLevels, String 
         for (int j = i + 1; j < length; j++) {
           result[j] = 1;
         }
+        print("currentLevels : ${currentLevels} - ${operation}");
+        print("result : ${result}");
         return result;
       }
     }
     // 所有位都达到最大值，保持不变
+    print("currentLevels : ${currentLevels} - ${operation}");
+    print("result : ${result}");
     return result;
   }
   else if (operation == 'down') {
@@ -37,12 +41,17 @@ List<int> adjustDifficulty(List<int> maxLevels, List<int> currentLevels, String 
         for (int j = i + 1; j < length; j++) {
           result[j] = maxLevels[j];
         }
+        print("currentLevels : ${currentLevels} - ${operation}");
+        print("result : ${result}");
         return result;
       }
     }
     // 所有位都达到最小值，保持不变
+    print("currentLevels : ${currentLevels} - ${operation}");
+    print("result : ${result}");
     return result;
   }
-
+  print("currentLevels : ${currentLevels} - ${operation}");
+  print("result : ${result}");
   return result;
 }

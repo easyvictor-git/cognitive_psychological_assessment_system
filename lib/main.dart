@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import 'Common/Utils/request_permission.dart';
+import 'Pages/patient/patient.dart';
 import 'Routers/router.dart'; // 引入iOS风格组件库
 
 import 'dart:io';
@@ -204,6 +205,7 @@ class _MainDashboardState extends State<MainDashboard> {
           currentPlayer: _currentPatient,
           onPatientChanged: (p) => setState(() => _currentPatient = p)
       ),
+      const DashboardLevel1(),
     ];
   }
 
@@ -257,7 +259,7 @@ class _MainDashboardState extends State<MainDashboard> {
   @override
   Widget build(BuildContext context) {
     final currentPages = _getCurrentPages();
-    final pageTitles = ['评估中心', '数字疗法', '系统设置'];
+    final pageTitles = ['评估中心', '数字疗法', '系统设置', '患者管理'];
 
     return Scaffold(
       body: Row(
@@ -278,6 +280,7 @@ class _MainDashboardState extends State<MainDashboard> {
                 _buildNavItem(0, CupertinoIcons.doc_text, CupertinoIcons.doc_text_fill),
                 _buildNavItem(1, CupertinoIcons.game_controller, CupertinoIcons.game_controller_solid),
                 _buildNavItem(2, CupertinoIcons.gear, CupertinoIcons.gear_solid),
+                _buildNavItem(3, CupertinoIcons.person_3, CupertinoIcons.person_3_fill),
                 const Spacer(),
                 const Padding(
                   padding: EdgeInsets.only(bottom: 30),
@@ -295,7 +298,7 @@ class _MainDashboardState extends State<MainDashboard> {
             child: Column(
               children: [
                 // 顶部 Header
-                Container(
+                _selectedIndex == 3 ? Container() : Container(
                   padding: const EdgeInsets.fromLTRB(40, 50, 40, 20),
                   color: AppColors.bg,
                   child: Row(

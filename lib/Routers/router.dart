@@ -45,7 +45,6 @@ final GoRouter router = GoRouter(
       path: '/stroop_game_page',
       builder: (BuildContext context, GoRouterState state) {
         final parameter = state.extra as Map;
-        print("parameter : ${parameter}");
         return StroopGamePage(totalTrials: parameter["totalTrials"], timeDifficultyLevel: parameter["startLevel"] as int? ?? 4, adaptiveEnabled: parameter["adaptiveEnabled"] ?? true, colorCount: parameter["colorCount"] as int? ?? 4, conflictRate: parameter["conflictRate"] as double? ?? 0.75);
       },
     ),
@@ -53,7 +52,6 @@ final GoRouter router = GoRouter(
       path: '/stroop_instruction_page',
       builder: (BuildContext context, GoRouterState state) {
         final parameter = state.extra as Map;
-        print("parameter : ${parameter}");
         return StroopInstructionPage(totalTrials: parameter["totalTrials"], timeDifficultyLevel: parameter["startLevel"] as int? ?? 4, adaptiveEnabled: parameter["adaptiveEnabled"] ?? true, colorCount: parameter["colorCount"] as int? ?? 4, conflictRate: parameter["conflictRate"] as double? ?? 0.75);
       },
     ),
@@ -67,8 +65,6 @@ final GoRouter router = GoRouter(
       builder: (BuildContext context, GoRouterState state) {
 
         final parameter = state.extra as Map;
-        print("parameter : ${parameter}");
-
         // 处理 selectedPresetIndex：-1 表示自定义模式，应该设置为 null
         int? _selectedPresetIndex = 0; // 默认 Level 1
         int? savedIndex = parameter['selectedPresetIndex'] as int?;
@@ -81,24 +77,6 @@ final GoRouter router = GoRouter(
         int _customRows = parameter['customRows'] as int? ?? 2;
         int _customCols = parameter['customCols'] as int? ?? 2;
         int _customPeek = parameter['customPeek'] as int? ?? 1;
-
-        final List<PresetLevel> kPresets = [
-          const PresetLevel(1, 2, 2, 3), // L1: 4张, 预看3s
-          const PresetLevel(2, 2, 3, 3), // L2: 6张, 预看3s
-          const PresetLevel(3, 3, 4, 4), // L3: 12张, 预看4s
-          const PresetLevel(4, 4, 4, 5), // L4: 16张, 预看5s
-          const PresetLevel(5, 4, 5, 5), // L5: 20张, 预看5s
-          const PresetLevel(6, 6, 4, 6), // L6: 24张, 预看6s
-          const PresetLevel(7, 6, 5, 8), // L7: 30张, 预看8s (极难)
-        ];
-
-        // 如果选择了预设等级，应用预设参数
-        // if (_selectedPresetIndex != null && _selectedPresetIndex! >= 0 && _selectedPresetIndex! < kPresets.length) {
-        //   var p = kPresets[_selectedPresetIndex!];
-        //   _customRows = p.rows;
-        //   _customCols = p.cols;
-        //   _customPeek = p.prePeekTime;
-        // }
 
         final config = GameConfiguration(
             maxDurationSeconds: (parameter['maxDuration'] as num?)?.toInt()?? 180,
@@ -121,8 +99,6 @@ final GoRouter router = GoRouter(
       path: '/dot_probe_instruction_page',
       builder: (BuildContext context, GoRouterState state) {
         final parameter = state.extra as Map;
-        print("parameter : ${parameter}");
-
         DotProbeDifficultyParams params = DotProbeDifficultyParams(
           level: parameter['selectedLevel'] as int? ?? 3,
           stimDuration: parameter['stimDuration'] as int? ?? 500,
@@ -151,7 +127,6 @@ final GoRouter router = GoRouter(
       builder: (BuildContext context, GoRouterState state) {
 
         final parameter = state.extra as Map;
-        print("parameter : ${parameter}");
 
         // 处理预设索引：-1 表示自定义
         int? savedIdx = parameter['selectedPresetIndex'] as int?;
@@ -194,30 +169,21 @@ final GoRouter router = GoRouter(
       path: '/gonogo_tutorial_view',
       builder: (BuildContext context, GoRouterState state) {
         final parameter = state.extra as Map;
-        print("parameter : ${parameter}");
-
-        bool _usePreset = parameter['usePreset'] as bool? ?? true;
-        int _presetLevel = parameter['presetLevel'] as int? ?? 1;
-
-        GoNoGoDifficultyParams startParams;
-        if (_usePreset) {
-          startParams = GoNoGoDifficultyParams.fromLevel(_presetLevel);
-        } else {
-          startParams = GoNoGoDifficultyParams(
-            label: "Custom",
-            timePressure: (parameter['dimTime'] as num?)?.toDouble() ?? 0.0,
-            inhibitionLoad: (parameter['dimInhibit'] as num?)?.toDouble() ?? 0.0,
-            perceptionLoad: (parameter['dimPercept'] as num?)?.toDouble() ?? 0.0,
-            unpredictability: (parameter['dimPredict'] as num?)?.toDouble() ?? 0.0,
-          );
-        }
+        print("gonogo_tutorial_view parameter : ${parameter}");
+        // 使用默认的难度参数
+        GoNoGoDifficultyParams startParams = GoNoGoDifficultyParams(
+          label: "Custom",
+          timePressure: 0.0,
+          inhibitionLoad: 0.0,
+          perceptionLoad: 0.0,
+          unpredictability: 0.0,
+        );
 
         return GonogoTutorialView(
             maxDuration: (parameter['maxDuration'] as num?)?.toInt() ?? 60,
             maxTrials: (parameter['maxTrials'] as num?)?.toInt() ?? 50,
             isAdaptive: parameter['isAdaptive'] as bool? ?? true,
             startParams: startParams,
-            startLevelInt: _usePreset ? _presetLevel : null,
             stimulusDurationMs: parameter['stimulusDurationMs'] as int? ?? 2000,
             goProportion: (parameter['goProportion'] as num?)?.toDouble() ?? 0.5,
             imageSimilarity: parameter['imageSimilarity'] as String? ?? 'high_contrast');
@@ -232,33 +198,13 @@ final GoRouter router = GoRouter(
       path: '/tutorial_view',
       builder: (BuildContext context, GoRouterState state) {
         final parameter = state.extra as Map;
-        print("parameter : ${parameter}");
-
         NBackParams startParams;
-        if (parameter['usePreset'] as bool? ?? true) {
-          startParams = NBackParams.fromLevel(parameter['presetLevel'] as int? ?? 1);
-        } else {
-          StimulusType type = StimulusType.values[parameter['stimulusTypeIdx'] as int? ?? 0];
-
-          // Calculate duration carefully to avoid Double -> Int errors
-          int duration = (((parameter['customISI'] as num?)?.toDouble() ?? 2000.0) * 0.4).toInt();
-          if (duration < 500) {
-            duration = 500;
-          }
-          if (duration > 1000) {
-            duration = 1000;
-          }
-
-          startParams = NBackParams(
-            label: "Custom",
-            nValue: ((parameter['customNValue'] as num?)?.toDouble() ?? 1.0).toInt(),
-            stimulusDurationMs: duration,
-            interStimulusIntervalMs: ((parameter['customISI'] as num?)?.toDouble() ?? 2000.0).toInt(),
-            lureRate: ((parameter['customLure'] as num?)?.toDouble() ?? 0.0),
-            type: type,
-          );
-        }
-
+        StimulusType type = StimulusType.values[parameter['stimulusTypeIdx'] as int? ?? 0];
+        startParams = NBackParams(
+          nValue: ((parameter['customNValue'] as num?)?.toDouble() ?? 1.0).toInt(),
+          interStimulusIntervalMs: ((parameter['customISI'] as num?)?.toDouble() ?? 2000.0).toInt(),
+          type: type,
+        );
         return TutorialView(
             maxDuration: (parameter['maxDuration'] as num?)?.toInt() ?? 120,
             maxTrials: (parameter['maxTrials'] as num?)?.toInt() ?? 40,
@@ -275,7 +221,6 @@ final GoRouter router = GoRouter(
       path: '/fert_instruction_page',
       builder: (BuildContext context, GoRouterState state) {
         final parameter = state.extra as Map;
-        print("parameter : ${parameter}");
 
         final AppConfig config = AppConfig();
         config.maxDuration = parameter['maxDuration'] as int? ?? 120;

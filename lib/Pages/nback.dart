@@ -30,22 +30,16 @@ class NBackPage extends StatelessWidget {
 // 2. 数据模型 (核心逻辑)
 // =============================================================================
 
-enum StimulusType { numbers, letters, positions }
+enum StimulusType { positions, content, featureBinding }
 
 class NBackParams {
-  String label;
   int nValue; // 核心难度: 1-Back, 2-Back...
-  int stimulusDurationMs; // 刺激呈现时间
   int interStimulusIntervalMs; // 两个刺激之间的空白间隔 (ISI)
-  double lureRate; // 诱饵率 (0.0 - 0.5)
   StimulusType type;
 
   NBackParams({
-    required this.label,
     required this.nValue,
-    required this.stimulusDurationMs,
     required this.interStimulusIntervalMs,
-    required this.lureRate,
     required this.type,
   });
 
@@ -53,24 +47,7 @@ class NBackParams {
   double get difficultyScoreMultiplier {
     double nFactor = pow(2.0, nValue - 1).toDouble();
     double speedFactor = 1500 / interStimulusIntervalMs;
-    return nFactor * speedFactor * (1 + lureRate);
-  }
-
-  static NBackParams fromLevel(int level) {
-    switch (level) {
-      case 1:
-        return NBackParams(label: "Level 1", nValue: 1, stimulusDurationMs: 1000, interStimulusIntervalMs: 2500, lureRate: 0.0, type: StimulusType.numbers);
-      case 2:
-        return NBackParams(label: "Level 2", nValue: 1, stimulusDurationMs: 800, interStimulusIntervalMs: 1500, lureRate: 0.1, type: StimulusType.numbers);
-      case 3:
-        return NBackParams(label: "Level 3", nValue: 2, stimulusDurationMs: 1000, interStimulusIntervalMs: 2000, lureRate: 0.1, type: StimulusType.letters);
-      case 4:
-        return NBackParams(label: "Level 4", nValue: 2, stimulusDurationMs: 800, interStimulusIntervalMs: 1500, lureRate: 0.3, type: StimulusType.letters);
-      case 5:
-        return NBackParams(label: "Level 5", nValue: 3, stimulusDurationMs: 1000, interStimulusIntervalMs: 2000, lureRate: 0.2, type: StimulusType.numbers);
-      default:
-        return NBackParams(label: "Level $level", nValue: 3, stimulusDurationMs: 800, interStimulusIntervalMs: 1500, lureRate: 0.4, type: StimulusType.numbers);
-    }
+    return nFactor * speedFactor;
   }
 }
 
@@ -114,15 +91,10 @@ class _ConfigurationViewState extends State<ConfigurationView> {
   double _maxTrials = 40;
   bool _isAdaptive = true;
 
-  // 难度设定
-  bool _usePreset = true;
-  int _presetLevel = 1;
-
   // 自定义参数容器
   double _customNValue = 1.0;
   double _customISI = 2000.0;
-  double _customLure = 0.0;
-  int _stimulusTypeIdx = 0; // 0:Num, 1:Let, 2:Pos
+  int _stimulusTypeIdx = 0; // 0:Pos, 1:Num/Let, 2:FeatureBinding
 
   @override
   void initState() {
@@ -147,10 +119,8 @@ class _ConfigurationViewState extends State<ConfigurationView> {
       'maxDuration': globalParams['maxGameTimeSec'] as int? ?? 120,
       'maxTrials': globalParams['maxGameTrials'] as int? ?? 20,
       'isAdaptive': globalParams['enableAutoProgression'] as bool? ?? true,
-      'usePreset': false, // 固定为false，因为我们已经隐藏了预设选项
       'customNValue': 1.0, // 初始记忆深度为Level 1
       'customISI': 2000.0, // 初始刺激间隔为2000ms
-      'customLure': 0.0,
       'stimulusTypeIdx': 0,
     };
 
@@ -160,38 +130,32 @@ class _ConfigurationViewState extends State<ConfigurationView> {
       _maxDuration = (gameParams['maxDuration'] as num?)?.toDouble() ?? (globalParams['maxGameTimeSec'] as int? ?? 120).toDouble();
       _maxTrials = (gameParams['maxTrials'] as num?)?.toDouble() ?? (globalParams['maxGameTrials'] as int? ?? 20).toDouble();
       _isAdaptive = gameParams['isAdaptive'] as bool? ?? (globalParams['enableAutoProgression'] as bool? ?? false);
-      _usePreset = false; // 固定为false，因为我们已经隐藏了预设选项
       _customNValue = (gameParams['customNValue'] as num?)?.toDouble() ?? 1.0;
       _customISI = (gameParams['customISI'] as num?)?.toDouble() ?? 2000.0;
-      _customLure = (gameParams['customLure'] as num?)?.toDouble() ?? 0.0;
       _stimulusTypeIdx = gameParams['stimulusTypeIdx'] as int? ?? 0;
     });
   }
 
-  // 删除了 _applyPresetToCustomVars 方法，因为我们已经隐藏了预设选项
-
-  // 删除了 _onCustomChanged 方法，因为我们已经直接在选择时设置了 _usePreset = false
-
-
   void _startGame() {
-    // 使用自定义参数，因为我们已经隐藏了预设选项
-    StimulusType type = StimulusType.values[_stimulusTypeIdx];
-
-    // Calculate duration carefully to avoid Double -> Int errors
-    int duration = (_customISI * 0.4).toInt();
-    if (duration < 500) {
-      duration = 500;
-    }
-    if (duration > 1000) {
-      duration = 1000;
+    // 使用自定义参数
+    StimulusType type;
+    switch (_stimulusTypeIdx) {
+      case 0:
+        type = StimulusType.positions;
+        break;
+      case 1:
+        type = StimulusType.content;
+        break;
+      case 2:
+        type = StimulusType.featureBinding;
+        break;
+      default:
+        type = StimulusType.positions;
     }
 
     NBackParams startParams = NBackParams(
-      label: "Custom",
       nValue: _customNValue.toInt(),
-      stimulusDurationMs: duration,
       interStimulusIntervalMs: _customISI.toInt(),
-      lureRate: _customLure,
       type: type,
     );
 
@@ -255,7 +219,6 @@ class _ConfigurationViewState extends State<ConfigurationView> {
                           if (v) {
                             setState(() {
                               _customNValue = level.toDouble();
-                              _usePreset = false;
                             });
                           }
                         },
@@ -270,8 +233,73 @@ class _ConfigurationViewState extends State<ConfigurationView> {
 
               const Divider(height: 40),
 
+              // 3. 任务类型设置
+              _buildHeader("3. 任务类型"),
+              const Text("选择任务类型", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey)),
+              const SizedBox(height: 10),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8.0),
+                      child: FilterChip(
+                        label: Text("纯位置"),
+                        selected: _stimulusTypeIdx == 0,
+                        onSelected: (bool v) {
+                          if (v) {
+                            setState(() {
+                              _stimulusTypeIdx = 0;
+                            });
+                          }
+                        },
+                        checkmarkColor: Colors.white,
+                        selectedColor: AppStyle.primaryBlue,
+                        labelStyle: TextStyle(color: _stimulusTypeIdx == 0 ? Colors.white : Colors.black),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8.0),
+                      child: FilterChip(
+                        label: Text("纯内容"),
+                        selected: _stimulusTypeIdx == 1,
+                        onSelected: (bool v) {
+                          if (v) {
+                            setState(() {
+                              _stimulusTypeIdx = 1;
+                            });
+                          }
+                        },
+                        checkmarkColor: Colors.white,
+                        selectedColor: AppStyle.primaryBlue,
+                        labelStyle: TextStyle(color: _stimulusTypeIdx == 1 ? Colors.white : Colors.black),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8.0),
+                      child: FilterChip(
+                        label: Text("特征绑定"),
+                        selected: _stimulusTypeIdx == 2,
+                        onSelected: (bool v) {
+                          if (v) {
+                            setState(() {
+                              _stimulusTypeIdx = 2;
+                            });
+                          }
+                        },
+                        checkmarkColor: Colors.white,
+                        selectedColor: AppStyle.primaryBlue,
+                        labelStyle: TextStyle(color: _stimulusTypeIdx == 2 ? Colors.white : Colors.black),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              const Divider(height: 40),
+
               // 4. 刺激间隔设置
-              _buildHeader("3. 刺激间隔"),
+              _buildHeader("4. 刺激间隔"),
               const Text("选择刺激间隔时间", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey)),
               const SizedBox(height: 10),
               SingleChildScrollView(
@@ -287,7 +315,6 @@ class _ConfigurationViewState extends State<ConfigurationView> {
                           if (v) {
                             setState(() {
                               _customISI = 3000.0;
-                              _usePreset = false;
                             });
                           }
                         },
@@ -305,7 +332,6 @@ class _ConfigurationViewState extends State<ConfigurationView> {
                           if (v) {
                             setState(() {
                               _customISI = 2000.0;
-                              _usePreset = false;
                             });
                           }
                         },
@@ -323,7 +349,6 @@ class _ConfigurationViewState extends State<ConfigurationView> {
                           if (v) {
                             setState(() {
                               _customISI = 1000.0;
-                              _usePreset = false;
                             });
                           }
                         },
@@ -347,10 +372,8 @@ class _ConfigurationViewState extends State<ConfigurationView> {
                         "maxDuration": _maxDuration.toInt(),
                         "maxTrials": _maxTrials.toInt(),
                         "isAdaptive": _isAdaptive,
-                        "usePreset": false, // 固定为false，因为我们已经隐藏了预设选项
                         "customNValue": _customNValue,
                         "customISI": _customISI,
-                        "customLure": _customLure,
                         "stimulusTypeIdx": _stimulusTypeIdx,
                       });
                     } else {
@@ -614,12 +637,13 @@ class _NBackGameEngineState extends State<NBackGameEngine> {
   List<int> _levelChangeHistory = []; // 记录调整方向: 1升, -1降
   
   // 动态难度调整变量
-  List<int> _currentDifficulty = [1, 1]; // [记忆深度等级, 刺激间隔等级]，初始为最简单
-  final List<int> _maxDifficulty = [4, 3]; // 最大难度等级 [4, 3]
-  final List<int> _minDifficulty = [1, 1]; // 最小难度等级 [1, 1]
+  List<int> _currentDifficulty = [1, 1, 1]; // [记忆深度等级, 任务类型等级, 刺激间隔等级]，初始为最简单
+  final List<int> _maxDifficulty = [4, 3, 3]; // 最大难度等级 [4, 3, 3]
+  final List<int> _minDifficulty = [1, 1, 1]; // 最小难度等级 [1, 1, 1]
   
   // 难度等级映射表
   final Map<int, int> _nValueMap = {1: 1, 2: 2, 3: 3, 4: 4}; // 记忆深度等级 -> N值
+  final Map<int, StimulusType> _taskTypeMap = {1: StimulusType.positions, 2: StimulusType.content, 3: StimulusType.featureBinding}; // 任务类型等级 -> 类型
   final Map<int, int> _isiMap = {1: 3000, 2: 2000, 3: 1000}; // 刺激间隔等级 -> 时间(ms)
 
   @override
@@ -652,6 +676,15 @@ class _NBackGameEngineState extends State<NBackGameEngine> {
       }
     }
     
+    // 根据初始类型确定任务类型等级
+    int taskTypeLevel = 1;
+    for (var entry in _taskTypeMap.entries) {
+      if (entry.value == _params.type) {
+        taskTypeLevel = entry.key;
+        break;
+      }
+    }
+    
     // 根据初始ISI确定刺激间隔等级
     int isiLevel = 1;
     for (var entry in _isiMap.entries) {
@@ -661,23 +694,29 @@ class _NBackGameEngineState extends State<NBackGameEngine> {
       }
     }
     
-    _currentDifficulty = [nLevel, isiLevel];
+    _currentDifficulty = [nLevel, taskTypeLevel, isiLevel];
   }
 
   /// 根据难度等级更新游戏参数
   void _updateParamsFromDifficulty() {
     int nValue = _nValueMap[_currentDifficulty[0]]!;
-    int isi = _isiMap[_currentDifficulty[1]]!;
+    StimulusType taskType = _taskTypeMap[_currentDifficulty[1]]!;
+    int isi = _isiMap[_currentDifficulty[2]]!;
+    
+    // 检查任务类型是否改变
+    bool taskTypeChanged = _params.type != taskType;
     
     setState(() {
       _params = NBackParams(
-        label: "Custom",
         nValue: nValue,
-        stimulusDurationMs: (_params.stimulusDurationMs * 0.4).toInt().clamp(500, 1000),
         interStimulusIntervalMs: isi,
-        lureRate: _params.lureRate,
-        type: _params.type,
+        type: taskType,
       );
+      
+      // 如果任务类型改变，重置_currentStimulus为null，避免类型错误
+      if (taskTypeChanged) {
+        _currentStimulus = null;
+      }
     });
   }
 
@@ -688,7 +727,7 @@ class _NBackGameEngineState extends State<NBackGameEngine> {
     super.dispose();
   }
 
-  // --- 核心逻辑：生成下一个刺激 ---
+  // --- 核心逻辑：生成下一个刺激 ---  
   void _startNextTrialProcess() async {
     if (!_isActive) return;
 
@@ -701,7 +740,6 @@ class _NBackGameEngineState extends State<NBackGameEngine> {
     // 1. 生成新的刺激 (算法保证一定概率出现 Target)
     dynamic nextStim;
     bool isTarget = false;
-    bool isLure = false;
     int n = _params.nValue;
 
     // 只有当历史长度 >= n 时才可能出现Target
@@ -712,28 +750,10 @@ class _NBackGameEngineState extends State<NBackGameEngine> {
         isTarget = true;
       } else {
         // 生成非 Target
-        // 尝试生成 Lure (诱饵): 匹配 n-1 或 n+1
-        if (_params.lureRate > 0 && Random().nextDouble() < _params.lureRate) {
-          List<int> offsets = [n-1, n+1];
-          offsets.shuffle();
-          for (int offset in offsets) {
-            if (offset > 0 && _stimulusStream.length >= offset) {
-              dynamic lureCandidate = _stimulusStream[_stimulusStream.length - offset];
-              if (lureCandidate != _stimulusStream[_stimulusStream.length - n]) {
-                nextStim = lureCandidate;
-                isLure = true;
-                break;
-              }
-            }
-          }
-        }
-
-        // 如果还没生成 (不是Lure 或 Lure生成失败)，随机生成一个新的
-        if (nextStim == null) {
-          do {
-            nextStim = _generateRandomStimulus();
-          } while (nextStim == _stimulusStream[_stimulusStream.length - n]); // 确保不是 Target
-        }
+        // 随机生成一个新的，确保不是 Target
+        do {
+          nextStim = _generateRandomStimulus();
+        } while (_stimuliMatch(nextStim, _stimulusStream[_stimulusStream.length - n])); // 确保不是 Target
       }
     } else {
       nextStim = _generateRandomStimulus();
@@ -751,32 +771,54 @@ class _NBackGameEngineState extends State<NBackGameEngine> {
     });
 
     // 3. 设定定时器：刺激呈现结束后 -> 进入 ISI (空白)
-    _gameLoopTimer = Timer(Duration(milliseconds: _params.stimulusDurationMs), () {
+    // 使用固定的刺激呈现时间 800ms
+    int stimulusDurationMs = 800;
+    _gameLoopTimer = Timer(Duration(milliseconds: stimulusDurationMs), () {
       if (!_isActive) return;
       setState(() {
         _isStimulusVisible = false; // 变空白
       });
 
       // 4. ISI 结束后 -> 结算本题 -> 下一题
-      int remainingWait = _params.interStimulusIntervalMs - _params.stimulusDurationMs;
+      int remainingWait = _params.interStimulusIntervalMs - stimulusDurationMs;
       if (remainingWait < 100) {
         remainingWait = 100;
       }
 
       _gameLoopTimer = Timer(Duration(milliseconds: remainingWait), () {
-        _finalizeTrial(nextStim, isTarget, isLure);
+        _finalizeTrial(nextStim, isTarget, false);
       });
     });
   }
 
   dynamic _generateRandomStimulus() {
-    if (_params.type == StimulusType.numbers) {
-      return Random().nextInt(9) + 1; // 1-9
-    } else if (_params.type == StimulusType.letters) {
-      const letters = "ABCDEFGHJKLMNPQRSTVWXYZ"; // 去掉容易混淆的
-      return letters[Random().nextInt(letters.length)];
+    const letters = "ABCDEFGHJKLMNPQRSTVWXYZ"; // 去掉容易混淆的
+    if (_params.type == StimulusType.content) {
+      // 纯内容：随机生成数字或字母
+      return Random().nextBool() 
+          ? Random().nextInt(9) + 1 // 50% 概率是数字
+          : letters[Random().nextInt(letters.length)]; // 50% 概率是字母
+    } else if (_params.type == StimulusType.featureBinding) {
+      // 特征绑定：返回位置和内容的组合
+      int position = Random().nextInt(9); // 0-8 for grid positions
+      dynamic content = Random().nextBool() 
+          ? Random().nextInt(9) + 1 // 50% 概率是数字
+          : letters[Random().nextInt(letters.length)]; // 50% 概率是字母
+      return {'position': position, 'content': content};
     } else {
       return Random().nextInt(9); // 0-8 for grid positions
+    }
+  }
+
+  /// 判断两个刺激是否匹配
+  bool _stimuliMatch(dynamic stim1, dynamic stim2) {
+    // 特征绑定类型：需要同时匹配位置和内容
+    if (stim1 is Map && stim2 is Map) {
+      return stim1['position'] == stim2['position'] && stim1['content'] == stim2['content'];
+    }
+    // 其他类型：直接比较
+    else {
+      return stim1 == stim2;
     }
   }
 
@@ -912,13 +954,20 @@ class _NBackGameEngineState extends State<NBackGameEngine> {
 
   // --- 界面构建 ---
   Widget _buildStimulusDisplay() {
-    if (!_isStimulusVisible) return const SizedBox.shrink();
+    if (!_isStimulusVisible || _currentStimulus == null) return const SizedBox.shrink();
 
     double size = 200;
 
     // 位置 N-Back (九宫格)
     if (_params.type == StimulusType.positions) {
-      int pos = _currentStimulus as int;
+      // 添加类型检查，确保_currentStimulus是int类型
+      int pos = 0;
+      if (_currentStimulus is int) {
+        pos = _currentStimulus as int;
+      } else if (_currentStimulus is Map) {
+        // 如果是Map类型（从featureBinding切换过来），使用默认位置0
+        pos = 0;
+      }
       return SizedBox(
         width: 300, height: 300,
         child: GridView.count(
@@ -937,7 +986,61 @@ class _NBackGameEngineState extends State<NBackGameEngine> {
         ),
       );
     }
-    // 数字或字母
+    // 特征绑定 (位置 + 内容)
+    else if (_params.type == StimulusType.featureBinding) {
+      // 添加类型检查，确保_currentStimulus是Map类型
+      Map<String, dynamic> stimulus = {};
+      int pos = 0;
+      dynamic content = '';
+      if (_currentStimulus is Map) {
+        stimulus = _currentStimulus as Map<String, dynamic>;
+        pos = stimulus['position'] as int? ?? 0;
+        content = stimulus['content'] ?? '';
+      } else {
+        // 如果不是Map类型，使用默认值
+        pos = 0;
+        content = '';
+      }
+      return SizedBox(
+        width: 300, height: 300,
+        child: GridView.count(
+          crossAxisCount: 3,
+          mainAxisSpacing: 10, crossAxisSpacing: 10,
+          children: List.generate(9, (index) {
+            bool isActive = index == pos;
+            return Container(
+              decoration: BoxDecoration(
+                  color: isActive ? AppStyle.primaryBlue : Colors.grey.shade200,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.grey.shade300)
+              ),
+              alignment: Alignment.center,
+              child: isActive ? Text(
+                "$content",
+                style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: Colors.white),
+              ) : null,
+            );
+          }),
+        ),
+      );
+    }
+    // 纯内容 (数字或字母)
+    else if (_params.type == StimulusType.content) {
+      return Container(
+        width: size, height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 20)]
+        ),
+        child: Text(
+          "$_currentStimulus",
+          style: const TextStyle(fontSize: 100, fontWeight: FontWeight.bold, color: AppStyle.primaryBlue),
+        ),
+      );
+    }
+    // 默认情况
     else {
       return Container(
         width: size, height: size,
@@ -957,6 +1060,7 @@ class _NBackGameEngineState extends State<NBackGameEngine> {
 
   @override
   Widget build(BuildContext context) {
+
     return WillPopScope(
         child: Scaffold(
           appBar: AppBar(

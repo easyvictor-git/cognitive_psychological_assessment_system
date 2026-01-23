@@ -299,6 +299,25 @@ class _AdminDashboardAppState extends State<AdminDashboardApp> {
         fontFamily: '.SF Pro Text', useMaterial3: true,
       ),
       home: Scaffold(
+        appBar: AppBar(
+          backgroundColor: Colors.white,
+          elevation: 1,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back, color: Colors.black),
+            onPressed: () {
+              // 返回上一页
+              Navigator.of(context).pop();
+            },
+          ),
+          title: const Text(
+            "测评总控台",
+            style: TextStyle(
+              color: Colors.black,
+              fontWeight: FontWeight.bold,
+              fontSize: 18,
+            ),
+          ),
+        ),
         body: SafeArea(
           child: Row(
             children: [
