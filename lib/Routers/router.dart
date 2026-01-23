@@ -169,7 +169,6 @@ final GoRouter router = GoRouter(
       path: '/gonogo_tutorial_view',
       builder: (BuildContext context, GoRouterState state) {
         final parameter = state.extra as Map;
-        print("gonogo_tutorial_view parameter : ${parameter}");
         // 使用默认的难度参数
         GoNoGoDifficultyParams startParams = GoNoGoDifficultyParams(
           label: "Custom",

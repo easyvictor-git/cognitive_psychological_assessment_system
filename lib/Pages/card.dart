@@ -705,7 +705,6 @@ class _GameEnginePageState extends State<GameEnginePage> {
 
   // 自适应逻辑状态
   int _currentLevelIdx = 0; // 对应 kPresets 的索引 (如果是自定义则为-1，但在逻辑处理时会尽量匹配)
-  List<int> _adaptationHistory = []; // 记录升降历史: 1=升, -1=降, 0=保
   
   // 动态难度调整状态
   List<int> _currentLevels = [1, 1]; // 当前难度等级 [卡片对数等级, 预看时间等级]
@@ -863,7 +862,6 @@ class _GameEnginePageState extends State<GameEnginePage> {
     _currentCols = p.cols;
     _currentPeek = p.prePeekTime;
     _currentLevelIdx = idx;
-    print("Applying Level ${p.level}: ${p.rows}x${p.cols}");
   }
 
   void _startGlobalTimer() {
@@ -1030,17 +1028,10 @@ class _GameEnginePageState extends State<GameEnginePage> {
           operation = 'stay';
         }
         
-        // 调整难度
+        // 调整难度，使用difficulty.dart中的算法
         if (operation == 'up' || operation == 'down') {
           _currentLevels = adjustDifficulty(_maxLevels, _currentLevels, operation);
           _updateParamsFromLevels();
-        }
-        
-        // 原有的自适应逻辑
-        String? stopReason = _processAdaptiveLogic();
-        if (stopReason != null) {
-          _finishAssessment(stopReason);
-          return;
         }
       }
 
@@ -1081,47 +1072,7 @@ class _GameEnginePageState extends State<GameEnginePage> {
     _completedTrialsCount++;
   }
 
-  // === 核心：自适应逻辑 ===
-  // 返回 null 表示继续，返回 String 表示提前终止的原因
-  String? _processAdaptiveLogic() {
-    // 1. 计算表现
-    int pairs = (_currentRows * _currentCols) ~/ 2;
-    // 平均每对耗时
-    double secPerPair = _trialSecondsElapsed / pairs;
-    // 平均每对错误率
-    double errPerPair = _errors / pairs;
 
-    print("Adaptive: Levels $_currentLevels | Sec/Pair: ${secPerPair.toStringAsFixed(1)} | Err/Pair: ${errPerPair.toStringAsFixed(1)}");
-
-    // 终止条件检查 1: 震荡 (Up, Down, Up, Down)
-    // 简化检测：如果在过去4次里变向了3次
-    if (_adaptationHistory.length >= 4) {
-      List<int> last4 = _adaptationHistory.sublist(_adaptationHistory.length - 4);
-      // 检测 [+1, -1, +1, -1] 模式
-      bool oscillating = true;
-      for(int i=0; i<3; i++) {
-        if (last4[i] == last4[i+1] || last4[i] == 0) oscillating = false;
-      }
-      if (oscillating) return "检测到能力边界震荡，测评完成";
-    }
-
-    // 终止条件 2: 已经达到最高难度，且表现优异
-    if (_currentLevels[0] == _maxLevels[0] && _currentLevels[1] == _maxLevels[1]) {
-      if (errPerPair <= 0.3 && secPerPair < 5.0) {
-        return "表现优异，已达最高难度";
-      }
-    }
-
-    // 终止条件 3: 已经达到最低难度，且表现较差
-    if (_currentLevels[0] == 1 && _currentLevels[1] == 1) {
-      if (errPerPair > 0.8 || secPerPair > 10.0) {
-        return "达到基础难度边界，测评结束";
-      }
-    }
-
-    // 如果没有终止条件，继续游戏
-    return null;
-  }
 
   Future<void> _finishAssessment(String reason) async {
     _globalTimer?.cancel();
@@ -1219,44 +1170,53 @@ class _GameEnginePageState extends State<GameEnginePage> {
               ),
 
               Expanded(
-                child: Center(
-                  child: _isPeekMode
-                      ? Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                child: Column(
+                  children: [
+                    // 预看模式下显示倒计时
+                    if (_isPeekMode)
+                      Container(
+                        padding: const EdgeInsets.all(16.0),
+                        child: Column(
                           children: [
                             const Icon(Icons.visibility,
-                                size: 60, color: AppStyle.primaryBlue),
-                            const SizedBox(height: 16),
+                                size: 40, color: AppStyle.primaryBlue),
+                            const SizedBox(height: 8),
                             Text("记忆时间",
                                 style: TextStyle(
-                                    fontSize: 20, color: Colors.grey[600])),
+                                    fontSize: 16, color: Colors.grey[600])),
                             Text("$_peekSecondsLeft",
                                 style: const TextStyle(
-                                    fontSize: 60,
+                                    fontSize: 30,
                                     fontWeight: FontWeight.bold,
                                     color: Color(0xFF2B2D42))),
                           ],
-                        )
-                      : Padding(
-                          padding: const EdgeInsets.all(16.0),
-                          child: AspectRatio(
-                            aspectRatio:
-                                _currentCols / (_currentRows * 1.17), // 动态调整比例
-                            child: GridView.builder(
-                              physics: const NeverScrollableScrollPhysics(),
-                              gridDelegate:
-                                  SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: _currentCols,
-                                crossAxisSpacing: 8,
-                                mainAxisSpacing: 8,
-                                childAspectRatio: 0.85,
-                              ),
-                              itemCount: _cards.length,
-                              itemBuilder: (ctx, idx) =>
-                                  _buildCard(_cards[idx], idx),
+                        ),
+                      ),
+                    
+                    // 始终显示卡片网格
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16.0),
+                        child: AspectRatio(
+                          // 根据行数和列数动态调整比例，确保所有卡片都能显示
+                          aspectRatio: (_currentCols / _currentRows) * 0.8, // 调整比例，增加高度
+                          child: GridView.builder(
+                            physics: const NeverScrollableScrollPhysics(),
+                            gridDelegate:
+                                SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: _currentCols,
+                              crossAxisSpacing: 8,
+                              mainAxisSpacing: 8,
+                              childAspectRatio: 0.85,
                             ),
+                            itemCount: _cards.length,
+                            itemBuilder: (ctx, idx) =>
+                                _buildCard(_cards[idx], idx),
                           ),
                         ),
+                      ),
+                    ),
+                  ],
                 ),
               )
             ],
