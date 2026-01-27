@@ -195,17 +195,46 @@ class _ConfigurationViewState extends State<ConfigurationView> {
   Widget build(BuildContext context) {
     bool fromSetting = context.select((GlobalState gs) => gs.fromSetting);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text("Go/No-Go 任务配置", style: TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.white,
-        centerTitle: true,
-        elevation: 0,
-      ),
+      // appBar: AppBar(
+      //   backgroundColor: Colors.transparent,
+      //   elevation: 0,
+      //   centerTitle: true,
+      //   title: Text(fromSetting ? "Go/No-Go 任务配置" : "Go/No-Go 任务", style: TextStyle(color: AppStyle.textMain, fontWeight: FontWeight.bold)),
+      // ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // 信息卡片
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: AppStyle.cardDecoration,
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: Colors.purple[50], borderRadius: BorderRadius.circular(12)),
+                    child: const Icon(Icons.traffic, color:  Colors.deepOrange, size: 32),
+                  ),
+                  const SizedBox(width: 16),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text("Go/No-Go 测试", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                        SizedBox(height: 4),
+                        Text("考察反应抑制与注意力控制能力。\n" +
+                            "当看到'Go'刺激时请快速反应，看到'No-Go'刺激时请抑制反应。\n" +
+                            "支持自适应难度调节，可根据表现动态调整刺激呈现时间和相似性。",
+                            style: TextStyle(color: AppStyle.textSub, fontSize: 13, height: 1.4)),
+                      ],
+                    ),
+                  )
+                ],
+              ),
+            ),
+            const SizedBox(height: 32),
             // _buildSectionHeader("1. 基础限制 (Constraints)"),
             //
             // _buildSliderRow(

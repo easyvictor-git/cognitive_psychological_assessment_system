@@ -178,18 +178,49 @@ class _ConfigPageState extends State<ConfigPage> {
     bool fromSetting = context.select((GlobalState gs) => gs.fromSetting);
     return Scaffold(
       backgroundColor: const Color(0xFFF5F6FA),
-      appBar: AppBar(
-        title: const Text("情绪识别 任务配置", style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.white,
-        elevation: 0,
-      ),
+      // appBar: AppBar(
+      //   backgroundColor: Colors.transparent,
+      //   elevation: 0,
+      //   centerTitle: true,
+      //   title: Text(fromSetting ? "情绪识别 任务配置" : "情绪识别 任务", style: TextStyle(color: AppStyle.textMain, fontWeight: FontWeight.bold)),
+      // ),
       body: Center(
         child: Container(
           constraints: const BoxConstraints(maxWidth: 800),
           padding: const EdgeInsets.all(24),
           child: ListView(
             children: [
+              // 信息卡片
+              Container(
+                padding: const EdgeInsets.all(24),
+                decoration: AppStyle.cardDecoration,
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(color: Colors.pink[50], borderRadius: BorderRadius.circular(12)),
+                      child: const Icon(Icons.face, color: Colors.pink, size: 32),
+                    ),
+                    const SizedBox(width: 16),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text("情绪识别测试", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                          SizedBox(height: 4),
+                          Text("考察微表情识别能力与情绪感知能力。\n" +
+                              "请观察屏幕上闪现的面部表情，判断其情绪类型。\n" +
+                              "支持不同难度等级，可根据表现动态调整模糊程度和显示时间。",
+                              style: TextStyle(color: AppStyle.textSub, fontSize: 13, height: 1.4)),
+                        ],
+                      ),
+                    )
+                  ],
+                ),
+              ),
+              const SizedBox(height: 32),
               _buildSectionTitle("基础设置"),
+
               _buildCard([
                 _buildSliderRow("测评最长时长", "${_config.maxDuration}秒", _config.maxDuration.toDouble(), 30, 300, (v) {
                   setState(() => _config.maxDuration = v.toInt());

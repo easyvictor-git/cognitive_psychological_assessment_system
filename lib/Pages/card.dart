@@ -221,17 +221,47 @@ class _ConfigPageState extends State<ConfigPage> {
     bool fromSetting = context.select((GlobalState globalState) => globalState.fromSetting);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text("记忆翻盘 任务配置", style: TextStyle(fontWeight: FontWeight.bold)),
-        centerTitle: true,
-        backgroundColor: Colors.white,
-        elevation: 0,
-      ),
+      backgroundColor: AppStyle.bg,
+      // appBar: AppBar(
+      //   backgroundColor: Colors.transparent,
+      //   elevation: 0,
+      //   centerTitle: true,
+      //   title: Text(fromSetting ? "记忆翻盘 任务配置" : "记忆翻盘 任务", style: TextStyle(color: AppStyle.textMain, fontWeight: FontWeight.bold)),
+      // ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // 信息卡片
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: AppStyle.cardDecoration,
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: Colors.green[50], borderRadius: BorderRadius.circular(12)),
+                    child: const Icon(Icons.grid_view, color: Colors.green, size: 32),
+                  ),
+                  const SizedBox(width: 16),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text("记忆翻盘测试", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                        SizedBox(height: 4),
+                        Text("考察视觉空间记忆与工作记忆能力。\n" +
+                            "请记住卡片的位置，然后在翻牌阶段找出配对的卡片。\n" +
+                            "支持自适应难度调节，可根据表现动态调整卡片数量和记忆时间。",
+                            style: TextStyle(color: AppStyle.textSub, fontSize: 13, height: 1.4)),
+                      ],
+                    ),
+                  )
+                ],
+              ),
+            ),
+            const SizedBox(height: 32),
             // _buildSectionHeader("基本限制"),
             // _buildSliderParams(
             //     "最大测评时长 (秒)",
@@ -246,20 +276,21 @@ class _ConfigPageState extends State<ConfigPage> {
             // ),
             //
             // const SizedBox(height: 24),
-            _buildSectionHeader("自适应难度"),
-            SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              title: const Text("开启自适应调节"),
-              subtitle: const Text("根据表现自动升降级，或提前终止"),
-              value: _useAdaptive,
-              activeColor: AppStyle.primaryBlue,
-              // 修复：activeColor 在部分版本弃用，移除后会自动使用 Theme 的种子色
-              onChanged: (v) => setState(() => _useAdaptive = v),
+            // 自适应难度设置
+            _buildConfigCard(
+              title: "自适应难度",
+              child: SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text("开启自适应调节"),
+                subtitle: const Text("根据表现自动升降级，或提前终止"),
+                value: _useAdaptive,
+                activeColor: AppStyle.primaryBlue,
+                // 修复：activeColor 在部分版本弃用，移除后会自动使用 Theme 的种子色
+                onChanged: (v) => setState(() => _useAdaptive = v),
+              ),
             ),
+            const SizedBox(height: 16),
 
-            // const SizedBox(height: 24),
-            // _buildSectionHeader("起始难度设置"),
-            //
             // // 下拉选择 Preset
             // Container(
             //   padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -285,231 +316,245 @@ class _ConfigPageState extends State<ConfigPage> {
             //   ),
             // ),
 
-            const SizedBox(height: 16),
             // 卡片对数选项
-            const Text("卡片对数", style: TextStyle(fontWeight: FontWeight.w600)),
-            const SizedBox(height: 16),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
+            _buildConfigCard(
+              title: "卡片对数",
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // 2对 (2x2)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8.0),
-                    child: FilterChip(
-                      label: Text("2对 (2x2)"),
-                      selected: _customRows == 2 && _customCols == 2,
-                      onSelected: (bool v) {
-                        if (v) {
-                          setState(() {
-                            _customRows = 2;
-                            _customCols = 2;
-                            _onCustomParamChanged();
-                          });
-                        }
-                      },
-                      checkmarkColor: Colors.white,
-                      selectedColor: AppStyle.primaryBlue,
-                      labelStyle: TextStyle(color: (_customRows == 2 && _customCols == 2) ? Colors.white : Colors.black),
+                  const SizedBox(height: 16),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        // 2对 (2x2)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8.0),
+                          child: FilterChip(
+                            label: Text("2对 (2x2)"),
+                            selected: _customRows == 2 && _customCols == 2,
+                            onSelected: (bool v) {
+                              if (v) {
+                                setState(() {
+                                  _customRows = 2;
+                                  _customCols = 2;
+                                  _onCustomParamChanged();
+                                });
+                              }
+                            },
+                            checkmarkColor: Colors.white,
+                            selectedColor: AppStyle.primaryBlue,
+                            labelStyle: TextStyle(color: (_customRows == 2 && _customCols == 2) ? Colors.white : Colors.black),
+                          ),
+                        ),
+                        // 3对 (2x3)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8.0),
+                          child: FilterChip(
+                            label: Text("3对 (2x3)"),
+                            selected: _customRows == 2 && _customCols == 3,
+                            onSelected: (bool v) {
+                              if (v) {
+                                setState(() {
+                                  _customRows = 2;
+                                  _customCols = 3;
+                                  _onCustomParamChanged();
+                                });
+                              }
+                            },
+                            checkmarkColor: Colors.white,
+                            selectedColor: AppStyle.primaryBlue,
+                            labelStyle: TextStyle(color: (_customRows == 2 && _customCols == 3) ? Colors.white : Colors.black),
+                          ),
+                        ),
+                        // 6对 (3x4)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8.0),
+                          child: FilterChip(
+                            label: Text("6对 (3x4)"),
+                            selected: _customRows == 3 && _customCols == 4,
+                            onSelected: (bool v) {
+                              if (v) {
+                                setState(() {
+                                  _customRows = 3;
+                                  _customCols = 4;
+                                  _onCustomParamChanged();
+                                });
+                              }
+                            },
+                            checkmarkColor: Colors.white,
+                            selectedColor: AppStyle.primaryBlue,
+                            labelStyle: TextStyle(color: (_customRows == 3 && _customCols == 4) ? Colors.white : Colors.black),
+                          ),
+                        ),
+                        // 8对 (4x4)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8.0),
+                          child: FilterChip(
+                            label: Text("8对 (4x4)"),
+                            selected: _customRows == 4 && _customCols == 4,
+                            onSelected: (bool v) {
+                              if (v) {
+                                setState(() {
+                                  _customRows = 4;
+                                  _customCols = 4;
+                                  _onCustomParamChanged();
+                                });
+                              }
+                            },
+                            checkmarkColor: Colors.white,
+                            selectedColor: AppStyle.primaryBlue,
+                            labelStyle: TextStyle(color: (_customRows == 4 && _customCols == 4) ? Colors.white : Colors.black),
+                          ),
+                        ),
+                        // 10对 (4x5)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8.0),
+                          child: FilterChip(
+                            label: Text("10对 (4x5)"),
+                            selected: _customRows == 4 && _customCols == 5,
+                            onSelected: (bool v) {
+                              if (v) {
+                                setState(() {
+                                  _customRows = 4;
+                                  _customCols = 5;
+                                  _onCustomParamChanged();
+                                });
+                              }
+                            },
+                            checkmarkColor: Colors.white,
+                            selectedColor: AppStyle.primaryBlue,
+                            labelStyle: TextStyle(color: (_customRows == 4 && _customCols == 5) ? Colors.white : Colors.black),
+                          ),
+                        ),
+                        // 15对 (5x6)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8.0),
+                          child: FilterChip(
+                            label: Text("15对 (5x6)"),
+                            selected: _customRows == 5 && _customCols == 6,
+                            onSelected: (bool v) {
+                              if (v) {
+                                setState(() {
+                                  _customRows = 5;
+                                  _customCols = 6;
+                                  _onCustomParamChanged();
+                                });
+                              }
+                            },
+                            checkmarkColor: Colors.white,
+                            selectedColor: AppStyle.primaryBlue,
+                            labelStyle: TextStyle(color: (_customRows == 5 && _customCols == 6) ? Colors.white : Colors.black),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  // 3对 (2x3)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8.0),
-                    child: FilterChip(
-                      label: Text("3对 (2x3)"),
-                      selected: _customRows == 2 && _customCols == 3,
-                      onSelected: (bool v) {
-                        if (v) {
-                          setState(() {
-                            _customRows = 2;
-                            _customCols = 3;
-                            _onCustomParamChanged();
-                          });
-                        }
-                      },
-                      checkmarkColor: Colors.white,
-                      selectedColor: AppStyle.primaryBlue,
-                      labelStyle: TextStyle(color: (_customRows == 2 && _customCols == 3) ? Colors.white : Colors.black),
-                    ),
-                  ),
-                  // 6对 (3x4)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8.0),
-                    child: FilterChip(
-                      label: Text("6对 (3x4)"),
-                      selected: _customRows == 3 && _customCols == 4,
-                      onSelected: (bool v) {
-                        if (v) {
-                          setState(() {
-                            _customRows = 3;
-                            _customCols = 4;
-                            _onCustomParamChanged();
-                          });
-                        }
-                      },
-                      checkmarkColor: Colors.white,
-                      selectedColor: AppStyle.primaryBlue,
-                      labelStyle: TextStyle(color: (_customRows == 3 && _customCols == 4) ? Colors.white : Colors.black),
-                    ),
-                  ),
-                  // 8对 (4x4)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8.0),
-                    child: FilterChip(
-                      label: Text("8对 (4x4)"),
-                      selected: _customRows == 4 && _customCols == 4,
-                      onSelected: (bool v) {
-                        if (v) {
-                          setState(() {
-                            _customRows = 4;
-                            _customCols = 4;
-                            _onCustomParamChanged();
-                          });
-                        }
-                      },
-                      checkmarkColor: Colors.white,
-                      selectedColor: AppStyle.primaryBlue,
-                      labelStyle: TextStyle(color: (_customRows == 4 && _customCols == 4) ? Colors.white : Colors.black),
-                    ),
-                  ),
-                  // 10对 (4x5)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8.0),
-                    child: FilterChip(
-                      label: Text("10对 (4x5)"),
-                      selected: _customRows == 4 && _customCols == 5,
-                      onSelected: (bool v) {
-                        if (v) {
-                          setState(() {
-                            _customRows = 4;
-                            _customCols = 5;
-                            _onCustomParamChanged();
-                          });
-                        }
-                      },
-                      checkmarkColor: Colors.white,
-                      selectedColor: AppStyle.primaryBlue,
-                      labelStyle: TextStyle(color: (_customRows == 4 && _customCols == 5) ? Colors.white : Colors.black),
-                    ),
-                  ),
-                  // 15对 (5x6)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8.0),
-                    child: FilterChip(
-                      label: Text("15对 (5x6)"),
-                      selected: _customRows == 5 && _customCols == 6,
-                      onSelected: (bool v) {
-                        if (v) {
-                          setState(() {
-                            _customRows = 5;
-                            _customCols = 6;
-                            _onCustomParamChanged();
-                          });
-                        }
-                      },
-                      checkmarkColor: Colors.white,
-                      selectedColor: AppStyle.primaryBlue,
-                      labelStyle: TextStyle(color: (_customRows == 5 && _customCols == 6) ? Colors.white : Colors.black),
-                    ),
-                  ),
+                  const SizedBox(height: 16),
+                  const Text("提示: 2对最简单，15对最复杂", style: TextStyle(fontSize: 12, color: AppStyle.textSub)),
                 ],
               ),
             ),
             const SizedBox(height: 16),
-            const Text("提示: 2对最简单，15对最复杂", style: TextStyle(fontSize: 12, color: AppStyle.textSub)),
-            
-            const SizedBox(height: 24),
-            // 预看时间选项
-            const Text("预看时间", style: TextStyle(fontWeight: FontWeight.w600)),
-            const SizedBox(height: 16),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  // 1s
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8.0),
-                    child: FilterChip(
-                      label: Text("1s"),
-                      selected: _customPeek == 1,
-                      onSelected: (bool v) {
-                        if (v) {
-                          setState(() {
-                            _customPeek = 1;
-                            _onCustomParamChanged();
-                          });
-                        }
-                      },
-                      checkmarkColor: Colors.white,
-                      selectedColor: AppStyle.primaryBlue,
-                      labelStyle: TextStyle(color: _customPeek == 1 ? Colors.white : Colors.black),
-                    ),
-                  ),
-                  // 0.7s
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8.0),
-                    child: FilterChip(
-                      label: Text("0.7s"),
-                      selected: _customPeek == 0,
-                      onSelected: (bool v) {
-                        if (v) {
-                          setState(() {
-                            _customPeek = 0;
-                            _onCustomParamChanged();
-                          });
-                        }
-                      },
-                      checkmarkColor: Colors.white,
-                      selectedColor: AppStyle.primaryBlue,
-                      labelStyle: TextStyle(color: _customPeek == 0 ? Colors.white : Colors.black),
-                    ),
-                  ),
-                  // 0.4s
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8.0),
-                    child: FilterChip(
-                      label: Text("0.4s"),
-                      selected: _customPeek == -1,
-                      onSelected: (bool v) {
-                        if (v) {
-                          setState(() {
-                            _customPeek = -1;
-                            _onCustomParamChanged();
-                          });
-                        }
-                      },
-                      checkmarkColor: Colors.white,
-                      selectedColor: AppStyle.primaryBlue,
-                      labelStyle: TextStyle(color: _customPeek == -1 ? Colors.white : Colors.black),
-                    ),
-                  ),
-                  // 0.1s
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8.0),
-                    child: FilterChip(
-                      label: Text("0.1s"),
-                      selected: _customPeek == -2,
-                      onSelected: (bool v) {
-                        if (v) {
-                          setState(() {
-                            _customPeek = -2;
-                            _onCustomParamChanged();
-                          });
-                        }
-                      },
-                      checkmarkColor: Colors.white,
-                      selectedColor: AppStyle.primaryBlue,
-                      labelStyle: TextStyle(color: _customPeek == -2 ? Colors.white : Colors.black),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            const Text("提示: 1s最简单，0.1s最复杂", style: TextStyle(fontSize: 12, color: AppStyle.textSub)),
 
-            const SizedBox(height: 48),
+            // 预看时间选项
+            _buildConfigCard(
+              title: "预看时间",
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 16),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        // 1s
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8.0),
+                          child: FilterChip(
+                            label: Text("1s"),
+                            selected: _customPeek == 1,
+                            onSelected: (bool v) {
+                              if (v) {
+                                setState(() {
+                                  _customPeek = 1;
+                                  _onCustomParamChanged();
+                                });
+                              }
+                            },
+                            checkmarkColor: Colors.white,
+                            selectedColor: AppStyle.primaryBlue,
+                            labelStyle: TextStyle(color: _customPeek == 1 ? Colors.white : Colors.black),
+                          ),
+                        ),
+                        // 0.7s
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8.0),
+                          child: FilterChip(
+                            label: Text("0.7s"),
+                            selected: _customPeek == 0,
+                            onSelected: (bool v) {
+                              if (v) {
+                                setState(() {
+                                  _customPeek = 0;
+                                  _onCustomParamChanged();
+                                });
+                              }
+                            },
+                            checkmarkColor: Colors.white,
+                            selectedColor: AppStyle.primaryBlue,
+                            labelStyle: TextStyle(color: _customPeek == 0 ? Colors.white : Colors.black),
+                          ),
+                        ),
+                        // 0.4s
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8.0),
+                          child: FilterChip(
+                            label: Text("0.4s"),
+                            selected: _customPeek == -1,
+                            onSelected: (bool v) {
+                              if (v) {
+                                setState(() {
+                                  _customPeek = -1;
+                                  _onCustomParamChanged();
+                                });
+                              }
+                            },
+                            checkmarkColor: Colors.white,
+                            selectedColor: AppStyle.primaryBlue,
+                            labelStyle: TextStyle(color: _customPeek == -1 ? Colors.white : Colors.black),
+                          ),
+                        ),
+                        // 0.1s
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8.0),
+                          child: FilterChip(
+                            label: Text("0.1s"),
+                            selected: _customPeek == -2,
+                            onSelected: (bool v) {
+                              if (v) {
+                                setState(() {
+                                  _customPeek = -2;
+                                  _onCustomParamChanged();
+                                });
+                              }
+                            },
+                            checkmarkColor: Colors.white,
+                            selectedColor: AppStyle.primaryBlue,
+                            labelStyle: TextStyle(color: _customPeek == -2 ? Colors.white : Colors.black),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text("提示: 1s最简单，0.1s最复杂", style: TextStyle(fontSize: 12, color: AppStyle.textSub)),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 30),
+
             SizedBox(
               width: double.infinity,
               height: 56,
@@ -576,8 +621,23 @@ class _ConfigPageState extends State<ConfigPage> {
     );
   }
 
-
+  Widget _buildConfigCard({required String title, required Widget child}) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: AppStyle.cardDecoration,
+      width: double.infinity,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: const TextStyle(color: AppStyle.textSub, fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1)),
+          const SizedBox(height: 16),
+          child,
+        ],
+      ),
+    );
+  }
 }
+
 
 // ==========================================
 // 2. 引导说明页 (CardInstructionPage)

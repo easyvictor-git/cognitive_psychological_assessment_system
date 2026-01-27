@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'dart:math';
 
+import '../../Colors/app_style.dart';
+
 // ==========================================
 // 0. 全局样式常量 (Apple Health / Clean Style)
 // ==========================================
@@ -214,23 +216,87 @@ class _DashboardLevel1State extends State<DashboardLevel1> {
     filteredList.sort((a, b) => _sortByAgeAsc ? a.age.compareTo(b.age) : b.age.compareTo(a.age));
 
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
+      backgroundColor: AppStyle.bg,
+      // appBar: AppBar(
+      //   backgroundColor: Colors.transparent,
+      //   elevation: 0,
+      //   centerTitle: false,
+      //   title: const Text("患者管理中心", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppStyle.textMain)),
+      //   actions: [
+      //     Padding(
+      //       padding: const EdgeInsets.only(right: 24),
+      //       child: ElevatedButton.icon(
+      //         onPressed: () async {
+      //           final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => AddPatientPage()));
+      //           if (result != null) {
+      //             setState(() {
+      //               // 重新构建UI以显示新添加的患者
+      //             });
+      //           }
+      //         },
+      //         icon: const Icon(Icons.add, size: 16),
+      //         label: const Text("添加患者"),
+      //         style: ElevatedButton.styleFrom(
+      //           backgroundColor: AppStyle.primaryBlue,
+      //           foregroundColor: Colors.white,
+      //           shape: RoundedRectangleBorder(
+      //             borderRadius: BorderRadius.circular(8),
+      //           ),
+      //           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      //         ),
+      //       ),
+      //     ),
+      //   ],
+      // ),
+      body: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(40, 50, 40, 20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+            Row(
+              children: [
+                const Text("患者管理中心", style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800, color: AppStyle.textMain)),
+                const Spacer(),
+                Padding(
+                  padding: const EdgeInsets.only(right: 24),
+                  child: ElevatedButton.icon(
+                    onPressed: () async {
+                      final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => AddPatientPage()));
+                      if (result != null) {
+                        setState(() {
+                          // 重新构建UI以显示新添加的患者
+                        });
+                      }
+                    },
+                    icon: const Icon(Icons.add, size: 16),
+                    label: const Text("添加患者"),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppStyle.primaryBlue,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+            // 搜索和筛选部分放在一个大的白色带圆角的卡片中
+            Container(
+              decoration: AppStyle.cardDecoration,
+              padding: const EdgeInsets.all(20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text("患者管理中心",
-                      style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: kTextPrimary)
-                  ),
-                  const SizedBox(height: 20),
+                  // 姓名搜索、年龄筛选和性别筛选在同一行
                   Row(
                     children: [
+                      // 姓名搜索
                       Expanded(
+                        flex: 5,
                         child: Container(
                           height: 48,
                           decoration: BoxDecoration(
@@ -239,52 +305,61 @@ class _DashboardLevel1State extends State<DashboardLevel1> {
                           ),
                           child: TextField(
                             onChanged: (v) => setState(() => _searchKey = v),
-                            style: const TextStyle(fontSize: 16),
-                            decoration: const InputDecoration(
+                            style: TextStyle(fontSize: 16, color: AppStyle.textMain),
+                            decoration: InputDecoration(
                               hintText: "姓名搜索",
-                              hintStyle: TextStyle(color: Colors.grey),
-                              prefixIcon: Icon(Icons.search, color: Colors.grey),
+                              hintStyle: TextStyle(color: AppStyle.textSub),
+                              prefixIcon: Icon(Icons.search, color: AppStyle.textSub),
                               border: InputBorder.none,
-                              contentPadding: EdgeInsets.symmetric(vertical: 12),
+                              contentPadding: const EdgeInsets.symmetric(vertical: 12),
                             ),
                           ),
                         ),
                       ),
                       const SizedBox(width: 16),
-                      _buildHeaderButton(
-                        child: DropdownButtonHideUnderline(
-                          child: DropdownButton<String>(
-                            value: _selectedGender,
-                            icon: const Icon(Icons.arrow_drop_down, color: Colors.black54),
-                            style: const TextStyle(color: kTextPrimary, fontWeight: FontWeight.bold),
-                            onChanged: (String? newValue) {
-                              setState(() => _selectedGender = newValue!);
-                            },
-                            items: <String>['全部', '男', '女'].map<DropdownMenuItem<String>>((String value) {
-                              return DropdownMenuItem<String>(value: value, child: Text(value));
-                            }).toList(),
+                      // 年龄筛选
+                      Expanded(
+                        flex: 1,
+                        child: InkWell(
+                          onTap: () => setState(() => _sortByAgeAsc = !_sortByAgeAsc),
+                          child: _buildHeaderButton(
+                              child: Row(
+                                children: [
+                                  Text("年龄", style: TextStyle(fontWeight: FontWeight.bold, color: AppStyle.textMain)),
+                                  const SizedBox(width: 4),
+                                  Icon(_sortByAgeAsc ? Icons.arrow_upward : Icons.arrow_downward, size: 16, color: AppStyle.textSub)
+                                ],
+                              )
                           ),
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      InkWell(
-                        onTap: () => setState(() => _sortByAgeAsc = !_sortByAgeAsc),
+                      const SizedBox(width: 16),
+                      // 性别筛选
+                      Expanded(
+                        flex: 1,
                         child: _buildHeaderButton(
-                            child: Row(
-                              children: [
-                                const Text("年龄", style: TextStyle(fontWeight: FontWeight.bold)),
-                                const SizedBox(width: 4),
-                                Icon(_sortByAgeAsc ? Icons.arrow_upward : Icons.arrow_downward, size: 16, color: Colors.grey)
-                              ],
-                            )
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<String>(
+                              value: _selectedGender,
+                              icon: Icon(Icons.arrow_drop_down, color: AppStyle.textSub),
+                              style: TextStyle(color: AppStyle.textMain, fontWeight: FontWeight.bold),
+                              onChanged: (String? newValue) {
+                                setState(() => _selectedGender = newValue!);
+                              },
+                              items: <String>['全部', '男', '女'].map<DropdownMenuItem<String>>((String value) {
+                                return DropdownMenuItem<String>(value: value, child: Text(value));
+                              }).toList(),
+                            ),
+                          ),
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 16),
+                  // 风险筛选
                   Row(
                     children: [
-                      const Text("风险筛选：", style: TextStyle(color: kTextSecondary, fontWeight: FontWeight.w500)),
+                      Text("风险筛选：", style: TextStyle(color: AppStyle.textSub, fontWeight: FontWeight.w500)),
                       const SizedBox(width: 8),
                       _buildRiskFilterChip("ASD", RiskType.asd),
                       const SizedBox(width: 8),
@@ -296,21 +371,17 @@ class _DashboardLevel1State extends State<DashboardLevel1> {
                 ],
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.only(top: 16),
-              child: Divider(height: 1, color: Color(0xFFEEEEEE)),
-            ),
-            Expanded(
-              child: Container(
-                color: const Color(0xFFFAFAFA),
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-                child: filteredList.isEmpty
-                    ? Center(child: Text("未找到相关患者", style: TextStyle(color: Colors.grey[400])))
-                    : LayoutBuilder(
+            const SizedBox(height: 24),
+            // 患者列表
+            filteredList.isEmpty
+                ? Center(child: Text("未找到相关患者", style: TextStyle(color: AppStyle.textSub)))
+                : LayoutBuilder(
                     builder: (ctx, constraints) {
                       int cols = constraints.maxWidth > 800 ? 3 : 2;
                       double ratio = 2.7;
                       return GridView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
                         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: cols,
                           crossAxisSpacing: 16,
@@ -321,9 +392,7 @@ class _DashboardLevel1State extends State<DashboardLevel1> {
                         itemBuilder: (ctx, idx) => _buildCleanCard(filteredList[idx]),
                       );
                     }
-                ),
-              ),
-            ),
+                  ),
           ],
         ),
       ),
@@ -380,59 +449,52 @@ class _DashboardLevel1State extends State<DashboardLevel1> {
   Widget _buildCleanCard(Patient p) {
     return GestureDetector(
       onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PatientDetailLevel2(patient: p))),
-      child: Card(
-        color: kCardColor,
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(kCardRadius),
-          side: BorderSide(color: Colors.black.withOpacity(0.05), width: 0.5),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(12.0),
-          child: Row(
-            children: [
-              CircleAvatar(radius: 26, backgroundImage: NetworkImage(p.imageUrl), backgroundColor: Colors.grey[200]),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(p.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 3),
-                    Text("${p.gender}, ${p.age}岁", style: const TextStyle(fontSize: 13, color: kTextSecondary)),
-                  ],
-                ),
-              ),
-              Container(width: 1, height: 36, color: Colors.grey[200]),
-              const SizedBox(width: 12),
-              Column(
+      child: Container(
+        decoration: AppStyle.cardDecoration,
+        padding: const EdgeInsets.all(16.0),
+        child: Row(
+          children: [
+            CircleAvatar(radius: 26, backgroundImage: NetworkImage(p.imageUrl), backgroundColor: Colors.grey[200]),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: p.risks.entries.map((e) {
-                  Color c = _getRiskColor(e.key);
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(_getRiskName(e.key), style: TextStyle(fontSize: 10, color: c, fontWeight: FontWeight.bold)),
-                        const SizedBox(width: 5),
-                        Row(children: List.generate(5, (i) => Container(
-                          margin: const EdgeInsets.only(right: 2),
-                          width: 5, height: 5,
-                          decoration: BoxDecoration(
-                              color: i < e.value ? c : Colors.grey[200],
-                              shape: BoxShape.circle
-                          ),
-                        ))),
-                      ],
-                    ),
-                  );
-                }).toList(),
-              )
-            ],
-          ),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(p.name, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppStyle.textMain)),
+                  const SizedBox(height: 4),
+                  Text("${p.gender}, ${p.age}岁", style: TextStyle(fontSize: 13, color: AppStyle.textSub)),
+                ],
+              ),
+            ),
+            Container(width: 1, height: 40, color: Colors.grey[200]),
+            const SizedBox(width: 16),
+            Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: p.risks.entries.map((e) {
+                Color c = _getRiskColor(e.key);
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(_getRiskName(e.key), style: TextStyle(fontSize: 10, color: c, fontWeight: FontWeight.bold)),
+                      const SizedBox(width: 5),
+                      Row(children: List.generate(5, (i) => Container(
+                        margin: const EdgeInsets.only(right: 2),
+                        width: 5, height: 5,
+                        decoration: BoxDecoration(
+                            color: i < e.value ? c : Colors.grey[200],
+                            shape: BoxShape.circle
+                        ),
+                      ))),
+                    ],
+                  ),
+                );
+              }).toList(),
+            )
+          ],
         ),
       ),
     );
@@ -812,6 +874,317 @@ class ReportDetailLevel3 extends StatelessWidget {
         const SizedBox(height: 12),
         Card(color: kCardColor, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Colors.grey[200]!)), child: Padding(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text("摘要", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)), const SizedBox(height: 8), Text(report.summary, style: const TextStyle(height: 1.5, color: Colors.black87)), const SizedBox(height: 20), const Divider(), const SizedBox(height: 20), const Text("能力雷达图", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)), const SizedBox(height: 24), Center(child: Container(width: 200, height: 200, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.grey[100]!), color: Colors.grey[50]), child:  Stack(alignment: Alignment.center, children: [Icon(Icons.hexagon_outlined, size: 180, color: Colors.blue[50]), Icon(Icons.hexagon_outlined, size: 120, color: Colors.blue[100]), Icon(Icons.hexagon_outlined, size: 60, color: Colors.blue[200]), const Icon(Icons.show_chart, size: 100, color: kAccentBlue), const Text("Mock Chart", style: TextStyle(color: kAccentBlue, fontSize: 10))])))])))
       ])),
+    );
+  }
+}
+
+// ==========================================
+// ADD PATIENT PAGE
+// ==========================================
+
+class AddPatientPage extends StatefulWidget {
+  const AddPatientPage({super.key});
+
+  @override
+  State<AddPatientPage> createState() => _AddPatientPageState();
+}
+
+class _AddPatientPageState extends State<AddPatientPage> {
+  final TextEditingController _nameController = TextEditingController();
+  String _selectedGender = "男";
+  DateTime? _selectedDate;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFFBFBFD),
+      appBar: AppBar(
+        title: const Text("添加患者"),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        titleTextStyle: const TextStyle(color: kTextPrimary, fontSize: 20, fontWeight: FontWeight.bold),
+        iconTheme: const IconThemeData(color: kAccentBlue),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              "患者基本信息",
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: kTextPrimary),
+            ),
+            const SizedBox(height: 32),
+            
+            // 姓名输入
+            Card(
+              color: kCardColor,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(kCardRadius),
+                side: BorderSide(color: Colors.black.withOpacity(0.05), width: 0.5),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text("姓名", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: kTextPrimary)),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _nameController,
+                      style: const TextStyle(fontSize: 16),
+                      decoration: const InputDecoration(
+                        hintText: "请输入患者姓名",
+                        hintStyle: TextStyle(color: Colors.grey),
+                        border: OutlineInputBorder(
+                          // borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide(color: Colors.grey, width: 1),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          // borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide(color: kAccentBlue, width: 2),
+                        ),
+                        contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            
+            // 性别选择
+            Card(
+              color: kCardColor,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(kCardRadius),
+                side: BorderSide(color: Colors.black.withOpacity(0.05), width: 0.5),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text("性别", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: kTextPrimary)),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        _buildGenderOption("男"),
+                        const SizedBox(width: 24),
+                        _buildGenderOption("女"),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            
+
+            
+            // 日期选择
+            Card(
+              color: kCardColor,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(kCardRadius),
+                side: BorderSide(color: Colors.black.withOpacity(0.05), width: 0.5),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text("出生日期", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: kTextPrimary)),
+                    const SizedBox(height: 12),
+                    GestureDetector(
+                      onTap: () async {
+                        final DateTime? picked = await showDatePicker(
+                          context: context,
+                          initialDate: DateTime.now(),
+                          firstDate: DateTime(1900),
+                          lastDate: DateTime.now(),
+                        );
+                        if (picked != null) {
+                          setState(() {
+                            _selectedDate = picked;
+                          });
+                        }
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: Colors.grey, width: 1),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              _selectedDate != null
+                                  ? "${_selectedDate!.year}-${_selectedDate!.month.toString().padLeft(2, '0')}-${_selectedDate!.day.toString().padLeft(2, '0')}"
+                                  : "请选择出生日期",
+                              style: TextStyle(
+                                fontSize: 16,
+                                color: _selectedDate != null ? kTextPrimary : Colors.grey,
+                              ),
+                            ),
+                            const Icon(Icons.calendar_today, color: Colors.grey),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 48),
+            
+            // 提交按钮
+            SizedBox(
+              width: double.infinity,
+              height: 56,
+              child: ElevatedButton(
+                onPressed: _submitForm,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: kAccentBlue,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                child: const Text("添加患者"),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+
+
+  Widget _buildGenderOption(String gender) {
+    bool isSelected = _selectedGender == gender;
+    return GestureDetector(
+      onTap: () {
+        setState(() {
+          _selectedGender = gender;
+        });
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
+        decoration: BoxDecoration(
+          border: Border.all(
+            color: isSelected ? kAccentBlue : Colors.grey,
+            width: isSelected ? 2 : 1,
+          ),
+          borderRadius: BorderRadius.circular(8),
+          color: isSelected ? kAccentBlue.withOpacity(0.1) : Colors.transparent,
+        ),
+        child: Text(
+          gender,
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+            color: isSelected ? kAccentBlue : kTextPrimary,
+          ),
+        ),
+      ),
+    );
+  }
+
+  int _calculateAge(DateTime birthDate) {
+    DateTime today = DateTime.now();
+    int age = today.year - birthDate.year;
+    int month1 = today.month;
+    int month2 = birthDate.month;
+    if (month2 > month1) {
+      age--;
+    } else if (month1 == month2) {
+      int day1 = today.day;
+      int day2 = birthDate.day;
+      if (day2 > day1) {
+        age--;
+      }
+    }
+    return age;
+  }
+
+  void _submitForm() {
+    if (_nameController.text.isEmpty) {
+      _showErrorDialog("请输入患者姓名");
+      return;
+    }
+    
+    if (_selectedDate == null) {
+      _showErrorDialog("请选择出生日期");
+      return;
+    }
+    
+    // 计算年龄
+    int age = _calculateAge(_selectedDate!);
+    if (age < 0) {
+      _showErrorDialog("请选择有效的出生日期");
+      return;
+    }
+    
+    // 生成唯一ID
+    String newId = (int.parse(_mockPatients.last.id) + 1).toString();
+    
+    // 生成随机头像
+    String randomSeed = _nameController.text + DateTime.now().millisecondsSinceEpoch.toString();
+    String avatarUrl = "https://api.dicebear.com/7.x/avataaars/png?seed=$randomSeed";
+    
+    // 创建新患者
+    Patient newPatient = Patient(
+      id: newId,
+      name: _nameController.text,
+      gender: _selectedGender,
+      age: age,
+      imageUrl: avatarUrl,
+      risks: {},
+      reports: [],
+    );
+    
+    // 添加到患者列表
+    _mockPatients.add(newPatient);
+    
+    // 显示成功消息并返回
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('添加成功'),
+        content: const Text('患者信息已成功添加'),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              Navigator.pop(context, true); // 返回true表示添加成功
+            },
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showErrorDialog(String message) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('输入错误'),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('确定'),
+          ),
+        ],
+      ),
     );
   }
 }

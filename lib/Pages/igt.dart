@@ -161,17 +161,46 @@ class _ConfigPageState extends State<ConfigPage> {
     bool fromSetting = context.select((GlobalState globalState) => globalState.fromSetting);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text("IGT 决策 任务配置", style: TextStyle(fontWeight: FontWeight.bold)),
-        centerTitle: true,
-        backgroundColor: Colors.white,
-        elevation: 0,
-      ),
+      // appBar: AppBar(
+      //   backgroundColor: Colors.transparent,
+      //   elevation: 0,
+      //   centerTitle: true,
+      //   title: Text(fromSetting ? "IGT 决策 任务配置" : "IGT 决策 任务", style: TextStyle(color: AppStyle.textMain, fontWeight: FontWeight.bold)),
+      // ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // 信息卡片
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: AppStyle.cardDecoration,
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: Colors.orange[50], borderRadius: BorderRadius.circular(12)),
+                    child: const Icon(Icons.casino, color: Colors.orange, size: 32),
+                  ),
+                  const SizedBox(width: 16),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text("爱荷华赌博任务", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                        SizedBox(height: 4),
+                        Text("考察风险决策与冲动控制能力。\n" +
+                            "请从四副牌中选择卡片，每副牌有不同的奖惩概率。\n" +
+                            "目标是在有限的尝试中获得最大收益，学习规避高风险选择。",
+                            style: TextStyle(color: AppStyle.textSub, fontSize: 13, height: 1.4)),
+                      ],
+                    ),
+                  )
+                ],
+              ),
+            ),
+            const SizedBox(height: 32),
             _buildSectionHeader("基本限制"),
             _buildSliderItem("测评时长", _maxDuration, 60, 300, "秒", (v) => setState(() => _maxDuration = v)),
             _buildSliderItem("题目数量", _maxTrials, 1, 200, "次", (v) => setState(() => _maxTrials = v)),

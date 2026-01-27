@@ -83,12 +83,12 @@ class _StroopConfigPageState extends State<StroopConfigPage> {
     // 使用 LayoutBuilder + SingleChildScrollView 解决高度溢出问题
     return Scaffold(
       backgroundColor: AppStyle.bg,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        centerTitle: true,
-        title: Text(fromSetting ? "Stroop 任务配置" : "Stroop 任务", style: TextStyle(color: AppStyle.textMain, fontWeight: FontWeight.bold)),
-      ),
+      // appBar: AppBar(
+      //   backgroundColor: Colors.transparent,
+      //   elevation: 0,
+      //   centerTitle: true,
+      //   title: Text(fromSetting ? "Stroop 任务配置" : "Stroop 任务", style: TextStyle(color: AppStyle.textMain, fontWeight: FontWeight.bold)),
+      // ),
       body: LayoutBuilder(
           builder: (context, constraints) {
             return SingleChildScrollView(

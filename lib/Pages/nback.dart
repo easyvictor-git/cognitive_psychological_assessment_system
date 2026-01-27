@@ -174,14 +174,47 @@ class _ConfigurationViewState extends State<ConfigurationView> {
   Widget build(BuildContext context) {
     bool fromSetting = context.select((GlobalState gs) => gs.fromSetting);
     return Scaffold(
-      appBar: AppBar(title: const Text("N-Back 任务配置"), centerTitle: true),
+      // appBar: AppBar(
+      //   backgroundColor: Colors.transparent,
+      //   elevation: 0,
+      //   centerTitle: true,
+      //   title: Text(fromSetting ? "N-Back 任务配置" : "N-Back 任务", style: TextStyle(color: AppStyle.textMain, fontWeight: FontWeight.bold)),
+      // ),
+      backgroundColor: AppStyle.bg,
       body: SingleChildScrollView(
-        child: Container(
-          color: Colors.white,
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+              // 信息卡片
+              Container(
+                padding: const EdgeInsets.all(24),
+                decoration: AppStyle.cardDecoration,
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(color: Colors.indigo[50], borderRadius: BorderRadius.circular(12)),
+                      child: const Icon(Icons.layers, color: Colors.indigo, size: 32),
+                    ),
+                    const SizedBox(width: 16),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text("N-Back 测试", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                          SizedBox(height: 4),
+                          Text("考察工作记忆与注意力维持能力。\n" +
+                              "当看到与N个之前相同的刺激时请做出反应。\n" +
+                              "支持位置和特征两种模式，可根据表现动态调整难度。",
+                              style: TextStyle(color: AppStyle.textSub, fontSize: 13, height: 1.4)),
+                        ],
+                      ),
+                    )
+                  ],
+                ),
+              ),
+              const SizedBox(height: 32),
               // // 1. 全局限制
               // _buildHeader("1. 全局限制"),
               // _buildSlider("测评时长 (秒)", _maxDuration, 30, 300, 10.0, (v) => setState(() => _maxDuration = v), "${_maxDuration.toInt()}s"),
@@ -189,179 +222,201 @@ class _ConfigurationViewState extends State<ConfigurationView> {
               // const SizedBox(height: 20),
 
               // 2. 模式选择
-              _buildHeader("1. 模式选择"),
-              SwitchListTile(
-                title: const Text("自适应难度 (Adaptive)", style: TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: Text(_isAdaptive ? "开启：根据正确率自动升降级，触发瓶颈判定提前结束。" : "关闭：仅升级不降级 (普通通关模式)。"),
-                activeTrackColor: AppStyle.primaryBlue,
-                activeColor: Colors.white,
-                value: _isAdaptive,
-                onChanged: (v) => setState(() => _isAdaptive = v),
+              _buildConfigCard(
+                title: "模式选择",
+                child: SwitchListTile(
+                  title: const Text("自适应难度 (Adaptive)", style: TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text(_isAdaptive ? "开启：根据正确率自动升降级，触发瓶颈判定提前结束。" : "关闭：仅升级不降级 (普通通关模式)。"),
+                  activeTrackColor: AppStyle.primaryBlue,
+                  activeColor: Colors.white,
+                  value: _isAdaptive,
+                  onChanged: (v) => setState(() => _isAdaptive = v),
+                ),
               ),
-              const Divider(height: 40),
+              const SizedBox(height: 16),
 
               // 3. 记忆深度设置
-              _buildHeader("2. 记忆深度"),
-              const Text("选择记忆深度等级", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey)),
-              const SizedBox(height: 10),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: List.generate(4, (index) {
-                    int level = index + 1;
-                    bool selected = _customNValue.toInt() == level;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8.0),
-                      child: FilterChip(
-                        label: Text("Level $level"),
-                        selected: selected,
-                        onSelected: (bool v) {
-                          if (v) {
-                            setState(() {
-                              _customNValue = level.toDouble();
-                            });
-                          }
-                        },
-                        checkmarkColor: Colors.white,
-                        selectedColor: AppStyle.primaryBlue,
-                        labelStyle: TextStyle(color: selected ? Colors.white : Colors.black),
+              _buildConfigCard(
+                title: "记忆深度",
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text("选择记忆深度等级", style: TextStyle(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 10),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: List.generate(4, (index) {
+                          int level = index + 1;
+                          bool selected = _customNValue.toInt() == level;
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 8.0),
+                            child: FilterChip(
+                              label: Text("Level $level"),
+                              selected: selected,
+                              onSelected: (bool v) {
+                                if (v) {
+                                  setState(() {
+                                    _customNValue = level.toDouble();
+                                  });
+                                }
+                              },
+                              checkmarkColor: Colors.white,
+                              selectedColor: AppStyle.primaryBlue,
+                              labelStyle: TextStyle(color: selected ? Colors.white : Colors.black),
+                            ),
+                          );
+                        }),
                       ),
-                    );
-                  }),
+                    ),
+                  ],
                 ),
               ),
-
-              const Divider(height: 40),
+              const SizedBox(height: 16),
 
               // 3. 任务类型设置
-              _buildHeader("3. 任务类型"),
-              const Text("选择任务类型", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey)),
-              const SizedBox(height: 10),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
+              _buildConfigCard(
+                title: "任务类型",
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8.0),
-                      child: FilterChip(
-                        label: Text("纯位置"),
-                        selected: _stimulusTypeIdx == 0,
-                        onSelected: (bool v) {
-                          if (v) {
-                            setState(() {
-                              _stimulusTypeIdx = 0;
-                            });
-                          }
-                        },
-                        checkmarkColor: Colors.white,
-                        selectedColor: AppStyle.primaryBlue,
-                        labelStyle: TextStyle(color: _stimulusTypeIdx == 0 ? Colors.white : Colors.black),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8.0),
-                      child: FilterChip(
-                        label: Text("纯内容"),
-                        selected: _stimulusTypeIdx == 1,
-                        onSelected: (bool v) {
-                          if (v) {
-                            setState(() {
-                              _stimulusTypeIdx = 1;
-                            });
-                          }
-                        },
-                        checkmarkColor: Colors.white,
-                        selectedColor: AppStyle.primaryBlue,
-                        labelStyle: TextStyle(color: _stimulusTypeIdx == 1 ? Colors.white : Colors.black),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8.0),
-                      child: FilterChip(
-                        label: Text("特征绑定"),
-                        selected: _stimulusTypeIdx == 2,
-                        onSelected: (bool v) {
-                          if (v) {
-                            setState(() {
-                              _stimulusTypeIdx = 2;
-                            });
-                          }
-                        },
-                        checkmarkColor: Colors.white,
-                        selectedColor: AppStyle.primaryBlue,
-                        labelStyle: TextStyle(color: _stimulusTypeIdx == 2 ? Colors.white : Colors.black),
+                    const Text("选择任务类型", style: TextStyle(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 10),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8.0),
+                            child: FilterChip(
+                              label: Text("纯位置"),
+                              selected: _stimulusTypeIdx == 0,
+                              onSelected: (bool v) {
+                                if (v) {
+                                  setState(() {
+                                    _stimulusTypeIdx = 0;
+                                  });
+                                }
+                              },
+                              checkmarkColor: Colors.white,
+                              selectedColor: AppStyle.primaryBlue,
+                              labelStyle: TextStyle(color: _stimulusTypeIdx == 0 ? Colors.white : Colors.black),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8.0),
+                            child: FilterChip(
+                              label: Text("纯内容"),
+                              selected: _stimulusTypeIdx == 1,
+                              onSelected: (bool v) {
+                                if (v) {
+                                  setState(() {
+                                    _stimulusTypeIdx = 1;
+                                  });
+                                }
+                              },
+                              checkmarkColor: Colors.white,
+                              selectedColor: AppStyle.primaryBlue,
+                              labelStyle: TextStyle(color: _stimulusTypeIdx == 1 ? Colors.white : Colors.black),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8.0),
+                            child: FilterChip(
+                              label: Text("特征绑定"),
+                              selected: _stimulusTypeIdx == 2,
+                              onSelected: (bool v) {
+                                if (v) {
+                                  setState(() {
+                                    _stimulusTypeIdx = 2;
+                                  });
+                                }
+                              },
+                              checkmarkColor: Colors.white,
+                              selectedColor: AppStyle.primaryBlue,
+                              labelStyle: TextStyle(color: _stimulusTypeIdx == 2 ? Colors.white : Colors.black),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
               ),
-
-              const Divider(height: 40),
+              const SizedBox(height: 16),
 
               // 4. 刺激间隔设置
-              _buildHeader("4. 刺激间隔"),
-              const Text("选择刺激间隔时间", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey)),
-              const SizedBox(height: 10),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
+              _buildConfigCard(
+                title: "刺激间隔",
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8.0),
-                      child: FilterChip(
-                        label: Text("3000ms"),
-                        selected: _customISI.toInt() == 3000,
-                        onSelected: (bool v) {
-                          if (v) {
-                            setState(() {
-                              _customISI = 3000.0;
-                            });
-                          }
-                        },
-                        checkmarkColor: Colors.white,
-                        selectedColor: AppStyle.primaryBlue,
-                        labelStyle: TextStyle(color: _customISI.toInt() == 3000 ? Colors.white : Colors.black),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8.0),
-                      child: FilterChip(
-                        label: Text("2000ms"),
-                        selected: _customISI.toInt() == 2000,
-                        onSelected: (bool v) {
-                          if (v) {
-                            setState(() {
-                              _customISI = 2000.0;
-                            });
-                          }
-                        },
-                        checkmarkColor: Colors.white,
-                        selectedColor: AppStyle.primaryBlue,
-                        labelStyle: TextStyle(color: _customISI.toInt() == 2000 ? Colors.white : Colors.black),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8.0),
-                      child: FilterChip(
-                        label: Text("1000ms"),
-                        selected: _customISI.toInt() == 1000,
-                        onSelected: (bool v) {
-                          if (v) {
-                            setState(() {
-                              _customISI = 1000.0;
-                            });
-                          }
-                        },
-                        checkmarkColor: Colors.white,
-                        selectedColor: AppStyle.primaryBlue,
-                        labelStyle: TextStyle(color: _customISI.toInt() == 1000 ? Colors.white : Colors.black),
+                    const Text("选择刺激间隔时间", style: TextStyle(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 10),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8.0),
+                            child: FilterChip(
+                              label: Text("3000ms"),
+                              selected: _customISI.toInt() == 3000,
+                              onSelected: (bool v) {
+                                if (v) {
+                                  setState(() {
+                                    _customISI = 3000.0;
+                                  });
+                                }
+                              },
+                              checkmarkColor: Colors.white,
+                              selectedColor: AppStyle.primaryBlue,
+                              labelStyle: TextStyle(color: _customISI.toInt() == 3000 ? Colors.white : Colors.black),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8.0),
+                            child: FilterChip(
+                              label: Text("2000ms"),
+                              selected: _customISI.toInt() == 2000,
+                              onSelected: (bool v) {
+                                if (v) {
+                                  setState(() {
+                                    _customISI = 2000.0;
+                                  });
+                                }
+                              },
+                              checkmarkColor: Colors.white,
+                              selectedColor: AppStyle.primaryBlue,
+                              labelStyle: TextStyle(color: _customISI.toInt() == 2000 ? Colors.white : Colors.black),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8.0),
+                            child: FilterChip(
+                              label: Text("1000ms"),
+                              selected: _customISI.toInt() == 1000,
+                              onSelected: (bool v) {
+                                if (v) {
+                                  setState(() {
+                                    _customISI = 1000.0;
+                                  });
+                                }
+                              },
+                              checkmarkColor: Colors.white,
+                              selectedColor: AppStyle.primaryBlue,
+                              labelStyle: TextStyle(color: _customISI.toInt() == 1000 ? Colors.white : Colors.black),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
               ),
 
-              const SizedBox(height: 40),
+              const SizedBox(height: 30),
+
               SizedBox(
                 width: double.infinity,
                 height: 56,
@@ -393,8 +448,7 @@ class _ConfigurationViewState extends State<ConfigurationView> {
             ],
           ),
         ),
-      ),
-    );
+      );
   }
 
   Widget _buildHeader(String title) {
@@ -431,6 +485,22 @@ class _ConfigurationViewState extends State<ConfigurationView> {
           onChanged: onChanged,
         ),
       ],
+    );
+  }
+
+  Widget _buildConfigCard({required String title, required Widget child}) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: AppStyle.cardDecoration,
+      width: double.infinity,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: const TextStyle(color: AppStyle.textSub, fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1)),
+          const SizedBox(height: 16),
+          child,
+        ],
+      ),
     );
   }
 }

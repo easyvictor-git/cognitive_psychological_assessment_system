@@ -914,26 +914,26 @@ class _GameConfigPanelState extends State<GameConfigPanel> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(20),
+      // padding: const EdgeInsets.all(20),
       child: LayoutBuilder(builder: (BuildContext context, BoxConstraints constraints){
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: double.infinity,
-              height: 50,
-              child: Row(children: [
-                Icon(widget.gameData.icon, size: 40, color: widget.gameData.themeColor),
-                const SizedBox(width: 16),
-                Text(widget.gameData.title, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold))
-              ]),
-            ),
-            const SizedBox(height: 20),
+            // Container(
+            //   width: double.infinity,
+            //   height: 50,
+            //   child: Row(children: [
+            //     Icon(widget.gameData.icon, size: 40, color: widget.gameData.themeColor),
+            //     const SizedBox(width: 16),
+            //     Text(widget.gameData.title, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold))
+            //   ]),
+            // ),
+            // const SizedBox(height: 20),
             Expanded(child: Container(
               width: double.infinity,
               constraints: BoxConstraints(minHeight: MediaQuery.of(context).size.height - 50),
-              padding: const EdgeInsets.all(20),
-              decoration: AppStyle.cardDecoration,
+              // padding: const EdgeInsets.all(20),
+              // decoration: AppStyle.cardDecoration,
               child: _buildGamePage(),
             ))
           ],

@@ -226,39 +226,38 @@ class _ConfigPageState extends State<ConfigPage> {
     bool fromSetting = context.select((GlobalState globalState) => globalState.fromSetting);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text("Dot-Probe 任务配置",
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-        centerTitle: true,
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-      ),
+      // appBar: AppBar(
+      //   backgroundColor: Colors.transparent,
+      //   elevation: 0,
+      //   centerTitle: true,
+      //   title: Text(fromSetting ? "Dot-Probe 任务配置" : "Dot-Probe 任务", style: TextStyle(color: AppStyle.textMain, fontWeight: FontWeight.bold)),
+      // ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           children: [
             // 头部说明
             Container(
-              padding: const EdgeInsets.all(20),
-              decoration: AppStyle.cardDecoration
-                  .copyWith(color: AppStyle.primaryBlue),
-              child: const Row(
+              padding: const EdgeInsets.all(24),
+              decoration: AppStyle.cardDecoration,
+              child: Row(
                 children: [
-                  Icon(Icons.center_focus_strong, color: Colors.white, size: 36),
-                  SizedBox(width: 16),
-                  Expanded(
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: Colors.blue[50], borderRadius: BorderRadius.circular(12)),
+                    child: const Icon(Icons.center_focus_strong, color: Colors.blue, size: 32),
+                  ),
+                  const SizedBox(width: 16),
+                  const Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text("注意偏向测评",
-                            style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold)),
+                        Text("注意偏向测评", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                         SizedBox(height: 4),
-                        Text("测量对情绪/威胁刺激的警觉偏好。支持 ABM 自适应训练模式。",
-                            style:
-                            TextStyle(color: Colors.white70, fontSize: 12)),
+                        Text("测量对情绪/威胁刺激的警觉偏好。\n" +
+                            "请关注屏幕上出现的刺激，并对随后出现的探测点做出快速反应。\n" +
+                            "支持 ABM 自适应训练模式，可根据表现动态调整难度。",
+                            style: TextStyle(color: AppStyle.textSub, fontSize: 13, height: 1.4)),
                       ],
                     ),
                   )
