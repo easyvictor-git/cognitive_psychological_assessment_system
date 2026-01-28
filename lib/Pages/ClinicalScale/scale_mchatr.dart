@@ -132,13 +132,11 @@ class _MChatAssessmentPageState extends State<MChatAssessmentPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Row(
-          children: [
-            Icon(Icons.child_care, color: primaryColor),
-            const SizedBox(width: 10),
-            const Text('M-CHAT-R 评估'),
-          ],
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.pop(context),
         ),
+        title: const Text('M-CHAT-R 评估'),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 16),

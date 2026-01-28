@@ -260,7 +260,7 @@ class _AQ50AssessmentPageState extends State<AQ50AssessmentPage> {
                 color: primaryColor.withOpacity(0.1),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Icon(Icons.psychology_alt_rounded, color: primaryColor),
+              child: Icon(Icons.extension, color: primaryColor),
             ),
             const SizedBox(width: 12),
             const Column(
@@ -288,12 +288,12 @@ class _AQ50AssessmentPageState extends State<AQ50AssessmentPage> {
             color: Colors.white,
             child: Row(
               children: [
-                Icon(
-                  Icons.lightbulb_outline,
-                  size: 18,
-                  color: Colors.amber[700],
-                ),
-                const SizedBox(width: 8),
+                // Icon(
+                //   Icons.lightbulb_outline,
+                //   size: 18,
+                //   color: Colors.amber[700],
+                // ),
+                // const SizedBox(width: 8),
                 const Expanded(
                   child: Text(
                     "请根据您的实际情况，选择最符合的一项。",
@@ -303,7 +303,7 @@ class _AQ50AssessmentPageState extends State<AQ50AssessmentPage> {
               ],
             ),
           ),
-          const Divider(height: 1),
+          // const Divider(height: 1),
           Expanded(
             child: ListView.separated(
               controller: _scrollController,

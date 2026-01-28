@@ -104,7 +104,7 @@ List<GameData> generateMockGames() {
   return [
     GameData(
       id: 0,
-      title: 'Stroop',
+      title: '颜色密码',
       subtitle: '色词干扰',
       description: '主要测试用户的反应速度和逻辑判断能力。',
       ruleText: '请在规定时间内尽可能多地完成目标。',
@@ -113,7 +113,7 @@ List<GameData> generateMockGames() {
     ),
     GameData(
       id: 1,
-      title: 'Dot-Probe',
+      title: '闪电定位器',
       subtitle: '注意偏向',
       description: '主要测试用户的反应速度和逻辑判断能力。',
       ruleText: '请在规定时间内尽可能多地完成目标。',
@@ -122,7 +122,7 @@ List<GameData> generateMockGames() {
     ),
     GameData(
       id: 2,
-      title: '记忆翻牌',
+      title: '记忆寻宝图',
       subtitle: '视觉显像',
       description: '主要测试用户的反应速度和逻辑判断能力。',
       ruleText: '请在规定时间内尽可能多地完成目标。',
@@ -131,7 +131,7 @@ List<GameData> generateMockGames() {
     ),
     GameData(
       id: 3,
-      title: 'IGT 决策',
+      title: '幸运挑战',
       subtitle: '风险博弈',
       description: '主要测试用户的反应速度和逻辑判断能力。',
       ruleText: '请在规定时间内尽可能多地完成目标。',
@@ -140,7 +140,7 @@ List<GameData> generateMockGames() {
     ),
     GameData(
       id: 4,
-      title: 'Go/No-Go',
+      title: '信号守卫',
       subtitle: '抑制控制',
       description: '主要测试用户的反应速度和逻辑判断能力。',
       ruleText: '请在规定时间内尽可能多地完成目标。',
@@ -149,7 +149,7 @@ List<GameData> generateMockGames() {
     ),
     GameData(
       id: 5,
-      title: 'N-Back',
+      title: '时空回响',
       subtitle: '工作记忆',
       description: '主要测试用户的反应速度和逻辑判断能力。',
       ruleText: '请在规定时间内尽可能多地完成目标。',
@@ -158,7 +158,7 @@ List<GameData> generateMockGames() {
     ),
     GameData(
       id: 6,
-      title: '连线测试',
+      title: '数字字母迷宫',
       subtitle: 'TMT执行功能',
       description: '主要测试用户的反应速度和逻辑判断能力。',
       ruleText: '请在规定时间内尽可能多地完成目标。',

@@ -23,6 +23,9 @@ import 'Pages/ClinicalScale/scale_gad7.dart';
 import 'Pages/ClinicalScale/scale_ad8.dart';
 import 'Pages/ClinicalScale/scale_aq10.dart';
 import 'Pages/ClinicalScale/scale_aq50.dart';
+import 'Pages/ClinicalScale/scale_mmse.dart';
+import 'Pages/ClinicalScale/scale_moca.dart';
+import 'Pages/ClinicalScale/scale_mchatr.dart';
 
 
 Future<void> main() async {
@@ -414,9 +417,9 @@ class AssessmentPage extends StatelessWidget {
     final List<Map<String, dynamic>> scaleItems = [
       {'title': 'PHQ-9', 'sub': '抑郁症自评', 'icon': Icons.assignment, 'color': Colors.indigo},
       {'title': 'GAD-7', 'sub': '焦虑症筛查', 'icon': Icons.waves, 'color': Colors.blueGrey},
-      {'title': 'MMSE', 'sub': '精神状态检查', 'icon': Icons.psychology, 'color': Colors.teal, 'route': '/scale_mmse'},
-      {'title': 'MoCA', 'sub': '蒙特利尔评估', 'icon': Icons.menu_book, 'color': Colors.deepPurple, 'route': '/scale_moca'},
-      {'title': 'M-CHAT', 'sub': '婴幼儿孤独症', 'icon': Icons.child_friendly, 'color': Colors.pink[300], 'route': '/scale_mchatr'},
+      {'title': 'MMSE', 'sub': '精神状态检查', 'icon': Icons.psychology, 'color': Colors.teal},
+      {'title': 'MoCA', 'sub': '蒙特利尔评估', 'icon': Icons.menu_book, 'color': Colors.deepPurple},
+      {'title': 'M-CHAT', 'sub': '婴幼儿孤独症', 'icon': Icons.child_friendly, 'color': Colors.pink[300]},
       {'title': 'AQ10', 'sub': '孤独症谱系(简版)', 'icon': Icons.extension, 'color': Colors.orange[800]},
       {'title': 'AQ50', 'sub': '孤独症谱系(完整版)', 'icon': Icons.extension, 'color': Colors.orange[600]},
       {'title': 'AD8', 'sub': '早期痴呆', 'icon': Icons.hourglass_empty, 'color': Colors.brown},
@@ -424,13 +427,13 @@ class AssessmentPage extends StatelessWidget {
 
     // 2. 任务数据
     final List<Map<String, dynamic>> taskItems = [
-      {'title': 'Stroop', 'route': '/stroop_instruction_page', 'sub': '色词干扰', 'icon': Icons.palette, 'color': Colors.red[400]},
-      {'title': 'Dot-Probe', 'route': '/dot_probe_instruction_page', 'sub': '注意偏向', 'icon': Icons.center_focus_strong, 'color': Colors.blue[600]},
-      {'title': '记忆翻牌', 'route': '/card_instruction_page', 'sub': '视觉显像', 'icon': Icons.grid_view, 'color': Colors.green[600]},
-      {'title': 'IGT 决策', 'route': '/igt_instruction_page', 'sub': '风险博弈', 'icon': Icons.casino, 'color': Colors.amber[700]},
-      {'title': 'Go/No-Go', 'route': '/gonogo_tutorial_view', 'sub': '抑制控制', 'icon': Icons.traffic, 'color': Colors.deepOrange},
-      {'title': 'N-Back', 'route': '/tutorial_view', 'sub': '工作记忆', 'icon': Icons.layers, 'color': Colors.indigo},
-      {'title': '连线测试', 'route': '/tmt_instruction_page', 'sub': 'TMT执行功能', 'icon': Icons.gesture, 'color': Colors.blueGrey},
+      {'title': '颜色密码', 'route': '/stroop_instruction_page', 'sub': '色词干扰', 'icon': Icons.palette, 'color': Colors.red[400]},
+      {'title': '闪电定位器', 'route': '/dot_probe_instruction_page', 'sub': '注意偏向', 'icon': Icons.center_focus_strong, 'color': Colors.blue[600]},
+      {'title': '记忆寻宝图', 'route': '/card_instruction_page', 'sub': '视觉显像', 'icon': Icons.grid_view, 'color': Colors.green[600]},
+      {'title': '幸运挑战', 'route': '/igt_instruction_page', 'sub': '风险博弈', 'icon': Icons.casino, 'color': Colors.amber[700]},
+      {'title': '信号守卫', 'route': '/gonogo_tutorial_view', 'sub': '抑制控制', 'icon': Icons.traffic, 'color': Colors.deepOrange},
+      {'title': '时空回响', 'route': '/tutorial_view', 'sub': '工作记忆', 'icon': Icons.layers, 'color': Colors.indigo},
+      {'title': '数字字母迷宫', 'route': '/tmt_instruction_page', 'sub': 'TMT执行功能', 'icon': Icons.gesture, 'color': Colors.blueGrey},
       {'title': '情绪识别', 'route': '/fert_instruction_page', 'sub': 'Ekman脸谱', 'icon': Icons.face, 'color': Colors.purple[300]},
       {'title': '秘密规则', 'route': '/wcst_instruction_page', 'sub': 'WCST卡片分类', 'icon': Icons.category, 'color': Colors.teal},
     ];
@@ -567,6 +570,27 @@ class AssessmentPage extends StatelessWidget {
             MaterialPageRoute(builder: (context) => AQ50App()),
           );
           return;
+        } else if (title == 'MMSE') {
+          // 跳转到MMSE精神状态检查量表
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => MMSEAssessmentPage()),
+          );
+          return;
+        } else if (title == 'MoCA') {
+          // 跳转到MoCA蒙特利尔评估量表
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => MoCAAssessmentPage()),
+          );
+          return;
+        } else if (title == 'M-CHAT') {
+          // 跳转到M-CHAT婴幼儿孤独症量表
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => MChatAssessmentPage()),
+          );
+          return;
         }
 
         if (item['route'] != null) {
@@ -583,7 +607,7 @@ class AssessmentPage extends StatelessWidget {
           final globalParams = await globalState.loadGameParams('common_params', globalDefaultParams);
 
           switch(title){
-            case "Stroop":
+            case "颜色密码":
               final defaultParams = {
                 'totalTrials': globalParams["maxGameTrials"] ?? 20,
                 'startLevel': 4,
@@ -593,7 +617,7 @@ class AssessmentPage extends StatelessWidget {
               };
               params = await globalState.loadGameParams('stroop', defaultParams);
               break;
-            case "Dot-Probe":
+            case "闪电定位器":
               final defaultParams = {
                 'maxDuration': globalParams["maxGameTimeSec"] ?? 120,
                 'maxTrials': globalParams["maxGameTrials"] ?? 20,
@@ -606,7 +630,7 @@ class AssessmentPage extends StatelessWidget {
               };
               params = await globalState.loadGameParams('dotprobe', defaultParams);
               break;
-            case "记忆翻牌":
+            case "记忆寻宝图":
               final defaultParams = {
                 'maxDuration': globalParams["maxGameTimeSec"] ?? 120,
                 'maxTrials': globalParams["maxGameTrials"] ?? 20,
@@ -624,7 +648,7 @@ class AssessmentPage extends StatelessWidget {
               }
 
               break;
-            case "IGT 决策":
+            case "幸运挑战":
               final defaultParams = {
                 'maxDuration': globalParams["maxGameTimeSec"] ?? 120,
                 'maxTrials': globalParams["maxGameTrials"] ?? 20,
@@ -635,7 +659,7 @@ class AssessmentPage extends StatelessWidget {
 
               params = await globalState.loadGameParams('igt', defaultParams);
               break;
-            case "Go/No-Go":
+            case "信号守卫":
               final defaultParams = {
                 'maxDuration': globalParams["maxGameTimeSec"] ?? 120,
                 'maxTrials': globalParams["maxGameTrials"] ?? 20,
@@ -655,7 +679,7 @@ class AssessmentPage extends StatelessWidget {
               };
               params = await globalState.loadGameParams('gonogo', defaultParams);
               break;
-            case "N-Back":
+            case "时空回响":
               final defaultParams = {
                 'maxDuration': globalParams["maxGameTimeSec"] ?? 120,
                 'maxTrials': globalParams["maxGameTrials"] ?? 20,
@@ -670,7 +694,7 @@ class AssessmentPage extends StatelessWidget {
 
               params = await globalState.loadGameParams('nback', defaultParams);
               break;
-            case "连线测试":
+            case "数字字母迷宫":
               final defaultParams = {
                 'maxDuration': globalParams["maxGameTimeSec"] ?? 120,
                 'maxTrials': globalParams["maxGameTrials"] ?? 20,

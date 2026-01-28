@@ -3,10 +3,6 @@ import 'package:flutter/gestures.dart';
 import 'dart:ui' as ui;
 import 'dart:math' as math;
 
-void main() {
-  runApp(const MMSEApp());
-}
-
 // ==========================================
 // 1. 基础应用配置
 // ==========================================
@@ -17,37 +13,6 @@ class AppScrollBehavior extends MaterialScrollBehavior {
     PointerDeviceKind.mouse,
     PointerDeviceKind.trackpad,
   };
-}
-
-class MMSEApp extends StatelessWidget {
-  const MMSEApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: 'MMSE Pro 2025',
-      scrollBehavior: AppScrollBehavior(),
-      theme: ThemeData(
-        useMaterial3: true,
-        scaffoldBackgroundColor: const Color(0xFFF5F7FA),
-        primaryColor: const Color(0xFF009688), // Teal
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF009688),
-          background: const Color(0xFFF5F7FA),
-          surface: Colors.white,
-        ),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Colors.white,
-          centerTitle: true,
-          elevation: 0,
-          titleTextStyle: TextStyle(color: Colors.black87, fontSize: 18, fontWeight: FontWeight.bold),
-          iconTheme: IconThemeData(color: Colors.black87),
-        ),
-      ),
-      home: const MMSEAssessmentPage(),
-    );
-  }
 }
 
 // ==========================================
@@ -227,6 +192,10 @@ class _MMSEAssessmentPageState extends State<MMSEAssessmentPage> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.pop(context),
+        ),
         title: const Text('MMSE 认知功能检查'),
         actions: [
           Padding(

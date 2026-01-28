@@ -168,7 +168,7 @@ class _AD8AssessmentPageState extends State<AD8AssessmentPage> {
                 color: primaryColor.withOpacity(0.1),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Icon(Icons.hourglass_bottom_rounded, color: primaryColor),
+              child: Icon(Icons.hourglass_empty, color: primaryColor),
             ),
             const SizedBox(width: 12),
             const Column(
@@ -196,8 +196,8 @@ class _AD8AssessmentPageState extends State<AD8AssessmentPage> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.help_outline_rounded, color: primaryColor, size: 20),
-                const SizedBox(width: 12),
+                // Icon(Icons.help_outline_rounded, color: primaryColor, size: 20),
+                // const SizedBox(width: 12),
                 const Expanded(
                   child: Text(
                     "与同龄人相比，被测评者在以下方面是否有改变？",

@@ -171,7 +171,7 @@ class _PHQ9AssessmentPageState extends State<PHQ9AssessmentPage> {
                 color: primaryColor.withOpacity(0.1),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Icon(Icons.psychology_alt_rounded, color: primaryColor),
+              child: Icon(Icons.assignment, color: primaryColor),
             ),
             const SizedBox(width: 12),
             const Column(

@@ -163,7 +163,7 @@ class _GAD7AssessmentPageState extends State<GAD7AssessmentPage> {
                 color: primaryColor.withOpacity(0.1),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Icon(Icons.waves_rounded, color: primaryColor),
+              child: Icon(Icons.waves, color: primaryColor),
             ),
             const SizedBox(width: 12),
             const Column(
