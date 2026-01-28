@@ -89,7 +89,7 @@ class _ConfigurationViewState extends State<ConfigurationView> {
   // 全局设定
   double _maxDuration = 120; // 秒
   double _maxTrials = 40;
-  bool _isAdaptive = true;
+  bool _isAdaptive = true; // 保留变量定义，确保代码正常运行
 
   // 自定义参数容器
   double _customNValue = 1.0;
@@ -118,7 +118,6 @@ class _ConfigurationViewState extends State<ConfigurationView> {
     final defaultParams = {
       'maxDuration': globalParams['maxGameTimeSec'] as int? ?? 120,
       'maxTrials': globalParams['maxGameTrials'] as int? ?? 20,
-      'isAdaptive': globalParams['enableAutoProgression'] as bool? ?? true,
       'customNValue': 1.0, // 初始记忆深度为Level 1
       'customISI': 2000.0, // 初始刺激间隔为2000ms
       'stimulusTypeIdx': 0,
@@ -129,7 +128,6 @@ class _ConfigurationViewState extends State<ConfigurationView> {
     setState(() {
       _maxDuration = (gameParams['maxDuration'] as num?)?.toDouble() ?? (globalParams['maxGameTimeSec'] as int? ?? 120).toDouble();
       _maxTrials = (gameParams['maxTrials'] as num?)?.toDouble() ?? (globalParams['maxGameTrials'] as int? ?? 20).toDouble();
-      _isAdaptive = gameParams['isAdaptive'] as bool? ?? (globalParams['enableAutoProgression'] as bool? ?? false);
       _customNValue = (gameParams['customNValue'] as num?)?.toDouble() ?? 1.0;
       _customISI = (gameParams['customISI'] as num?)?.toDouble() ?? 2000.0;
       _stimulusTypeIdx = gameParams['stimulusTypeIdx'] as int? ?? 0;
@@ -163,7 +161,7 @@ class _ConfigurationViewState extends State<ConfigurationView> {
       builder: (context) => TutorialView(
         maxDuration: _maxDuration.toInt(),
         maxTrials: _maxTrials.toInt(),
-        isAdaptive: _isAdaptive,
+        isAdaptive: true, // 使用全局配置中的难度进阶
         startParams: startParams,
         startLevelInt: null,
       ),
@@ -214,7 +212,7 @@ class _ConfigurationViewState extends State<ConfigurationView> {
                   ],
                 ),
               ),
-              const SizedBox(height: 32),
+              // const SizedBox(height: 32),
               // // 1. 全局限制
               // _buildHeader("1. 全局限制"),
               // _buildSlider("测评时长 (秒)", _maxDuration, 30, 300, 10.0, (v) => setState(() => _maxDuration = v), "${_maxDuration.toInt()}s"),
@@ -222,17 +220,10 @@ class _ConfigurationViewState extends State<ConfigurationView> {
               // const SizedBox(height: 20),
 
               // 2. 模式选择
-              _buildConfigCard(
-                title: "模式选择",
-                child: SwitchListTile(
-                  title: const Text("自适应难度 (Adaptive)", style: TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: Text(_isAdaptive ? "开启：根据正确率自动升降级，触发瓶颈判定提前结束。" : "关闭：仅升级不降级 (普通通关模式)。"),
-                  activeTrackColor: AppStyle.primaryBlue,
-                  activeColor: Colors.white,
-                  value: _isAdaptive,
-                  onChanged: (v) => setState(() => _isAdaptive = v),
-                ),
-              ),
+              // _buildConfigCard(
+              //   title: "模式选择",
+              //   child: const Text("自适应难度设置已移至全局通用配置", style: TextStyle(fontSize: 14, color: AppStyle.textSub)),
+              // ),
               const SizedBox(height: 16),
 
               // 3. 记忆深度设置
@@ -426,7 +417,6 @@ class _ConfigurationViewState extends State<ConfigurationView> {
                       globalState.saveGameParams("nback", {
                         "maxDuration": _maxDuration.toInt(),
                         "maxTrials": _maxTrials.toInt(),
-                        "isAdaptive": _isAdaptive,
                         "customNValue": _customNValue,
                         "customISI": _customISI,
                         "stimulusTypeIdx": _stimulusTypeIdx,

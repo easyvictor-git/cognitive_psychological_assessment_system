@@ -120,7 +120,7 @@ class ConfigurationView extends StatefulWidget {
 class _ConfigurationViewState extends State<ConfigurationView> {
   double _maxDuration = 60; // 总时间
   double _maxTrials = 50; // 总题目数
-  bool _isAdaptive = true; // 自适应难度
+  bool _isAdaptive = true; // 保留变量定义，确保代码正常运行
 
   // 刺激呈现时间长度
   int _stimulusDurationLevel = 1; // 起始时间难度等级，分九级
@@ -154,7 +154,6 @@ class _ConfigurationViewState extends State<ConfigurationView> {
     final defaultParams = {
       'maxDuration': globalParams['maxGameTimeSec'] as int? ?? 120,
       'maxTrials': globalParams['maxGameTrials'] as int? ?? 20,
-      'isAdaptive': globalParams['enableAutoProgression'] as bool? ?? true,
       'stimulusDurationLevel': 1,
       'stimulusDurationMs': 2000,
       'goProportionLevel': 1,
@@ -168,7 +167,6 @@ class _ConfigurationViewState extends State<ConfigurationView> {
     setState(() {
       _maxDuration = (globalParams['maxGameTimeSec'] as int? ?? 120).toDouble();
       _maxTrials = (globalParams['maxGameTrials'] as int? ?? 20).toDouble();
-      _isAdaptive = (globalParams['enableAutoProgression'] as bool? ?? false);
       _stimulusDurationLevel = gameParams['stimulusDurationLevel'] as int? ?? 1;
       _stimulusDurationMs = gameParams['stimulusDurationMs'] as int? ?? 2000;
       _goProportionLevel = gameParams['goProportionLevel'] as int? ?? 1;
@@ -184,7 +182,7 @@ class _ConfigurationViewState extends State<ConfigurationView> {
     context.go('/gonogo_tutorial_view', extra: {
       'maxDuration': _maxDuration.toInt(),
       'maxTrials': _maxTrials.toInt(),
-      'isAdaptive': _isAdaptive,
+      'isAdaptive': true, // 使用全局配置中的难度进阶
       'stimulusDurationMs': _stimulusDurationMs,
       'goProportion': _goProportion,
       'imageSimilarity': _imageSimilarity,
@@ -252,19 +250,12 @@ class _ConfigurationViewState extends State<ConfigurationView> {
             // ),
 
             // const SizedBox(height: 24),
-            _buildSectionHeader("1. 模式选择 (Mode)"),
+            // _buildSectionHeader("1. 模式选择 (Mode)");
 
-            SwitchListTile(
-              title: const Text("自适应难度 (Adaptive Mode)", style: TextStyle(fontWeight: FontWeight.bold)),
-              subtitle: Text(_isAdaptive
-                  ? "根据表现自动升降级，触发终止条件会提前结束。"
-                  : "普通模式：难度只升不降（表现好进阶，表现差维持）。"),
-              value: _isAdaptive,
-              onChanged: (v) => setState(() => _isAdaptive = v),
-            ),
+            // 自适应难度设置已移至全局通用配置
 
             const SizedBox(height: 24),
-            _buildSectionHeader("2. 刺激呈现时间长度"),
+            // _buildSectionHeader("2. 刺激呈现时间长度"),
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
@@ -315,7 +306,7 @@ class _ConfigurationViewState extends State<ConfigurationView> {
             ),
 
             const SizedBox(height: 24),
-            _buildSectionHeader("3. Go占比参数"),
+            // _buildSectionHeader("3. Go占比参数"),
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
@@ -367,7 +358,7 @@ class _ConfigurationViewState extends State<ConfigurationView> {
             ),
 
             const SizedBox(height: 24),
-            _buildSectionHeader("4. 图像相似度"),
+            // _buildSectionHeader("4. 图像相似度"),
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
@@ -466,7 +457,6 @@ class _ConfigurationViewState extends State<ConfigurationView> {
                     globalState.saveGameParams("gonogo", {
                       "maxDuration": _maxDuration.toInt(),
                       "maxTrials": _maxTrials.toInt(),
-                      "isAdaptive": _isAdaptive,
                       "stimulusDurationLevel": _stimulusDurationLevel,
                       "stimulusDurationMs": _stimulusDurationMs,
                       "goProportionLevel": _goProportionLevel,

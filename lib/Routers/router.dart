@@ -6,10 +6,15 @@ import 'package:cognitive_psychological_assessment_system/Pages/fert.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/gonogo.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/igt.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/nback.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/tmt.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/wcst.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../Pages/stroop.dart';
+import '../Pages/ClinicalScale/scale_mchatr.dart';
+import '../Pages/ClinicalScale/scale_mmse.dart';
+import '../Pages/ClinicalScale/scale_moca.dart';
 import '../States/global_state.dart';
 import '../main.dart';
 
@@ -115,6 +120,25 @@ final GoRouter router = GoRouter(
         );
 
         return DotProbeInstructionPage(config: config);
+      },
+    ),
+    // TMT
+    GoRoute(
+      path: '/tmt',
+      builder: (BuildContext context, GoRouterState state) => const TMTPage(),
+    ),
+    GoRoute(
+      path: '/tmt_instruction_page',
+      builder: (BuildContext context, GoRouterState state) {
+        final parameter = state.extra as Map;
+        TMTGameConfig config = TMTGameConfig(
+          maxDurationSeconds: (parameter['maxDuration'] as num?)?.toInt() ?? 120,
+          maxTrials: (parameter['maxTrials'] as num?)?.toInt() ?? 20,
+          adaptiveEnabled: parameter['adaptiveEnabled'] as bool? ?? true,
+          startLevel: parameter['selectedLevel'] as int? ?? 1,
+        );
+
+        return TMTInstructionPage(config: config);
       },
     ),
     // Igt
@@ -235,6 +259,33 @@ final GoRouter router = GoRouter(
 
         return FertInstructionPage(config: config);
       },
+    ),
+    // WCST
+    GoRoute(
+      path: '/wcst',
+      builder: (BuildContext context, GoRouterState state) => const WCSTMainController(),
+    ),
+    GoRoute(
+      path: '/wcst_instruction_page',
+      builder: (BuildContext context, GoRouterState state) {
+        final parameter = state.extra as Map;
+        return  const WCSTMainController(fromSetting: false);
+      },
+    ),
+    // M-CHAT
+    GoRoute(
+      path: '/scale_mchatr',
+      builder: (BuildContext context, GoRouterState state) => const MChatAssessmentPage(),
+    ),
+    // MMSE
+    GoRoute(
+      path: '/scale_mmse',
+      builder: (BuildContext context, GoRouterState state) => const MMSEAssessmentPage(),
+    ),
+    // MoCA
+    GoRoute(
+      path: '/scale_moca',
+      builder: (BuildContext context, GoRouterState state) => const MoCAAssessmentPage(),
     ),
   ],
 );

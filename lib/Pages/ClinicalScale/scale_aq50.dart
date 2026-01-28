@@ -1,0 +1,801 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
+
+void main() {
+  runApp(const AQ50App());
+}
+
+// ----------------------
+// 1. 基础配置 (滚动行为修复)
+// ----------------------
+class AppScrollBehavior extends MaterialScrollBehavior {
+  @override
+  Set<PointerDeviceKind> get dragDevices => {
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.trackpad,
+  };
+}
+
+// ----------------------
+// 2. 应用入口
+// ----------------------
+class AQ50App extends StatelessWidget {
+  const AQ50App({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'AQ50 Assessment',
+      scrollBehavior: AppScrollBehavior(),
+      theme: ThemeData(
+        useMaterial3: true,
+        scaffoldBackgroundColor: const Color(0xFFF8FAFC), // Slate 50
+        primaryColor: const Color(0xFF4F46E5), // Indigo 600
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF4F46E5),
+          background: const Color(0xFFF8FAFC),
+        ),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Colors.white,
+          elevation: 0.5,
+          scrolledUnderElevation: 0,
+        ),
+      ),
+      home: const AQ50AssessmentPage(),
+    );
+  }
+}
+
+// ----------------------
+// 3. 数据定义
+// ----------------------
+
+// AQ 计分逻辑定义：
+// 以下题目如果回答"同意"（选项0或1），得1分。
+// 其他未列出的题目如果回答"不同意"（选项2或3），得1分。
+const Set<int> agreeScoreQuestions = {
+  2,
+  4,
+  5,
+  6,
+  9,
+  12,
+  13,
+  16,
+  18,
+  19,
+  20,
+  21,
+  22,
+  23,
+  26,
+  33,
+  35,
+  39,
+  41,
+  42,
+  43,
+  45,
+  46,
+};
+
+// 完整的50道题目
+const List<String> questionsData = [
+  "我更喜欢和别人一起做事情，而不是独自一人。", // 1 (反向)
+  "我总是喜欢用同一种方法反复做事情。", // 2 (正向)
+  "如果我试着去想象某件事，我能在脑海中很清晰地构想出图像。", // 3
+  "我经常全神贯注于做一件事，以至于忽略了其他事物。", // 4
+  "我经常注意到别人没注意到的细微声音。", // 5
+  "我通常会注意到车牌号或类似的一串信息。", // 6
+  "当别人出于礼貌跟我说些什么时，我往往能意识到。", // 7
+  "当我在读故事的时候，我可以很轻松地想象出书中角色的模样。", // 8
+  "我对日期很着迷（比如喜欢记日子、年份等）。", // 9
+  "在社交场合，我可以轻松地跟上不同人之间的对话。", // 10
+  "我觉得社交场合让我很轻松自在。", // 11
+  "我往往会注意到其他人忽略的细节。", // 12
+  "我还是那种要么完全专注于一件事，要么完全不看的状态（很难一心二用）。", // 13
+  "我觉得编一个故事来哄别人开心是件容易的事。", // 14
+  "我很容易被人吸引（无论是性格还是外貌，指会对该人产生兴趣）。", // 15
+  "即便我该做这种事情，但我还是倾向于不过多地跟人闲聊。", // 16
+  "当我在听别人说话时，我很难听出别人的言外之意。", // 17
+  "当我做事情的时候，如果不按照固定程序来做，我会感到很难受。", // 18
+  "我可以将数字和图案这类的东西联系起来。", // 19
+  "当我在读故事的时候，我发现即使故事还没讲完，这其中的人物意图我也能很难懂。", // 20
+  "我并不怎么爱看小说。", // 21
+  "我很难在那交新朋友。", // 22
+  "我总是会注意到事物的规律。", // 23
+  "我更愿意去剧院看戏，而不是去博物馆。", // 24
+  "哪怕我的生活常规被打乱，我也不会感到不安。", // 25
+  "我经常发现我在跟别人聊天时，不知道该怎么把天继续聊下去。", // 26
+  "跟我沟通的人如果能把话说明白，那我跟他沟通起来就很容易（该题指能理解直接的意思，不能理解含糊）。", // 27
+  "我通常更关注大局，而不是细节。", // 28
+  "我不善于记电话号码。", // 29
+  "我通常不会注意到这环境或人的细微变化。", // 30
+  "我能察觉到谁听我的谈话听烦了。", // 31
+  "我觉得要在同一时间做超过一件事是很容易的。", // 32
+  "当我在跟别人通电话时，我不知道什么时候该我说话，什么时候该对方说话。", // 33
+  "我很喜欢做那种即兴的、随心所欲的事情。", // 34
+  "经常有人跟我说，我总是讲同样的事情，以此来折磨别人。", // 35
+  "哪怕是有很多人在，我也能很容易地把注意力集中在我想做的事情上。", // 36
+  "当我跟别人聊天时，我不能很好地结合语境来理解别人的意思（即只会被动听，不会结合语境上下文）。", // 37
+  "我很擅长社交闲聊（social chit-chat）。", // 38
+  "人们经常告诉我，我都一直在说同样的事情。", // 39
+  "当我还小的时候，我喜欢跟别的孩子一起玩需要假装的游戏（如过家家）。", // 40
+  "我很喜欢收集关于某种特定事物的信息（比如汽车、鸟类、火车、植物等）。", // 41
+  "我很难想象要是我是别人的话，我会是什么样子的。", // 42
+  "我很喜欢仔细地计划我要做的任何事情。", // 43
+  "我很喜欢社交场合。", // 44
+  "我很难理解别人的意图。", // 45
+  "新环境会让我感到焦虑。", // 46
+  "我很喜欢去认识新朋友。", // 47
+  "我是个很注重礼貌的人（指善于处理社交关系）。", // 48
+  "我很不擅长记别人的生日。", // 49
+  "对我来说，跟孩子玩假装游戏很容易。", // 50
+];
+
+const List<String> optionsData = [
+  "完全同意", // index 0
+  "大部分同意", // index 1
+  "大部分不同意", // index 2
+  "完全不同意", // index 3
+];
+
+// ----------------------
+// 4. 测评主页面
+// ----------------------
+class AQ50AssessmentPage extends StatefulWidget {
+  const AQ50AssessmentPage({super.key});
+
+  @override
+  State<AQ50AssessmentPage> createState() => _AQ50AssessmentPageState();
+}
+
+class _AQ50AssessmentPageState extends State<AQ50AssessmentPage> {
+  final Map<int, int> _answers = {};
+  final ScrollController _scrollController = ScrollController();
+
+  // AQ 特定计分逻辑
+  int get totalScore {
+    int score = 0;
+    _answers.forEach((index, optionIndex) {
+      int questionId = index + 1; // 题目编号从1开始
+      bool isAgreeGroup = agreeScoreQuestions.contains(questionId);
+
+      // AQ规则：
+      // 如果题目属于"同意得分组"，且用户选了 0(完全同意)或1(部分同意) -> +1分
+      // 如果题目属于"不同意得分组"，且用户选了 2(部分不同意)或3(完全不同意) -> +1分
+      if (isAgreeGroup) {
+        if (optionIndex <= 1) score++;
+      } else {
+        if (optionIndex >= 2) score++;
+      }
+    });
+    return score;
+  }
+
+  bool get isComplete => _answers.length == questionsData.length;
+
+  // 结果文案配置
+  Map<String, dynamic> getResultInterpretation(int score) {
+    if (score <= 10) {
+      return {
+        "level": "无自闭特质",
+        "desc": "您的得分非常低，未表现出明显的自闭症谱系特征。",
+        "color": Colors.green,
+      };
+    } else if (score <= 21) {
+      return {
+        "level": "平均水平",
+        "desc": "您的得分处于普通人群的平均范围内（普通人群均分约为16-17分）。",
+        "color": Colors.blue,
+      };
+    } else if (score <= 31) {
+      return {
+        "level": "高于平均",
+        "desc": "您的得分高于平均水平，表现出部分自闭特质，但这并不一定意味着临床诊断。",
+        "color": Colors.orangeAccent,
+      };
+    } else {
+      return {
+        "level": "显著的自闭特质",
+        "desc": "您的得分较高（≥32分）。研究显示，80%被确诊为自闭症谱系障碍（如阿斯伯格综合征）的成年人得分在此范围内。强烈建议寻求专业诊断。",
+        "color": Colors.red,
+      };
+    }
+  }
+
+  Future<void> _submit() async {
+    if (!isComplete) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            "还有 ${questionsData.length - _answers.length} 道题目未完成，请继续作答",
+          ),
+          backgroundColor: Colors.red.shade400,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      // 自动滚动到第一个未答题目（可选优化）
+      return;
+    }
+
+    final resultData = getResultInterpretation(totalScore);
+
+    final bool? shouldReset = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => AQ50AssessmentResultPage(
+          score: totalScore,
+          maxScore: 50,
+          resultData: resultData,
+        ),
+      ),
+    );
+
+    if (shouldReset == true) {
+      setState(() {
+        _answers.clear();
+        _scrollController.animateTo(
+          0,
+          duration: const Duration(milliseconds: 10),
+          curve: Curves.easeOut,
+        );
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final primaryColor = Theme.of(context).primaryColor;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: primaryColor.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(Icons.psychology_alt_rounded, color: primaryColor),
+            ),
+            const SizedBox(width: 12),
+            const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'AQ50 量表自测',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                Text(
+                  'Autism-Spectrum Quotient',
+                  style: TextStyle(fontSize: 12, color: Colors.grey),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+      body: Column(
+        children: [
+          // 顶部提示条
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+            color: Colors.white,
+            child: Row(
+              children: [
+                Icon(
+                  Icons.lightbulb_outline,
+                  size: 18,
+                  color: Colors.amber[700],
+                ),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    "请根据您的实际情况，选择最符合的一项。",
+                    style: TextStyle(color: Colors.grey, fontSize: 13),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: ListView.separated(
+              controller: _scrollController,
+              padding: const EdgeInsets.all(16),
+              itemCount: questionsData.length,
+              separatorBuilder: (ctx, index) => const SizedBox(height: 16),
+              itemBuilder: (context, index) {
+                return QuestionCard(
+                  index: index,
+                  questionText: questionsData[index],
+                  selectedOptionIndex: _answers[index],
+                  activeColor: primaryColor,
+                  onSelect: (optIndex) {
+                    setState(() {
+                      _answers[index] = optIndex;
+                    });
+                  },
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+      bottomNavigationBar: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.05),
+              blurRadius: 10,
+              offset: const Offset(0, -4),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  "进度: ${_answers.length}/${questionsData.length}",
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: isComplete ? primaryColor : Colors.grey,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                SizedBox(
+                  width: 120,
+                  height: 6,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(3),
+                    child: LinearProgressIndicator(
+                      value: _answers.length / questionsData.length,
+                      backgroundColor: Colors.grey[200],
+                      valueColor: AlwaysStoppedAnimation<Color>(primaryColor),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const Spacer(),
+            ElevatedButton(
+              onPressed: _submit,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: primaryColor,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 32,
+                  vertical: 16,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                elevation: 1,
+              ),
+              child: const Text(
+                "查看结果",
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ----------------------
+// 5. 结果页面
+// ----------------------
+class AQ50AssessmentResultPage extends StatelessWidget {
+  final int score;
+  final int maxScore;
+  final Map<String, dynamic> resultData;
+
+  const AQ50AssessmentResultPage({
+    super.key,
+    required this.score,
+    required this.maxScore,
+    required this.resultData,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final Color themeColor = resultData['color'];
+    final String level = resultData['level'];
+    final String description = resultData['desc'];
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text("自测结果分析"),
+        centerTitle: true,
+        leading: IconButton(
+          icon: const Icon(Icons.close),
+          onPressed: () => Navigator.pop(context),
+        ),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          children: [
+            const SizedBox(height: 10),
+            // 分数展示卡片
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 24),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [themeColor.withOpacity(0.05), Colors.white],
+                ),
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: themeColor.withOpacity(0.1)),
+                boxShadow: [
+                  BoxShadow(
+                    color: themeColor.withOpacity(0.1),
+                    blurRadius: 20,
+                    offset: const Offset(0, 10),
+                  ),
+                ],
+              ),
+              child: Column(
+                children: [
+                  Text(
+                    "AQ50 总得分",
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.grey[600],
+                      letterSpacing: 1,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      SizedBox(
+                        width: 160,
+                        height: 160,
+                        child: CircularProgressIndicator(
+                          value: score / maxScore,
+                          strokeWidth: 14,
+                          backgroundColor: Colors.grey[100],
+                          valueColor: AlwaysStoppedAnimation<Color>(themeColor),
+                          strokeCap: StrokeCap.round,
+                        ),
+                      ),
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            "$score",
+                            style: TextStyle(
+                              fontSize: 56,
+                              fontWeight: FontWeight.bold,
+                              color: themeColor,
+                              height: 1.0,
+                            ),
+                          ),
+                          Text(
+                            "/$maxScore",
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w500,
+                              color: Colors.grey[500],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 30),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: themeColor,
+                      borderRadius: BorderRadius.circular(50),
+                      boxShadow: [
+                        BoxShadow(
+                          color: themeColor.withOpacity(0.3),
+                          blurRadius: 8,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Text(
+                      level,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 32),
+
+            // 说明文字
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Colors.grey[200]!),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.analytics_outlined, color: Colors.grey[800]),
+                      const SizedBox(width: 8),
+                      Text(
+                        "结果解读",
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.grey[800],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    description,
+                    style: TextStyle(
+                      fontSize: 16,
+                      height: 1.6,
+                      color: Colors.grey[800],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFF7ED), // Orange 50
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFFFCC80)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Row(
+                          children: [
+                            Icon(
+                              Icons.warning_amber_rounded,
+                              color: Color(0xFFEA580C),
+                              size: 20,
+                            ),
+                            SizedBox(width: 8),
+                            Text(
+                              "重要免责声明",
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFFEA580C),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          "AQ50 量表仅用于筛查自闭症特质的倾向性，**不能**作为自闭症谱系障碍（ASD）的正式诊断依据。许多非自闭症人群（如极度内向者）也可能获得高分。如果您因这些特质在社交或工作中感到痛苦，请务必前往精神科或心理专科进行综合评估。",
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: Color(0xFF9A3412), // Orange 900
+                            height: 1.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      bottomNavigationBar: Container(
+        padding: const EdgeInsets.all(24),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(top: BorderSide(color: Color(0xFFEEEEEE))),
+        ),
+        child: SizedBox(
+          width: double.infinity,
+          height: 52,
+          child: ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context, true);
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Theme.of(context).primaryColor,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              elevation: 0,
+            ),
+            child: const Text(
+              "重新测试",
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ----------------------
+// 6. 题目卡片组件
+// ----------------------
+class QuestionCard extends StatelessWidget {
+  final int index;
+  final String questionText;
+  final int? selectedOptionIndex; // 0, 1, 2, 3
+  final Color activeColor;
+  final Function(int) onSelect;
+
+  const QuestionCard({
+    super.key,
+    required this.index,
+    required this.questionText,
+    required this.selectedOptionIndex,
+    required this.activeColor,
+    required this.onSelect,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isAnswered = selectedOptionIndex != null;
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 300),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: isAnswered
+            ? Border.all(color: activeColor.withOpacity(0.5), width: 1)
+            : Border.all(color: Colors.transparent),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 题目头部
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 序号徽章
+                Container(
+                  width: 32,
+                  height: 32,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: isAnswered ? activeColor : Colors.grey[100],
+                    shape: BoxShape.circle,
+                  ),
+                  child: Text(
+                    "${index + 1}",
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                      color: isAnswered ? Colors.white : Colors.grey[500],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                // 题目文本
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      questionText,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                        height: 1.4,
+                        color: Color(0xFF1E293B),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // 选项区域
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+            child: Column(
+              children: List.generate(optionsData.length, (optIndex) {
+                final bool isSelected = selectedOptionIndex == optIndex;
+                return _buildOption(context, optIndex, isSelected);
+              }),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOption(BuildContext context, int optionIndex, bool isSelected) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => onSelect(optionIndex),
+          borderRadius: BorderRadius.circular(10),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+            decoration: BoxDecoration(
+              color: isSelected
+                  ? activeColor.withOpacity(0.08)
+                  : Colors.grey[50]!.withOpacity(0.5),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: isSelected ? activeColor : Colors.grey[200]!,
+                width: isSelected ? 1.5 : 1,
+              ),
+            ),
+            child: Row(
+              children: [
+                // 选项文字
+                Expanded(
+                  child: Text(
+                    optionsData[optionIndex],
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: isSelected
+                          ? FontWeight.w600
+                          : FontWeight.normal,
+                      color: isSelected ? activeColor : Colors.grey[700],
+                    ),
+                  ),
+                ),
+                // 选中状态图标
+                if (isSelected)
+                  Icon(Icons.check_circle, color: activeColor, size: 22)
+                else
+                  Icon(
+                    Icons.circle_outlined,
+                    color: Colors.grey[300],
+                    size: 22,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

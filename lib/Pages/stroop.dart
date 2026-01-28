@@ -129,43 +129,43 @@ class _StroopConfigPageState extends State<StroopConfigPage> {
                               ],
                             ),
                           ),
-                          const SizedBox(height: 32),
+                          // const SizedBox(height: 32),
 
-                          // 配置项 1: 题目数量
-                          _buildConfigCard(
-                              title: "自适应难度",
-                              child: Column(
-                                children: [
-                                  // Row(
-                                  //   mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  //   children: [
-                                  //     const Text("题目总数", style: TextStyle(fontWeight: FontWeight.w600)),
-                                  //     Text("$_totalTrials 题", style: const TextStyle(color: AppStyle.primaryBlue, fontWeight: FontWeight.bold)),
-                                  //   ],
-                                  // ),
-                                  // Slider(
-                                  //   value: _totalTrials.toDouble(),
-                                  //   min: 1,
-                                  //   max: 200,
-                                  //   divisions: 199,
-                                  //   activeColor: AppStyle.primaryBlue,
-                                  //   onChanged: (v) => setState(() => _totalTrials = v.toInt()),
-                                  // ),
-                                  // const Divider(height: 32, thickness: 0.5),
-                                  SwitchListTile(
-                                    title: const Text("自适应难度调节",
-                                        style: TextStyle(fontWeight: FontWeight.w600)),
-                                    subtitle: const Text("根据表现动态调整难度 (ABM)",
-                                        style:
-                                        TextStyle(fontSize: 12, color: AppStyle.textSub)),
-                                    value: _adaptiveEnabled,
-                                    // Fix: activeColor -> activeTrackColor
-                                    activeTrackColor: AppStyle.primaryBlue,
-                                    onChanged: (v) => setState(() => _adaptiveEnabled = v),
-                                  )
-                                ],
-                              )
-                          ),
+                          // // 配置项 1: 题目数量
+                          // _buildConfigCard(
+                          //     title: "自适应难度",
+                          //     child: Column(
+                          //       children: [
+                          //         // Row(
+                          //         //   mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          //         //   children: [
+                          //         //     const Text("题目总数", style: TextStyle(fontWeight: FontWeight.w600)),
+                          //         //     Text("$_totalTrials 题", style: const TextStyle(color: AppStyle.primaryBlue, fontWeight: FontWeight.bold)),
+                          //         //   ],
+                          //         // ),
+                          //         // Slider(
+                          //         //   value: _totalTrials.toDouble(),
+                          //         //   min: 1,
+                          //         //   max: 200,
+                          //         //   divisions: 199,
+                          //         //   activeColor: AppStyle.primaryBlue,
+                          //         //   onChanged: (v) => setState(() => _totalTrials = v.toInt()),
+                          //         // ),
+                          //         // const Divider(height: 32, thickness: 0.5),
+                          //         SwitchListTile(
+                          //           title: const Text("自适应难度调节",
+                          //               style: TextStyle(fontWeight: FontWeight.w600)),
+                          //           subtitle: const Text("根据表现动态调整难度 (ABM)",
+                          //               style:
+                          //               TextStyle(fontSize: 12, color: AppStyle.textSub)),
+                          //           value: _adaptiveEnabled,
+                          //           // Fix: activeColor -> activeTrackColor
+                          //           activeTrackColor: AppStyle.primaryBlue,
+                          //           onChanged: (v) => setState(() => _adaptiveEnabled = v),
+                          //         )
+                          //       ],
+                          //     )
+                          // ),
                           const SizedBox(height: 16),
                           // 配置项 2: 时间难度等级
                           _buildConfigCard(
@@ -306,7 +306,6 @@ class _StroopConfigPageState extends State<StroopConfigPage> {
                                   globalState.saveGameParams("stroop", {
                                     "totalTrials" : _totalTrials,
                                     "startLevel" : _startLevel,
-                                    "adaptiveEnabled" : _adaptiveEnabled,
                                     "colorCount" : _colorCount,
                                     "conflictRate" : _conflictRate
                                   });

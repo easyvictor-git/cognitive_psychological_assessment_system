@@ -107,7 +107,7 @@ class _ConfigPageState extends State<ConfigPage> {
   double _maxTrials = 10;
 
   // Config 3
-  bool _useAdaptive = true;
+  bool _useAdaptive = true; // 保留变量定义，确保代码正常运行
 
   // Config 4 & 5 (互斥逻辑)
   int? _selectedPresetIndex = 0; // 默认 Level 1
@@ -139,7 +139,6 @@ class _ConfigPageState extends State<ConfigPage> {
     final defaultParams = {
       'maxDuration': globalParams['maxGameTimeSec'] as int? ?? 120,
       'maxTrials': globalParams['maxGameTrials'] as int? ?? 20,
-      'useAdaptive': globalParams['enableAutoProgression'] as bool? ?? true,
       'selectedPresetIndex': 0,
       'customRows': 2,
       'customCols': 2,
@@ -151,7 +150,6 @@ class _ConfigPageState extends State<ConfigPage> {
     setState(() {
       _maxDuration = (gameParams['maxDuration'] as num?)?.toDouble() ?? (globalParams['maxGameTimeSec'] as int? ?? 120).toDouble();
       _maxTrials = (gameParams['maxTrials'] as num?)?.toDouble() ?? (globalParams['maxGameTrials'] as int? ?? 20).toDouble();
-      _useAdaptive = gameParams['useAdaptive'] as bool? ?? (globalParams['enableAutoProgression'] as bool? ?? false);
       
       // 处理 selectedPresetIndex：-1 表示自定义模式，应该设置为 null
       int? savedIndex = gameParams['selectedPresetIndex'] as int?;
@@ -187,7 +185,7 @@ class _ConfigPageState extends State<ConfigPage> {
     final config = GameConfiguration(
         maxDurationSeconds: _maxDuration.toInt(),
         maxTrials: _maxTrials.toInt(),
-        useAdaptive: _useAdaptive,
+        useAdaptive: true, // 使用全局配置中的难度进阶
         startRows: _customRows,
         startCols: _customCols,
         startLevelIndex: _selectedPresetIndex ?? -1,
@@ -261,7 +259,7 @@ class _ConfigPageState extends State<ConfigPage> {
                 ],
               ),
             ),
-            const SizedBox(height: 32),
+            const SizedBox(height:16),
             // _buildSectionHeader("基本限制"),
             // _buildSliderParams(
             //     "最大测评时长 (秒)",
@@ -276,20 +274,8 @@ class _ConfigPageState extends State<ConfigPage> {
             // ),
             //
             // const SizedBox(height: 24),
-            // 自适应难度设置
-            _buildConfigCard(
-              title: "自适应难度",
-              child: SwitchListTile.adaptive(
-                contentPadding: EdgeInsets.zero,
-                title: const Text("开启自适应调节"),
-                subtitle: const Text("根据表现自动升降级，或提前终止"),
-                value: _useAdaptive,
-                activeColor: AppStyle.primaryBlue,
-                // 修复：activeColor 在部分版本弃用，移除后会自动使用 Theme 的种子色
-                onChanged: (v) => setState(() => _useAdaptive = v),
-              ),
-            ),
-            const SizedBox(height: 16),
+            // 自适应难度设置已移至全局通用配置
+            // const SizedBox(height: 16),
 
             // // 下拉选择 Preset
             // Container(
@@ -322,7 +308,7 @@ class _ConfigPageState extends State<ConfigPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const SizedBox(height: 16),
+                  // const SizedBox(height: 16),
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
@@ -463,7 +449,7 @@ class _ConfigPageState extends State<ConfigPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const SizedBox(height: 16),
+                  // const SizedBox(height: 16),
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
@@ -569,7 +555,6 @@ class _ConfigPageState extends State<ConfigPage> {
                     globalState.saveGameParams("card", {
                       "maxDuration": _maxDuration.toInt(),
                       "maxTrials": _maxTrials.toInt(),
-                      "useAdaptive": _useAdaptive,
                       "selectedPresetIndex": _selectedPresetIndex ?? -1, // null 保存为 -1 表示自定义模式
                       "customRows": _customRows,
                       "customCols": _customCols,

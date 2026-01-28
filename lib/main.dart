@@ -17,6 +17,13 @@ import 'package:permission_handler/permission_handler.dart';
 
 import 'States/global_state.dart';
 
+// 导入临床量表相关页面
+import 'Pages/ClinicalScale/scale_phq9.dart';
+import 'Pages/ClinicalScale/scale_gad7.dart';
+import 'Pages/ClinicalScale/scale_ad8.dart';
+import 'Pages/ClinicalScale/scale_aq10.dart';
+import 'Pages/ClinicalScale/scale_aq50.dart';
+
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -407,10 +414,11 @@ class AssessmentPage extends StatelessWidget {
     final List<Map<String, dynamic>> scaleItems = [
       {'title': 'PHQ-9', 'sub': '抑郁症自评', 'icon': Icons.assignment, 'color': Colors.indigo},
       {'title': 'GAD-7', 'sub': '焦虑症筛查', 'icon': Icons.waves, 'color': Colors.blueGrey},
-      {'title': 'MMSE', 'sub': '精神状态检查', 'icon': Icons.psychology, 'color': Colors.teal},
-      {'title': 'MoCA', 'sub': '蒙特利尔评估', 'icon': Icons.menu_book, 'color': Colors.deepPurple},
-      {'title': 'M-CHAT', 'sub': '婴幼儿孤独症', 'icon': Icons.child_friendly, 'color': Colors.pink[300]},
-      {'title': 'AQ', 'sub': '孤独症谱系', 'icon': Icons.extension, 'color': Colors.orange[800]},
+      {'title': 'MMSE', 'sub': '精神状态检查', 'icon': Icons.psychology, 'color': Colors.teal, 'route': '/scale_mmse'},
+      {'title': 'MoCA', 'sub': '蒙特利尔评估', 'icon': Icons.menu_book, 'color': Colors.deepPurple, 'route': '/scale_moca'},
+      {'title': 'M-CHAT', 'sub': '婴幼儿孤独症', 'icon': Icons.child_friendly, 'color': Colors.pink[300], 'route': '/scale_mchatr'},
+      {'title': 'AQ10', 'sub': '孤独症谱系(简版)', 'icon': Icons.extension, 'color': Colors.orange[800]},
+      {'title': 'AQ50', 'sub': '孤独症谱系(完整版)', 'icon': Icons.extension, 'color': Colors.orange[600]},
       {'title': 'AD8', 'sub': '早期痴呆', 'icon': Icons.hourglass_empty, 'color': Colors.brown},
     ];
 
@@ -422,8 +430,9 @@ class AssessmentPage extends StatelessWidget {
       {'title': 'IGT 决策', 'route': '/igt_instruction_page', 'sub': '风险博弈', 'icon': Icons.casino, 'color': Colors.amber[700]},
       {'title': 'Go/No-Go', 'route': '/gonogo_tutorial_view', 'sub': '抑制控制', 'icon': Icons.traffic, 'color': Colors.deepOrange},
       {'title': 'N-Back', 'route': '/tutorial_view', 'sub': '工作记忆', 'icon': Icons.layers, 'color': Colors.indigo},
-      {'title': '连线测试', 'sub': 'TMT执行功能', 'icon': Icons.gesture, 'color': Colors.blueGrey},
+      {'title': '连线测试', 'route': '/tmt_instruction_page', 'sub': 'TMT执行功能', 'icon': Icons.gesture, 'color': Colors.blueGrey},
       {'title': '情绪识别', 'route': '/fert_instruction_page', 'sub': 'Ekman脸谱', 'icon': Icons.face, 'color': Colors.purple[300]},
+      {'title': '秘密规则', 'route': '/wcst_instruction_page', 'sub': 'WCST卡片分类', 'icon': Icons.category, 'color': Colors.teal},
     ];
 
     return SingleChildScrollView(
@@ -521,11 +530,49 @@ class AssessmentPage extends StatelessWidget {
   Widget _buildItemTile(Map<String, dynamic> item, GlobalState globalState, {required BuildContext context}) {
     return GestureDetector(
       onTap: () async {
+        // 处理临床量表的特殊导航
+        String title = item['title'];
+        if (title == 'AD8') {
+          // 跳转到AD8早期痴呆量表
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => AD8App()),
+          );
+          return;
+        } else if (title == 'GAD-7') {
+          // 跳转到GAD-7焦虑症筛查量表
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => GAD7App()),
+          );
+          return;
+        } else if (title == 'PHQ-9') {
+          // 跳转到PHQ-9抑郁症自评量表
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => PHQ9App()),
+          );
+          return;
+        } else if (title == 'AQ10') {
+          // 跳转到AQ10孤独症谱系评估(简版)
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => AQ10App()),
+          );
+          return;
+        } else if (title == 'AQ50') {
+          // 跳转到AQ50孤独症谱系评估(完整版)
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => AQ50App()),
+          );
+          return;
+        }
+
         if (item['route'] != null) {
           globalState.updateFromSetting(false);
           Map params = {};
 
-          String title = item['title'];
           final globalDefaultParams = {
             'exportReport': true,
             'maxGameTimeSec': 100,
@@ -624,7 +671,14 @@ class AssessmentPage extends StatelessWidget {
               params = await globalState.loadGameParams('nback', defaultParams);
               break;
             case "连线测试":
+              final defaultParams = {
+                'maxDuration': globalParams["maxGameTimeSec"] ?? 120,
+                'maxTrials': globalParams["maxGameTrials"] ?? 20,
+                'adaptiveEnabled': globalParams["enableAutoProgression"] ?? true,
+                'selectedLevel': 1,
+              };
 
+              params = await globalState.loadGameParams('tmt', defaultParams);
               break;
             case "情绪识别":
               final defaultParams = {
@@ -637,6 +691,15 @@ class AssessmentPage extends StatelessWidget {
               };
 
               params = await globalState.loadGameParams('fert', defaultParams);
+              break;
+            case "秘密规则":
+              final defaultParams = {
+                'maxDuration': globalParams["maxGameTimeSec"] ?? 120,
+                'maxTrials': globalParams["maxGameTrials"] ?? 20,
+                'isAdaptive': globalParams["enableAutoProgression"] ?? true,
+              };
+
+              params = await globalState.loadGameParams('wcst', defaultParams);
               break;
             default:
               ;

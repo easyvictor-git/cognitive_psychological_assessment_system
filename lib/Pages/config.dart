@@ -9,6 +9,8 @@ import 'igt.dart';
 import 'gonogo.dart';
 import 'nback.dart';
 import 'fert.dart';
+import 'tmt.dart';
+import 'wcst.dart';
 
 // 导入状态管理
 import '../States/global_state.dart';
@@ -171,6 +173,15 @@ List<GameData> generateMockGames() {
       ruleText: '请在规定时间内尽可能多地完成目标。',
       icon: Icons.face,
       themeColor: Colors.purple[300] ?? Colors.purple,
+    ),
+    GameData(
+      id: 8,
+      title: '秘密规则',
+      subtitle: 'WCST卡片分类',
+      description: '主要测试用户的认知灵活性和执行功能。',
+      ruleText: '请在规定时间内尽可能多地完成目标。',
+      icon: Icons.category,
+      themeColor: Colors.teal,
     ),
   ];
 }
@@ -958,9 +969,11 @@ class _GameConfigPanelState extends State<GameConfigPanel> {
       case 5: // N-Back
         return const _NbackConfigWrapper();
       case 6: // 连线测试
-        return const Text("连线测试配置页面开发中...");
+        return const _TmtConfigWrapper();
       case 7: // 情绪识别
         return const _FertConfigWrapper();
+      case 8: // 秘密规则
+        return const WcstConfigWrapper();
       default:
         return const Text("游戏配置页面开发中...");
     }
@@ -1048,5 +1061,25 @@ class _FertConfigWrapper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const FertPage();
+  }
+}
+
+// 连线测试 配置包装器
+class _TmtConfigWrapper extends StatelessWidget {
+  const _TmtConfigWrapper();
+
+  @override
+  Widget build(BuildContext context) {
+    return const TMTPage(fromSetting: true,);
+  }
+}
+
+// 秘密规则 配置包装器
+class WcstConfigWrapper extends StatelessWidget {
+  const WcstConfigWrapper();
+
+  @override
+  Widget build(BuildContext context) {
+    return const WCSTMainController(fromSetting: true);
   }
 }

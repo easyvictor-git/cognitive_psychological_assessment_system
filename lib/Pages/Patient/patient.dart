@@ -296,7 +296,7 @@ class _DashboardLevel1State extends State<DashboardLevel1> {
                     children: [
                       // 姓名搜索
                       Expanded(
-                        flex: 5,
+                        flex: 4,
                         child: Container(
                           height: 48,
                           decoration: BoxDecoration(
