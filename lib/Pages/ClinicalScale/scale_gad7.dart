@@ -32,9 +32,9 @@ class GAD7App extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         scaffoldBackgroundColor: const Color(0xFFF4F6F8),
-        primaryColor: const Color(0xFF0D9488), // Teal color
+        primaryColor: Colors.blueGrey,
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF0D9488),
+          seedColor: Colors.blueGrey,
           background: const Color(0xFFF4F6F8),
         ),
         appBarTheme: const AppBarTheme(

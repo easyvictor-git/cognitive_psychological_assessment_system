@@ -33,9 +33,9 @@ class AD8App extends StatelessWidget {
         useMaterial3: true,
         scaffoldBackgroundColor: const Color(0xFFF4F6F8),
         // 主色调设置
-        primaryColor: const Color(0xFF8D6E63), 
+        primaryColor: Colors.brown, 
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF8D6E63),
+          seedColor: Colors.brown,
           background: const Color(0xFFF4F6F8),
         ),
         appBarTheme: const AppBarTheme(

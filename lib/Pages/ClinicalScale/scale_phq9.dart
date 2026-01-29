@@ -32,9 +32,9 @@ class PHQ9App extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         scaffoldBackgroundColor: const Color(0xFFF4F6F8),
-        primaryColor: const Color(0xFF0D9488), // Teal color
+        primaryColor: Colors.indigo,
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF0D9488),
+          seedColor: Colors.indigo,
           background: const Color(0xFFF4F6F8),
         ),
         appBarTheme: const AppBarTheme(

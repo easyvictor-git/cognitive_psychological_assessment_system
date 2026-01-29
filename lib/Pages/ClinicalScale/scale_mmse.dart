@@ -1,18 +1,40 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/gestures.dart';
-import 'dart:ui' as ui;
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
-// ==========================================
-// 1. 基础应用配置
-// ==========================================
-class AppScrollBehavior extends MaterialScrollBehavior {
+void main() {
+  runApp(const MMSEApp());
+}
+
+// ----------------------
+// 1. 应用入口
+// ----------------------
+class MMSEApp extends StatelessWidget {
+  const MMSEApp({super.key});
+
   @override
-  Set<PointerDeviceKind> get dragDevices => {
-    PointerDeviceKind.touch,
-    PointerDeviceKind.mouse,
-    PointerDeviceKind.trackpad,
-  };
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'MMSE 认知功能检查',
+      theme: ThemeData(
+        useMaterial3: true,
+        scaffoldBackgroundColor: const Color(0xFFF4F6F8),
+        primaryColor: Colors.teal,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: Colors.teal,
+          primary: Colors.teal,
+          background: const Color(0xFFF4F6F8),
+        ),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Colors.white,
+          elevation: 0.5,
+          scrolledUnderElevation: 0,
+        ),
+      ),
+      home: const MMSEAssessmentPage(),
+    );
+  }
 }
 
 // ==========================================
@@ -188,60 +210,136 @@ class _MMSEAssessmentPageState extends State<MMSEAssessmentPage> {
 
   @override
   Widget build(BuildContext context) {
-    final primaryColor = Theme.of(context).primaryColor;
+    // 直接使用Colors.teal，确保颜色正确
+    final primaryColor = Colors.teal;
+    print('MMSE Theme Color: $primaryColor');
+    print('MMSE Primary Color Value: ${primaryColor.value}');
+    print('Expected Teal Value: ${Colors.teal.value}');
 
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.pop(context),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: primaryColor.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(Icons.psychology, color: primaryColor),
+            ),
+            const SizedBox(width: 12),
+            const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'MMSE 认知功能检查',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                Text(
+                  'Mini-Mental State Examination',
+                  style: TextStyle(fontSize: 12, color: Colors.grey),
+                ),
+              ],
+            ),
+          ],
         ),
-        title: const Text('MMSE 认知功能检查'),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: Center(child: Text("当前得分: $totalScore",
-                style: TextStyle(color: primaryColor, fontSize: 16, fontWeight: FontWeight.bold))),
-          )
+        automaticallyImplyLeading: false,
+      ),
+      body: Column(
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+            color: Colors.white,
+            child: const Text(
+              "请根据患者的实际表现进行评分，确保评估环境安静舒适。",
+              style: TextStyle(color: Colors.grey, height: 1.5),
+            ),
+          ),
+          Expanded(
+            child: ListView.separated(
+              controller: _scrollController,
+              padding: const EdgeInsets.all(16),
+              itemCount: mmseQuestions.length,
+              separatorBuilder: (ctx, index) => const SizedBox(height: 12),
+              itemBuilder: (context, index) {
+                final item = mmseQuestions[index];
+
+                if (item.type == QuestionType.binary) {
+                  return MMSECompactCard(
+                    index: index, item: item, currentScore: _scores[index], activeColor: primaryColor,
+                    onScoreSelect: (s) => setState(() => _scores[index] = s),
+                  );
+                }
+                return MMSERichCard(
+                  index: index, item: item, currentScore: _scores[index], activeColor: primaryColor,
+                  selectedGroupIndex: _selectedWordGroupIndex,
+                  onGroupChanged: (val) => setState(() => _selectedWordGroupIndex = val),
+                  onScoreSelect: (s) => setState(() => _scores[index] = s),
+                );
+              },
+            ),
+          ),
         ],
       ),
-      body: ListView.separated(
-        controller: _scrollController,
-        padding: const EdgeInsets.all(16),
-        itemCount: mmseQuestions.length,
-        separatorBuilder: (ctx, index) => const SizedBox(height: 12),
-        itemBuilder: (context, index) {
-          final item = mmseQuestions[index];
-
-          if (item.type == QuestionType.binary) {
-            return MMSECompactCard(
-              index: index, item: item, currentScore: _scores[index], activeColor: primaryColor,
-              onScoreSelect: (s) => setState(() => _scores[index] = s),
-            );
-          }
-          return MMSERichCard(
-            index: index, item: item, currentScore: _scores[index], activeColor: primaryColor,
-            selectedGroupIndex: _selectedWordGroupIndex,
-            onGroupChanged: (val) => setState(() => _selectedWordGroupIndex = val),
-            onScoreSelect: (s) => setState(() => _scores[index] = s),
-          );
-        },
-      ),
       bottomNavigationBar: Container(
-        padding: const EdgeInsets.all(16),
-        color: Colors.white,
-        child: SizedBox(
-          width: double.infinity,
-          height: 50,
-          child: ElevatedButton(
-            onPressed: _submit,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: primaryColor,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.05),
+              blurRadius: 10,
+              offset: const Offset(0, -4),
             ),
-            child: const Text("生成评估报告", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  "进度: ${_scores.length}/${mmseQuestions.length}",
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: _scores.length == mmseQuestions.length ? primaryColor : Colors.grey,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                SizedBox(
+                  width: 100,
+                  height: 4,
+                  child: LinearProgressIndicator(
+                    value: _scores.length / mmseQuestions.length,
+                    backgroundColor: Colors.grey[200],
+                    valueColor: AlwaysStoppedAnimation<Color>(primaryColor),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                )
+              ],
+            ),
+            const Spacer(),
+            ElevatedButton(
+              onPressed: _submit,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: primaryColor,
+                foregroundColor: Colors.white,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                elevation: 0,
+              ),
+              child: const Text(
+                "查看结果",
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -576,9 +674,30 @@ class InteractiveTaskPage extends StatelessWidget {
       default: content = const SizedBox();
     }
 
+    const primaryColor = Colors.teal;
+    
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(title: const Text("请患者进行操作"), backgroundColor: Colors.indigo[50], titleTextStyle: const TextStyle(color: Colors.indigo, fontSize: 16, fontWeight: FontWeight.bold), automaticallyImplyLeading: false, actions: [Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8), child: ElevatedButton.icon(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.check, size: 16), label: const Text("完成/返回"), style: ElevatedButton.styleFrom(backgroundColor: Colors.indigo, foregroundColor: Colors.white)))]),
+      appBar: AppBar(
+        title: const Text("请患者进行操作"),
+        backgroundColor: primaryColor.withOpacity(0.1),
+        titleTextStyle: TextStyle(color: primaryColor, fontSize: 16, fontWeight: FontWeight.bold),
+        automaticallyImplyLeading: false,
+        actions: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: ElevatedButton.icon(
+              onPressed: () => Navigator.pop(context),
+              icon: const Icon(Icons.check, size: 16),
+              label: const Text("完成/返回"),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: primaryColor,
+                foregroundColor: Colors.white
+              )
+            )
+          )
+        ]
+      ),
       body: content,
     );
   }
@@ -607,6 +726,7 @@ class _HandwritingCanvasState extends State<HandwritingCanvas> {
 
   @override
   Widget build(BuildContext context) {
+    const primaryColor = Colors.teal;
     return Stack(children: [
       GestureDetector(
         onPanStart: (d) => setState(() { _currentStroke = [d.localPosition]; _strokes.add(_currentStroke); }),
@@ -614,7 +734,7 @@ class _HandwritingCanvasState extends State<HandwritingCanvas> {
         child: Container(color: Colors.transparent, width: double.infinity, height: double.infinity, child: CustomPaint(painter: _StrokePainter(_strokes))),
       ),
       if (_strokes.isEmpty) Center(child: Text(widget.isSplitScreen ? "在此处绘图" : "请在此处书写...", style: TextStyle(color: Colors.grey[300], fontSize: 32, fontWeight: FontWeight.bold))),
-      Positioned(bottom: 20, right: 20, child: FloatingActionButton.extended(onPressed: () => setState(() => _strokes.clear()), icon: const Icon(Icons.refresh), label: const Text("重写"), backgroundColor: Colors.white, foregroundColor: Colors.red))
+      Positioned(bottom: 20, right: 20, child: FloatingActionButton.extended(onPressed: () => setState(() => _strokes.clear()), icon: const Icon(Icons.refresh), label: const Text("重写"), backgroundColor: primaryColor.withOpacity(0.1), foregroundColor: primaryColor))
     ]);
   }
 }

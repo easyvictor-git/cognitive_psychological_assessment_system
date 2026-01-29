@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/gestures.dart';
 
 void main() {
   runApp(const MChatApp());
@@ -8,15 +7,6 @@ void main() {
 // ==========================================
 // 1. 应用基础配置
 // ==========================================
-class AppScrollBehavior extends MaterialScrollBehavior {
-  @override
-  Set<PointerDeviceKind> get dragDevices => {
-    PointerDeviceKind.touch,
-    PointerDeviceKind.mouse,
-    PointerDeviceKind.trackpad,
-  };
-}
-
 class MChatApp extends StatelessWidget {
   const MChatApp({super.key});
 
@@ -25,13 +15,12 @@ class MChatApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'M-CHAT-R 筛查',
-      scrollBehavior: AppScrollBehavior(),
       theme: ThemeData(
         useMaterial3: true,
         scaffoldBackgroundColor: const Color(0xFFF5F7FA), // 统一浅灰背景
-        primaryColor: const Color(0xFFE91E63), // Pink 色调
+        primaryColor: Colors.pink[300], // Pink 色调
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFFE91E63),
+          seedColor: Colors.pink[300]!,
           background: const Color(0xFFF5F7FA),
           surface: Colors.white,
         ),
@@ -128,33 +117,49 @@ class _MChatAssessmentPageState extends State<MChatAssessmentPage> {
 
   @override
   Widget build(BuildContext context) {
-    final primaryColor = Theme.of(context).primaryColor;
+    Color? primaryColor = Colors.pink[300];
 
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: const Text('M-CHAT-R 评估'),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: Center(
-              child: Text(
-                "${_answers.length} / ${mChatQuestions.length}",
-                style: TextStyle(color: primaryColor, fontWeight: FontWeight.bold, fontSize: 16),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: primaryColor!.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(8),
               ),
+              child: Icon(Icons.child_friendly, color: primaryColor),
             ),
-          )
-        ],
+            const SizedBox(width: 12),
+            const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'M-CHAT-R 评估',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                Text(
+                  'Modified Checklist for Autism in Toddlers',
+                  style: TextStyle(fontSize: 12, color: Colors.grey),
+                ),
+              ],
+            ),
+          ],
+        ),
+        automaticallyImplyLeading: false,
       ),
       body: Column(
         children: [
-          // 进度条
-          if (progress > 0)
-            LinearProgressIndicator(value: progress, backgroundColor: Colors.pink[50], color: primaryColor, minHeight: 3),
-
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+            color: Colors.white,
+            child: const Text(
+              "请根据孩子的实际表现回答以下问题，确保评估结果的准确性。",
+              style: TextStyle(color: Colors.grey, height: 1.5),
+            ),
+          ),
           Expanded(
             child: ListView.separated(
               controller: _scrollController,
@@ -175,22 +180,62 @@ class _MChatAssessmentPageState extends State<MChatAssessmentPage> {
         ],
       ),
       bottomNavigationBar: Container(
-        padding: const EdgeInsets.all(16),
-        color: Colors.white,
-        child: SafeArea(
-          child: SizedBox(
-            height: 50,
-            child: ElevatedButton(
-              onPressed: _answers.length == mChatQuestions.length ? _submit : null, //只有做完才能点
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.05),
+              blurRadius: 10,
+              offset: const Offset(0, -4),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  "进度: ${_answers.length}/${mChatQuestions.length}",
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: _answers.length == mChatQuestions.length ? primaryColor : Colors.grey,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                SizedBox(
+                  width: 100,
+                  height: 4,
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    backgroundColor: Colors.grey[200],
+                    valueColor: AlwaysStoppedAnimation<Color>(primaryColor),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                )
+              ],
+            ),
+            const Spacer(),
+            ElevatedButton(
+              onPressed: _answers.length == mChatQuestions.length ? _submit : null,
               style: ElevatedButton.styleFrom(
                 backgroundColor: primaryColor,
                 disabledBackgroundColor: Colors.grey[300],
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                elevation: 0,
               ),
-              child: const Text("查看评估报告", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              child: const Text(
+                "查看结果",
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );

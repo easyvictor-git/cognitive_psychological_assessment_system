@@ -32,9 +32,9 @@ class AQ50App extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         scaffoldBackgroundColor: const Color(0xFFF8FAFC), // Slate 50
-        primaryColor: const Color(0xFF4F46E5), // Indigo 600
+        primaryColor: Colors.orange[600], // Orange 600
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF4F46E5),
+          seedColor: Colors.orange[600]!,
           background: const Color(0xFFF8FAFC),
         ),
         appBarTheme: const AppBarTheme(
