@@ -107,7 +107,7 @@ class _TMTPageState extends State<TMTPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('连线测试 (TMT)'),
+        title: const Text('数字字母迷宫测试'),
         backgroundColor: AppStyle.primaryBlue,
       ),
       body: Padding(
@@ -495,9 +495,9 @@ class IntroScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                Text(title, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: color)),
                 const SizedBox(height: 4),
-                Text(desc, style: const TextStyle(color: Colors.white70, fontSize: 14)),
+                Text(desc, style: TextStyle(color: color, fontSize: 14)),
               ],
             ),
           ),

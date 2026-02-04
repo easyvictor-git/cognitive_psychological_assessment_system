@@ -5,6 +5,11 @@ import 'package:cognitive_psychological_assessment_system/Pages/dotprobe.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/fert.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/gonogo.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/igt.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/match.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/mole.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/puzzle.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/schulte.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/sudou.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/nback.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/tmt.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/wcst.dart';
@@ -50,14 +55,14 @@ final GoRouter router = GoRouter(
       path: '/stroop_game_page',
       builder: (BuildContext context, GoRouterState state) {
         final parameter = state.extra as Map;
-        return StroopGamePage(totalTrials: parameter["totalTrials"], timeDifficultyLevel: parameter["startLevel"] as int? ?? 4, adaptiveEnabled: parameter["adaptiveEnabled"] ?? true, colorCount: parameter["colorCount"] as int? ?? 4, conflictRate: parameter["conflictRate"] as double? ?? 0.75);
+        return StroopGamePage(timeDifficultyLevel: parameter["startLevel"] as int? ?? 1, colorCount: parameter["colorCount"] as int? ?? 2, conflictRate: parameter["conflictRate"] as double? ?? 0.25);
       },
     ),
     GoRoute(
       path: '/stroop_instruction_page',
       builder: (BuildContext context, GoRouterState state) {
         final parameter = state.extra as Map;
-        return StroopInstructionPage(totalTrials: parameter["totalTrials"], timeDifficultyLevel: parameter["startLevel"] as int? ?? 4, adaptiveEnabled: parameter["adaptiveEnabled"] ?? true, colorCount: parameter["colorCount"] as int? ?? 4, conflictRate: parameter["conflictRate"] as double? ?? 0.75);
+        return StroopInstructionPage(timeDifficultyLevel: parameter["startLevel"] as int? ?? 1, colorCount: parameter["colorCount"] as int? ?? 2, conflictRate: parameter["conflictRate"] as double? ?? 0.25);
       },
     ),
     // 记忆翻牌
@@ -68,31 +73,8 @@ final GoRouter router = GoRouter(
     GoRoute(
       path: '/card_instruction_page',
       builder: (BuildContext context, GoRouterState state) {
-
-        final parameter = state.extra as Map;
-        // 处理 selectedPresetIndex：-1 表示自定义模式，应该设置为 null
-        int? _selectedPresetIndex = 0; // 默认 Level 1
-        int? savedIndex = parameter['selectedPresetIndex'] as int?;
-        if (savedIndex == -1) {
-          _selectedPresetIndex = null; // 自定义模式
-        } else {
-          _selectedPresetIndex = savedIndex ?? 0;
-        }
-
-        int _customRows = parameter['customRows'] as int? ?? 2;
-        int _customCols = parameter['customCols'] as int? ?? 2;
-        int _customPeek = parameter['customPeek'] as int? ?? 1;
-
-        final config = GameConfiguration(
-            maxDurationSeconds: (parameter['maxDuration'] as num?)?.toInt()?? 180,
-            maxTrials: (parameter['maxTrials'] as num?)?.toInt() ?? 10,
-            useAdaptive: parameter['useAdaptive'] as bool? ?? true,
-            startRows: _customRows,
-            startCols: _customCols,
-            startLevelIndex: _selectedPresetIndex ?? -1,
-            prePeekTime: _customPeek
-        );
-        return CardInstructionPage(config: config);
+        final parameter = state.extra as Map<String, dynamic>;
+        return CardInstructionPage(params: parameter);
       },
     ),
     // Dot-Probe
@@ -192,24 +174,7 @@ final GoRouter router = GoRouter(
     GoRoute(
       path: '/gonogo_tutorial_view',
       builder: (BuildContext context, GoRouterState state) {
-        final parameter = state.extra as Map;
-        // 使用默认的难度参数
-        GoNoGoDifficultyParams startParams = GoNoGoDifficultyParams(
-          label: "Custom",
-          timePressure: 0.0,
-          inhibitionLoad: 0.0,
-          perceptionLoad: 0.0,
-          unpredictability: 0.0,
-        );
-
-        return GonogoTutorialView(
-            maxDuration: (parameter['maxDuration'] as num?)?.toInt() ?? 60,
-            maxTrials: (parameter['maxTrials'] as num?)?.toInt() ?? 50,
-            isAdaptive: parameter['isAdaptive'] as bool? ?? true,
-            startParams: startParams,
-            stimulusDurationMs: parameter['stimulusDurationMs'] as int? ?? 2000,
-            goProportion: (parameter['goProportion'] as num?)?.toDouble() ?? 0.5,
-            imageSimilarity: parameter['imageSimilarity'] as String? ?? 'high_contrast');
+        return const GonogoTutorialView();
       },
     ),
     // Nback
@@ -272,6 +237,32 @@ final GoRouter router = GoRouter(
         return  const WCSTMainController(fromSetting: false);
       },
     ),
+    // 拾光相册
+    GoRoute(
+      path: '/match',
+      builder: (BuildContext context, GoRouterState state) => const MatchPage(),
+    ),
+    // 打地鼠
+    GoRoute(
+      path: '/mole',
+      builder: (BuildContext context, GoRouterState state) => const MolePage(),
+    ),
+    // 拾光拼图
+    GoRoute(
+      path: '/puzzle',
+      builder: (BuildContext context, GoRouterState state) => const PuzzleGamePage(),
+    ),
+    // 九宫寻序
+    GoRoute(
+      path: '/schulte',
+      builder: (BuildContext context, GoRouterState state) => const SchulteGamePage(),
+    ),
+    // 数独
+    GoRoute(
+      path: '/sudou',
+      builder: (BuildContext context, GoRouterState state) => const SudokuGamePage(),
+    ),
+
     // M-CHAT
     GoRoute(
       path: '/scale_mchatr',

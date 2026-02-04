@@ -188,7 +188,7 @@ class _ConfigPageState extends State<ConfigPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text("爱荷华赌博任务", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                        Text("幸运挑战任务", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                         SizedBox(height: 4),
                         Text("考察风险决策与冲动控制能力。\n" +
                             "请从四副牌中选择卡片，每副牌有不同的奖惩概率。\n" +

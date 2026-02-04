@@ -12,6 +12,7 @@ import '../Routers/router.dart';
 import '../States/global_state.dart';
 import '../Widget/commom_tip.dart';
 import 'difficulty.dart';
+import 'game_difficulty_manager.dart';
 
 // =============================================================================
 // 1. 基础入口与配置
@@ -93,13 +94,74 @@ class _ConfigurationViewState extends State<ConfigurationView> {
 
   // 自定义参数容器
   double _customNValue = 1.0;
-  double _customISI = 2000.0;
-  int _stimulusTypeIdx = 0; // 0:Pos, 1:Num/Let, 2:FeatureBinding
+  double _customISI = 3000.0; // 默认3000ms，对应isiLevel: 1
+  int _stimulusTypeIdx = 0; // 默认0，对应taskTypeLevel: 1 (纯位置)
+  
+  // 预设等级相关
+  int? _selectedPresetLevel; // 当前选中的预设等级
+  final List<List<int>> _presetLevels = []; // 五级预设等级对应的三维参数
+  bool _isCustomMode = false; // 是否启用自定义参数模式
 
   @override
   void initState() {
     super.initState();
     _initNbackParams();
+    _calculatePresetLevels();
+  }
+  
+  /// 计算五级预设等级对应的三维参数
+  void _calculatePresetLevels() {
+    // 手动设置五级预设等级的参数，确保每个等级都有不同的难度
+    // 等级1: 最低难度 [1, 1, 1]
+    // 等级2: 简单难度 [2, 1, 1]
+    // 等级3: 中等难度 [2, 2, 2]
+    // 等级4: 困难难度 [3, 2, 2]
+    // 等级5: 最高难度 [4, 3, 3]
+    _presetLevels.clear();
+    _presetLevels.addAll([
+      [1, 1, 1],  // 预设1
+      [2, 1, 1],  // 预设2
+      [2, 2, 2],  // 预设3
+      [3, 2, 2],  // 预设4
+      [4, 3, 3],  // 预设5
+    ]);
+    
+    // 默认选中第一级预设
+    _selectedPresetLevel = 1;
+  }
+  
+  /// 检查当前参数是否对应某个预设等级
+  void _checkPresetLevelMatch() {
+    // 计算当前参数对应的三维等级
+    int nLevel = _customNValue.toInt();
+    int taskTypeLevel = _stimulusTypeIdx + 1; // 0-2 转为 1-3
+    int isiLevel = 0;
+    switch (_customISI.toInt()) {
+      case 3000:
+        isiLevel = 1;
+        break;
+      case 2000:
+        isiLevel = 2;
+        break;
+      case 1000:
+        isiLevel = 3;
+        break;
+    }
+    List<int> currentLevels = [nLevel, taskTypeLevel, isiLevel];
+    
+    // 检查是否匹配预设等级
+    int? matchedLevel;
+    for (int i = 0; i < _presetLevels.length; i++) {
+      if (_presetLevels[i].toString() == currentLevels.toString()) {
+        matchedLevel = i + 1;
+        break;
+      }
+    }
+    
+    setState(() {
+      _selectedPresetLevel = matchedLevel;
+      _isCustomMode = matchedLevel == null;
+    });
   }
 
   /// 初始化 NBack 游戏参数
@@ -119,18 +181,25 @@ class _ConfigurationViewState extends State<ConfigurationView> {
       'maxDuration': globalParams['maxGameTimeSec'] as int? ?? 120,
       'maxTrials': globalParams['maxGameTrials'] as int? ?? 20,
       'customNValue': 1.0, // 初始记忆深度为Level 1
-      'customISI': 2000.0, // 初始刺激间隔为2000ms
-      'stimulusTypeIdx': 0,
+      'customISI': 3000.0, // 初始刺激间隔为3000ms，对应isiLevel: 1
+      'stimulusTypeIdx': 0, // 初始任务类型为纯位置，对应taskTypeLevel: 1
     };
 
     final gameParams = await globalState.loadGameParams('nback', defaultParams);
 
     setState(() {
-      _maxDuration = (gameParams['maxDuration'] as num?)?.toDouble() ?? (globalParams['maxGameTimeSec'] as int? ?? 120).toDouble();
-      _maxTrials = (gameParams['maxTrials'] as num?)?.toDouble() ?? (globalParams['maxGameTrials'] as int? ?? 20).toDouble();
+      // 直接从全局参数获取总时间和总题目数
+      _maxDuration = (globalParams['maxGameTimeSec'] as int? ?? 100).toDouble();
+      _maxTrials = (globalParams['maxGameTrials'] as int? ?? 28).toDouble();
+      // 从保存的参数或默认值获取核心参数
       _customNValue = (gameParams['customNValue'] as num?)?.toDouble() ?? 1.0;
-      _customISI = (gameParams['customISI'] as num?)?.toDouble() ?? 2000.0;
-      _stimulusTypeIdx = gameParams['stimulusTypeIdx'] as int? ?? 0;
+      _customISI = (gameParams['customISI'] as num?)?.toDouble() ?? 3000.0; // 默认3000ms，对应isiLevel: 1
+      _stimulusTypeIdx = gameParams['stimulusTypeIdx'] as int? ?? 0; // 默认0，对应taskTypeLevel: 1 (纯位置)
+    });
+    
+    // 检查当前参数是否匹配预设等级
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkPresetLevelMatch();
     });
   }
 
@@ -200,7 +269,7 @@ class _ConfigurationViewState extends State<ConfigurationView> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text("N-Back 测试", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                          Text("时空回响测试", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                           SizedBox(height: 4),
                           Text("考察工作记忆与注意力维持能力。\n" +
                               "当看到与N个之前相同的刺激时请做出反应。\n" +
@@ -212,226 +281,267 @@ class _ConfigurationViewState extends State<ConfigurationView> {
                   ],
                 ),
               ),
-              // const SizedBox(height: 32),
-              // // 1. 全局限制
-              // _buildHeader("1. 全局限制"),
-              // _buildSlider("测评时长 (秒)", _maxDuration, 30, 300, 10.0, (v) => setState(() => _maxDuration = v), "${_maxDuration.toInt()}s"),
-              // _buildSlider("最大题数", _maxTrials, 1, 200, 1.0, (v) => setState(() => _maxTrials = v), "${_maxTrials.toInt()}"),
-              // const SizedBox(height: 20),
-
-              // 2. 模式选择
-              // _buildConfigCard(
-              //   title: "模式选择",
-              //   child: const Text("自适应难度设置已移至全局通用配置", style: TextStyle(fontSize: 14, color: AppStyle.textSub)),
-              // ),
-              const SizedBox(height: 16),
-
-              // 3. 记忆深度设置
-              _buildConfigCard(
-                title: "记忆深度",
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text("选择记忆深度等级", style: TextStyle(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 10),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: List.generate(4, (index) {
-                          int level = index + 1;
-                          bool selected = _customNValue.toInt() == level;
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 8.0),
-                            child: FilterChip(
-                              label: Text("Level $level"),
-                              selected: selected,
-                              onSelected: (bool v) {
-                                if (v) {
-                                  setState(() {
-                                    _customNValue = level.toDouble();
-                                  });
-                                }
-                              },
-                              checkmarkColor: Colors.white,
-                              selectedColor: AppStyle.primaryBlue,
-                              labelStyle: TextStyle(color: selected ? Colors.white : Colors.black),
-                            ),
-                          );
-                        }),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // 3. 任务类型设置
-              _buildConfigCard(
-                title: "任务类型",
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text("选择任务类型", style: TextStyle(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 10),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.only(right: 8.0),
-                            child: FilterChip(
-                              label: Text("纯位置"),
-                              selected: _stimulusTypeIdx == 0,
-                              onSelected: (bool v) {
-                                if (v) {
-                                  setState(() {
-                                    _stimulusTypeIdx = 0;
-                                  });
-                                }
-                              },
-                              checkmarkColor: Colors.white,
-                              selectedColor: AppStyle.primaryBlue,
-                              labelStyle: TextStyle(color: _stimulusTypeIdx == 0 ? Colors.white : Colors.black),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.only(right: 8.0),
-                            child: FilterChip(
-                              label: Text("纯内容"),
-                              selected: _stimulusTypeIdx == 1,
-                              onSelected: (bool v) {
-                                if (v) {
-                                  setState(() {
-                                    _stimulusTypeIdx = 1;
-                                  });
-                                }
-                              },
-                              checkmarkColor: Colors.white,
-                              selectedColor: AppStyle.primaryBlue,
-                              labelStyle: TextStyle(color: _stimulusTypeIdx == 1 ? Colors.white : Colors.black),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.only(right: 8.0),
-                            child: FilterChip(
-                              label: Text("特征绑定"),
-                              selected: _stimulusTypeIdx == 2,
-                              onSelected: (bool v) {
-                                if (v) {
-                                  setState(() {
-                                    _stimulusTypeIdx = 2;
-                                  });
-                                }
-                              },
-                              checkmarkColor: Colors.white,
-                              selectedColor: AppStyle.primaryBlue,
-                              labelStyle: TextStyle(color: _stimulusTypeIdx == 2 ? Colors.white : Colors.black),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // 4. 刺激间隔设置
-              _buildConfigCard(
-                title: "刺激间隔",
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text("选择刺激间隔时间", style: TextStyle(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 10),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.only(right: 8.0),
-                            child: FilterChip(
-                              label: Text("3000ms"),
-                              selected: _customISI.toInt() == 3000,
-                              onSelected: (bool v) {
-                                if (v) {
-                                  setState(() {
-                                    _customISI = 3000.0;
-                                  });
-                                }
-                              },
-                              checkmarkColor: Colors.white,
-                              selectedColor: AppStyle.primaryBlue,
-                              labelStyle: TextStyle(color: _customISI.toInt() == 3000 ? Colors.white : Colors.black),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.only(right: 8.0),
-                            child: FilterChip(
-                              label: Text("2000ms"),
-                              selected: _customISI.toInt() == 2000,
-                              onSelected: (bool v) {
-                                if (v) {
-                                  setState(() {
-                                    _customISI = 2000.0;
-                                  });
-                                }
-                              },
-                              checkmarkColor: Colors.white,
-                              selectedColor: AppStyle.primaryBlue,
-                              labelStyle: TextStyle(color: _customISI.toInt() == 2000 ? Colors.white : Colors.black),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.only(right: 8.0),
-                            child: FilterChip(
-                              label: Text("1000ms"),
-                              selected: _customISI.toInt() == 1000,
-                              onSelected: (bool v) {
-                                if (v) {
-                                  setState(() {
-                                    _customISI = 1000.0;
-                                  });
-                                }
-                              },
-                              checkmarkColor: Colors.white,
-                              selectedColor: AppStyle.primaryBlue,
-                              labelStyle: TextStyle(color: _customISI.toInt() == 1000 ? Colors.white : Colors.black),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 30),
-
-              SizedBox(
+              SizedBox(height: 20,),
+              // 统一参数配置卡片
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: AppStyle.cardDecoration,
                 width: double.infinity,
-                height: 56,
-                child: ElevatedButton(
-                  onPressed: () {
-                    if (fromSetting) {
-                      globalState.saveGameParams("nback", {
-                        "maxDuration": _maxDuration.toInt(),
-                        "maxTrials": _maxTrials.toInt(),
-                        "customNValue": _customNValue,
-                        "customISI": _customISI,
-                        "stimulusTypeIdx": _stimulusTypeIdx,
-                      });
-                    } else {
-                      _startGame();
-                    }
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppStyle.primaryBlue,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    elevation: 2,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // 自定义参数模式提醒
+                    if (_isCustomMode)
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        margin: const EdgeInsets.only(bottom: 16),
+                        decoration: BoxDecoration(
+                          color: Colors.yellow[100],
+                          border: Border.all(color: Colors.yellow[400]!),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 18),
+                            SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                "已启用自定义参数模式",
+                                style: TextStyle(
+                                  color: Colors.orange[700],
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    
+                    // 全局难度设置
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        // 名称和难度描述
+                        Expanded(
+                          flex: 2,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text("全局难度设置", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                              // Text("最简单：L1/间隔：1级/最难：L5", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w400, color: AppStyle.textSub)),
+                            ],
+                          ),
+                        ),
+                        // 滑块
+                        Expanded(
+                          flex: 3,
+                          child: Slider(
+                            value: _selectedPresetLevel?.toDouble() ?? 1.0,
+                            min: 1,
+                            max: 5,
+                            divisions: 4,
+                            activeColor: AppStyle.primaryBlue,
+                            onChanged: (value) {
+                              setState(() {
+                                int level = value.toInt();
+                                _selectedPresetLevel = level;
+                                _isCustomMode = false;
+                                
+                                // 设置对应预设等级的参数
+                                List<int> params = _presetLevels[level - 1];
+                                _customNValue = params[0].toDouble();
+                                switch (params[2]) {
+                                  case 1:
+                                    _customISI = 3000.0;
+                                    break;
+                                  case 2:
+                                    _customISI = 2000.0;
+                                    break;
+                                  case 3:
+                                    _customISI = 1000.0;
+                                    break;
+                                }
+                                _stimulusTypeIdx = params[1] - 1;
+                              });
+                            },
+                          ),
+                        ),
+                        // 当前选中
+                        Expanded(
+                          flex: 1,
+                          child: Text("L${_selectedPresetLevel ?? 1}", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                        ),
+                      ],
+                    ),
+                    
+                    // 分割线（顶格）
+                    Container(
+                      width: double.infinity,
+                      height: 1,
+                      color: const Color(0xFFE0E0E0),
+                      margin: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                    
+                    // 记忆深度设置
+                    const SizedBox(height: 0),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        // 名称和难度描述
+                        Expanded(
+                          flex: 2,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text("记忆深度", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                              Text("最简单：L1/间隔：1级/最难：L4", style: TextStyle(fontSize: 12, color: AppStyle.textSub)),
+                            ],
+                          ),
+                        ),
+                        // 滑块
+                        Expanded(
+                          flex: 3,
+                          child: Slider(
+                            value: _customNValue,
+                            min: 1,
+                            max: 4,
+                            divisions: 3,
+                            activeColor: AppStyle.primaryBlue,
+                            onChanged: (value) {
+                              setState(() {
+                                _customNValue = value;
+                                _checkPresetLevelMatch();
+                              });
+                            },
+                          ),
+                        ),
+                        // 当前选中
+                        Expanded(
+                          flex: 1,
+                          child: Text("L${_customNValue.toInt()}", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                        ),
+                      ],
+                    ),
+                    
+                    // 任务类型设置
+                    const SizedBox(height: 24),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        // 名称和难度描述
+                        Expanded(
+                          flex: 2,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text("任务类型", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                              Text("最简单：纯位置/间隔：1级/最难：特征绑定", style: TextStyle(fontSize: 12, color: AppStyle.textSub)),
+                            ],
+                          ),
+                        ),
+                        // 滑块
+                        Expanded(
+                          flex: 3,
+                          child: Slider(
+                            value: _stimulusTypeIdx.toDouble(),
+                            min: 0,
+                            max: 2,
+                            divisions: 2,
+                            activeColor: AppStyle.primaryBlue,
+                            onChanged: (value) {
+                              setState(() {
+                                _stimulusTypeIdx = value.toInt();
+                                _checkPresetLevelMatch();
+                              });
+                            },
+                          ),
+                        ),
+                        // 当前选中
+                        Expanded(
+                          flex: 1,
+                          child: Text(_stimulusTypeIdx == 0 ? '纯位置' : (_stimulusTypeIdx == 1 ? '纯内容' : '特征绑定'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                        ),
+                      ],
+                    ),
+                    
+                    // 刺激间隔设置
+                    const SizedBox(height: 24),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        // 名称和难度描述
+                        Expanded(
+                          flex: 2,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text("刺激间隔", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                              Text("最简单：3000ms/间隔：1000ms/最难：1000ms", style: TextStyle(fontSize: 12, color: AppStyle.textSub)),
+                            ],
+                          ),
+                        ),
+                        // 滑块
+                        Expanded(
+                          flex: 3,
+                          child: Slider(
+                            value: _customISI == 3000 ? 0 : (_customISI == 2000 ? 1 : 2),
+                            min: 0,
+                            max: 2,
+                            divisions: 2,
+                            activeColor: AppStyle.primaryBlue,
+                            onChanged: (value) {
+                              setState(() {
+                                int index = value.toInt();
+                                _customISI = index == 0 ? 3000.0 : (index == 1 ? 2000.0 : 1000.0);
+                                _checkPresetLevelMatch();
+                              });
+                            },
+                          ),
+                        ),
+                        // 当前选中
+                        Expanded(
+                          flex: 1,
+                          child: Text("${_customISI.toInt()}ms", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                        ),
+                      ],
+                    ),
+                    
+                    // 任务类型说明
+                    const SizedBox(height: 16),
+                    const Text("纯位置：九宫格内某一格出现，位置变化", style: TextStyle(fontSize: 12, color: AppStyle.textSub)),
+                    const Text("纯内容：九宫格中间出现数字或字母，中间格高亮", style: TextStyle(fontSize: 12, color: AppStyle.textSub)),
+                    const Text("特征绑定：九宫格内出现字母及亮度且位置变化，需都对上才算对", style: TextStyle(fontSize: 12, color: AppStyle.textSub)),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 20),
+
+              Align(
+                alignment: Alignment.centerRight,
+                child: SizedBox(
+                  width: 180,
+                  height: 50,
+                  child: ElevatedButton(
+                    onPressed: () {
+                      if (fromSetting) {
+                        globalState.saveGameParams("nback", {
+                          "customNValue": _customNValue,
+                          "customISI": _customISI,
+                          "stimulusTypeIdx": _stimulusTypeIdx,
+                        });
+                      } else {
+                        _startGame();
+                      }
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppStyle.primaryBlue,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      elevation: 2,
+                    ),
+                    child: Text(fromSetting ? "保存" : "进入教程说明", style: const TextStyle(fontSize: 18)),
                   ),
-                  child: Text(fromSetting ? "保存" : "进入教程说明", style: const TextStyle(fontSize: 18)),
                 ),
               ),
               const SizedBox(height: 20),
@@ -705,6 +815,14 @@ class _NBackGameEngineState extends State<NBackGameEngine> {
   final Map<int, int> _nValueMap = {1: 1, 2: 2, 3: 3, 4: 4}; // 记忆深度等级 -> N值
   final Map<int, StimulusType> _taskTypeMap = {1: StimulusType.positions, 2: StimulusType.content, 3: StimulusType.featureBinding}; // 任务类型等级 -> 类型
   final Map<int, int> _isiMap = {1: 3000, 2: 2000, 3: 1000}; // 刺激间隔等级 -> 时间(ms)
+  
+  // 连续答对计数
+  int _consecutiveCorrect = 0;
+  // 基础题目数
+  final int _baseTrials = 5;
+  
+  // 游戏难度管理器
+  late GameDifficultyManager _difficultyManager;
 
   @override
   void initState() {
@@ -717,6 +835,13 @@ class _NBackGameEngineState extends State<NBackGameEngine> {
     
     // 初始化当前难度等级为初始参数对应的等级
     _initializeDifficultyLevel();
+    
+    // 初始化游戏难度管理器
+    _difficultyManager = GameDifficultyManager(
+      maxLevels: _maxDifficulty,
+      weights: [0.5, 0.3, 0.2],
+      initialLevels: _currentDifficulty,
+    );
 
     _totalTimer = Timer(Duration(seconds: widget.maxDuration), () {
       _endGame("达到时间上限");
@@ -920,16 +1045,26 @@ class _NBackGameEngineState extends State<NBackGameEngine> {
     ));
 
     // 根据答题结果调整难度
-    if (correct) {
-      // 做对，上升一个难度
-      _currentDifficulty = adjustDifficulty(_maxDifficulty, _currentDifficulty, 'up');
-    } else {
-      // 做错，下降一个难度
-      _currentDifficulty = adjustDifficulty(_maxDifficulty, _currentDifficulty, 'down');
+    if (widget.isAdaptive) {
+      // 只有在开启难度进阶的情况下才调整难度
+      if (correct) {
+        _consecutiveCorrect++;
+        // 连续答对2题，且已经完成基础题目数，升一级难度
+        if (_consecutiveCorrect >= 2 && _history.length > _baseTrials) {
+          // 使用GameDifficultyManager中的adjustDifficulty方法升级难度
+          _difficultyManager.adjustDifficulty(1, 0.05);
+          // 更新当前难度等级
+          _currentDifficulty = _difficultyManager.currentLevels;
+          _consecutiveCorrect = 0; // 重置连续答对计数
+        }
+      } else {
+        _consecutiveCorrect = 0; // 答错，重置连续答对计数
+        // 答错不降低难度，只在连续答对时升级
+      }
+      
+      // 更新游戏参数
+      _updateParamsFromDifficulty();
     }
-    
-    // 更新游戏参数
-    _updateParamsFromDifficulty();
 
     _trialsInCurrentBlock++;
 
@@ -1014,108 +1149,69 @@ class _NBackGameEngineState extends State<NBackGameEngine> {
 
   // --- 界面构建 ---
   Widget _buildStimulusDisplay() {
-    if (!_isStimulusVisible || _currentStimulus == null) return const SizedBox.shrink();
-
-    double size = 200;
-
-    // 位置 N-Back (九宫格)
-    if (_params.type == StimulusType.positions) {
-      // 添加类型检查，确保_currentStimulus是int类型
-      int pos = 0;
-      if (_currentStimulus is int) {
-        pos = _currentStimulus as int;
-      } else if (_currentStimulus is Map) {
-        // 如果是Map类型（从featureBinding切换过来），使用默认位置0
-        pos = 0;
-      }
-      return SizedBox(
-        width: 300, height: 300,
-        child: GridView.count(
-          crossAxisCount: 3,
-          mainAxisSpacing: 10, crossAxisSpacing: 10,
-          children: List.generate(9, (index) {
-            bool isActive = index == pos;
-            return Container(
-              decoration: BoxDecoration(
-                  color: isActive ? AppStyle.primaryBlue : Colors.grey.shade200,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.grey.shade300)
-              ),
-            );
-          }),
-        ),
-      );
-    }
-    // 特征绑定 (位置 + 内容)
-    else if (_params.type == StimulusType.featureBinding) {
-      // 添加类型检查，确保_currentStimulus是Map类型
-      Map<String, dynamic> stimulus = {};
-      int pos = 0;
-      dynamic content = '';
-      if (_currentStimulus is Map) {
-        stimulus = _currentStimulus as Map<String, dynamic>;
-        pos = stimulus['position'] as int? ?? 0;
-        content = stimulus['content'] ?? '';
-      } else {
-        // 如果不是Map类型，使用默认值
-        pos = 0;
-        content = '';
-      }
-      return SizedBox(
-        width: 300, height: 300,
-        child: GridView.count(
-          crossAxisCount: 3,
-          mainAxisSpacing: 10, crossAxisSpacing: 10,
-          children: List.generate(9, (index) {
-            bool isActive = index == pos;
-            return Container(
-              decoration: BoxDecoration(
-                  color: isActive ? AppStyle.primaryBlue : Colors.grey.shade200,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.grey.shade300)
-              ),
-              alignment: Alignment.center,
-              child: isActive ? Text(
-                "$content",
-                style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: Colors.white),
-              ) : null,
-            );
-          }),
-        ),
-      );
-    }
-    // 纯内容 (数字或字母)
-    else if (_params.type == StimulusType.content) {
-      return Container(
-        width: size, height: size,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 20)]
-        ),
-        child: Text(
-          "$_currentStimulus",
-          style: const TextStyle(fontSize: 100, fontWeight: FontWeight.bold, color: AppStyle.primaryBlue),
-        ),
-      );
-    }
-    // 默认情况
-    else {
-      return Container(
-        width: size, height: size,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 20)]
-        ),
-        child: Text(
-          "$_currentStimulus",
-          style: const TextStyle(fontSize: 100, fontWeight: FontWeight.bold, color: AppStyle.primaryBlue),
-        ),
-      );
-    }
+    // 九宫格背景始终显示，不随刺激可见性变化
+    return SizedBox(
+      width: 300, height: 300,
+      child: GridView.count(
+        crossAxisCount: 3,
+        mainAxisSpacing: 10, crossAxisSpacing: 10,
+        children: List.generate(9, (index) {
+          bool isActive = false;
+          dynamic content = '';
+          
+          // 只有在刺激可见时才显示内容
+          if (_isStimulusVisible && _currentStimulus != null) {
+            // 纯位置模式：某一格出现，位置变化
+            if (_params.type == StimulusType.positions) {
+              int pos = 0;
+              if (_currentStimulus is int) {
+                pos = _currentStimulus as int;
+              } else if (_currentStimulus is Map) {
+                // 如果是Map类型（从featureBinding切换过来），使用默认位置0
+                pos = 0;
+              }
+              isActive = index == pos;
+            }
+            // 纯内容模式：九宫格中间出现数字或字母，中间格高亮
+            else if (_params.type == StimulusType.content) {
+              // 中间格（索引4）高亮
+              isActive = index == 4;
+              if (isActive) {
+                content = _currentStimulus;
+              }
+            }
+            // 特征绑定模式：九宫格内出现字母及亮度且位置变化，需都对上才算对
+            else if (_params.type == StimulusType.featureBinding) {
+              Map<String, dynamic> stimulus = {};
+              int pos = 0;
+              if (_currentStimulus is Map) {
+                stimulus = _currentStimulus as Map<String, dynamic>;
+                pos = stimulus['position'] as int? ?? 0;
+                content = stimulus['content'] ?? '';
+              } else {
+                // 如果不是Map类型，使用默认值
+                pos = 0;
+                content = '';
+              }
+              isActive = index == pos;
+            }
+          }
+          
+          return Container(
+            decoration: BoxDecoration(
+                color: isActive ? AppStyle.primaryBlue : Colors.grey.shade200,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.grey.shade300)
+            ),
+            alignment: Alignment.center,
+            child: isActive && content != '' ? Text(
+              "$content",
+              style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: Colors.white),
+            ) : null,
+          );
+        }),
+      ),
+    );
   }
 
   @override

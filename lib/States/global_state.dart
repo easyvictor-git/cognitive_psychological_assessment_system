@@ -106,13 +106,11 @@ class GlobalState with ChangeNotifier {
     }
   }
 
-  Patient? currentPatient;
-
   Future<bool> initParams() async {
     final defaultParams = {
       'exportReport': true,
       'maxGameTimeSec': 100,
-      'maxGameTrials': 20,
+      'maxGameTrials': 37,
       'enableAutoProgression': true,
       'showInstructions': true,
     };

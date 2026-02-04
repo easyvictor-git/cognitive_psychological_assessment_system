@@ -11,6 +11,7 @@ import '../Routers/router.dart';
 import '../States/global_state.dart';
 import '../Widget/commom_tip.dart';
 import 'difficulty.dart';
+import 'game_difficulty_manager.dart';
 
 // =============================================================================
 // 1. 基础入口与配置
@@ -97,13 +98,22 @@ class TrialResult {
   final int reactionTimeMs;
   final GoNoGoDifficultyParams difficultySnapshot;
   final bool isCorrect;
+  final bool isHighSimilarityMode;
+  final Color stimulusColor;
+  final BoxShape stimulusShape;
+  final String stimulusLetter;
 
   TrialResult({
     required this.isGoTrial,
     required this.userResponded,
     required this.reactionTimeMs,
     required this.difficultySnapshot,
-  }) : isCorrect = (isGoTrial && userResponded) || (!isGoTrial && !userResponded);
+    this.isHighSimilarityMode = false,
+    this.stimulusColor = Colors.blue,
+    this.stimulusShape = BoxShape.circle,
+    this.stimulusLetter = 'P',
+  }) : isCorrect = // 统一判断逻辑：Go刺激点击正确，No-Go刺激不点击正确
+      (isGoTrial && userResponded) || (!isGoTrial && !userResponded);
 }
 
 // =============================================================================
@@ -122,6 +132,10 @@ class _ConfigurationViewState extends State<ConfigurationView> {
   double _maxTrials = 50; // 总题目数
   bool _isAdaptive = true; // 保留变量定义，确保代码正常运行
 
+  // 预设等级
+  int? _selectedPresetLevel; // 当前选择的预设等级，null表示自定义模式
+  bool _isCustomMode = false; // 是否启用了自定义参数模式
+
   // 刺激呈现时间长度
   int _stimulusDurationLevel = 1; // 起始时间难度等级，分九级
   int _stimulusDurationMs = 2000; // 对应的时间值（毫秒）
@@ -134,15 +148,61 @@ class _ConfigurationViewState extends State<ConfigurationView> {
   int _imageSimilarityLevel = 1; // 图像相似度等级，分三级
   String _imageSimilarity = "high_contrast"; // 对应的图像相似度值
 
+  // 预设等级对应的三维参数
+  List<List<int>> _presetLevels = [];
+
   @override
   void initState() {
     super.initState();
+    _calculatePresetLevels();
     _initGoNoGoParams();
+  }
+
+  /// 计算五级预设等级对应的三维参数
+  void _calculatePresetLevels() {
+    // 直接设置预设等级的参数，确保 _presetLevels 列表正确初始化
+    // 基于 maxLevels: [8, 4, 3], weights: [0.5, 0.3, 0.2], initialLevels: [1, 1, 1]
+    _presetLevels = [
+      [1, 1, 1], // Level 1: 最简单
+      [2, 2, 1], // Level 2
+      [3, 3, 2], // Level 3
+      [5, 4, 3], // Level 4
+      [8, 4, 3], // Level 5: 最难
+    ];
+    
+    // 打印预设等级，检查是否正确初始化
+    print('预设等级初始化完成: $_presetLevels');
+  }
+
+  /// 检查当前参数是否匹配预设等级
+  void _checkPresetLevelMatch() {
+    List<int> currentParams = [
+      _stimulusDurationLevel,
+      _goProportionLevel,
+      _imageSimilarityLevel
+    ];
+
+    bool matchesPreset = false;
+    for (int i = 0; i < _presetLevels.length; i++) {
+      if (_presetLevels[i].toString() == currentParams.toString()) {
+        _selectedPresetLevel = i + 1;
+        _isCustomMode = false;
+        matchesPreset = true;
+        break;
+      }
+    }
+
+    if (!matchesPreset) {
+      _selectedPresetLevel = null;
+      _isCustomMode = true;
+    }
+
+    setState(() {});
   }
 
   /// 初始化 GoNoGo 游戏参数
   Future<void> _initGoNoGoParams() async {
-    // 1. 加载全局通用设置
+    // 1. 加载全局通用设置（通过全局方法获取）
     final globalDefaultParams = {
       'maxGameTrials': 20,
       'maxGameTimeSec': 120,
@@ -150,30 +210,53 @@ class _ConfigurationViewState extends State<ConfigurationView> {
     };
     final globalParams = await globalState.loadGameParams('common_params', globalDefaultParams);
     
-    // 2. 加载游戏特定设置
-    final defaultParams = {
-      'maxDuration': globalParams['maxGameTimeSec'] as int? ?? 120,
-      'maxTrials': globalParams['maxGameTrials'] as int? ?? 20,
-      'stimulusDurationLevel': 1,
-      'stimulusDurationMs': 2000,
-      'goProportionLevel': 1,
-      'goProportion': 0.5,
-      'imageSimilarityLevel': 1,
-      'imageSimilarity': 'high_contrast',
+    // 2. 加载游戏特定设置（通过游戏特定方法获取）
+    final gameDefaultParams = {
+      'stimulusDurationLevel': 1, // 默认最简单模式
+      'goProportionLevel': 1,     // 默认最简单模式
+      'imageSimilarityLevel': 1,   // 默认最简单模式
     };
+    final gameParams = await globalState.loadGameParams('gonogo', gameDefaultParams);
 
-    final gameParams = await globalState.loadGameParams('gonogo', defaultParams);
+    // 3. 计算派生参数
+    // 确保使用默认最简单模式的参数
+    int stimulusDurationLevel = gameParams['stimulusDurationLevel'] as int? ?? 1;
+    int stimulusDurationMs = 2000 - (stimulusDurationLevel - 1) * 250;
+    
+    int goProportionLevel = gameParams['goProportionLevel'] as int? ?? 1;
+    double goProportion = 0.5 + (goProportionLevel - 1) * 0.15;
+    
+    int imageSimilarityLevel = gameParams['imageSimilarityLevel'] as int? ?? 1;
+    String imageSimilarity = "high_contrast";
+    switch (imageSimilarityLevel) {
+      case 1:
+        imageSimilarity = "high_contrast";
+        break;
+      case 2:
+        imageSimilarity = "moderate_similarity";
+        break;
+      case 3:
+        imageSimilarity = "high_similarity";
+        break;
+      default:
+        imageSimilarity = "high_contrast";
+    }
 
     setState(() {
+      // 全局参数，没有就用默认值
       _maxDuration = (globalParams['maxGameTimeSec'] as int? ?? 120).toDouble();
       _maxTrials = (globalParams['maxGameTrials'] as int? ?? 20).toDouble();
-      _stimulusDurationLevel = gameParams['stimulusDurationLevel'] as int? ?? 1;
-      _stimulusDurationMs = gameParams['stimulusDurationMs'] as int? ?? 2000;
-      _goProportionLevel = gameParams['goProportionLevel'] as int? ?? 1;
-      _goProportion = (gameParams['goProportion'] as num?)?.toDouble() ?? 0.5;
-      _imageSimilarityLevel = gameParams['imageSimilarityLevel'] as int? ?? 1;
-      _imageSimilarity = gameParams['imageSimilarity'] as String? ?? 'high_contrast';
+      
+      // 游戏特定参数，没有就用最简单模式的默认值
+      _stimulusDurationLevel = stimulusDurationLevel;
+      _stimulusDurationMs = stimulusDurationMs;
+      _goProportionLevel = goProportionLevel;
+      _goProportion = goProportion;
+      _imageSimilarityLevel = imageSimilarityLevel;
+      _imageSimilarity = imageSimilarity;
 
+      // 检查当前参数是否匹配预设等级
+      _checkPresetLevelMatch();
     });
   }
 
@@ -220,7 +303,7 @@ class _ConfigurationViewState extends State<ConfigurationView> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text("Go/No-Go 测试", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                        Text("信号守卫测试", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                         SizedBox(height: 4),
                         Text("考察反应抑制与注意力控制能力。\n" +
                             "当看到'Go'刺激时请快速反应，看到'No-Go'刺激时请抑制反应。\n" +
@@ -233,248 +316,283 @@ class _ConfigurationViewState extends State<ConfigurationView> {
               ),
             ),
             const SizedBox(height: 32),
-            // _buildSectionHeader("1. 基础限制 (Constraints)"),
-            //
-            // _buildSliderRow(
-            //     "最长时长 (秒)",
-            //     _maxDuration, 30, 300,
-            //         (v) => setState(() => _maxDuration = v),
-            //     labelDisplay: "${_maxDuration.toInt()}s"
-            // ),
-            //
-            // _buildSliderRow(
-            //     "最多题目 (道)",
-            //     _maxTrials, 1, 200,
-            //         (v) => setState(() => _maxTrials = v),
-            //     labelDisplay: "${_maxTrials.toInt()}"
-            // ),
-
-            // const SizedBox(height: 24),
-            // _buildSectionHeader("1. 模式选择 (Mode)");
-
-            // 自适应难度设置已移至全局通用配置
-
-            const SizedBox(height: 24),
-            // _buildSectionHeader("2. 刺激呈现时间长度"),
+            // 统一参数配置卡片
             Container(
               padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.grey.withOpacity(0.2)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text("起始时间难度等级", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                  const SizedBox(height: 10),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: List.generate(8, (index) {
-                        int level = index + 1;
-                        bool isSelected = _stimulusDurationLevel == level;
-                        // 计算对应时间值：2000ms - (level-1)*250ms
-                        int durationMs = 2000 - (level-1)*250;
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 8.0),
-                          child: FilterChip(
-                            label: Text("Level $level ($durationMs ms)"),
-                            selected: isSelected,
-                            onSelected: (bool v) {
-                              if (v) {
-                                setState(() {
-                                  _stimulusDurationLevel = level;
-                                  _stimulusDurationMs = durationMs;
-                                  // 同步更新时间压力参数
-                                  // _dimTime = (level-1) / 7.0;
-                                });
-                              }
-                            },
-                            checkmarkColor: Colors.white,
-                            selectedColor: const Color(0xFF3B82F6),
-                            labelStyle: TextStyle(color: isSelected ? Colors.white : Colors.black),
-                          ),
-                        );
-                      }),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text("提示: 临床标准对应 Level 3 (1500ms), 高压模式对应 Level 8 (250ms)", style: TextStyle(fontSize: 12, color: Colors.grey)),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 24),
-            // _buildSectionHeader("3. Go占比参数"),
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.grey.withOpacity(0.2)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text("Go占比等级", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                  const SizedBox(height: 10),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: List.generate(4, (index) {
-                        int level = index + 1;
-                        bool isSelected = _goProportionLevel == level;
-                        // 计算对应Go占比值：50% + (level-1)*15%
-                        double proportion = 0.5 + (level-1)*0.15;
-                        int proportionPercent = (proportion * 100).toInt();
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 8.0),
-                          child: FilterChip(
-                            label: Text("Level $level ($proportionPercent%)"),
-                            selected: isSelected,
-                            onSelected: (bool v) {
-                              if (v) {
-                                setState(() {
-                                  _goProportionLevel = level;
-                                  _goProportion = proportion;
-                                  // 同步更新抑制负荷参数
-                                  // _dimInhibit = (level-1) / 3.0;
-                                });
-                              }
-                            },
-                            checkmarkColor: Colors.white,
-                            selectedColor: const Color(0xFF3B82F6),
-                            labelStyle: TextStyle(color: isSelected ? Colors.white : Colors.black),
-                          ),
-                        );
-                      }),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text("提示: 从左到右为简单到最难", style: TextStyle(fontSize: 12, color: Colors.grey)),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 24),
-            // _buildSectionHeader("4. 图像相似度"),
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.grey.withOpacity(0.2)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text("图像相似度等级", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                  const SizedBox(height: 10),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        // 高对比（颜色形状完全不同）
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8.0),
-                          child: FilterChip(
-                            label: Text("Level 1 (高对比)"),
-                            selected: _imageSimilarityLevel == 1,
-                            onSelected: (bool v) {
-                              if (v) {
-                                setState(() {
-                                  _imageSimilarityLevel = 1;
-                                  _imageSimilarity = "high_contrast";
-                                  // 同步更新感知辨别参数
-                                  // _dimPercept = 0.0;
-                                });
-                              }
-                            },
-                            checkmarkColor: Colors.white,
-                            selectedColor: const Color(0xFF3B82F6),
-                            labelStyle: TextStyle(color: _imageSimilarityLevel == 1 ? Colors.white : Colors.black),
-                          ),
-                        ),
-                        // 有相似性（形状相同颜色不同）
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8.0),
-                          child: FilterChip(
-                            label: Text("Level 2 (有相似性)"),
-                            selected: _imageSimilarityLevel == 2,
-                            onSelected: (bool v) {
-                              if (v) {
-                                setState(() {
-                                  _imageSimilarityLevel = 2;
-                                  _imageSimilarity = "moderate_similarity";
-                                  // 同步更新感知辨别参数
-                                  // _dimPercept = 0.5;
-                                });
-                              }
-                            },
-                            checkmarkColor: Colors.white,
-                            selectedColor: const Color(0xFF3B82F6),
-                            labelStyle: TextStyle(color: _imageSimilarityLevel == 2 ? Colors.white : Colors.black),
-                          ),
-                        ),
-                        // 高相似（字母P/R）
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8.0),
-                          child: FilterChip(
-                            label: Text("Level 3 (高相似)"),
-                            selected: _imageSimilarityLevel == 3,
-                            onSelected: (bool v) {
-                              if (v) {
-                                setState(() {
-                                  _imageSimilarityLevel = 3;
-                                  _imageSimilarity = "high_similarity";
-                                  // 同步更新感知辨别参数
-                                  // _dimPercept = 0.8;
-                                });
-                              }
-                            },
-                            checkmarkColor: Colors.white,
-                            selectedColor: const Color(0xFF3B82F6),
-                            labelStyle: TextStyle(color: _imageSimilarityLevel == 3 ? Colors.white : Colors.black),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text("提示: 从左到右为简单到最难", style: TextStyle(fontSize: 12, color: Colors.grey)),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 40),
-            SizedBox(
+              decoration: AppStyle.cardDecoration,
               width: double.infinity,
-              height: 56,
-              child: ElevatedButton(
-                onPressed: () {
-                  if (fromSetting) {
-                    globalState.saveGameParams("gonogo", {
-                      "maxDuration": _maxDuration.toInt(),
-                      "maxTrials": _maxTrials.toInt(),
-                      "stimulusDurationLevel": _stimulusDurationLevel,
-                      "stimulusDurationMs": _stimulusDurationMs,
-                      "goProportionLevel": _goProportionLevel,
-                      "goProportion": _goProportion,
-                      "imageSimilarityLevel": _imageSimilarityLevel,
-                      "imageSimilarity": _imageSimilarity,
-                    });
-                  } else {
-                    _startGame();
-                  }
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppStyle.primaryBlue,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  elevation: 2,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // 自定义参数模式提醒
+                  if (_isCustomMode)
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      margin: const EdgeInsets.only(bottom: 16),
+                      decoration: BoxDecoration(
+                        color: Colors.yellow[100],
+                        border: Border.all(color: Colors.yellow[400]!),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 18),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              "已启用自定义参数模式",
+                              style: TextStyle(
+                                color: Colors.orange[700],
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  
+                  // 全局难度设置
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      // 名称和难度描述
+                      Expanded(
+                        flex: 2,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text("全局难度设置", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                            // Text("最简单：L1/间隔：1级/最难：L5", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w400, color: AppStyle.textSub)),
+                          ],
+                        ),
+                      ),
+                      // 滑块
+                      Expanded(
+                        flex: 3,
+                        child: Slider(
+                          value: _selectedPresetLevel?.toDouble() ?? 1.0,
+                          min: 1,
+                          max: 5,
+                          divisions: 4,
+                          activeColor: AppStyle.primaryBlue,
+                          onChanged: (value) {
+                            setState(() {
+                              int level = value.toInt();
+                              _selectedPresetLevel = level;
+                              _isCustomMode = false;
+                              
+                              // 设置对应预设等级的参数
+                              List<int> params = _presetLevels[level - 1];
+                              _stimulusDurationLevel = params[0];
+                              _stimulusDurationMs = 2000 - (_stimulusDurationLevel - 1) * 250;
+                              _goProportionLevel = params[1];
+                              _goProportion = 0.5 + (_goProportionLevel - 1) * 0.15;
+                              _imageSimilarityLevel = params[2];
+                              
+                              // 设置对应的图像相似度值
+                              switch (_imageSimilarityLevel) {
+                                case 1:
+                                  _imageSimilarity = "high_contrast";
+                                  break;
+                                case 2:
+                                  _imageSimilarity = "moderate_similarity";
+                                  break;
+                                case 3:
+                                  _imageSimilarity = "high_similarity";
+                                  break;
+                              }
+                            });
+                          },
+                        ),
+                      ),
+                      // 当前选中
+                      Expanded(
+                        flex: 1,
+                        child: Text("L${_selectedPresetLevel ?? 1}", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                      ),
+                    ],
+                  ),
+                  
+                  // 分割线（顶格）
+                  Container(
+                    width: double.infinity,
+                    height: 1,
+                    color: const Color(0xFFE0E0E0),
+                    margin: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                  
+                  // 起始时间难度等级
+                  const SizedBox(height: 0),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      // 名称和难度描述
+                      Expanded(
+                        flex: 2,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text("起始时间难度等级", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                            Text("最简单：2000ms/间隔：250ms/最难：250ms", style: TextStyle(fontSize: 12, color: AppStyle.textSub)),
+                          ],
+                        ),
+                      ),
+                      // 滑块
+                      Expanded(
+                        flex: 3,
+                        child: Slider(
+                          value: _stimulusDurationLevel.toDouble(),
+                          min: 1,
+                          max: 8,
+                          divisions: 7,
+                          activeColor: AppStyle.primaryBlue,
+                          onChanged: (value) {
+                            setState(() {
+                              _stimulusDurationLevel = value.toInt();
+                              _stimulusDurationMs = 2000 - (_stimulusDurationLevel - 1) * 250;
+                              // 检查是否匹配预设等级
+                              _checkPresetLevelMatch();
+                            });
+                          },
+                        ),
+                      ),
+                      // 当前选中
+                      Expanded(
+                        flex: 1,
+                        child: Text("${2000 - (_stimulusDurationLevel - 1) * 250}ms", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                      ),
+                    ],
+                  ),
+                  
+                  // Go占比等级
+                  const SizedBox(height: 24),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      // 名称和难度描述
+                      Expanded(
+                        flex: 2,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text("Go占比等级", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                            Text("最简单：50%/间隔：15%/最难：95%", style: TextStyle(fontSize: 12, color: AppStyle.textSub)),
+                          ],
+                        ),
+                      ),
+                      // 滑块
+                      Expanded(
+                        flex: 3,
+                        child: Slider(
+                          value: _goProportionLevel.toDouble(),
+                          min: 1,
+                          max: 4,
+                          divisions: 3,
+                          activeColor: AppStyle.primaryBlue,
+                          onChanged: (value) {
+                            setState(() {
+                              _goProportionLevel = value.toInt();
+                              _goProportion = 0.5 + (_goProportionLevel - 1) * 0.15;
+                              // 检查是否匹配预设等级
+                              _checkPresetLevelMatch();
+                            });
+                          },
+                        ),
+                      ),
+                      // 当前选中
+                      Expanded(
+                        flex: 1,
+                        child: Text("${(0.5 + (_goProportionLevel - 1) * 0.15 * 100).toInt()}%", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                      ),
+                    ],
+                  ),
+                  
+                  // 图像相似度等级
+                  const SizedBox(height: 24),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      // 名称和难度描述
+                      Expanded(
+                        flex: 2,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text("图像相似度等级", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                            Text("最简单：高对比/间隔：有相似性/最难：高相似", style: TextStyle(fontSize: 12, color: AppStyle.textSub)),
+                          ],
+                        ),
+                      ),
+                      // 滑块
+                      Expanded(
+                        flex: 3,
+                        child: Slider(
+                          value: _imageSimilarityLevel.toDouble(),
+                          min: 1,
+                          max: 3,
+                          divisions: 2,
+                          activeColor: AppStyle.primaryBlue,
+                          onChanged: (value) {
+                            setState(() {
+                              _imageSimilarityLevel = value.toInt();
+                              switch (_imageSimilarityLevel) {
+                                case 1:
+                                  _imageSimilarity = "high_contrast";
+                                  break;
+                                case 2:
+                                  _imageSimilarity = "moderate_similarity";
+                                  break;
+                                case 3:
+                                  _imageSimilarity = "high_similarity";
+                                  break;
+                              }
+                              // 检查是否匹配预设等级
+                              _checkPresetLevelMatch();
+                            });
+                          },
+                        ),
+                      ),
+                      // 当前选中
+                      Expanded(
+                        flex: 1,
+                        child: Text(_imageSimilarityLevel == 1 ? '高对比' : _imageSimilarityLevel == 2 ? '有相似性' : '高相似', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                      ),
+                    ],
+                  ),
+                  
+                  // 提示信息
+                  const SizedBox(height: 16),
+                  const Text("提示: 临床标准对应 L3 (1500ms), 高压模式对应 L8 (250ms)", style: TextStyle(fontSize: 12, color: AppStyle.textSub)),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 20),
+            Align(
+              alignment: Alignment.centerRight,
+              child: SizedBox(
+                width: 180,
+                height: 50,
+                child: ElevatedButton(
+                  onPressed: () {
+                    if (fromSetting) {
+                      globalState.saveGameParams("gonogo", {
+                        "stimulusDurationLevel": _stimulusDurationLevel,
+                        "goProportionLevel": _goProportionLevel,
+                        "imageSimilarityLevel": _imageSimilarityLevel,
+                      });
+                    } else {
+                      _startGame();
+                    }
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppStyle.primaryBlue,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    elevation: 2,
+                  ),
+                  child: Text(fromSetting ? "保存" : "进入测评说明", style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
                 ),
-                child: Text(fromSetting ? "保存" : "进入测评说明", style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
               ),
             ),
             const SizedBox(height: 20),
@@ -555,26 +673,7 @@ class SliderTypeA extends StatelessWidget {
 // =============================================================================
 
 class GonogoTutorialView extends StatefulWidget {
-  final int maxDuration;
-  final int maxTrials;
-  final bool isAdaptive;
-  final GoNoGoDifficultyParams startParams;
-  final int? startLevelInt;
-  final int? stimulusDurationMs;
-  final double? goProportion;
-  final String? imageSimilarity;
-
-  const GonogoTutorialView({
-    super.key,
-    required this.maxDuration,
-    required this.maxTrials,
-    required this.isAdaptive,
-    required this.startParams,
-    this.startLevelInt,
-    this.stimulusDurationMs,
-    this.goProportion,
-    this.imageSimilarity,
-  });
+  const GonogoTutorialView({super.key});
 
   @override
   State<GonogoTutorialView> createState() => _GonogoTutorialViewState();
@@ -582,14 +681,28 @@ class GonogoTutorialView extends StatefulWidget {
 
 class _GonogoTutorialViewState extends State<GonogoTutorialView> {
   bool _showInstructions = true;
+  int _maxDuration = 60;
+  int _maxTrials = 50;
+  bool _isAdaptive = true;
+  GoNoGoDifficultyParams _startParams = GoNoGoDifficultyParams(
+    label: "Custom",
+    timePressure: 0.0,
+    inhibitionLoad: 0.0,
+    perceptionLoad: 0.0,
+    unpredictability: 0.0,
+  );
+  int _stimulusDurationMs = 2000;
+  double _goProportion = 0.5;
+  String _imageSimilarity = 'high_contrast';
 
   @override
   void initState() {
     super.initState();
-    _loadGlobalSettings();
+    _loadSettings();
   }
 
-  Future<void> _loadGlobalSettings() async {
+  Future<void> _loadSettings() async {
+    // 加载全局设置
     final globalDefaultParams = {
       'exportReport': true,
       'maxGameTimeSec': 100,
@@ -598,42 +711,61 @@ class _GonogoTutorialViewState extends State<GonogoTutorialView> {
       'showInstructions': true,
     };
     final globalParams = await globalState.loadGameParams('common_params', globalDefaultParams);
+    
+    // 加载游戏特定设置
+    final gameDefaultParams = {
+      'stimulusDurationLevel': 1,
+      'goProportionLevel': 1,
+      'imageSimilarityLevel': 1,
+    };
+    final gameParams = await globalState.loadGameParams('gonogo', gameDefaultParams);
+    
+    // 计算派生参数
+    int stimulusDurationLevel = gameParams['stimulusDurationLevel'] as int? ?? 1;
+    int stimulusDurationMs = 2000 - (stimulusDurationLevel - 1) * 250;
+    
+    int goProportionLevel = gameParams['goProportionLevel'] as int? ?? 1;
+    double goProportion = 0.5 + (goProportionLevel - 1) * 0.15;
+    
+    int imageSimilarityLevel = gameParams['imageSimilarityLevel'] as int? ?? 1;
+    String imageSimilarity = "high_contrast";
+    switch (imageSimilarityLevel) {
+      case 1:
+        imageSimilarity = "high_contrast";
+        break;
+      case 2:
+        imageSimilarity = "moderate_similarity";
+        break;
+      case 3:
+        imageSimilarity = "high_similarity";
+        break;
+      default:
+        imageSimilarity = "high_contrast";
+    }
+    
+    // 创建起始参数
+    GoNoGoDifficultyParams startParams = GoNoGoDifficultyParams(
+      label: "Level $stimulusDurationLevel",
+      timePressure: (stimulusDurationLevel - 1) / 7.0,
+      inhibitionLoad: (goProportionLevel - 1) / 3.0,
+      perceptionLoad: (imageSimilarityLevel - 1) / 2.0,
+      unpredictability: 0.0,
+    );
+    
     setState(() {
       _showInstructions = globalParams['showInstructions'] as bool? ?? true;
+      _maxDuration = globalParams['maxGameTimeSec'] as int? ?? 60;
+      _maxTrials = globalParams['maxGameTrials'] as int? ?? 50;
+      _isAdaptive = globalParams['enableAutoProgression'] as bool? ?? true;
+      _startParams = startParams;
+      _stimulusDurationMs = stimulusDurationMs;
+      _goProportion = goProportion;
+      _imageSimilarity = imageSimilarity;
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    // 始终使用形状模式，根据imageSimilarity参数设置描述和图标
-
-    String goDesc;
-    String noGoDesc;
-    Widget goIcon;
-    Widget noGoIcon;
-
-    if (widget.imageSimilarity == "high_contrast") {
-      goDesc = "看到 蓝色 圆形";
-      noGoDesc = "看到 橙色 正方形";
-      goIcon = _buildShapeIcon(true, Colors.blue, VisualStimulusMode.shapes, widget.imageSimilarity);
-      noGoIcon = _buildShapeIcon(false, Colors.orange, VisualStimulusMode.shapes, widget.imageSimilarity);
-    } else if (widget.imageSimilarity == "moderate_similarity") {
-      goDesc = "看到 蓝色 圆形";
-      noGoDesc = "看到 橙色 圆形";
-      goIcon = _buildShapeIcon(true, Colors.blue, VisualStimulusMode.shapes, widget.imageSimilarity);
-      noGoIcon = _buildShapeIcon(false, Colors.orange, VisualStimulusMode.shapes, widget.imageSimilarity);
-    } else if (widget.imageSimilarity == "high_similarity") {
-      goDesc = "看到 P";
-      noGoDesc = "看到 R";
-      goIcon = _buildShapeIcon(true, Colors.blue, VisualStimulusMode.letters, widget.imageSimilarity);
-      noGoIcon = _buildShapeIcon(false, Colors.orange, VisualStimulusMode.letters, widget.imageSimilarity);
-    } else {
-      goDesc = "看到 蓝色 圆形";
-      noGoDesc = "看到 橙色 正方形";
-      goIcon = _buildShapeIcon(true, Colors.blue, VisualStimulusMode.shapes, widget.imageSimilarity);
-      noGoIcon = _buildShapeIcon(false, Colors.orange, VisualStimulusMode.shapes, widget.imageSimilarity);
-    }
-
     return Scaffold(
       body: SafeArea(
         child: Padding(
@@ -650,19 +782,207 @@ class _GonogoTutorialViewState extends State<GonogoTutorialView> {
              Text("${_showInstructions ? "任务说明:" : ""} Go/No-Go 抑制控制", style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
               const SizedBox(height: 40),
 
-              if (_showInstructions)
-                Column(
+              _showInstructions ? Column(
                   children: [
-                    // 动态生成教程卡片
-                    _buildTutorialCard(goIcon, goDesc, "立即点击！", true),
+                    // Go 刺激说明
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.grey.withOpacity(0.2)),
+                          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 8, offset: const Offset(0,2))]
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text("可点击的情况", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.green)),
+                          const SizedBox(height: 16),
+                          
+                          // 展示四种可点击的图形
+                          Row(
+                            children: [
+                              // 蓝色圆形
+                              Container(
+                                width: 50, height: 50,
+                                decoration: BoxDecoration(
+                                  color: Colors.blue,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              // 蓝色方形
+                              Container(
+                                width: 50, height: 50,
+                                decoration: BoxDecoration(
+                                  color: Colors.blue,
+                                  shape: BoxShape.rectangle,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              // 蓝色圆形中有字母P
+                              Container(
+                                width: 50, height: 50,
+                                decoration: BoxDecoration(
+                                  color: Colors.blue,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Center(
+                                  child: Text("P", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white)),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              // 蓝色方形中有字母P
+                              Container(
+                                width: 50, height: 50,
+                                decoration: BoxDecoration(
+                                  color: Colors.blue,
+                                  shape: BoxShape.rectangle,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Center(
+                                  child: Text("P", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white)),
+                                ),
+                              ),
+                              const SizedBox(width: 16),
+                              const Text("可以点击", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.green)),
+                            ],
+                          ),
+
+                        ],
+                      ),
+                    ),
+                    
                     const SizedBox(height: 20),
-                    _buildTutorialCard(noGoIcon, noGoDesc, "不要点击！", false),
+                    
+                    // No-Go 刺激说明
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.grey.withOpacity(0.2)),
+                          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 8, offset: const Offset(0,2))]
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text("不可点击的情况", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.red)),
+                          const SizedBox(height: 16),
+                          
+                          // 展示六种不可点击的图形
+                          Row(
+                            children: [
+                              // 橙色圆形
+                              Container(
+                                width: 50, height: 50,
+                                decoration: BoxDecoration(
+                                  color: Colors.orange,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              // 橙色方形
+                              Container(
+                                width: 50, height: 50,
+                                decoration: BoxDecoration(
+                                  color: Colors.orange,
+                                  shape: BoxShape.rectangle,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              // 橙色圆形中有字母R
+                              Container(
+                                width: 50, height: 50,
+                                decoration: BoxDecoration(
+                                  color: Colors.orange,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Center(
+                                  child: Text("R", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white)),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              // 橙色方形中有字母R
+                              Container(
+                                width: 50, height: 50,
+                                decoration: BoxDecoration(
+                                  color: Colors.orange,
+                                  shape: BoxShape.rectangle,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Center(
+                                  child: Text("R", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white)),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              // 橙色圆形中有字母P
+                              Container(
+                                width: 50, height: 50,
+                                decoration: BoxDecoration(
+                                  color: Colors.orange,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Center(
+                                  child: Text("P", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white)),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              // 橙色方形中有字母P
+                              Container(
+                                width: 50, height: 50,
+                                decoration: BoxDecoration(
+                                  color: Colors.orange,
+                                  shape: BoxShape.rectangle,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Center(
+                                  child: Text("P", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white)),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              // 蓝色圆形中有字母R
+                              Container(
+                                width: 50, height: 50,
+                                decoration: BoxDecoration(
+                                  color: Colors.blue,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Center(
+                                  child: Text("R", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white)),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              // 蓝色方形中有字母R
+                              Container(
+                                width: 50, height: 50,
+                                decoration: BoxDecoration(
+                                  color: Colors.blue,
+                                  shape: BoxShape.rectangle,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Center(
+                                  child: Text("R", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white)),
+                                ),
+                              ),
+                              const SizedBox(width: 16),
+                              const Text("不要点击！", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.red)),
+                            ],
+                          ),
+                          
+                          // const SizedBox(height: 16),
+                          // const Text("看到（橙色圆形）或者（橙色方形）或者（橙色圆形或者方形中有字母R或者有字母P）不可点击", style: TextStyle(fontSize: 14)),
+
+                        ],
+                      ),
+                    ),
 
                     const SizedBox(height: 30),
                     Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(12)),
-                      child: Text(widget.isAdaptive
+                      padding: const EdgeInsets.all(16),                      decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(12)),
+                      child: Text(_isAdaptive
                           ? "⚠ 注意：自适应模式下，如果您表现良好，颜色差异会消失，图形差异会变小（如P变成R，笑脸变成平脸），请集中注意力！"
                           : "⚠ 注意：当前为固定参数模式。",
                         style: const TextStyle(color: Color(0xFF475569), height: 1.5, fontSize: 13),
@@ -670,7 +990,7 @@ class _GonogoTutorialViewState extends State<GonogoTutorialView> {
                       ),
                     ),
                   ],
-                ),
+                ) : Container(),
               const Spacer(),
               SizedBox(
                 width: double.infinity,
@@ -690,14 +1010,14 @@ class _GonogoTutorialViewState extends State<GonogoTutorialView> {
                       return;
                     }
                     Navigator.push(context, MaterialPageRoute(builder: (context) => ClinicalGameEngine(
-                      maxDuration: widget.maxDuration,
-                      maxTrials: widget.maxTrials,
-                      isAdaptive: widget.isAdaptive,
-                      startParams: widget.startParams,
-                      initialLevel: widget.startLevelInt,
-                      stimulusDurationMs: widget.stimulusDurationMs,
-                      goProportion: widget.goProportion,
-                      imageSimilarity: widget.imageSimilarity,
+                      maxDuration: _maxDuration,
+                      maxTrials: _maxTrials,
+                      isAdaptive: _isAdaptive,
+                      startParams: _startParams,
+                      initialLevel: null,
+                      stimulusDurationMs: _stimulusDurationMs,
+                      goProportion: _goProportion,
+                      imageSimilarity: _imageSimilarity,
                     )));
                   },
                   style: ElevatedButton.styleFrom(
@@ -828,9 +1148,26 @@ class _ClinicalGameEngineState extends State<ClinicalGameEngine> {
 
   // 记录调整方向: 1(升), -1(降), 0(平)
   final List<int> _adaptationDirHistory = [];
+  
+  // 新增：连续答对题数
+  int _consecutiveCorrect = 0;
+  
+  // 新增：基础题目数
+  int _baseTrials = 10;
+  
+  // 新增：难度进阶开关
+  bool _enableDifficultyProgression = true;
+  
+  // 新增：基础题目是否已完成
+  bool _baseTrialsCompleted = false;
 
   // 新增：动态参数调整相关变量
   late List<int> _currentDifficulty; // [刺激时间长度等级, Go占比等级, 图像相似度等级]
+  
+  // 新增：刺激内容相关变量
+  Color _stimulusColor = Colors.blue;
+  BoxShape _stimulusShape = BoxShape.circle;
+  String _stimulusLetter = 'P';
   final List<int> _maxDifficulty = [8, 4, 3]; // 最大难度等级
   final List<int> _minDifficulty = [1, 1, 1]; // 最小难度等级
 
@@ -918,11 +1255,28 @@ class _ClinicalGameEngineState extends State<ClinicalGameEngine> {
       _usingLevelSystem = false;
     }
 
+    // 从全局参数获取基础题目数和难度进阶开关
+    _loadGlobalParams();
+
     _gameDurationTimer = Timer(Duration(seconds: widget.maxDuration), () {
       _finishGame("达到预设时长");
     });
 
     _scheduleNextTrial();
+  }
+  
+  // 加载全局参数
+  void _loadGlobalParams() async {
+    final defaultParams = {
+      'baseGameTrials': 10,
+      'enableAutoProgression': true,
+    };
+    final params = await globalState.loadGameParams('common_params', defaultParams);
+    setState(() {
+      _baseTrials = (params['baseGameTrials'] as num?)?.toInt() ?? 10;
+      _enableDifficultyProgression = params['enableAutoProgression'] as bool? ?? true;
+      print('加载全局参数: baseTrials=$_baseTrials, enableDifficultyProgression=$_enableDifficultyProgression');
+    });
   }
 
   @override
@@ -1037,10 +1391,29 @@ class _ClinicalGameEngineState extends State<ClinicalGameEngine> {
 
     if (!mounted || !_isGameActive) return;
 
+    // 生成刺激内容
+    _stimulusColor = Random().nextBool() ? Colors.blue : Colors.orange;
+    _stimulusShape = Random().nextBool() ? BoxShape.circle : BoxShape.rectangle;
+    _stimulusLetter = Random().nextBool() ? 'P' : 'R';
+    
     // 新增：使用动态调整后的Go占比
     int goProportionLevel = _currentDifficulty[1];
     double goProbability = _goProportionMap[goProportionLevel] ?? 0.5;
-    _isGoTrial = Random().nextDouble() < goProbability;
+    
+    // 检查是否处于高相似模式
+    int imageSimilarityLevel = _currentDifficulty[2];
+    String imageSimilarity = _imageSimilarityMap[imageSimilarityLevel] ?? "high_contrast";
+    bool isHighSimilarityMode = imageSimilarity == "high_similarity";
+    
+    // 根据模式生成 _isGoTrial
+    if (isHighSimilarityMode) {
+      // 高相似模式：只有蓝色 P 才是 Go 刺激
+      _isGoTrial = _stimulusColor == Colors.blue && _stimulusLetter == 'P';
+    } else {
+      // 其他模式：根据 Go 占比随机生成
+      _isGoTrial = Random().nextDouble() < goProbability;
+    }
+    
     _hasResponded = false;
     _isStimulusVisible = true;
     _trialStimulusTime = DateTime.now();
@@ -1074,28 +1447,68 @@ class _ClinicalGameEngineState extends State<ClinicalGameEngine> {
       _isStimulusVisible = false;
     });
 
+    // 检查是否处于高相似模式
+    int imageSimilarityLevel = _currentDifficulty[2];
+    String imageSimilarity = _imageSimilarityMap[imageSimilarityLevel] ?? "high_contrast";
+    bool isHighSimilarityMode = imageSimilarity == "high_similarity";
+    
     TrialResult result = TrialResult(
       isGoTrial: _isGoTrial,
       userResponded: responded,
       reactionTimeMs: rt,
       difficultySnapshot: _currentParams,
+      isHighSimilarityMode: isHighSimilarityMode,
+      stimulusColor: _stimulusColor,
+      stimulusShape: _stimulusShape,
+      stimulusLetter: _stimulusLetter,
     );
 
     _history.add(result);
     
-    // 新增：根据答题结果调整难度等级
-    if (result.isCorrect) {
-      // 答对，难度上升
-      _currentDifficulty = adjustDifficulty(_maxDifficulty, _currentDifficulty, 'up');
-    } else {
-      // 答错，难度下降
-      _currentDifficulty = adjustDifficulty(_maxDifficulty, _currentDifficulty, 'down');
+    // 检查基础题目是否已完成
+    if (!_baseTrialsCompleted && _history.length >= _baseTrials) {
+      _baseTrialsCompleted = true;
+      print('基础题目已完成，开始计算连续答对题数');
+    }
+    
+    // 输出打印信息
+    // String shapeName = _stimulusShape == BoxShape.circle ? '圆形' : '方形';
+    // String colorName = _stimulusColor == Colors.blue ? '蓝色' : '橙色';
+    // if (result.isCorrect) {
+    //   if (_isGoTrial) {
+    //     print('点击正确：点击了 $colorName$shapeName$_stimulusLetter');
+    //   } else {
+    //     print('点击正确：未点击 $colorName$shapeName$_stimulusLetter');
+    //   }
+    // } else {
+    //   if (_isGoTrial) {
+    //     print('点击错误：未点击 $colorName$shapeName$_stimulusLetter');
+    //   } else {
+    //     print('点击错误：点击了 $colorName$shapeName$_stimulusLetter');
+    //   }
+    // }
+    
+    // 只有在基础题目完成之后，才开始计算连续答对的题目数
+    if (_baseTrialsCompleted) {
+      // 根据答题结果更新连续答对题数
+      if (result.isCorrect) {
+        _consecutiveCorrect++;
+      } else {
+        _consecutiveCorrect = 0;
+      }
+      
+      // 检查是否需要调整难度
+      if (_enableDifficultyProgression && _consecutiveCorrect >= 2) {
+        // 连续答对2题，难度升一级
+        _currentDifficulty = adjustDifficulty(_maxDifficulty, _currentDifficulty, 'up');
+        _consecutiveCorrect = 0; // 重置连续答对题数
+        print('连续答对2题，难度升一级');
+      }
     }
     
     // 新增：更新游戏参数
     _updateGameParams();
     
-    _checkAdaptation();
     _scheduleNextTrial();
   }
 
@@ -1161,8 +1574,6 @@ class _ClinicalGameEngineState extends State<ClinicalGameEngine> {
   Widget _buildStimulusContent() {
     if (!_isStimulusVisible) return Container();
 
-    Color stimulusColor = _isGoTrial ? _currentParams.getGoColor() : _currentParams.getNoGoColor();
-    
     // 新增：使用动态调整后的图像相似度
     int imageSimilarityLevel = _currentDifficulty[2];
     String imageSimilarity = _imageSimilarityMap[imageSimilarityLevel] ?? "high_contrast";
@@ -1171,37 +1582,40 @@ class _ClinicalGameEngineState extends State<ClinicalGameEngine> {
 
     // 始终使用形状模式，根据图像相似度调整形状和颜色
     if (imageSimilarity == "high_contrast") {
+      // 高对比：颜色形状和形状完全不一样的对比
       return Container(
         width: size,
         height: size,
         decoration: BoxDecoration(
           shape: _isGoTrial ? BoxShape.circle : BoxShape.rectangle,
           borderRadius: _isGoTrial ? null : BorderRadius.circular(20),
-          color: stimulusColor,
+          color: _isGoTrial ? Colors.blue : Colors.orange,
         ),
       );
     } else if (imageSimilarity == "moderate_similarity") {
+      // 有相似性，形状相同颜色不同
       return Container(
         width: size,
         height: size,
         decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: stimulusColor,
+          shape: _stimulusShape,
+          borderRadius: _stimulusShape == BoxShape.rectangle ? BorderRadius.circular(20) : null,
+          color: _isGoTrial ? Colors.blue : Colors.orange,
         ),
       );
     } else if (imageSimilarity == "high_similarity") {
-      // 高相似模式：显示字母P/R
+      // 高相似：蓝色圆形P、蓝色方形P可以通过，其他都不过
       return Container(
         width: size,
         height: size,
         decoration: BoxDecoration(
-          shape: BoxShape.rectangle,
-          borderRadius: BorderRadius.circular(20),
-          color: stimulusColor,
+          shape: _stimulusShape,
+          borderRadius: _stimulusShape == BoxShape.rectangle ? BorderRadius.circular(20) : null,
+          color: _stimulusColor,
         ),
         child: Center(
           child: Text(
-            _isGoTrial ? 'P' : 'R',
+            _stimulusLetter,
             style: TextStyle(
               color: Colors.white,
               fontSize: 80,
@@ -1217,7 +1631,7 @@ class _ClinicalGameEngineState extends State<ClinicalGameEngine> {
         // 默认模式：全部圆形
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: stimulusColor,
+          color: _isGoTrial ? Colors.blue : Colors.orange,
         ),
       );
     }
@@ -1232,13 +1646,13 @@ class _ClinicalGameEngineState extends State<ClinicalGameEngine> {
     // 根据图像相似度模式显示不同的提示文本
     String hintText;
     if (imageSimilarity == "high_contrast") {
-      hintText = "蓝色圆圈点点点！橙色方块不要点！";
+      hintText = "蓝色圆形可点击！橙色方形不可点击！";
     } else if (imageSimilarity == "moderate_similarity") {
-      hintText = "蓝色圆圈点点点！橙色圆圈不要点！";
+      hintText = "蓝色图形可点击！橙色图形不可点击！";
     } else if (imageSimilarity == "high_similarity") {
-      hintText = "看到P点点点！看到R不要点！";
+      hintText = "蓝色圆形P、蓝色方形P可点击！其他不可点击！";
     } else {
-      hintText = "蓝色圆圈点点点！橙色方块不要点！";
+      hintText = "蓝色圆形可点击！橙色方形不可点击！";
     }
     print("_maxTrials : ${widget.maxTrials}");
     return WillPopScope(
@@ -1515,3 +1929,4 @@ class ReportView extends StatelessWidget {
     return params;
   }
 }
+

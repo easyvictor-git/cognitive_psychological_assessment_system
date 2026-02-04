@@ -17,10 +17,24 @@ import 'package:permission_handler/permission_handler.dart';
 
 import 'States/global_state.dart';
 
+// 导入游戏页面
+import 'Pages/match.dart';
+import 'Pages/mole.dart';
+import 'Pages/puzzle.dart';
+import 'Pages/schulte.dart';
+import 'Pages/sudou.dart';
+
 // 导入临床量表相关页面
 import 'Pages/ClinicalScale/scale_phq9.dart';
 import 'Pages/ClinicalScale/scale_gad7.dart';
 import 'Pages/ClinicalScale/scale_ad8.dart';
+import 'Pages/ClinicalScale/scale_hamd.dart';
+import 'Pages/ClinicalScale/scale_hama.dart';
+import 'Pages/ClinicalScale/scale_dars.dart';
+import 'Pages/ClinicalScale/scale_panas.dart';
+import 'Pages/ClinicalScale/scale_qids.dart';
+import 'Pages/ClinicalScale/scale_sai.dart';
+import 'Pages/ClinicalScale/scale_bis.dart';
 import 'Pages/ClinicalScale/scale_aq10.dart';
 import 'Pages/ClinicalScale/scale_aq50.dart';
 import 'Pages/ClinicalScale/scale_mmse.dart';
@@ -241,7 +255,7 @@ class _MainDashboardState extends State<MainDashboard> {
             child: const Text('模拟: 张大爷 (轻度认知障碍)'),
             onPressed: () {
               setState(() => _currentPatient = Patient(id: '001', name: '张大爷', info: '78岁 | MCI 风险', severityRating: 3));
-              globalState.currentPatient = Patient(id: '001', name: '张大爷', info: '78岁 | MCI 风险', severityRating: 3);
+              // globalState.currentPatient = Patient(id: '001', name: '张大爷', info: '78岁 | MCI 风险', severityRating: 3);
               Navigator.pop(ctx);
             },
           ),
@@ -250,7 +264,7 @@ class _MainDashboardState extends State<MainDashboard> {
             child: const Text('新建档案'),
             onPressed: () {
               setState(() => _currentPatient = Patient(id: '999', name: '访客测试', info: '未知年龄 | 首次建档'));
-              globalState.currentPatient = Patient(id: '999', name: '访客测试', info: '未知年龄 | 首次建档');
+              // globalState.currentPatient = Patient(id: '999', name: '访客测试', info: '未知年龄 | 首次建档');
                   Navigator.pop(ctx);
             },
           ),
@@ -423,6 +437,13 @@ class AssessmentPage extends StatelessWidget {
       {'title': 'AQ10', 'sub': '孤独症谱系(简版)', 'icon': Icons.extension, 'color': Colors.orange[800]},
       {'title': 'AQ50', 'sub': '孤独症谱系(完整版)', 'icon': Icons.extension, 'color': Colors.orange[600]},
       {'title': 'AD8', 'sub': '早期痴呆', 'icon': Icons.hourglass_empty, 'color': Colors.brown},
+      {'title': 'HAMD', 'sub': '汉密尔顿抑郁', 'icon': Icons.assignment_ind, 'color': const Color(0xFF1976D2)},
+      {'title': 'HAMA', 'sub': '汉密尔顿焦虑', 'icon': Icons.warning_amber_rounded, 'color': const Color(0xFFFF7043)},
+      {'title': 'DARS', 'sub': '快感缺失评定', 'icon': Icons.filter_hdr_rounded, 'color': const Color(0xFF6E665F)},
+      {'title': 'PANAS', 'sub': '情感量表', 'icon': Icons.contrast, 'color': const Color(0xFFAB47BC)},
+      {'title': 'QIDS-SR16', 'sub': '抑郁症状快速', 'icon': Icons.fact_check_outlined, 'color': const Color(0xFF5C6BC0)},
+      {'title': 'S-AI', 'sub': '焦虑敏感问卷', 'icon': Icons.timer_outlined, 'color': const Color(0xFFEF5350)},
+      {'title': 'BIS/BAS', 'sub': '行为抑制/激活', 'icon': Icons.compare_arrows_rounded, 'color': const Color(0xFF26A69A)},
     ];
 
     // 2. 任务数据
@@ -591,6 +612,55 @@ class AssessmentPage extends StatelessWidget {
             MaterialPageRoute(builder: (context) => MChatAssessmentPage()),
           );
           return;
+        } else if (title == 'HAMD') {
+          // 跳转到汉密尔顿抑郁量表
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => HAMDApp()),
+          );
+          return;
+        } else if (title == 'HAMA') {
+          // 跳转到汉密尔顿焦虑量表
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => HAMAApp()),
+          );
+          return;
+        } else if (title == 'DARS') {
+          // 跳转到快感缺失评定量表
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => DARSApp()),
+          );
+          return;
+        } else if (title == 'PANAS') {
+          // 跳转到情感量表
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => PANASApp()),
+          );
+          return;
+        } else if (title == 'QIDS-SR16') {
+          // 跳转到抑郁症状快速量表
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => QIDSSR16App()),
+          );
+          return;
+        } else if (title == 'S-AI') {
+          // 跳转到焦虑敏感问卷
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => SAIApp()),
+          );
+          return;
+        } else if (title == 'BIS/BAS') {
+          // 跳转到行为抑制/激活量表
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => BisBasApp()),
+          );
+          return;
         }
 
         if (item['route'] != null) {
@@ -605,15 +675,12 @@ class AssessmentPage extends StatelessWidget {
             'showInstructions': true,
           };
           final globalParams = await globalState.loadGameParams('common_params', globalDefaultParams);
-
           switch(title){
             case "颜色密码":
               final defaultParams = {
-                'totalTrials': globalParams["maxGameTrials"] ?? 20,
-                'startLevel': 4,
-                "adaptiveEnabled": globalParams["enableAutoProgression"] ?? true,
-                "colorCount": 4,
-                "conflictRate": 0.75
+                'startLevel': 1,
+                "colorCount": 2,
+                "conflictRate": 0.25
               };
               params = await globalState.loadGameParams('stroop', defaultParams);
               break;
@@ -632,21 +699,9 @@ class AssessmentPage extends StatelessWidget {
               break;
             case "记忆寻宝图":
               final defaultParams = {
-                'maxDuration': globalParams["maxGameTimeSec"] ?? 120,
-                'maxTrials': globalParams["maxGameTrials"] ?? 20,
-                'useAdaptive': globalParams["enableAutoProgression"] ?? true,
-                'selectedPresetIndex': 0,
-                'customRows': 2,
-                'customCols': 2,
-                'customPeek': 1,
+                'currentLevels': [1, 1], // 默认难度等级[1,1]
               };
               params = await globalState.loadGameParams('card', defaultParams);
-
-              if ((params["customRows"] * params["customCols"]) % 2 != 0) {
-                EasyLoading.showToast("错误：行 x 列必须是偶数，无法配对");
-                return ;
-              }
-
               break;
             case "幸运挑战":
               final defaultParams = {
@@ -834,6 +889,11 @@ class TrainingPage extends StatelessWidget {
             {'name': 'N-Back 记忆刷新', 'time': '12 min', 'tag': '金标准', 'icon': Icons.memory},
             {'name': '海马体空间导航', 'time': '15 min', 'tag': '视觉空间', 'icon': Icons.map_outlined},
             {'name': '双重任务干扰', 'time': '8 min', 'tag': '注意分配', 'icon': Icons.splitscreen},
+            {'name': '拾光相册', 'time': '10 min', 'tag': '记忆配对', 'icon': Icons.photo_library},
+            {'name': '打地鼠', 'time': '8 min', 'tag': '反应速度', 'icon': Icons.sports_esports},
+            {'name': '拾光拼图', 'time': '12 min', 'tag': '空间认知', 'icon': Icons.image},
+            {'name': '九宫寻序', 'time': '10 min', 'tag': '注意力', 'icon': Icons.grid_4x4},
+            {'name': '数独', 'time': '15 min', 'tag': '逻辑推理', 'icon': Icons.grid_3x3},
           ],
         ),
       ],
@@ -930,7 +990,38 @@ class TrainingPage extends StatelessWidget {
             itemBuilder: (ctx, index) {
               final task = tasks[index];
               return InkWell(
-                onTap: () => onCheckPatient(() {}),
+                onTap: () {
+                  // 检查是否是需要直接进入的游戏
+                  if (task['name'] == '拾光相册' || 
+                      task['name'] == '打地鼠' || 
+                      task['name'] == '拾光拼图' || 
+                      task['name'] == '九宫寻序' || 
+                      task['name'] == '数独') {
+                    // 直接进入游戏
+                    Navigator.push(
+                      ctx,
+                      MaterialPageRoute(builder: (context) {
+                        switch(task['name']) {
+                          case '拾光相册':
+                            return const MatchPage();
+                          case '打地鼠':
+                            return const MolePage();
+                          case '拾光拼图':
+                            return const PuzzleGamePage();
+                          case '九宫寻序':
+                            return const SchulteGamePage();
+                          case '数独':
+                            return const SudokuGamePage();
+                          default:
+                            return Container();
+                        }
+                      })
+                    );
+                  } else {
+                    // 其他任务仍然需要选择患者档案
+                    onCheckPatient(() {});
+                  }
+                },
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
                   child: Row(
@@ -1313,9 +1404,14 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
                   ],
                 ),
                 const Spacer(),
-                (deviceInfo != null && deviceInfo.isConnecting) ? Container() : RotationTransition(
-                  turns: _animation,
-                  child: const Icon(Icons.refresh, color: Colors.lightBlueAccent),
+                (deviceInfo != null) ? Container() : GestureDetector(
+                  onTap: () {
+                    initCommonParams();
+                  },
+                  child: RotationTransition(
+                    turns: _animation,
+                    child: const Icon(Icons.refresh, color: Colors.lightBlueAccent),
+                  ),
                 ),
                 const SizedBox(width: 4,),
                 GestureDetector(

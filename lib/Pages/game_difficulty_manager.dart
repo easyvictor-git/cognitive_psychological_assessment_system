@@ -115,6 +115,7 @@ class GameDifficultyManager {
 
   /// 调整难度
   void adjustDifficulty(int direction, double adjustmentFactor) {
+    print("调整难度 : adjustDifficulty");
     // 确保调整系数在0-1范围内
     adjustmentFactor = adjustmentFactor.clamp(0.0, 1.0);
     

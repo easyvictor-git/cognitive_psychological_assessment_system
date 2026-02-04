@@ -189,7 +189,7 @@ class _TaskSettingsState extends State<TaskSettings> {
           CupertinoDialogAction(
             child:Text('模拟: 张大爷 (轻度认知障碍)'),
             onPressed: () {
-              setState(() => globalState.currentPatient = Patient(id: '001', name: '张大爷', info: '78岁 | MCI 风险', severityRating: 3));
+              // setState(() => globalState.currentPatient = Patient(id: '001', name: '张大爷', info: '78岁 | MCI 风险', severityRating: 3));
               Navigator.pop(ctx);
             },
           ),
@@ -197,7 +197,7 @@ class _TaskSettingsState extends State<TaskSettings> {
             isDefaultAction: true,
             child: const Text('新建档案'),
             onPressed: () {
-              setState(() => globalState.currentPatient = Patient(id: '999', name: '访客测试', info: '未知年龄 | 首次建档'));
+              // setState(() => globalState.currentPatient = Patient(id: '999', name: '访客测试', info: '未知年龄 | 首次建档'));
               Navigator.pop(ctx);
             },
           ),

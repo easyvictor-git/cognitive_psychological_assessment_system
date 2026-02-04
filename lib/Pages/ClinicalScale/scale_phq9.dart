@@ -6,15 +6,15 @@ void main() {
 }
 
 // ----------------------
-// 1. 滚动行为 (为触摸设备优化)
+// 1. 基础配置 (滚动行为修复)
 // ----------------------
 class AppScrollBehavior extends MaterialScrollBehavior {
   @override
   Set<PointerDeviceKind> get dragDevices => {
-        PointerDeviceKind.touch,
-        PointerDeviceKind.mouse,
-        PointerDeviceKind.trackpad,
-      };
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.trackpad,
+  };
 }
 
 // ----------------------
@@ -32,9 +32,10 @@ class PHQ9App extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         scaffoldBackgroundColor: const Color(0xFFF4F6F8),
-        primaryColor: Colors.indigo,
+        // 修改为靛蓝色 (Indigo)，更适合情绪/抑郁主题
+        primaryColor: const Color(0xFF4338CA),
         colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.indigo,
+          seedColor: const Color(0xFF4338CA),
           background: const Color(0xFFF4F6F8),
         ),
         appBarTheme: const AppBarTheme(
@@ -49,17 +50,17 @@ class PHQ9App extends StatelessWidget {
 }
 
 // ----------------------
-// 3. 数据定义
+// 3. 数据定义 (PHQ-9 标准问题)
 // ----------------------
 const List<String> questionsData = [
   "做事时提不起劲或没有兴趣",
-  "感到心情低落、沮丧或绝望",
-  "入睡困难、睡不安稳或睡太多",
+  "感到心情低落、抑郁或绝望",
+  "入睡困难、睡不安稳或睡眠过多",
   "感到疲倦或没有活力",
-  "食欲不振或吃太多",
-  "觉得自己很糟或觉得自己很失败，或让自己或家人失望",
-  "注意力难以集中，例如看书或看电视时",
-  "动作或说话速度缓慢到别人已经察觉？或正好相反——烦躁或坐立不安、动来动去的情况更胜于平常",
+  "食欲不振或吃得太多",
+  "觉得自己很失败，或让自己、家人失望",
+  "对事物专注困难（如看报纸或看电视时）",
+  "动作或说话缓慢到引起他人注意；或者相反，烦躁不安、坐立不宁",
   "有不如死掉或用某种方式伤害自己的念头",
 ];
 
@@ -71,7 +72,7 @@ const List<Map<String, dynamic>> optionsData = [
 ];
 
 // ----------------------
-// 4. 测试主页面
+// 4. 测评主页面
 // ----------------------
 class PHQ9AssessmentPage extends StatefulWidget {
   const PHQ9AssessmentPage({super.key});
@@ -87,35 +88,36 @@ class _PHQ9AssessmentPageState extends State<PHQ9AssessmentPage> {
   int get totalScore => _answers.values.fold(0, (sum, score) => sum + score);
   bool get isComplete => _answers.length == questionsData.length;
 
+  // PHQ-9 评分标准
   Map<String, dynamic> getResultInterpretation(int score) {
     if (score <= 4) {
       return {
         "level": "无抑郁症状",
-        "desc": "您的情绪状态良好，未显示出明显的抑郁症状。",
+        "desc": "您的情绪状态很健康，未发现抑郁迹象。请继续保持良好的生活习惯。",
         "color": Colors.green
       };
     } else if (score <= 9) {
       return {
         "level": "轻度抑郁",
-        "desc": "您可能有轻度抑郁症状，建议保持积极心态，适当运动。",
+        "desc": "您可能存在轻微的情绪低落。建议规律作息，增加运动，尝试向亲友倾诉压力。",
         "color": Colors.blue
       };
     } else if (score <= 14) {
       return {
         "level": "中度抑郁",
-        "desc": "您的抑郁症状达到中度水平，建议关注心理健康，必要时寻求专业帮助。",
+        "desc": "您的抑郁症状已值得关注。建议寻求心理咨询师的帮助，进行情绪疏导。",
         "color": Colors.orange
       };
     } else if (score <= 19) {
       return {
         "level": "中重度抑郁",
-        "desc": "您的抑郁症状较为严重，建议尽快寻求专业心理健康服务。",
+        "desc": "您的身心状态可能已受到明显影响。强烈建议前往医院或专业机构进行进一步评估和治疗。",
         "color": Colors.deepOrange
       };
     } else {
       return {
         "level": "重度抑郁",
-        "desc": "您的抑郁症状非常严重，可能已经影响到日常生活，强烈建议立即寻求专业帮助。",
+        "desc": "您的症状可能非常严重，需立即就医。请务必寻求精神科医生的专业帮助。",
         "color": Colors.red
       };
     }
@@ -126,7 +128,7 @@ class _PHQ9AssessmentPageState extends State<PHQ9AssessmentPage> {
     if (!isComplete) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text("请完成所有${questionsData.length}道题目"),
+          content: Text("请完成所有 ${questionsData.length} 道题目"),
           backgroundColor: Colors.red.shade400,
           behavior: SnackBarBehavior.floating,
         ),
@@ -136,13 +138,12 @@ class _PHQ9AssessmentPageState extends State<PHQ9AssessmentPage> {
 
     final resultData = getResultInterpretation(totalScore);
 
-    // 跳转到结果页面，并等待返回值
     final bool? shouldReset = await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => AssessmentResultPage(
           score: totalScore,
-          maxScore: 27,
+          maxScore: 27, // PHQ-9 满分是 27
           resultData: resultData,
         ),
       ),
@@ -159,7 +160,7 @@ class _PHQ9AssessmentPageState extends State<PHQ9AssessmentPage> {
 
   @override
   Widget build(BuildContext context) {
-    final primaryColor = Theme.of(context).primaryColor;
+    const primaryColor = Colors.indigo;
 
     return Scaffold(
       appBar: AppBar(
@@ -177,14 +178,11 @@ class _PHQ9AssessmentPageState extends State<PHQ9AssessmentPage> {
             const Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'PHQ-9 抑郁筛查',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
-                Text(
-                  'Patient Health Questionnaire',
-                  style: TextStyle(fontSize: 12, color: Colors.grey),
-                ),
+                Text('PHQ-9 抑郁症筛查',
+                    style:
+                    TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                Text('Depression Screening',
+                    style: TextStyle(fontSize: 12, color: Colors.grey)),
               ],
             ),
           ],
@@ -197,7 +195,7 @@ class _PHQ9AssessmentPageState extends State<PHQ9AssessmentPage> {
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
             color: Colors.white,
             child: const Text(
-              "在过去两周内，您的心情如何？请根据实际情况选择最符合的一项。",
+              "在过去两周内，您被以下问题困扰的频率如何？",
               style: TextStyle(color: Colors.grey, height: 1.5),
             ),
           ),
@@ -269,16 +267,14 @@ class _PHQ9AssessmentPageState extends State<PHQ9AssessmentPage> {
                 backgroundColor: primaryColor,
                 foregroundColor: Colors.white,
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+                const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
                 elevation: 0,
               ),
-              child: const Text(
-                "查看结果",
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
+              child: const Text("查看结果",
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
             ),
           ],
         ),
@@ -310,7 +306,7 @@ class AssessmentResultPage extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text("测试结果"),
+        title: const Text("评估报告"),
         centerTitle: true,
         leading: IconButton(
           icon: const Icon(Icons.close),
@@ -379,7 +375,7 @@ class AssessmentResultPage extends StatelessWidget {
                   const SizedBox(height: 24),
                   Container(
                     padding:
-                        const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                     decoration: BoxDecoration(
                       color: themeColor,
                       borderRadius: BorderRadius.circular(50),
@@ -411,16 +407,14 @@ class AssessmentResultPage extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.info_outline_rounded,
+                      Icon(Icons.assignment_ind_rounded,
                           color: Colors.grey[700]),
                       const SizedBox(width: 8),
-                      Text(
-                        "结果说明",
-                        style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.grey[800]),
-                      ),
+                      Text("结果解读",
+                          style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.grey[800])),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -436,22 +430,22 @@ class AssessmentResultPage extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: Colors.orange.withOpacity(0.08),
+                      color: Colors.red.withOpacity(0.05),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.orange.withOpacity(0.3)),
+                      border: Border.all(color: Colors.red.withOpacity(0.2)),
                     ),
                     child: const Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(Icons.warning_amber_rounded,
-                            color: Colors.orange, size: 20),
-                        const SizedBox(width: 8),
+                        Icon(Icons.medical_services_outlined,
+                            color: Colors.red, size: 20),
+                        SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            "注：本测试仅作为初步筛查工具，不能作为诊断依据。如果您的症状持续存在或加重，请及时寻求专业心理健康服务。",
+                            "医疗免责声明：此结果仅基于 PHQ-9 量表的初步筛查，不替代专业医疗诊断。如果您有自伤或自杀念头，请立即拨打紧急求助电话或前往最近的医院。",
                             style: TextStyle(
                                 fontSize: 13,
-                                color: Color(0xFF9A4C08),
+                                color: Color(0xFFC62828),
                                 height: 1.4),
                           ),
                         ),
@@ -475,17 +469,16 @@ class AssessmentResultPage extends StatelessWidget {
           height: 50,
           child: ElevatedButton(
             onPressed: () {
-              // 返回true，表示需要重置测试
               Navigator.pop(context, true);
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: Theme.of(context).primaryColor,
+              backgroundColor: Colors.indigo,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
             ),
             child: const Text(
-              "重新测试",
+              "重新评估",
               style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
@@ -591,7 +584,7 @@ class QuestionCard extends StatelessWidget {
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
                     margin:
-                        const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+                    const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
                     padding: const EdgeInsets.symmetric(
                         vertical: 12, horizontal: 16),
                     decoration: BoxDecoration(

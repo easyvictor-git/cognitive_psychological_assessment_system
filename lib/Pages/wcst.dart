@@ -112,7 +112,7 @@ class _WCSTMainControllerState extends State<WCSTMainController> {
             const Icon(Icons.psychology, size: 60, color: Color(0xFF0F62FE)),
             const SizedBox(height: 20),
             const Text(
-              "威斯康星卡片分类测验",
+              "秘密规则分类测验",
               style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Colors.black87),
             ),
             const Text(
@@ -191,7 +191,7 @@ class WelcomeScreen extends StatelessWidget {
               const Icon(Icons.psychology, size: 60, color: Color(0xFF0F62FE)),
               const SizedBox(height: 20),
               const Text(
-                "威斯康星卡片分类测验",
+                "秘密规则分类测验",
                 style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Colors.black87),
               ),
               const Text(

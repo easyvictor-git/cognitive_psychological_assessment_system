@@ -252,7 +252,7 @@ class _ConfigPageState extends State<ConfigPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text("注意偏向测评", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                        Text("闪电定位器测评", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                         SizedBox(height: 4),
                         Text("测量对情绪/威胁刺激的警觉偏好。\n" +
                             "请关注屏幕上出现的刺激，并对随后出现的探测点做出快速反应。\n" +

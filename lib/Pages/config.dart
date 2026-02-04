@@ -30,6 +30,7 @@ void main() {
 class GlobalSettingsData {
   int maxGameTimeSec;
   int maxGameTrials;
+  int baseGameTrials;
   bool enableAutoProgression;
   bool showInstructions;
   bool showReport;
@@ -37,6 +38,7 @@ class GlobalSettingsData {
   GlobalSettingsData({
     this.maxGameTimeSec = 60,
     this.maxGameTrials = 20,
+    this.baseGameTrials = 10,
     this.enableAutoProgression = true,
     this.showInstructions = true,
     this.showReport = true,
@@ -285,6 +287,7 @@ class _AdminDashboardAppState extends State<AdminDashboardApp> {
       'exportReport': true,
       'maxGameTimeSec': 100,
       'maxGameTrials': 20,
+      'baseGameTrials': 10,
       'enableAutoProgression': true,
       'showInstructions': true,
     };
@@ -294,6 +297,7 @@ class _AdminDashboardAppState extends State<AdminDashboardApp> {
       _globalSettings = GlobalSettingsData(
           maxGameTimeSec: globalParams["maxGameTimeSec"] ?? 100,
           maxGameTrials: globalParams["maxGameTrials"] ?? 20,
+          baseGameTrials: globalParams["baseGameTrials"] ?? 10,
           showReport : globalParams["exportReport"] ?? true,
           enableAutoProgression: globalParams["enableAutoProgression"] ?? true,
           showInstructions: globalParams["showInstructions"] ?? true
@@ -811,6 +815,10 @@ class _GlobalConfigPanelState extends State<GlobalConfigPanel> {
                 _buildTimeSetting(colorTime),
                 const SizedBox(height: 24),
                 _buildTrialsSetting(colorTime),
+                if (widget.settings.enableAutoProgression) ...[
+                  const SizedBox(height: 24),
+                  _buildBaseTrialsSetting(colorTime),
+                ],
                 const SizedBox(height: 24), const Divider(height: 1), const SizedBox(height: 24),
                 _buildSwitchRow("难度进阶", "自动调整", CupertinoIcons.waveform_path_ecg, colorDiff, widget.settings.enableAutoProgression, (v) {
                   setState(()=>widget.settings.enableAutoProgression=v);
@@ -818,6 +826,7 @@ class _GlobalConfigPanelState extends State<GlobalConfigPanel> {
                     'exportReport': widget.settings.showReport,
                     'maxGameTimeSec': widget.settings.maxGameTimeSec,
                     'maxGameTrials': widget.settings.maxGameTrials,
+                    'baseGameTrials': widget.settings.baseGameTrials,
                     'enableAutoProgression': widget.settings.enableAutoProgression,
                     'showInstructions': widget.settings.showInstructions,
                   };
@@ -833,6 +842,7 @@ class _GlobalConfigPanelState extends State<GlobalConfigPanel> {
                     'exportReport': widget.settings.showReport,
                     'maxGameTimeSec': widget.settings.maxGameTimeSec,
                     'maxGameTrials': widget.settings.maxGameTrials,
+                    'baseGameTrials': widget.settings.baseGameTrials,
                     'enableAutoProgression': widget.settings.enableAutoProgression,
                     'showInstructions': widget.settings.showInstructions,
                   };
@@ -857,6 +867,7 @@ class _GlobalConfigPanelState extends State<GlobalConfigPanel> {
                     'exportReport': widget.settings.showReport,
                     'maxGameTimeSec': widget.settings.maxGameTimeSec,
                     'maxGameTrials': widget.settings.maxGameTrials,
+                    'baseGameTrials': widget.settings.baseGameTrials,
                     'enableAutoProgression': widget.settings.enableAutoProgression,
                     'showInstructions': widget.settings.showInstructions,
                   };
@@ -871,32 +882,81 @@ class _GlobalConfigPanelState extends State<GlobalConfigPanel> {
     );
   }
   Widget _buildTimeSetting(Color c) {
-    return Row(children: [Icon(CupertinoIcons.time, color: c), const SizedBox(width:12), Text("${widget.settings.maxGameTimeSec}s"), Expanded(child: Slider(value: widget.settings.maxGameTimeSec.toDouble(), min:30, max:300, onChanged:(v){
+    return Row(children: [Icon(CupertinoIcons.time, color: c), const SizedBox(width:12), Text("总时间", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)), Expanded(child: Slider(value: widget.settings.maxGameTimeSec.toDouble(), min:30, max:300, onChanged:(v){
       setState(()=>widget.settings.maxGameTimeSec=v.toInt());
       final commonParams = {
         'exportReport': widget.settings.showReport,
         'maxGameTimeSec': widget.settings.maxGameTimeSec,
         'maxGameTrials': widget.settings.maxGameTrials,
+        'baseGameTrials': widget.settings.baseGameTrials,
         'enableAutoProgression': widget.settings.enableAutoProgression,
         'showInstructions': widget.settings.showInstructions,
       };
       globalState.saveGameParams('common_params', commonParams);
-    }))]);
+
+    })), const SizedBox(width:8), Text("${widget.settings.maxGameTimeSec}s", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: c))]);
   }
 
   Widget _buildTrialsSetting(Color c) {
-    return Row(children: [Icon(CupertinoIcons.number, color: c), const SizedBox(width:12), Text("${widget.settings.maxGameTrials}题"), Expanded(child: Slider(value: widget.settings.maxGameTrials.toDouble(), min:1, max:200, onChanged:(v){
-      setState(()=>widget.settings.maxGameTrials=v.toInt());
+    return Row(children: [Icon(CupertinoIcons.number, color: c), const SizedBox(width:12), Text("总题目", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)), Expanded(child: Slider(value: widget.settings.maxGameTrials.toDouble(), min:1, max:200, onChanged:(v){
+      setState((){
+        widget.settings.maxGameTrials=v.toInt();
+        if(widget.settings.baseGameTrials > widget.settings.maxGameTrials) {
+          widget.settings.baseGameTrials = widget.settings.maxGameTrials;
+        }
+      });
       final commonParams = {
         'exportReport': widget.settings.showReport,
         'maxGameTimeSec': widget.settings.maxGameTimeSec,
         'maxGameTrials': widget.settings.maxGameTrials,
+        'baseGameTrials': widget.settings.baseGameTrials,
         'enableAutoProgression': widget.settings.enableAutoProgression,
         'showInstructions': widget.settings.showInstructions,
       };
       globalState.saveGameParams('common_params', commonParams);
-    }))]);
+
+    })), const SizedBox(width:8), Text("${widget.settings.maxGameTrials}题", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: c))]);
   }
+
+  Widget _buildBaseTrialsSetting(Color c) {
+    return Row(children: [Icon(CupertinoIcons.number, color: c), const SizedBox(width:12), Text("基础题目", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)), Expanded(child: Slider(value: widget.settings.baseGameTrials.toDouble(), min:1, max:widget.settings.maxGameTrials.toDouble(), onChanged:(v){
+      setState(()=>widget.settings.baseGameTrials=v.toInt());
+      final commonParams = {
+        'exportReport': widget.settings.showReport,
+        'maxGameTimeSec': widget.settings.maxGameTimeSec,
+        'maxGameTrials': widget.settings.maxGameTrials,
+        'baseGameTrials': widget.settings.baseGameTrials,
+        'enableAutoProgression': widget.settings.enableAutoProgression,
+        'showInstructions': widget.settings.showInstructions,
+      };
+      globalState.saveGameParams('common_params', commonParams);
+
+    })), const SizedBox(width:8), Text("${widget.settings.baseGameTrials}题", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: c))]);
+  }
+
+  // // 更新Stroop游戏的总题目数
+  // Future<void> _updateStroopTotalTrials(int totalTrials) async {
+  //   // 加载当前Stroop游戏参数
+  //   final defaultParams = {
+  //     'totalTrials': totalTrials,
+  //     'startLevel': 1,
+  //     'colorCount': 2,
+  //     'conflictRate': 0.25,
+  //   };
+  //   final gameParams = await globalState.loadGameParams('stroop', defaultParams);
+  //
+  //   // 只更新总题目数，保持其他参数不变
+  //   final updatedParams = {
+  //     'totalTrials': totalTrials,
+  //     'startLevel': gameParams['startLevel'] ?? 1,
+  //     'colorCount': gameParams['colorCount'] ?? 2,
+  //     'conflictRate': gameParams['conflictRate'] ?? 0.25,
+  //   };
+  //
+  //   // 保存更新后的参数
+  //   await globalState.saveGameParams('stroop', updatedParams);
+  // }
+
   Widget _buildSwitchRow(String t, String s, IconData i, Color c, bool v, Function(bool) fn) {
     return Row(children: [Icon(i, color: c), const SizedBox(width:12), Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(t),Text(s,style:const TextStyle(fontSize:10))]), const Spacer(), CupertinoSwitch(value:v, activeColor:c, onChanged:fn)]);
   }

@@ -12,7 +12,7 @@ import 'package:provider/provider.dart';
 
 import '../Colors/app_style.dart';
 import '../States/global_state.dart';
-import 'difficulty.dart';
+import 'game_difficulty_manager.dart';
 
 class StroopPage extends StatelessWidget {
   const StroopPage({super.key});
@@ -32,18 +32,45 @@ class StroopConfigPage extends StatefulWidget {
 }
 
 class _StroopConfigPageState extends State<StroopConfigPage> {
-  int _totalTrials = 20;
-  int _startLevel = 4; // 默认第4级，对应1250ms
-  bool _adaptiveEnabled = true;
-  int _colorCount = 4; // 默认4种颜色
-  double _conflictRate = 0.75; // 默认75%的概率不一致
+  int _startLevel = 1; // 默认第1级，对应2000ms
+  int _colorCount = 2; // 默认2种颜色
+  double _conflictRate = 0.25; // 默认25%的概率不一致
+  int _baseTrials = 10; // 基础题目数
+  int _selectedPresetLevel = -1; // -1表示未选中任何预设等级，0-4对应5个预设等级
+  bool _isCustomMode = false; // 是否启用自定义参数模式
+  List<List<int>> _presetLevels = []; // 存储5个预设等级对应的三维参数
 
   @override
   void initState() {
     // TODO: implement initState
     super.initState();
-
+    _calculatePresetLevels();
     initStroopParams();
+  }
+
+  /// 计算5个预设等级对应的三维参数
+  void _calculatePresetLevels() {
+    // Stroop的maxLevels: [7,5,4]
+    // weights: [0.5, 0.3, 0.2]
+    // initialLevels: [1,1,1]
+    GameDifficultyManager manager = GameDifficultyManager(
+      maxLevels: [7, 5, 4],
+      weights: [0.5, 0.3, 0.2],
+      initialLevels: [1, 1, 1],
+    );
+    
+    double d1 = manager.getDifficultyPercentage();
+    double p = (100.0 - d1) / 4.0;
+    
+    List<List<int>> presets = [];
+    for (int i = 0; i < 5; i++) {
+      manager.setDifficulty(d1 + p * i);
+      presets.add(List.from(manager.currentLevels));
+    }
+    
+    setState(() {
+      _presetLevels = presets;
+    });
   }
 
   /// 初始化 Stroop 游戏参数
@@ -55,25 +82,82 @@ class _StroopConfigPageState extends State<StroopConfigPage> {
       'maxGameTrials': 20,
       'enableAutoProgression': true,
       'showInstructions': true,
+      'baseGameTrials': 10,
     };
     final globalParams = await globalState.loadGameParams('common_params', globalDefaultParams);
     
     // 2. 加载游戏特定设置
     final defaultParams = {
-      'totalTrials': globalParams['maxGameTrials'] as int? ?? 20,
-      'startLevel': 4, // 默认第4级，对应1250ms
-      'adaptiveEnabled': globalParams['enableAutoProgression'] as bool? ?? true,
-      'colorCount': 4, // 默认4种颜色
-      'conflictRate': 0.75, // 默认75%的概率不一致
+      'startLevel': 1, // 默认第1级，对应2000ms
+      'colorCount': 2, // 默认2种颜色
+      'conflictRate': 0.25, // 默认25%的概率不一致
     };
     final gameParams = await globalState.loadGameParams('stroop', defaultParams);
 
     setState(() {
-      _totalTrials = gameParams['totalTrials'] as int? ?? (globalParams['maxGameTrials'] as int? ?? 20);
       _startLevel = gameParams['startLevel'] as int? ?? 1;
-      _adaptiveEnabled = gameParams['adaptiveEnabled'] as bool? ?? (globalParams['enableAutoProgression'] as bool? ?? false);
-      _colorCount = gameParams['colorCount'] as int? ?? 4;
-      _conflictRate = gameParams['conflictRate'] as double? ?? 0.75;
+      _colorCount = gameParams['colorCount'] as int? ?? 2;
+      _conflictRate = gameParams['conflictRate'] as double? ?? 0.25;
+      _baseTrials = globalParams['baseGameTrials'] as int? ?? 10;
+      
+      // 根据当前参数计算对应预设等级
+      _updateSelectedPresetLevel();
+    });
+  }
+
+  /// 根据当前参数更新选中的预设等级
+  void _updateSelectedPresetLevel() {
+    if (_presetLevels.isEmpty) return;
+    
+    List<int> currentLevels = [
+      _startLevel,
+      _colorCount - 1, // 颜色数量转换为等级 (2→1, 6→5)
+      (min(_conflictRate / 0.25, 4.0)).round() // 冲突率转换为等级 (0.25→1, 1.0→4)
+    ];
+    
+    // 检查是否完全匹配任何预设等级
+    bool foundExactMatch = false;
+    int exactMatchIndex = -1;
+    
+    for (int i = 0; i < _presetLevels.length; i++) {
+      List<int> preset = _presetLevels[i];
+      bool isMatch = true;
+      for (int j = 0; j < 3; j++) {
+        if (preset[j] != currentLevels[j]) {
+          isMatch = false;
+          break;
+        }
+      }
+      if (isMatch) {
+        foundExactMatch = true;
+        exactMatchIndex = i;
+        break;
+      }
+    }
+    
+    setState(() {
+      if (foundExactMatch) {
+        _selectedPresetLevel = exactMatchIndex;
+        _isCustomMode = false;
+      } else {
+        _selectedPresetLevel = -1;
+        _isCustomMode = true;
+      }
+    });
+  }
+
+  /// 根据预设等级更新参数
+  void _updateParamsFromPresetLevel(int presetLevel) {
+    if (_presetLevels.isEmpty || presetLevel < 0 || presetLevel >= _presetLevels.length) return;
+    
+    List<int> levels = _presetLevels[presetLevel];
+    
+    setState(() {
+      _startLevel = levels[0];
+      _colorCount = levels[1] + 1; // 等级转换为颜色数量 (1→2, 5→6)
+      _conflictRate = levels[2] * 0.25; // 等级转换为冲突率 (1→25%, 4→100%)
+      _selectedPresetLevel = presetLevel;
+      _isCustomMode = false;
     });
   }
 
@@ -83,12 +167,6 @@ class _StroopConfigPageState extends State<StroopConfigPage> {
     // 使用 LayoutBuilder + SingleChildScrollView 解决高度溢出问题
     return Scaffold(
       backgroundColor: AppStyle.bg,
-      // appBar: AppBar(
-      //   backgroundColor: Colors.transparent,
-      //   elevation: 0,
-      //   centerTitle: true,
-      //   title: Text(fromSetting ? "Stroop 任务配置" : "Stroop 任务", style: TextStyle(color: AppStyle.textMain, fontWeight: FontWeight.bold)),
-      // ),
       body: LayoutBuilder(
           builder: (context, constraints) {
             return SingleChildScrollView(
@@ -97,7 +175,6 @@ class _StroopConfigPageState extends State<StroopConfigPage> {
                 child: Padding(
                   padding: const EdgeInsets.all(24.0),
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       fromSetting ? Column(
                         children: [
@@ -117,7 +194,7 @@ class _StroopConfigPageState extends State<StroopConfigPage> {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text("色词干扰测试", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                                      Text("颜色密码测试", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                                       SizedBox(height: 4),
                                       Text("考察抑制控制与选择性注意。\n"
                                           "请忽略词语本身的意义，只关注它的印刷颜色。请又快又准地选择这个词语的颜色。\n"
@@ -130,203 +207,53 @@ class _StroopConfigPageState extends State<StroopConfigPage> {
                             ),
                           ),
                           // const SizedBox(height: 32),
-
-                          // // 配置项 1: 题目数量
-                          // _buildConfigCard(
-                          //     title: "自适应难度",
-                          //     child: Column(
-                          //       children: [
-                          //         // Row(
-                          //         //   mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          //         //   children: [
-                          //         //     const Text("题目总数", style: TextStyle(fontWeight: FontWeight.w600)),
-                          //         //     Text("$_totalTrials 题", style: const TextStyle(color: AppStyle.primaryBlue, fontWeight: FontWeight.bold)),
-                          //         //   ],
-                          //         // ),
-                          //         // Slider(
-                          //         //   value: _totalTrials.toDouble(),
-                          //         //   min: 1,
-                          //         //   max: 200,
-                          //         //   divisions: 199,
-                          //         //   activeColor: AppStyle.primaryBlue,
-                          //         //   onChanged: (v) => setState(() => _totalTrials = v.toInt()),
-                          //         // ),
-                          //         // const Divider(height: 32, thickness: 0.5),
-                          //         SwitchListTile(
-                          //           title: const Text("自适应难度调节",
-                          //               style: TextStyle(fontWeight: FontWeight.w600)),
-                          //           subtitle: const Text("根据表现动态调整难度 (ABM)",
-                          //               style:
-                          //               TextStyle(fontSize: 12, color: AppStyle.textSub)),
-                          //           value: _adaptiveEnabled,
-                          //           // Fix: activeColor -> activeTrackColor
-                          //           activeTrackColor: AppStyle.primaryBlue,
-                          //           onChanged: (v) => setState(() => _adaptiveEnabled = v),
-                          //         )
-                          //       ],
-                          //     )
-                          // ),
-                          const SizedBox(height: 16),
-                          // 配置项 2: 时间难度等级
-                          _buildConfigCard(
-                              title: "时间难度等级 (Level)",
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text("选择起始时间难度等级", style: TextStyle(fontWeight: FontWeight.w600)),
-                                  const SizedBox(height: 16),
-                                  SingleChildScrollView(
-                                    scrollDirection: Axis.horizontal,
-                                    child: Row(
-                                      children: List.generate(7, (index) {
-                                        int level = index + 1;
-                                        int timeMs = 2000 - (index * 250);
-                                        bool selected = _startLevel == level;
-                                        return Padding(
-                                          padding: const EdgeInsets.only(right: 8.0),
-                                          child: FilterChip(
-                                            label: Text("Level $level ($timeMs ms)"),
-                                            selected: selected,
-                                            onSelected: (bool v) {
-                                              if (v) {
-                                                setState(() {
-                                                  _startLevel = level;
-                                                });
-                                              }
-                                            },
-                                            checkmarkColor: Colors.white,
-                                            selectedColor: AppStyle.primaryBlue,
-                                            labelStyle: TextStyle(color: selected ? Colors.white : Colors.black),
-                                          ),
-                                        );
-                                      }),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 16),
-                                  const Text("提示: 临床标准对应 Level 3 (1500ms), 高压模式对应 Level 7 (500ms)", style: TextStyle(fontSize: 12, color: AppStyle.textSub)),
-                                ],
-                              )
-                          ),
-                          const SizedBox(height: 16),
-                          // 配置项 3: 颜色数量
-                          _buildConfigCard(
-                              title: "颜色数量",
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text("选择颜色数量", style: TextStyle(fontWeight: FontWeight.w600)),
-                                  const SizedBox(height: 16),
-                                  SingleChildScrollView(
-                                    scrollDirection: Axis.horizontal,
-                                    child: Row(
-                                      children: [2, 3, 4, 5, 6].map((count) {
-                                        bool selected = _colorCount == count;
-                                        return Padding(
-                                          padding: const EdgeInsets.only(right: 8.0),
-                                          child: FilterChip(
-                                            label: Text("$count 种颜色"),
-                                            selected: selected,
-                                            onSelected: (bool v) {
-                                              if (v) {
-                                                setState(() {
-                                                  _colorCount = count;
-                                                });
-                                              }
-                                            },
-                                            checkmarkColor: Colors.white,
-                                            selectedColor: AppStyle.primaryBlue,
-                                            labelStyle: TextStyle(color: selected ? Colors.white : Colors.black),
-                                          ),
-                                        );
-                                      }).toList(),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 16),
-                                  const Text("提示: 2种颜色最简单，6种颜色最复杂", style: TextStyle(fontSize: 12, color: AppStyle.textSub)),
-                                ],
-                              )
-                          ),
-                          const SizedBox(height: 16),
-                          // 配置项 4: 冲突率设置
-                          _buildConfigCard(
-                              title: "冲突率设置",
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text("选择字意和颜色不一致的概率", style: TextStyle(fontWeight: FontWeight.w600)),
-                                  const SizedBox(height: 16),
-                                  SingleChildScrollView(
-                                    scrollDirection: Axis.horizontal,
-                                    child: Row(
-                                      children: [0.25, 0.5, 0.75, 1.0].map((rate) {
-                                        bool selected = _conflictRate == rate;
-                                        return Padding(
-                                          padding: const EdgeInsets.only(right: 8.0),
-                                          child: FilterChip(
-                                            label: Text("${(rate * 100).toInt()}%"),
-                                            selected: selected,
-                                            onSelected: (bool v) {
-                                              if (v) {
-                                                setState(() {
-                                                  _conflictRate = rate;
-                                                });
-                                              }
-                                            },
-                                            checkmarkColor: Colors.white,
-                                            selectedColor: AppStyle.primaryBlue,
-                                            labelStyle: TextStyle(color: selected ? Colors.white : Colors.black),
-                                          ),
-                                        );
-                                      }).toList(),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 16),
-                                  const Text("提示: 25%最简单，100%最复杂", style: TextStyle(fontSize: 12, color: AppStyle.textSub)),
-                                ],
-                              )
-                          ),
+                          const SizedBox(height: 20),
+                          // 统一参数配置卡片
+                          _buildUnifiedConfigCard(),
                         ],
                       ) : Container(),
                       // 底部开始按钮区域
                       Column(
                         children: [
-                          const SizedBox(height: 30),
-                          SizedBox(
-                            width: double.infinity,
-                            height: 56,
-                            child: ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppStyle.primaryBlue,
-                                foregroundColor: Colors.white,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                elevation: 2,
-                              ),
-                              onPressed: () async {
-                                if (fromSetting) {//保存
-                                  globalState.saveGameParams("stroop", {
-                                    "totalTrials" : _totalTrials,
-                                    "startLevel" : _startLevel,
-                                    "colorCount" : _colorCount,
-                                    "conflictRate" : _conflictRate
-                                  });
-                                } else {
-                                  Map params = await initCommonParamsDeviceId();
-                                  if (params['deviceId'] != '') {
-                                    if (globalState.devicesList.any((element) => (element.address == params['deviceId'] && element.isConnecting))) {
-                                      await EPStudioSdkFlutter.instance.startRecord();
+                          const SizedBox(height: 20),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: SizedBox(
+                              width: 180,
+                              height: 50,
+                              child: ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppStyle.primaryBlue,
+                                  foregroundColor: Colors.white,
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                  elevation: 2,
+                                ),
+                                onPressed: () async {
+                                  if (fromSetting) {//保存
+                                    globalState.saveGameParams("stroop", {
+                                      "startLevel" : _startLevel,
+                                      "colorCount" : _colorCount,
+                                      "conflictRate" : _conflictRate
+                                    });
+                                  } else {
+                                    Map params = await initCommonParamsDeviceId();
+                                    if (params['deviceId'] != '') {
+                                      if (globalState.devicesList.any((element) => (element.address == params['deviceId'] && element.isConnecting))) {
+                                        await EPStudioSdkFlutter.instance.startRecord();
+                                      } else {
+                                        EasyLoading.showToast("请连接设备");
+                                        return;
+                                      }
                                     } else {
-                                      EasyLoading.showToast("请连接设备");
+                                      EasyLoading.showToast("请添加设备");
                                       return;
                                     }
-                                  } else {
-                                    EasyLoading.showToast("请添加设备");
-                                    return;
-                                  }
 
-                                  Navigator.push(context, MaterialPageRoute(builder: (context) => StroopGamePage(totalTrials: _totalTrials, timeDifficultyLevel: _startLevel, adaptiveEnabled: _adaptiveEnabled, colorCount: _colorCount, conflictRate: _conflictRate)));
-                                }
-                              },
-                              child: Text(fromSetting ? "保存" : "开始测评", style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                                    Navigator.push(context, MaterialPageRoute(builder: (context) => StroopGamePage(timeDifficultyLevel: _startLevel, colorCount: _colorCount, conflictRate: _conflictRate)));
+                                  }
+                                },
+                                child: Text(fromSetting ? "保存" : "开始测评", style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                              ),
                             ),
                           ),
                           const SizedBox(height: 20),
@@ -365,15 +292,227 @@ class _StroopConfigPageState extends State<StroopConfigPage> {
       ),
     );
   }
+
+  Widget _buildUnifiedConfigCard() {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: AppStyle.cardDecoration,
+      width: double.infinity,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 隐藏参数设置标签
+          // const Text("参数设置", style: TextStyle(color: AppStyle.textSub, fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1)),
+          // const SizedBox(height: 16),
+          
+          if (_isCustomMode)
+            Container(
+              padding: const EdgeInsets.all(12),
+              margin: const EdgeInsets.only(bottom: 16),
+              decoration: BoxDecoration(
+                color: Colors.yellow[100],
+                border: Border.all(color: Colors.yellow[400]!),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 18),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      "已启用自定义参数模式",
+                      style: TextStyle(
+                        color: Colors.orange[700],
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          
+          // 全局难度设置
+          const SizedBox(height: 16),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              // 名称和难度描述
+              Expanded(
+                flex: 2,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text("全局难度设置", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                    // Text("最简单：L1/间隔：1级/最难：L5", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w400, color: AppStyle.textSub)),
+                  ],
+                ),
+              ),
+              // 滑块
+              Expanded(
+                flex: 3,
+                child: Slider(
+                  value: (_selectedPresetLevel == -1 ? 1.0 : (_selectedPresetLevel + 1).toDouble()),
+                  min: 1,
+                  max: 5,
+                  divisions: 4,
+                  activeColor: AppStyle.primaryBlue,
+                  onChanged: (value) {
+                    setState(() {
+                      int level = value.toInt();
+                      _updateParamsFromPresetLevel(level - 1);
+                    });
+                  },
+                ),
+              ),
+              // 当前选中
+              Expanded(
+                flex: 1,
+                child: Text("L${_selectedPresetLevel == -1 ? 1 : (_selectedPresetLevel + 1)}", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+              ),
+            ],
+          ),
+          
+          // 分割线（顶格）
+          Container(
+            width: double.infinity,
+            height: 1,
+            color: const Color(0xFFE0E0E0),
+            margin: const EdgeInsets.symmetric(vertical: 12),
+          ),
+          
+          // 时间难度等级
+          const SizedBox(height: 0),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              // 名称和难度描述
+              Expanded(
+                flex: 2,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text("时间难度等级", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                    Text("最简单：2000ms/间隔：250ms/最难：250ms", style: TextStyle(fontSize: 12, color: AppStyle.textSub)),
+                  ],
+                ),
+              ),
+              // 滑块
+              Expanded(
+                flex: 3,
+                child: Slider(
+                  value: _startLevel.toDouble(),
+                  min: 1,
+                  max: 7,
+                  divisions: 6,
+                  activeColor: AppStyle.primaryBlue,
+                  onChanged: (value) {
+                    setState(() {
+                      _startLevel = value.toInt();
+                      _updateSelectedPresetLevel();
+                    });
+                  },
+                ),
+              ),
+              // 当前选中
+              Expanded(
+                flex: 1,
+                child: Text("${2000 - ((_startLevel - 1) * 250)} ms", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+              ),
+            ],
+          ),
+          
+          // 颜色数量
+          const SizedBox(height: 24),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              // 名称和难度描述
+              Expanded(
+                flex: 2,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text("颜色数量", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                    Text("最简单：2种/间隔：1种/最难：6种", style: TextStyle(fontSize: 12, color: AppStyle.textSub)),
+                  ],
+                ),
+              ),
+              // 滑块
+              Expanded(
+                flex: 3,
+                child: Slider(
+                  value: _colorCount.toDouble(),
+                  min: 2,
+                  max: 6,
+                  divisions: 4,
+                  activeColor: AppStyle.primaryBlue,
+                  onChanged: (value) {
+                    setState(() {
+                      _colorCount = value.toInt();
+                      _updateSelectedPresetLevel();
+                    });
+                  },
+                ),
+              ),
+              // 当前选中
+              Expanded(
+                flex: 1,
+                child: Text("$_colorCount 种", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+              ),
+            ],
+          ),
+          
+          // 冲突率设置
+          const SizedBox(height: 24),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              // 名称和难度描述
+              Expanded(
+                flex: 2,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text("字色不一致概率", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                    Text("最简单：25%/间隔：25%/最难：100%", style: TextStyle(fontSize: 12, color: AppStyle.textSub)),
+                  ],
+                ),
+              ),
+              // 滑块
+              Expanded(
+                flex: 3,
+                child: Slider(
+                  value: _conflictRate,
+                  min: 0.25,
+                  max: 1.0,
+                  divisions: 3,
+                  activeColor: AppStyle.primaryBlue,
+                  onChanged: (value) {
+                    setState(() {
+                      _conflictRate = value;
+                      _updateSelectedPresetLevel();
+                    });
+                  },
+                ),
+              ),
+              // 当前选中
+              Expanded(
+                flex: 1,
+                child: Text("${(_conflictRate * 100).toInt()}%", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 // ================= 2. 引导说明页 (CardInstructionPage) =================
 
 class StroopInstructionPage extends StatefulWidget {
-  StroopInstructionPage({super.key, required this.totalTrials, required this.timeDifficultyLevel, required this.adaptiveEnabled, required this.colorCount, required this.conflictRate});
-  int totalTrials;
+  StroopInstructionPage({super.key, this.timeDifficultyLevel = 1, this.colorCount = 2, this.conflictRate = 0.25});
   int timeDifficultyLevel;
-  bool adaptiveEnabled;
   int colorCount;
   double conflictRate;
 
@@ -449,7 +588,7 @@ class _StroopInstructionPageState extends State<StroopInstructionPage> {
                       return;
                     }
 
-                    Navigator.push(context, MaterialPageRoute(builder: (context) => StroopGamePage(totalTrials: widget.totalTrials, timeDifficultyLevel: widget.timeDifficultyLevel, adaptiveEnabled: widget.adaptiveEnabled, colorCount: widget.colorCount, conflictRate: widget.conflictRate)));
+                    Navigator.push(context, MaterialPageRoute(builder: (context) => StroopGamePage(timeDifficultyLevel: widget.timeDifficultyLevel, colorCount: widget.colorCount, conflictRate: widget.conflictRate)));
                   },
                   style: FilledButton.styleFrom(
                       backgroundColor: AppStyle.primaryBlue,
@@ -476,12 +615,10 @@ class _StroopInstructionPageState extends State<StroopInstructionPage> {
 
 // ================= 3. 游戏主界面 (Adaptive Logic - 修复溢出版) =================
 class StroopGamePage extends StatefulWidget {
-  int totalTrials;
   int timeDifficultyLevel;
-  bool adaptiveEnabled;
   int colorCount;
   double conflictRate;
-  StroopGamePage({super.key, required this.totalTrials, required this.timeDifficultyLevel, required this.adaptiveEnabled, required this.colorCount, required this.conflictRate});
+  StroopGamePage({super.key, this.timeDifficultyLevel = 1, this.colorCount = 2, this.conflictRate = 0.25});
 
   @override
   State<StroopGamePage> createState() => _StroopGamePageState();
@@ -491,11 +628,16 @@ class _StroopGamePageState extends State<StroopGamePage> with TickerProviderStat
   final List<TrialLog> _logs = [];
 
   int _currentStage = 1;
-  List<int> _currentLevels = [4, 3, 3]; // 默认难度等级: [时间等级, 颜色等级, 冲突率等级]
-  final List<int> _maxLevels = [7, 5, 4]; // 最大难度等级: [时间等级, 颜色等级, 冲突率等级]
-  int _timeLimitMs = 3000;
-  int _currentColorCount = 4;
-  double _currentConflictRate = 0.75;
+  late List<int> _currentLevels; // 难度等级: [时间等级, 颜色等级, 冲突率等级]
+  late int _timeLimitMs;
+  late int _currentColorCount;
+  late double _currentConflictRate;
+  late GameDifficultyManager _difficultyManager; // 游戏难度管理器
+  final int _correctNum = 2; // 连续答对2题后升一级难度
+  int _consecutiveCorrectAnswers = 0; // 连续答对的题数
+  bool _enableAutoProgression = true; // 全局难度进阶设置
+  int _totalTrials = 20; // 总题目数，从全局参数获取
+  int _baseTrials = 10; // 基础题目数，从全局参数获取
 
   String _word = '';
   Color _inkColor = Colors.black;
@@ -509,12 +651,24 @@ class _StroopGamePageState extends State<StroopGamePage> with TickerProviderStat
   @override
   void initState() {
     super.initState();
-    // 根据widget参数初始化难度等级
-    _currentLevels = [
-      widget.timeDifficultyLevel,
-      widget.colorCount - 1, // 颜色数量转换为等级 (2→1, 6→5)
-      (widget.conflictRate / 0.25).round() // 冲突率转换为等级 (0.25→1, 1.0→4)
-    ];
+    // 初始化难度管理器
+    _difficultyManager = GameDifficultyManager(
+      maxLevels: [7, 5, 4],
+      weights: [0.5, 0.3, 0.2],
+      initialLevels: [
+        widget.timeDifficultyLevel,
+        widget.colorCount - 1, // 颜色数量转换为等级 (2→1, 6→5)
+        (widget.conflictRate / 0.25).round() // 冲突率转换为等级 (0.25→1, 1.0→4)
+      ],
+    );
+    
+    // 加载全局设置
+    _loadGlobalAutoProgressionSetting();
+    _loadGlobalMaxTrials();
+    _loadGlobalBaseTrials();
+    
+    // 根据难度管理器获取当前等级
+    _currentLevels = _difficultyManager.currentLevels;
     
     // 根据难度等级更新参数
     _updateParamsFromLevels();
@@ -523,6 +677,39 @@ class _StroopGamePageState extends State<StroopGamePage> with TickerProviderStat
     _timerController = AnimationController(vsync: this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _nextTrial();
+    });
+  }
+  
+  // 加载全局最大题目数设置
+  Future<void> _loadGlobalMaxTrials() async {
+    final globalDefaultParams = {
+      'maxGameTrials': 20,
+    };
+    final globalParams = await globalState.loadGameParams('common_params', globalDefaultParams);
+    setState(() {
+      _totalTrials = globalParams['maxGameTrials'] as int? ?? 20;
+    });
+  }
+
+  // 加载全局基础题目数设置
+  Future<void> _loadGlobalBaseTrials() async {
+    final globalDefaultParams = {
+      'baseGameTrials': 10,
+    };
+    final globalParams = await globalState.loadGameParams('common_params', globalDefaultParams);
+    setState(() {
+      _baseTrials = globalParams['baseGameTrials'] as int? ?? 10;
+    });
+  }
+
+  // 加载全局难度进阶设置
+  Future<void> _loadGlobalAutoProgressionSetting() async {
+    final globalDefaultParams = {
+      'enableAutoProgression': true,
+    };
+    final globalParams = await globalState.loadGameParams('common_params', globalDefaultParams);
+    setState(() {
+      _enableAutoProgression = globalParams['enableAutoProgression'] as bool? ?? true;
     });
   }
 
@@ -542,7 +729,7 @@ class _StroopGamePageState extends State<StroopGamePage> with TickerProviderStat
   }
 
   void _nextTrial() {
-    if (_trialsDone >= widget.totalTrials) {
+    if (_trialsDone >= _totalTrials) {
       _finishGame();
       return;
     }
@@ -635,12 +822,30 @@ class _StroopGamePageState extends State<StroopGamePage> with TickerProviderStat
       difficultyWeight: _calculateDifficultyWeight(),
     ));
 
-    if (widget.adaptiveEnabled) {
-      // 使用用户写的adjustDifficulty算法调整难度
-      String operation = isCorrect ? "up" : "down";
-      _currentLevels = adjustDifficulty(_maxLevels, _currentLevels, operation);
-      // 根据新的难度等级更新参数
-      _updateParamsFromLevels();
+    // 处理难度进阶逻辑
+    if (_enableAutoProgression) {
+      // 检查是否超过基础题目
+      if (_trialsDone > _baseTrials) {
+        // 更新连续答对的题数
+        if (isCorrect) {
+          _consecutiveCorrectAnswers++;
+        } else {
+          // 答错时重置连续答对计数
+          _consecutiveCorrectAnswers = 0;
+        }
+        
+        // 检查是否达到连续答对2题的条件
+        if (_consecutiveCorrectAnswers >= _correctNum) {
+          // 使用难度管理器调整难度
+          _difficultyManager.adjustDifficulty(1, 0.05);
+          // 更新当前等级
+          _currentLevels = _difficultyManager.currentLevels;
+          // 根据新等级更新参数
+          _updateParamsFromLevels();
+          // 重置连续答对计数，需要再次连续答对2题才能再升级
+          _consecutiveCorrectAnswers = 0;
+        }
+      }
     }
 
     Future.delayed(const Duration(milliseconds: 150), _nextTrial);
@@ -695,7 +900,7 @@ class _StroopGamePageState extends State<StroopGamePage> with TickerProviderStat
           backgroundColor: Colors.transparent,
           elevation: 0,
           centerTitle: true,
-          title:  Text("任务进行中 ($_trialsDone/${widget.totalTrials})", style: const TextStyle(color: AppStyle.textSub, fontSize: 14)),
+          title:  Text("任务进行中 ($_trialsDone/$_totalTrials)", style: const TextStyle(color: AppStyle.textSub, fontSize: 14)),
           actions: [
             TextButton(
               onPressed: () async {
@@ -980,11 +1185,11 @@ class StroopResultPage extends StatelessWidget {
             // 2. 核心指标
             Row(
               children: [
-                Expanded(child: _buildStatBox("正确率", "${accuracy.toStringAsFixed(0)}%", Icons.check_circle, AppStyle.success)),
+                Expanded(child: _buildStatBox("正确率", "${accuracy.toStringAsFixed(0)}%", icon: Icons.check_circle, color: AppStyle.success)),
                 const SizedBox(width: 12),
-                Expanded(child: _buildStatBox("平均反应", "${avgRT}ms", Icons.timer, Colors.orange)),
+                Expanded(child: _buildStatBox("平均反应", "${avgRT}ms", icon: Icons.timer, color: Colors.orange)),
                 const SizedBox(width: 12),
-                Expanded(child: _buildStatBox("最高难度", "Lv.${logs.map((e)=>e.stage).reduce(max)}", Icons.bar_chart, Colors.purple)),
+                Expanded(child: _buildStatBox("最高难度系数", "${(logs.map((e)=>e.difficultyWeight).reduce(max) * 10).toStringAsFixed(1)}%")),
               ],
             ),
 
@@ -1042,14 +1247,16 @@ class StroopResultPage extends StatelessWidget {
     );
   }
 
-  Widget _buildStatBox(String label, String value, IconData icon, Color color) {
+  Widget _buildStatBox(String label, String value, {IconData? icon, Color? color}) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 20),
       decoration: AppStyle.cardDecoration,
       child: Column(
         children: [
-          Icon(icon, color: color, size: 28),
-          const SizedBox(height: 12),
+          if (icon != null && color != null) ...[
+            Icon(icon, color: color, size: 28),
+            const SizedBox(height: 12),
+          ],
           Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppStyle.textMain)),
           const SizedBox(height: 4),
           Text(label, style: const TextStyle(fontSize: 11, color: AppStyle.textSub)),
