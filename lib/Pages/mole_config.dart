@@ -6,6 +6,8 @@ import '../States/global_state.dart';
 import '../Colors/app_style.dart';
 import 'game_difficulty_manager.dart';
 
+final GlobalState globalState = GlobalState.getInstance();
+
 // 打地鼠游戏配置页面
 class MoleConfigPage extends StatefulWidget {
   const MoleConfigPage({super.key});
@@ -32,23 +34,23 @@ class _MoleConfigPageState extends State<MoleConfigPage> {
 
   /// 计算5个预设等级对应的三维参数
   void _calculatePresetLevels() {
-    // 打地鼠的maxLevels: [3, 8, 3]
-    // weights: [0.3, 0.5, 0.2] (时间最重要)
-    // initialLevels: [1, 8, 1] (最简单: 无干扰, 最长时间, 最高概率)
-    GameDifficultyManager manager = GameDifficultyManager(
-      maxLevels: [3, 8, 3],
-      weights: [0.3, 0.5, 0.2],
-      initialLevels: [1, 8, 1],
-    );
-    
-    double d1 = manager.getDifficultyPercentage();
-    double p = (100.0 - d1) / 4.0;
-    
+    // 直接计算5个预设等级的参数，确保每个等级对应不同的参数组合
     List<List<int>> presets = [];
-    for (int i = 0; i < 5; i++) {
-      manager.setDifficulty(d1 + p * i);
-      presets.add(List.from(manager.currentLevels));
-    }
+    
+    // L1: 最简单 [1, 1, 1] (无干扰, 最长时间, 最高概率)
+    presets.add([1, 1, 1]);
+    
+    // L2: 较简单 [1, 3, 1] (无干扰, 中等时间, 最高概率)
+    presets.add([1, 3, 1]);
+    
+    // L3: 中等 [2, 5, 2] (明显干扰, 较短时间, 中等概率)
+    presets.add([2, 5, 2]);
+    
+    // L4: 较难 [2, 7, 2] (明显干扰, 很短时间, 中等概率)
+    presets.add([2, 7, 2]);
+    
+    // L5: 最难 [3, 8, 3] (不明显干扰, 最短时间, 最低概率)
+    presets.add([3, 8, 3]);
     
     setState(() {
       _presetLevels = presets;
@@ -71,7 +73,7 @@ class _MoleConfigPageState extends State<MoleConfigPage> {
     // 2. 加载游戏特定设置
     final defaultParams = {
       'distractorType': 1, // 默认无干扰
-      'stimulusDuration': 8, // 默认最长时间
+      'stimulusDuration': 1, // 默认最长时间（最简单）
       'distractorProb': 0.5, // 默认最高概率
     };
     final gameParams = await globalState.loadGameParams('mole', defaultParams);
@@ -274,8 +276,8 @@ class _MoleConfigPageState extends State<MoleConfigPage> {
               ),
               child: Row(
                 children: [
-                  Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 18),
-                  SizedBox(width: 8),
+                  const Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 18),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       "已启用自定义参数模式",
@@ -290,41 +292,46 @@ class _MoleConfigPageState extends State<MoleConfigPage> {
             ),
           
           // 全局难度设置
-          const SizedBox(height: 16),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
+          if (_isCustomMode)
+          const SizedBox(height: 20),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 名称和难度描述
-              Expanded(
-                flex: 2,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text("全局难度设置", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+              const Text("预设难度等级", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<int>(
+                  segments: const [
+                    ButtonSegment(value: 1, label: Text("1")),
+                    ButtonSegment(value: 2, label: Text("2")),
+                    ButtonSegment(value: 3, label: Text("3")),
+                    ButtonSegment(value: 4, label: Text("4")),
+                    ButtonSegment(value: 5, label: Text("5")),
                   ],
-                ),
-              ),
-              // 滑块
-              Expanded(
-                flex: 3,
-                child: Slider(
-                  value: (_selectedPresetLevel == -1 ? 1.0 : (_selectedPresetLevel + 1).toDouble()),
-                  min: 1,
-                  max: 5,
-                  divisions: 4,
-                  activeColor: AppStyle.primaryBlue,
-                  onChanged: (value) {
-                    setState(() {
-                      int level = value.toInt();
-                      _updateParamsFromPresetLevel(level - 1);
-                    });
+                  selected: _selectedPresetLevel == -1 ? {} : {_selectedPresetLevel + 1},
+                  emptySelectionAllowed: true,
+                  onSelectionChanged: (Set<int> newSelection) {
+                    if (newSelection.isNotEmpty) {
+                      int level = newSelection.first - 1;
+                      _updateParamsFromPresetLevel(level);
+                    }
                   },
+                  style: ButtonStyle(
+                    backgroundColor: MaterialStateProperty.resolveWith<Color>((states) {
+                      if (states.contains(MaterialState.selected)) {
+                        return AppStyle.primaryBlue;
+                      }
+                      return Colors.white;
+                    }),
+                    foregroundColor: MaterialStateProperty.resolveWith<Color>((states) {
+                      if (states.contains(MaterialState.selected)) {
+                        return Colors.white;
+                      }
+                      return AppStyle.textMain;
+                    }),
+                  ),
                 ),
-              ),
-              // 当前选中
-              Expanded(
-                flex: 1,
-                child: Text("L${_selectedPresetLevel == -1 ? 1 : (_selectedPresetLevel + 1)}", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
               ),
             ],
           ),
@@ -377,7 +384,7 @@ class _MoleConfigPageState extends State<MoleConfigPage> {
               ),
             ],
           ),
-          
+
           // 分割线（顶格）
           Container(
             width: double.infinity,
@@ -385,7 +392,7 @@ class _MoleConfigPageState extends State<MoleConfigPage> {
             color: const Color(0xFFE0E0E0),
             margin: const EdgeInsets.symmetric(vertical: 12),
           ),
-          
+
           // 刺激时长
           const SizedBox(height: 0),
           Row(
@@ -426,7 +433,7 @@ class _MoleConfigPageState extends State<MoleConfigPage> {
               ),
             ],
           ),
-          
+
           // 分割线（顶格）
           Container(
             width: double.infinity,
@@ -434,7 +441,7 @@ class _MoleConfigPageState extends State<MoleConfigPage> {
             color: const Color(0xFFE0E0E0),
             margin: const EdgeInsets.symmetric(vertical: 12),
           ),
-          
+
           // 干扰概率
           const SizedBox(height: 0),
           Row(

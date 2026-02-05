@@ -156,8 +156,8 @@ final GoRouter router = GoRouter(
         }
 
         final config = IgtGameConfig(
-          maxDuration: (parameter['maxDuration'] as num?)?.toInt() ?? 120,
-          maxTrials: (parameter['maxTrials'] as num?)?.toInt() ?? 50,
+          maxDuration: 0, // 取消时间限制
+          maxTrials: 100, // 固定100题
           isAdaptive: parameter['useAdaptive'] as bool? ?? true,
           startPenaltyClarity: _customClarity,
           startLevelDisplay: _selectedPresetIndex != null ? kPresets[_selectedPresetIndex!].level : -1,

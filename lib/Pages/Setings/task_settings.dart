@@ -1,12 +1,9 @@
-import 'package:cognitive_psychological_assessment_system/Routers/router.dart';
 import 'package:cognitive_psychological_assessment_system/States/global_state.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:provider/provider.dart';
 
 import '../../Colors/app_style.dart';
-import '../../main.dart';
 
 class TaskSettings extends StatefulWidget {
   const TaskSettings({super.key});
@@ -46,7 +43,7 @@ class _TaskSettingsState extends State<TaskSettings> {
       'enableAutoProgression': true,
       'showInstructions': true,
     };
-    final params = await globalState.loadGameParams('common_params', defaultParams);
+    final params = await GlobalState.getInstance().loadGameParams('common_params', defaultParams);
     setState(() {
       _adaptiveEnabled = params['exportReport'] ?? true;
     });
@@ -78,7 +75,7 @@ class _TaskSettingsState extends State<TaskSettings> {
                       Wrap(
                         spacing: 16,
                         runSpacing: 16,
-                        children: taskItems.map((item) => _buildItemTile(item, globalState, context: context)).toList(),
+                        children: taskItems.map((item) => _buildItemTile(item, context: context)).toList(),
                       ),
                       const SizedBox(height: 16,),
                       SwitchListTile(
@@ -98,7 +95,7 @@ class _TaskSettingsState extends State<TaskSettings> {
                           final defaultParams = {
                             'exportReport': _adaptiveEnabled,
                           };
-                          globalState.saveGameParams('common_params', defaultParams);
+                          GlobalState.getInstance().saveGameParams('common_params', defaultParams);
                         },
                       )
                     ],
@@ -116,19 +113,19 @@ class _TaskSettingsState extends State<TaskSettings> {
       padding: const EdgeInsets.only(bottom: 20),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: AppColors.textMain),
+          Icon(icon, size: 20, color: AppStyle.textMain),
           const SizedBox(width: 8),
-          Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textMain)),
+          Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppStyle.textMain)),
         ],
       ),
     );
   }
 
-  Widget _buildItemTile(Map<String, dynamic> item, GlobalState globalState,{required BuildContext context}) {
+  Widget _buildItemTile(Map<String, dynamic> item, {required BuildContext context}) {
     return GestureDetector(
       onTap: () {
         if (item['route'] != null) {
-          globalState.updateFromSetting(true);
+          GlobalState.getInstance().updateFromSetting(true);
           context.push(item['route']);
         } else {
           // _showPatientDialog(globalState);
@@ -153,7 +150,7 @@ class _TaskSettingsState extends State<TaskSettings> {
             const Spacer(),
             Text(
               item['title'] as String,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.textMain),
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppStyle.textMain),
               maxLines: 1,
             ),
             Text(

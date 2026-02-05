@@ -106,123 +106,199 @@ class _TMTPageState extends State<TMTPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('数字字母迷宫测试'),
-        backgroundColor: AppStyle.primaryBlue,
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(24.0),
+      backgroundColor: AppStyle.bg,
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              '连线测试 (TMT)',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              '测量执行功能、注意力和工作记忆',
-              style: TextStyle(color: Colors.grey),
+            // 第一部分：游戏的图标介绍和规则说明
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: AppStyle.cardDecoration,
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: Colors.blue[50], borderRadius: BorderRadius.circular(12)),
+                    child: const Icon(Icons.gesture, color: Colors.blue, size: 32),
+                  ),
+                  const SizedBox(width: 16),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('数字字母迷宫测评', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                        SizedBox(height: 4),
+                        Text('评估处理速度、任务切换与视觉追踪能力，常用于脑损伤筛查。\n请按顺序连接数字和字母，完成两个阶段的任务：\nPart A：按顺序连接数字 1→2→3...\nPart B：按顺序连接数字和字母 A1→B2→C3...',
+                            style: TextStyle(color: AppStyle.textSub, fontSize: 13, height: 1.4)),
+                      ],
+                    ),
+                  )
+                ],
+              ),
             ),
             const SizedBox(height: 24),
 
-            // 总时间设置
-            Row(
-              children: [
-                const Icon(Icons.timer, color: AppStyle.primaryBlue),
-                const SizedBox(width: 12),
-                Text('总时间: ${_maxDuration.toInt()}秒'),
-                Expanded(
-                  child: Slider(
-                    value: _maxDuration,
-                    min: 30,
-                    max: 300,
-                    onChanged: (value) {
-                      setState(() {
-                        _maxDuration = value;
-                      });
-                    },
+            // 第二部分：参数的设置
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: AppStyle.cardDecoration,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('游戏参数设置', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 20),
+                  
+                  // 总时间设置
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      // 名称和描述
+                      Expanded(
+                        flex: 2,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('总时间', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                            Text('最短：30秒/最长：300秒', style: TextStyle(fontSize: 12, color: AppStyle.textSub)),
+                          ],
+                        ),
+                      ),
+                      // 滑块
+                      Expanded(
+                        flex: 3,
+                        child: Slider(
+                          value: _maxDuration,
+                          min: 30,
+                          max: 300,
+                          activeColor: AppStyle.primaryBlue,
+                          onChanged: (value) {
+                            setState(() {
+                              _maxDuration = value;
+                            });
+                          },
+                        ),
+                      ),
+                      // 当前值
+                      Expanded(
+                        flex: 1,
+                        child: Text('${_maxDuration.toInt()}秒', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                      ),
+                    ],
                   ),
-                ),
-              ],
+                  const SizedBox(height: 24),
+
+                  // 总题目设置
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      // 名称和描述
+                      Expanded(
+                        flex: 2,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('总题目', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                            Text('最少：10题/最多：100题', style: TextStyle(fontSize: 12, color: AppStyle.textSub)),
+                          ],
+                        ),
+                      ),
+                      // 滑块
+                      Expanded(
+                        flex: 3,
+                        child: Slider(
+                          value: _maxTrials,
+                          min: 10,
+                          max: 100,
+                          activeColor: AppStyle.primaryBlue,
+                          onChanged: (value) {
+                            setState(() {
+                              _maxTrials = value;
+                            });
+                          },
+                        ),
+                      ),
+                      // 当前值
+                      Expanded(
+                        flex: 1,
+                        child: Text('${_maxTrials.toInt()}题', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+
+                  // 难度等级设置
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      // 名称和描述
+                      Expanded(
+                        flex: 2,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('难度等级', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                            Text('最简单：1级/最难：5级', style: TextStyle(fontSize: 12, color: AppStyle.textSub)),
+                          ],
+                        ),
+                      ),
+                      // 滑块
+                      Expanded(
+                        flex: 3,
+                        child: Slider(
+                          value: _selectedLevel.toDouble(),
+                          min: 1,
+                          max: 5,
+                          divisions: 4,
+                          activeColor: AppStyle.primaryBlue,
+                          onChanged: (value) {
+                            setState(() {
+                              _selectedLevel = value.toInt();
+                            });
+                          },
+                        ),
+                      ),
+                      // 当前值
+                      Expanded(
+                        flex: 1,
+                        child: Text('$_selectedLevel级', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
+            const SizedBox(height: 24),
 
-            // 总题目设置
-            Row(
-              children: [
-                const Icon(Icons.format_list_numbered, color: AppStyle.primaryBlue),
-                const SizedBox(width: 12),
-                Text('总题目: ${_maxTrials.toInt()}题'),
-                Expanded(
-                  child: Slider(
-                    value: _maxTrials,
-                    min: 10,
-                    max: 100,
-                    onChanged: (value) {
-                      setState(() {
-                        _maxTrials = value;
-                      });
-                    },
+            // 第三部分：保存参数
+            Align(
+              alignment: Alignment.centerRight,
+              child: SizedBox(
+                width: 180,
+                height: 50,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppStyle.primaryBlue,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    elevation: 2,
                   ),
-                ),
-              ],
-            ),
-
-            // 难度等级设置
-            Row(
-              children: [
-                const Icon(Icons.flag, color: AppStyle.primaryBlue),
-                const SizedBox(width: 12),
-                Text('难度等级: $_selectedLevel'),
-                Expanded(
-                  child: Slider(
-                    value: _selectedLevel.toDouble(),
-                    min: 1,
-                    max: 5,
-                    divisions: 4,
-                    onChanged: (value) {
-                      setState(() {
-                        _selectedLevel = value.toInt();
-                      });
-                    },
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 32),
-
-            // 保存或开始游戏按钮
-            SizedBox(
-              width: double.infinity,
-              height: 56,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppStyle.primaryBlue,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                onPressed: () {
-                  if (widget.fromSetting) {
-                    // 保存参数
+                  onPressed: () {
                     globalState.saveGameParams('tmt', {
                       'maxDuration': _maxDuration.toInt(),
                       'maxTrials': _maxTrials.toInt(),
                       'adaptiveEnabled': _adaptiveEnabled,
                       'selectedLevel': _selectedLevel,
                     });
-                  } else {
-                    _startGame();
-                  }
-                },
-                child: Text(
-                  widget.fromSetting ? '保存' : '进入测评说明',
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('参数保存成功')),
+                    );
+                  },
+                  child: const Text('保存', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 ),
               ),
             ),
+            const SizedBox(height: 30),
           ],
         ),
       ),

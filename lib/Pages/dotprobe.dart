@@ -156,21 +156,8 @@ class _ConfigPageState extends State<ConfigPage> {
 
   /// 初始化 Dotprobe 游戏参数
   Future<void> initDotprobeParams() async {
-    // 1. 加载全局通用设置
-    final globalDefaultParams = {
-      'exportReport': true,
-      'maxGameTimeSec': 100,
-      'maxGameTrials': 20,
-      'enableAutoProgression': true,
-      'showInstructions': true,
-    };
-    final globalParams = await globalState.loadGameParams('common_params', globalDefaultParams);
-    
-    // 2. 加载游戏特定设置
+    // 加载游戏特定设置（不加载基础设置参数，使用全局参数）
     final defaultParams = {
-      'maxDuration': globalParams['maxGameTimeSec'] as int? ?? 120,
-      'maxTrials': globalParams['maxGameTrials'] as int? ?? 20,
-      'adaptiveEnabled': globalParams['enableAutoProgression'] as bool? ?? true,
       'selectedLevel': 3,
       'stimDuration': 500,
       'responseWindow': 1500,
@@ -180,9 +167,6 @@ class _ConfigPageState extends State<ConfigPage> {
     final gameParams = await globalState.loadGameParams('dotprobe', defaultParams);
 
     setState(() {
-      _maxDuration = (gameParams['maxDuration'] as num?)?.toDouble() ?? (globalParams['maxGameTimeSec'] as int? ?? 120).toDouble();
-      _maxTrials = (gameParams['maxTrials'] as num?)?.toDouble() ?? (globalParams['maxGameTrials'] as int? ?? 20).toDouble();
-      _adaptiveEnabled = gameParams['adaptiveEnabled'] as bool? ?? true;
       _selectedLevel = gameParams['selectedLevel'] as int? ?? 3;
       
       // 如果加载的等级是自定义（0），使用保存的参数值
@@ -264,42 +248,40 @@ class _ConfigPageState extends State<ConfigPage> {
                 ],
               ),
             ),
-            const SizedBox(height: 24),
+            // 基础设置模块已隐藏，使用全局参数
+            // _buildSectionHeader("基础设置"),
+            // _buildCard(
+            //   child: Column(
+            //     children: [
+            //       _buildSliderRow("最长时长 (秒)", _maxDuration, 60, 600, 60,
+            //               (v) => setState(() => _maxDuration = v)),
+            //       const Divider(height: 32, thickness: 0.5),
+            //       _buildSliderRow("题目上限 (个)", _maxTrials, 1, 200, 1,
+            //               (v) => setState(() => _maxTrials = v)),
+            //       const Divider(height: 32, thickness: 0.5),
+            //       SwitchListTile(
+            //         title: const Text("自适应难度调节",
+            //             style: TextStyle(fontWeight: FontWeight.w600)),
+            //         subtitle: const Text("根据表现动态调整难度 (ABM)",
+            //             style:
+            //             TextStyle(fontSize: 12, color: AppStyle.textSub)),
+            //         value: _adaptiveEnabled,
+            //         // Fix: activeColor -> activeTrackColor
+            //         activeTrackColor: AppStyle.primaryBlue,
+            //         onChanged: (v) => setState(() => _adaptiveEnabled = v),
+            //       )
+            //     ],
+            //   ),
+            // ),
+            // const SizedBox(height: 24),
 
-            // 基础设置
-            _buildSectionHeader("基础设置"),
-            _buildCard(
-              child: Column(
-                children: [
-                  _buildSliderRow("最长时长 (秒)", _maxDuration, 60, 600, 60,
-                          (v) => setState(() => _maxDuration = v)),
-                  const Divider(height: 32, thickness: 0.5),
-                  _buildSliderRow("题目上限 (个)", _maxTrials, 1, 200, 1,
-                          (v) => setState(() => _maxTrials = v)),
-                  const Divider(height: 32, thickness: 0.5),
-                  SwitchListTile(
-                    title: const Text("自适应难度调节",
-                        style: TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: const Text("根据表现动态调整难度 (ABM)",
-                        style:
-                        TextStyle(fontSize: 12, color: AppStyle.textSub)),
-                    value: _adaptiveEnabled,
-                    // Fix: activeColor -> activeTrackColor
-                    activeTrackColor: AppStyle.primaryBlue,
-                    onChanged: (v) => setState(() => _adaptiveEnabled = v),
-                  )
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // 难度设置
-            _buildSectionHeader("难度参数配置"),
+            const SizedBox(height: 20),
+            // 全局难度设置
             _buildCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text("预设等级 (Level)",
+                  const Text("预设难度等级",
                       style:
                       TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                   const SizedBox(height: 10),
@@ -429,42 +411,42 @@ class _ConfigPageState extends State<ConfigPage> {
               ),
             ),
 
-            const SizedBox(height: 40),
-            SizedBox(
-              width: double.infinity,
-              height: 56,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppStyle.primaryBlue,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                  elevation: 4,
-                  // Fix: withValues
-                  shadowColor: AppStyle.primaryBlue.withOpacity(0.4),
+            const SizedBox(height: 20),
+            Align(
+              alignment: Alignment.centerRight,
+              child: SizedBox(
+                width: 180,
+                height: 50,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppStyle.primaryBlue,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                    elevation: 4,
+                    // Fix: withValues
+                    shadowColor: AppStyle.primaryBlue.withOpacity(0.4),
+                  ),
+                  onPressed: () async {
+                    if (fromSetting) {
+                      // 保存参数（移除基础设置参数，使用全局参数）
+                      final stimDuration = int.tryParse(_ctrlStimTime.text) ?? 500;
+                      final responseWindow = int.tryParse(_ctrlWindow.text) ?? 1500;
+                      await globalState.saveGameParams("dotprobe", {
+                        "selectedLevel": _selectedLevel,
+                        "stimDuration": stimDuration,
+                        "responseWindow": responseWindow,
+                        "opacityVal": _opacityVal,
+                        "isDiscrTask": _isDiscrTask,
+                      });
+                    } else {
+                      await _startGame();
+                    }
+                  },
+                  child: Text(fromSetting ? "保存" : "进入测评说明",
+                      style:
+                      const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 ),
-                onPressed: (){
-                  if (fromSetting) {
-                    // 保存参数
-                    final stimDuration = int.tryParse(_ctrlStimTime.text) ?? 500;
-                    final responseWindow = int.tryParse(_ctrlWindow.text) ?? 1500;
-                    globalState.saveGameParams("dotprobe", {
-                      "maxDuration": _maxDuration.toInt(),
-                      "maxTrials": _maxTrials.toInt(),
-                      "adaptiveEnabled": _adaptiveEnabled,
-                      "selectedLevel": _selectedLevel,
-                      "stimDuration": stimDuration,
-                      "responseWindow": responseWindow,
-                      "opacityVal": _opacityVal,
-                      "isDiscrTask": _isDiscrTask,
-                    });
-                  } else {
-                    _startGame();
-                  }
-                },
-                child: Text(fromSetting ? "保存" : "进入测评说明",
-                    style:
-                    const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               ),
             ),
             const SizedBox(height: 20),
@@ -474,7 +456,17 @@ class _ConfigPageState extends State<ConfigPage> {
     );
   }
 
-  void _startGame() {
+  Future<void> _startGame() async {
+    // 加载全局参数
+    final globalDefaultParams = {
+      'exportReport': true,
+      'maxGameTimeSec': 100,
+      'maxGameTrials': 20,
+      'enableAutoProgression': true,
+      'showInstructions': true,
+    };
+    final globalParams = await globalState.loadGameParams('common_params', globalDefaultParams);
+    
     DotProbeDifficultyParams params = DotProbeDifficultyParams(
       level: _selectedLevel,
       stimDuration: int.tryParse(_ctrlStimTime.text) ?? 500,
@@ -484,9 +476,9 @@ class _ConfigPageState extends State<ConfigPage> {
     );
 
     DotProbeGameConfig config = DotProbeGameConfig(
-      maxDurationSeconds: _maxDuration.toInt(),
-      maxTrials: _maxTrials.toInt(),
-      adaptiveEnabled: _adaptiveEnabled,
+      maxDurationSeconds: globalParams["maxGameTimeSec"] ?? 300, // 总时间对应最长时长
+      maxTrials: globalParams["maxGameTrials"] ?? 50, // 总题目对应题目上限
+      adaptiveEnabled: globalParams["enableAutoProgression"] ?? false, // 自适应难度调节对应难度进阶
       startParams: params,
     );
 

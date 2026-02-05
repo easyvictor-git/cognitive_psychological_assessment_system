@@ -100,21 +100,8 @@ class _ConfigPageState extends State<ConfigPage> {
 
   /// 初始化 IGT 参数（从本地存储获取，如无则使用默认值）
   Future<void> _initIgtParams() async {
-    // 1. 加载全局通用设置
-    final globalDefaultParams = {
-      'exportReport': true,
-      'maxGameTimeSec': 100,
-      'maxGameTrials': 20,
-      'enableAutoProgression': true,
-      'showInstructions': true,
-    };
-    final globalParams = await globalState.loadGameParams('common_params', globalDefaultParams);
-    
-    // 2. 加载游戏特定设置
+    // 加载游戏特定设置（不加载基本限制参数，使用全局参数）
     final defaultParams = {
-      'maxDuration': globalParams['maxGameTimeSec'] as int? ?? 120,
-      'maxTrials': globalParams['maxGameTrials'] as int? ?? 20,
-      'useAdaptive': globalParams['enableAutoProgression'] as bool? ?? true,
       'selectedPresetIndex': 2, // Level 3
       'customClarity': 2.0,
     };
@@ -122,10 +109,6 @@ class _ConfigPageState extends State<ConfigPage> {
     final gameParams = await globalState.loadGameParams('igt', defaultParams);
 
     setState(() {
-      _maxDuration = (gameParams['maxDuration'] as num?)?.toDouble() ?? (globalParams['maxGameTimeSec'] as int? ?? 120).toDouble();
-      _maxTrials = (gameParams['maxTrials'] as num?)?.toDouble() ?? (globalParams['maxGameTrials'] as int? ?? 20).toDouble();
-      _useAdaptive = gameParams['useAdaptive'] as bool? ?? (globalParams['enableAutoProgression'] as bool? ?? false);
-
       // 处理预设索引：-1 表示自定义
       int? savedIdx = gameParams['selectedPresetIndex'] as int?;
       _selectedPresetIndex = (savedIdx == -1) ? null : (savedIdx ?? 2);
@@ -190,9 +173,7 @@ class _ConfigPageState extends State<ConfigPage> {
                       children: [
                         Text("幸运挑战任务", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                         SizedBox(height: 4),
-                        Text("考察风险决策与冲动控制能力。\n" +
-                            "请从四副牌中选择卡片，每副牌有不同的奖惩概率。\n" +
-                            "目标是在有限的尝试中获得最大收益，学习规避高风险选择。",
+                        Text("测量风险决策与情绪调节能力，反映前额叶皮层功能。\n请从四副牌中选择卡片，每副牌有不同的奖惩概率。\n目标是在有限的尝试中获得最大收益，学习规避高风险选择。",
                             style: TextStyle(color: AppStyle.textSub, fontSize: 13, height: 1.4)),
                       ],
                     ),
@@ -200,97 +181,107 @@ class _ConfigPageState extends State<ConfigPage> {
                 ],
               ),
             ),
-            const SizedBox(height: 32),
-            _buildSectionHeader("基本限制"),
-            _buildSliderItem("测评时长", _maxDuration, 60, 300, "秒", (v) => setState(() => _maxDuration = v)),
-            _buildSliderItem("题目数量", _maxTrials, 1, 200, "次", (v) => setState(() => _maxTrials = v)),
-
-            const SizedBox(height: 24),
-            _buildSectionHeader("自适应模式"),
-            SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              title: const Text("开启自适应难度调节"),
-              subtitle: const Text("根据表现自动升降级，检测能力边界"),
-              activeColor: AppStyle.primaryBlue,
-              value: _useAdaptive,
-              onChanged: (v) => setState(() => _useAdaptive = v),
-            ),
-
-            const SizedBox(height: 24),
-            _buildSectionHeader("起始难度设置"),
+            // const SizedBox(height: 32),
+            // // 基本限制模块已隐藏，使用全局参数
+            
+            const SizedBox(height: 20),
+            // _buildSectionHeader("起始难度设置"),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.grey.shade300),
-              ),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<int>(
-                  isExpanded: true,
-                  value: _selectedPresetIndex,
-                  hint: const Text("自定义参数模式"),
-                  items: List.generate(kPresets.length, (index) {
-                    return DropdownMenuItem(
-                      value: index,
-                      child: Text(kPresets[index].label),
-                    );
-                  }),
-                  onChanged: _onPresetChanged,
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 16),
-            const Text("陷阱明显度 (数值越小越难分辨)", style: TextStyle(fontSize: 12, color: Colors.grey)),
-            Row(
-              children: [
-                const Text("隐蔽(难)", style: TextStyle(fontSize: 10, color: Colors.grey)),
-                Expanded(
-                  child: Slider(
-                    value: _customClarity,
-                    min: 1.0,
-                    max: 5.0,
-                    divisions: 40,
-                    activeColor: _selectedPresetIndex == null ? AppStyle.primaryBlue : Colors.grey,
-                    label: _customClarity.toStringAsFixed(1),
-                    onChanged: _onCustomParamChanged,
+              padding: const EdgeInsets.all(24),
+              decoration: AppStyle.cardDecoration,
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      _buildSectionHeader("预设难度等级")
+                    ],
                   ),
-                ),
-                const Text("明显(易)", style: TextStyle(fontSize: 10, color: Colors.grey)),
-              ],
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.grey.shade300),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<int>(
+                        isExpanded: true,
+                        value: _selectedPresetIndex,
+                        hint: const Text("自定义参数模式"),
+                        items: List.generate(kPresets.length, (index) {
+                          return DropdownMenuItem(
+                            value: index,
+                            child: Text(kPresets[index].label),
+                          );
+                        }),
+                        onChanged: _onPresetChanged,
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+                  const Text("陷阱明显度 (数值越小越难分辨)", style: TextStyle(fontSize: 12, color: Colors.grey)),
+                  Row(
+                    children: [
+                      const Text("隐蔽(难)", style: TextStyle(fontSize: 10, color: Colors.grey)),
+                      Expanded(
+                        child: Slider(
+                          value: _customClarity,
+                          min: 1.0,
+                          max: 5.0,
+                          divisions: 40,
+                          activeColor: _selectedPresetIndex == null ? AppStyle.primaryBlue : Colors.grey,
+                          label: _customClarity.toStringAsFixed(1),
+                          onChanged: _onCustomParamChanged,
+                        ),
+                      ),
+                      const Text("明显(易)", style: TextStyle(fontSize: 10, color: Colors.grey)),
+                    ],
+                  ),
+                ],
+              ),
             ),
 
-            const SizedBox(height: 48),
-            SizedBox(
-              width: double.infinity,
-              height: 56,
-              child: FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppStyle.primaryBlue,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            const SizedBox(height: 20),
+            Align(
+              alignment: Alignment.centerRight,
+              child: SizedBox(
+                width: 180,
+                height: 50,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppStyle.primaryBlue,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  onPressed: () async {
+                    if (fromSetting) {
+                      await globalState.saveGameParams("igt", {
+                        "selectedPresetIndex": _selectedPresetIndex ?? -1, // null 保存为 -1 表示自定义
+                        "customClarity": _customClarity,
+                      });
+                    } else {
+                      // 加载全局参数
+                      final globalDefaultParams = {
+                        'exportReport': true,
+                        'maxGameTimeSec': 100,
+                        'maxGameTrials': 20,
+                        'enableAutoProgression': true,
+                        'showInstructions': true,
+                      };
+                      final globalParams = await globalState.loadGameParams('common_params', globalDefaultParams);
+                      
+                      final config = IgtGameConfig(
+                        maxDuration: 0, // 取消时间限制
+                        maxTrials: 100, // 固定100题
+                        isAdaptive: globalParams["enableAutoProgression"] ?? false, // 自适应难度调节对应难度进阶
+                        startPenaltyClarity: _customClarity,
+                        startLevelDisplay: _selectedPresetIndex != null ? kPresets[_selectedPresetIndex!].level : -1,
+                      );
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => InstructionPage(config: config)));
+                    }
+                  },
+                  child: Text(fromSetting ? "保存" : "下一步", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 ),
-                onPressed: () {
-                  if (fromSetting) {
-                    globalState.saveGameParams("igt", {
-                      "maxDuration": _maxDuration.toInt(),
-                      "maxTrials": _maxTrials.toInt(),
-                      "useAdaptive": _useAdaptive,
-                      "selectedPresetIndex": _selectedPresetIndex ?? -1, // null 保存为 -1 表示自定义
-                      "customClarity": _customClarity,
-                    });
-                  } else {
-                    final config = IgtGameConfig(
-                      maxDuration: _maxDuration.toInt(),
-                      maxTrials: _maxTrials.toInt(),
-                      isAdaptive: _useAdaptive,
-                      startPenaltyClarity: _customClarity,
-                      startLevelDisplay: _selectedPresetIndex != null ? kPresets[_selectedPresetIndex!].level : -1,
-                    );
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => InstructionPage(config: config)));
-                  }
-                },
-                child: Text(fromSetting ? "保存" : "下一步", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               ),
             ),
           ],
@@ -302,7 +293,7 @@ class _ConfigPageState extends State<ConfigPage> {
   Widget _buildSectionHeader(String title) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF2B2D42))),
+      child: Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF2B2D42))),
     );
   }
 
@@ -434,7 +425,6 @@ class GameEnginePage extends StatefulWidget {
 class _GameEnginePageState extends State<GameEnginePage> {
   // 状态监测
   int _money = 2000;
-  int _secondsLeft = 0;
   int _trialsCount = 0;
   final List<TrialLog> _logs = [];
 
@@ -442,7 +432,6 @@ class _GameEnginePageState extends State<GameEnginePage> {
   late double _currentClarity;
   int _currentSyntheticLevel = 0;
   final List<int> _adaptiveHistory = [];
-  Timer? _timer;
 
   // 牌组基础参数
   final int _baseWinBad = 100;
@@ -454,10 +443,8 @@ class _GameEnginePageState extends State<GameEnginePage> {
   @override
   void initState() {
     super.initState();
-    _secondsLeft = widget.config.maxDuration;
     _currentClarity = widget.config.startPenaltyClarity;
     _calcSyntheticLevel();
-    _startTimer();
   }
 
   void _calcSyntheticLevel() {
@@ -468,15 +455,7 @@ class _GameEnginePageState extends State<GameEnginePage> {
     else _currentSyntheticLevel = 5;
   }
 
-  void _startTimer() {
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (_secondsLeft <= 0) {
-        _finishGame("时间耗尽");
-      } else {
-        setState(() => _secondsLeft--);
-      }
-    });
-  }
+
 
   void _onDeckTap(String deckId) {
     if (_logs.length >= widget.config.maxTrials) return;
@@ -599,8 +578,6 @@ class _GameEnginePageState extends State<GameEnginePage> {
   }
 
   Future<void> _finishGame(String reason) async {
-    _timer?.cancel();
-
     bool exportReport = await globalState.initParams();
     Map params = await initCommonParamsDeviceId();
     if (params['deviceId'] != '') {
@@ -629,7 +606,6 @@ class _GameEnginePageState extends State<GameEnginePage> {
 
   @override
   void dispose() {
-    _timer?.cancel();
     super.dispose();
   }
 
@@ -655,7 +631,7 @@ class _GameEnginePageState extends State<GameEnginePage> {
               icon: const Icon(Icons.close),
               onPressed: () => _finishGame("用户主动退出"),
             ),
-            title: Text("剩余: ${_secondsLeft}s"),
+            title: const Text("幸运挑战"),
             actions: [
               Center(
                   child: Padding(

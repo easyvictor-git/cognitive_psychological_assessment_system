@@ -368,26 +368,40 @@ class _GameScreenState extends State<GameScreen> {
                       child: Center(
                         child: LayoutBuilder(
                           builder: (context, constraints) {
-                            // 动态计算宽高比，铺满屏幕
-                            double itemWidth = constraints.maxWidth / config.cols;
-                            double itemHeight = constraints.maxHeight / config.rows;
-                            double childAspectRatio = itemWidth / itemHeight;
+                            // 计算卡片大小，确保在屏幕范围内
+                            double availableWidth = constraints.maxWidth - (config.cols - 1) * 12;
+                            double availableHeight = constraints.maxHeight - (config.rows - 1) * 12;
+                            double cardWidth = availableWidth / config.cols;
+                            double cardHeight = availableHeight / config.rows;
+                            double cardSize = min(cardWidth, cardHeight);
 
-                            return GridView.builder(
-                              physics: const NeverScrollableScrollPhysics(),
-                              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: config.cols,
-                                childAspectRatio: childAspectRatio,
-                                crossAxisSpacing: 16,
-                                mainAxisSpacing: 16,
+                            return ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: constraints.maxWidth,
+                                maxHeight: constraints.maxHeight,
                               ),
-                              itemCount: _cards.length,
-                              itemBuilder: (context, index) {
-                                return GameCard(
-                                  card: _cards[index],
-                                  onTap: () => _onCardTap(index),
-                                );
-                              },
+                              child: GridView.builder(
+                                physics: const NeverScrollableScrollPhysics(),
+                                shrinkWrap: true,
+                                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: config.cols,
+                                  childAspectRatio: 1.0,
+                                  crossAxisSpacing: 12,
+                                  mainAxisSpacing: 12,
+                                  mainAxisExtent: cardSize,
+                                ),
+                                itemCount: _cards.length,
+                                itemBuilder: (context, index) {
+                                  return SizedBox(
+                                    width: cardSize,
+                                    height: cardSize,
+                                    child: GameCard(
+                                      card: _cards[index],
+                                      onTap: () => _onCardTap(index),
+                                    ),
+                                  );
+                                },
+                              ),
                             );
                           },
                         ),

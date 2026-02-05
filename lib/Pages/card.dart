@@ -435,9 +435,8 @@ class _ConfigPageState extends State<ConfigPage> {
                       children: [
                         Text("记忆寻宝图测试", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                         SizedBox(height: 4),
-                        Text("考察视觉空间记忆与工作记忆能力。\n" +
-                            "请记住卡片的位置，然后在翻牌阶段找出配对的卡片。\n" +
-                            "支持自适应难度调节，可根据表现动态调整卡片数量和记忆时间。",
+                        Text("评估视觉工作记忆与模式识别能力，常用于AD/痴呆筛查。\n" +
+                            "屏幕展示多个图案，随后随机翻开一对卡片，若匹配则保留，否则翻回；目标是配对全部卡片。",
                             style: TextStyle(color: AppStyle.textSub, fontSize: 13, height: 1.4)),
                       ],
                     ),
@@ -445,29 +444,28 @@ class _ConfigPageState extends State<ConfigPage> {
                 ],
               ),
             ),
-            const SizedBox(height:16),
-
+            // const SizedBox(height:16),
             // 自定义参数模式提醒
-            if (_isCustomMode)
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.yellow[50],
-                  border: Border.all(color: Colors.yellow),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.warning, color: Colors.yellow[700]),
-                    const SizedBox(width: 12),
-                    Text(
-                      "已启用自定义参数模式,现在没有预设等级了",
-                      style: TextStyle(color: Colors.yellow[700], fontSize: 14),
-                    ),
-                  ],
-                ),
-              ),
-            const SizedBox(height:16),
+            // if (_isCustomMode)
+            //   Container(
+            //     padding: const EdgeInsets.all(16),
+            //     decoration: BoxDecoration(
+            //       color: Colors.yellow[50],
+            //       border: Border.all(color: Colors.yellow),
+            //       borderRadius: BorderRadius.circular(8),
+            //     ),
+            //     child: Row(
+            //       children: [
+            //         Icon(Icons.warning, color: Colors.yellow[700]),
+            //         const SizedBox(width: 12),
+            //         Text(
+            //           "已启用自定义参数模式,现在没有预设等级了",
+            //           style: TextStyle(color: Colors.yellow[700], fontSize: 14),
+            //         ),
+            //       ],
+            //     ),
+            //   ),
+            const SizedBox(height: 20),
 
             // 统一参数配置卡片
             _buildUnifiedConfigCard(),
@@ -537,7 +535,7 @@ class _ConfigPageState extends State<ConfigPage> {
           if (_isCustomMode)
             Container(
               padding: const EdgeInsets.all(12),
-              margin: const EdgeInsets.only(bottom: 16),
+              // margin: const EdgeInsets.only(bottom: 16),
               decoration: BoxDecoration(
                 color: Colors.yellow[100],
                 border: Border.all(color: Colors.yellow[400]!),
@@ -545,8 +543,8 @@ class _ConfigPageState extends State<ConfigPage> {
               ),
               child: Row(
                 children: [
-                  Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 18),
-                  SizedBox(width: 8),
+                  const Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 18),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       "已启用自定义参数模式",
@@ -560,43 +558,47 @@ class _ConfigPageState extends State<ConfigPage> {
               ),
             ),
           
-          // 全局难度设置
-          const SizedBox(height: 16),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
+          // 预设难度等级
+          if (_isCustomMode)
+          const SizedBox(height: 20),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 名称和难度描述
-              Expanded(
-                flex: 2,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text("全局难度设置", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                    // Text("最简单：L1/间隔：1级/最难：L5", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w400, color: AppStyle.textSub)),
+              const Text("预设难度等级", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<int>(
+                  segments: const [
+                    ButtonSegment(value: 1, label: Text("1")),
+                    ButtonSegment(value: 2, label: Text("2")),
+                    ButtonSegment(value: 3, label: Text("3")),
+                    ButtonSegment(value: 4, label: Text("4")),
+                    ButtonSegment(value: 5, label: Text("5")),
                   ],
-                ),
-              ),
-              // 滑块
-              Expanded(
-                flex: 3,
-                child: Slider(
-                  value: _selectedPresetLevel?.toDouble() ?? 1.0,
-                  min: 1,
-                  max: 5,
-                  divisions: 4,
-                  activeColor: AppStyle.primaryBlue,
-                  onChanged: (value) {
-                    setState(() {
-                      int level = value.toInt();
+                  selected: _selectedPresetLevel == null ? {} : {_selectedPresetLevel!},
+                  emptySelectionAllowed: true,
+                  onSelectionChanged: (Set<int> newSelection) {
+                    if (newSelection.isNotEmpty) {
+                      int level = newSelection.first;
                       _onPresetChanged(level);
-                    });
+                    }
                   },
+                  style: ButtonStyle(
+                    backgroundColor: MaterialStateProperty.resolveWith<Color>((states) {
+                      if (states.contains(MaterialState.selected)) {
+                        return AppStyle.primaryBlue;
+                      }
+                      return Colors.white;
+                    }),
+                    foregroundColor: MaterialStateProperty.resolveWith<Color>((states) {
+                      if (states.contains(MaterialState.selected)) {
+                        return Colors.white;
+                      }
+                      return AppStyle.textMain;
+                    }),
+                  ),
                 ),
-              ),
-              // 当前选中
-              Expanded(
-                flex: 1,
-                child: Text("L${_selectedPresetLevel ?? 1}", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
               ),
             ],
           ),

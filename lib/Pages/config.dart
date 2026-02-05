@@ -11,6 +11,9 @@ import 'nback.dart';
 import 'fert.dart';
 import 'tmt.dart';
 import 'wcst.dart';
+import 'puzzle.dart';
+import 'match.dart';
+import 'mole_config.dart';
 
 // 导入状态管理
 import '../States/global_state.dart';
@@ -185,6 +188,24 @@ List<GameData> generateMockGames() {
       icon: Icons.category,
       themeColor: Colors.teal,
     ),
+    GameData(
+      id: 9,
+      title: '拾光拼图',
+      subtitle: '空间认知',
+      description: '主要测试用户的空间认知和记忆能力。',
+      ruleText: '请在规定时间内尽可能多地完成目标。',
+      icon: Icons.image,
+      themeColor: Colors.blue[400] ?? Colors.blue,
+    ),
+    GameData(
+      id: 10,
+      title: '打地鼠',
+      subtitle: '反应速度',
+      description: '主要测试用户的反应速度和注意力。',
+      ruleText: '请在规定时间内尽可能多地击打地鼠，避开干扰项。',
+      icon: Icons.sports_esports,
+      themeColor: Colors.orange[400] ?? Colors.orange,
+    ),
   ];
 }
 
@@ -244,6 +265,8 @@ class AppStyle {
   static const Color textSecondary = Color(0xFF8E8E93);
   static const Color globalColor = Color(0xFF2C2C2E);
   static const Color primaryBlue = Color(0xFF0066CC);
+  static const Color textSub = Color(0xFF718096);
+  static const Color bg = Color(0xFFF2F4F7);
 
   static BoxDecoration cardDecoration = BoxDecoration(
     color: cardColor,
@@ -368,6 +391,8 @@ class _AdminDashboardAppState extends State<AdminDashboardApp> {
                               color: g.themeColor
                           )),
 
+
+
                         ],
                       ),
                     ),
@@ -400,6 +425,8 @@ class _AdminDashboardAppState extends State<AdminDashboardApp> {
         comboData: _comboTests[idx],
         allGames: _games,
       );
+    } else if (_selectedId == "game_puzzle") {
+      return const _PuzzleConfigWrapper();
     } else if (_selectedId.startsWith("game_")) {
       int idx = int.parse(_selectedId.split("_")[1]);
       return GameConfigPanel(key: ValueKey(idx), gameData: _games[idx]);
@@ -1034,6 +1061,10 @@ class _GameConfigPanelState extends State<GameConfigPanel> {
         return const _FertConfigWrapper();
       case 8: // 秘密规则
         return const WcstConfigWrapper();
+      case 9: // 拾光拼图
+        return const _PuzzleConfigWrapper();
+      case 10: // 打地鼠
+        return const MoleConfigWrapper();
       default:
         return const Text("游戏配置页面开发中...");
     }
@@ -1143,3 +1174,208 @@ class WcstConfigWrapper extends StatelessWidget {
     return const WCSTMainController(fromSetting: true);
   }
 }
+
+// 拾光拼图 配置包装器
+class _PuzzleConfigWrapper extends StatefulWidget {
+  const _PuzzleConfigWrapper();
+
+  @override
+  State<_PuzzleConfigWrapper> createState() => _PuzzleConfigWrapperState();
+}
+
+class _PuzzleConfigWrapperState extends State<_PuzzleConfigWrapper> {
+  int selectedPairs = 6; // 初始化为默认值，避免未初始化错误
+  final List<int> pairsOptions = [2, 3, 6, 8, 10, 15];
+  final List<String> difficultyLevels = ['简单', '初级', '中级', '高级', '专家', '大师'];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSelectedPairs();
+  }
+
+  void _loadSelectedPairs() async {
+    final defaultParams = {'pairs': 6};
+    final params = await globalState.loadGameParams('puzzle', defaultParams);
+    setState(() {
+      selectedPairs = params['pairs'] ?? 6;
+    });
+  }
+
+  void _saveSelectedPairs(int pairs) async {
+    await globalState.saveGameParams('puzzle', {'pairs': pairs});
+    setState(() {
+      selectedPairs = pairs;
+    });
+  }
+
+  String _getGridSize(int pairs) {
+    switch (pairs) {
+      case 2:
+        return '2×2';
+      case 3:
+        return '2×3';
+      case 6:
+        return '3×4';
+      case 8:
+        return '4×4';
+      case 10:
+        return '4×5';
+      case 15:
+        return '5×6';
+      default:
+        return '3×4';
+    }
+  }
+
+  int _getDifficultyIndex(int pairs) {
+    switch (pairs) {
+      case 2:
+        return 0;
+      case 3:
+        return 1;
+      case 6:
+        return 2;
+      case 8:
+        return 3;
+      case 10:
+        return 4;
+      case 15:
+        return 5;
+      default:
+        return 2;
+    }
+  }
+
+  int _getPairsFromIndex(int index) {
+    return pairsOptions[index];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    int currentIndex = _getDifficultyIndex(selectedPairs);
+
+    return Scaffold(
+      backgroundColor: AppStyle.bg,
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 第一部分：游戏的图标介绍和规则说明
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: AppStyle.cardDecoration,
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: Colors.blue[50], borderRadius: BorderRadius.circular(12)),
+                    child: const Icon(Icons.panorama, color: Colors.blue, size: 32),
+                  ),
+                  const SizedBox(width: 16),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('拾光拼图游戏', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                        SizedBox(height: 4),
+                        Text('考察视觉空间记忆与认知能力。\n请记住卡片的位置，然后在规定时间内找出配对的卡片。\n支持自定义难度级别，可根据需要调整卡片数量和网格大小。',
+                            style: TextStyle(color: AppStyle.textSub, fontSize: 13, height: 1.4)),
+                      ],
+                    ),
+                  )
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // 第二部分：参数的设置，滑块即可
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: AppStyle.cardDecoration,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('游戏难度设置', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 20),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      // 名称和难度描述
+                      Expanded(
+                        flex: 2,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('卡片对数', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                            Text('最简单：2对/间隔：3对/最难：15对', style: TextStyle(fontSize: 12, color: AppStyle.textSub)),
+                          ],
+                        ),
+                      ),
+                      // 滑块
+                      Expanded(
+                        flex: 3,
+                        child: Slider(
+                          value: currentIndex.toDouble(),
+                          min: 0,
+                          max: 5,
+                          divisions: 5,
+                          activeColor: AppStyle.primaryBlue,
+                          inactiveColor: Colors.grey[300],
+                          onChanged: (value) {
+                            int index = value.toInt();
+                            int pairs = _getPairsFromIndex(index);
+                            _saveSelectedPairs(pairs);
+                          },
+                        ),
+                      ),
+                      // 当前选中
+                      Expanded(
+                        flex: 1,
+                        child: Text('${selectedPairs}对', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  // 当前设置信息，不放在框框里
+                  Text(
+                    '当前设置：${selectedPairs} 对卡片 (${_getGridSize(selectedPairs)})',
+                    style: TextStyle(fontSize: 14, color: AppStyle.textSub),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+
+            // 第三部分：保存参数
+            Align(
+              alignment: Alignment.centerRight,
+              child: SizedBox(
+                width: 180,
+                height: 50,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppStyle.primaryBlue,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    elevation: 2,
+                  ),
+                  onPressed: () {
+                    globalState.saveGameParams('puzzle', {'pairs': selectedPairs});
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('参数保存成功')),
+                    );
+                  },
+                  child: const Text('保存', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                ),
+              ),
+            ),
+            const SizedBox(height: 30),
+          ],
+        ),
+      ),
+    );
+  }
+}
+

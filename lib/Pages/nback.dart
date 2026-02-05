@@ -271,9 +271,7 @@ class _ConfigurationViewState extends State<ConfigurationView> {
                         children: [
                           Text("时空回响测试", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                           SizedBox(height: 4),
-                          Text("考察工作记忆与注意力维持能力。\n" +
-                              "当看到与N个之前相同的刺激时请做出反应。\n" +
-                              "支持位置和特征两种模式，可根据表现动态调整难度。",
+                          Text("测量工作记忆广度与更新能力，N 越高难度越大。\n" "连续呈现数字或图形，当当前项目与N 步前相同，则按键；例如 2-Back 即判断是否与前第二个相同。\n",
                               style: TextStyle(color: AppStyle.textSub, fontSize: 13, height: 1.4)),
                         ],
                       ),
@@ -281,7 +279,7 @@ class _ConfigurationViewState extends State<ConfigurationView> {
                   ],
                 ),
               ),
-              SizedBox(height: 20,),
+              const SizedBox(height: 20,),
               // 统一参数配置卡片
               Container(
                 padding: const EdgeInsets.all(20),
@@ -317,59 +315,64 @@ class _ConfigurationViewState extends State<ConfigurationView> {
                         ),
                       ),
                     
-                    // 全局难度设置
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
+                    // 预设难度等级
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // 名称和难度描述
-                        Expanded(
-                          flex: 2,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text("全局难度设置", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                              // Text("最简单：L1/间隔：1级/最难：L5", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w400, color: AppStyle.textSub)),
+                        const Text("预设难度等级", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          width: double.infinity,
+                          child: SegmentedButton<int>(
+                            segments: const [
+                              ButtonSegment(value: 1, label: Text("1")),
+                              ButtonSegment(value: 2, label: Text("2")),
+                              ButtonSegment(value: 3, label: Text("3")),
+                              ButtonSegment(value: 4, label: Text("4")),
+                              ButtonSegment(value: 5, label: Text("5")),
                             ],
-                          ),
-                        ),
-                        // 滑块
-                        Expanded(
-                          flex: 3,
-                          child: Slider(
-                            value: _selectedPresetLevel?.toDouble() ?? 1.0,
-                            min: 1,
-                            max: 5,
-                            divisions: 4,
-                            activeColor: AppStyle.primaryBlue,
-                            onChanged: (value) {
-                              setState(() {
-                                int level = value.toInt();
-                                _selectedPresetLevel = level;
-                                _isCustomMode = false;
-                                
-                                // 设置对应预设等级的参数
-                                List<int> params = _presetLevels[level - 1];
-                                _customNValue = params[0].toDouble();
-                                switch (params[2]) {
-                                  case 1:
-                                    _customISI = 3000.0;
-                                    break;
-                                  case 2:
-                                    _customISI = 2000.0;
-                                    break;
-                                  case 3:
-                                    _customISI = 1000.0;
-                                    break;
-                                }
-                                _stimulusTypeIdx = params[1] - 1;
-                              });
+                            selected: _selectedPresetLevel == null ? {} : {_selectedPresetLevel!},
+                            emptySelectionAllowed: true,
+                            onSelectionChanged: (Set<int> newSelection) {
+                              if (newSelection.isNotEmpty) {
+                                setState(() {
+                                  int level = newSelection.first;
+                                  _selectedPresetLevel = level;
+                                  _isCustomMode = false;
+                                  
+                                  // 设置对应预设等级的参数
+                                  List<int> params = _presetLevels[level - 1];
+                                  _customNValue = params[0].toDouble();
+                                  switch (params[2]) {
+                                    case 1:
+                                      _customISI = 3000.0;
+                                      break;
+                                    case 2:
+                                      _customISI = 2000.0;
+                                      break;
+                                    case 3:
+                                      _customISI = 1000.0;
+                                      break;
+                                  }
+                                  _stimulusTypeIdx = params[1] - 1;
+                                });
+                              }
                             },
+                            style: ButtonStyle(
+                              backgroundColor: MaterialStateProperty.resolveWith<Color>((states) {
+                                if (states.contains(MaterialState.selected)) {
+                                  return AppStyle.primaryBlue;
+                                }
+                                return Colors.white;
+                              }),
+                              foregroundColor: MaterialStateProperty.resolveWith<Color>((states) {
+                                if (states.contains(MaterialState.selected)) {
+                                  return Colors.white;
+                                }
+                                return AppStyle.textMain;
+                              }),
+                            ),
                           ),
-                        ),
-                        // 当前选中
-                        Expanded(
-                          flex: 1,
-                          child: Text("L${_selectedPresetLevel ?? 1}", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
                         ),
                       ],
                     ),

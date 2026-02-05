@@ -137,21 +137,8 @@ class _ConfigPageState extends State<ConfigPage> {
 
   /// 初始化 FERT 游戏参数
   Future<void> _initFertParams() async {
-    // 1. 加载全局通用设置
-    final globalDefaultParams = {
-      'exportReport': true,
-      'maxGameTimeSec': 100,
-      'maxGameTrials': 20,
-      'enableAutoProgression': true,
-      'showInstructions': true,
-    };
-    final globalParams = await globalState.loadGameParams('common_params', globalDefaultParams);
-    
-    // 2. 加载游戏特定设置
+    // 加载游戏特定设置（不加载基本限制参数和难度模式参数，使用全局参数）
     final defaultParams = {
-      'maxDuration': globalParams['maxGameTimeSec'] as int? ?? 120,
-      'maxTrials': globalParams['maxGameTrials'] as int? ?? 20,
-      'isAdaptive': globalParams['enableAutoProgression'] as bool? ?? true,
       'startLevel': 3,
       'difficultyFactor': 0.5,
       'usePresetLevel': true,
@@ -160,9 +147,6 @@ class _ConfigPageState extends State<ConfigPage> {
     final gameParams = await globalState.loadGameParams('fert', defaultParams);
 
     setState(() {
-      _config.maxDuration = gameParams['maxDuration'] as int? ?? (globalParams['maxGameTimeSec'] as int? ?? 120);
-      _config.maxTrials = gameParams['maxTrials'] as int? ?? (globalParams['maxGameTrials'] as int? ?? 20);
-      _config.isAdaptive = gameParams['isAdaptive'] as bool? ?? (globalParams['enableAutoProgression'] as bool? ?? false);
       _config.startLevel = gameParams['startLevel'] as int? ?? 3;
       _config.difficultyFactor = (gameParams['difficultyFactor'] as num?)?.toDouble() ?? 0.5;
       _usePresetLevel = gameParams['usePresetLevel'] as bool? ?? true;
@@ -218,35 +202,13 @@ class _ConfigPageState extends State<ConfigPage> {
                   ],
                 ),
               ),
-              const SizedBox(height: 32),
-              _buildSectionTitle("基础设置"),
+              // const SizedBox(height: 32),
+              // 基础设置模块已隐藏，使用全局参数
 
-              _buildCard([
-                _buildSliderRow("测评最长时长", "${_config.maxDuration}秒", _config.maxDuration.toDouble(), 30, 300, (v) {
-                  setState(() => _config.maxDuration = v.toInt());
-                }),
-                const Divider(),
-                _buildSliderRow("测评题目数量", "${_config.maxTrials}题", _config.maxTrials.toDouble(), 1, 200, (v) {
-                  setState(() => _config.maxTrials = v.toInt());
-                }),
-              ]),
-
-              const SizedBox(height: 24),
-              _buildSectionTitle("难度模式"),
-              _buildCard([
-                SwitchListTile(
-                  title: const Text("自适应难度模式 (Adaptive Mode)", style: TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: Text(_config.isAdaptive
-                      ? "启用：系统将根据表现自动调整表情的模糊程度和显示时间。"
-                      : "关闭：难度固定，仅在线性进阶时调整。"),
-                  value: _config.isAdaptive,
-                  activeColor: AppStyle.primaryBlue,
-                  onChanged: (v) => setState(() => _config.isAdaptive = v),
-                ),
-              ]),
-
-              const SizedBox(height: 24),
-              _buildSectionTitle("起始难度配置"),
+              // 难度模式模块已隐藏，使用全局参数
+              
+              const SizedBox(height: 20),
+              // _buildSectionTitle("起始难度配置"),
               _buildCard([
                 // 1. 等级选择器
                 Padding(
@@ -332,30 +294,46 @@ class _ConfigPageState extends State<ConfigPage> {
               ]),
 
               const SizedBox(height: 32),
-              SizedBox(
-                height: 56,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppStyle.primaryBlue,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    elevation: 2,
+              Align(
+                alignment: Alignment.centerRight,
+                child: SizedBox(
+                  width: 180,
+                  height: 50,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppStyle.primaryBlue,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      elevation: 2,
+                    ),
+                    onPressed: () async {
+                      if (fromSetting) {
+                        await globalState.saveGameParams("fert", {
+                          "startLevel": _config.startLevel,
+                          "difficultyFactor": _config.difficultyFactor,
+                          "usePresetLevel": _usePresetLevel,
+                        });
+                      } else {
+                        // 加载全局参数
+                        final globalDefaultParams = {
+                          'exportReport': true,
+                          'maxGameTimeSec': 100,
+                          'maxGameTrials': 20,
+                          'enableAutoProgression': true,
+                          'showInstructions': true,
+                        };
+                        final globalParams = await globalState.loadGameParams('common_params', globalDefaultParams);
+                        
+                        // 更新配置使用全局参数
+                        _config.maxDuration = globalParams["maxGameTimeSec"] ?? 120; // 总时间对应最长时长
+                        _config.maxTrials = globalParams["maxGameTrials"] ?? 20; // 总题目对应题目上限
+                        _config.isAdaptive = globalParams["enableAutoProgression"] ?? false; // 自适应难度调节对应难度进阶
+                        
+                        Navigator.push(context, MaterialPageRoute(builder: (_) => FertInstructionPage(config: _config)));
+                      }
+                    },
+                    child: Text(fromSetting ? "保存" : "下一步：查看说明", style: const TextStyle(fontSize: 18, color: Colors.white)),
                   ),
-                  onPressed: () {
-                    if (fromSetting) {
-                      globalState.saveGameParams("fert", {
-                        "maxDuration": _config.maxDuration,
-                        "maxTrials": _config.maxTrials,
-                        "isAdaptive": _config.isAdaptive,
-                        "startLevel": _config.startLevel,
-                        "difficultyFactor": _config.difficultyFactor,
-                        "usePresetLevel": _usePresetLevel,
-                      });
-                    } else {
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => FertInstructionPage(config: _config)));
-                    }
-                  },
-                  child: Text(fromSetting ? "保存" : "下一步：查看说明", style: const TextStyle(fontSize: 18, color: Colors.white)),
                 ),
               ),
               const SizedBox(height: 40),

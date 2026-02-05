@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'dart:math';
+import '../Colors/app_style.dart';
 import '../States/global_state.dart';
 
 // 初始化全局状态
@@ -101,58 +103,119 @@ class _WCSTMainControllerState extends State<WCSTMainController> {
     });
   }
 
+  Widget _buildInstructionRow(IconData icon, String title, String desc) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(color: const Color(0xFFEFF6FF), borderRadius: BorderRadius.circular(8)),
+            child: Icon(icon, color: const Color(0xFF0F62FE), size: 20),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 4),
+                Text(desc, style: const TextStyle(fontSize: 13, color: AppStyle.textSub)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (widget.fromSetting) {
-      return Container(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.psychology, size: 60, color: Color(0xFF0F62FE)),
-            const SizedBox(height: 20),
-            const Text(
-              "秘密规则分类测验",
-              style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Colors.black87),
-            ),
-            const Text(
-              "Wisconsin Card Sorting Test",
-              style: TextStyle(fontSize: 16, color: Colors.grey),
-            ),
-            const SizedBox(height: 40),
-            const Text(
-              "秘密规则游戏配置",
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              "该游戏无需额外配置参数，使用默认设置即可。",
-              style: TextStyle(fontSize: 16, color: Colors.grey),
-              textAlign: TextAlign.center,
-            ),
-            const Spacer(),
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: ElevatedButton(
-                onPressed: () {
-                  // 保存参数
-                  globalState.saveGameParams('wcst', {
-                    'maxDuration': 120,
-                    'maxTrials': 20,
-                    'isAdaptive': true,
-                  });
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF0F62FE),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  elevation: 3,
+      bool fromSetting = context.select((GlobalState globalState) => globalState.fromSetting);
+      return Scaffold(
+        backgroundColor: AppStyle.bg,
+        body: LayoutBuilder(
+            builder: (context, constraints) {
+              return SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                  child: Padding(
+                    padding: const EdgeInsets.all(24.0),
+                    child: Column(
+                      children: [
+                        fromSetting ? Column(
+                          children: [
+                            // 信息卡片
+                            Container(
+                              padding: const EdgeInsets.all(24),
+                              decoration: AppStyle.cardDecoration,
+                              child: Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(color: Colors.teal[50], borderRadius: BorderRadius.circular(12)),
+                                    child: const Icon(Icons.category, color: Colors.teal, size: 32),
+                                  ),
+                                  const SizedBox(width: 16),
+                                  const Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text("秘密规则分类测验", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                                        SizedBox(height: 4),
+                                        Text("测量认知灵活性与规则转换能力，前额叶功能的重要指标。\n"
+                                            "屏幕上会显示卡片，您需要根据隐含规则将卡片分类，系统会给予反馈但不会告知规则。",
+                                            style: TextStyle(color: AppStyle.textSub, fontSize: 13, height: 1.4)),
+                                      ],
+                                    ),
+                                  )
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+                            // 游戏说明卡片
+                            Container(
+                              padding: const EdgeInsets.all(24),
+                              decoration: AppStyle.cardDecoration,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text("游戏说明", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                                  const SizedBox(height: 16),
+                                  _buildInstructionRow(Icons.touch_app, "操作说明", "将下方的卡片与上方4张示例卡片中的一张进行匹配。"),
+                                  _buildInstructionRow(Icons.lightbulb, "规则提示", "系统不会告诉你匹配规则（颜色、形状或数量），但会告诉你对错。"),
+                                  _buildInstructionRow(Icons.change_circle, "注意变化", "请根据反馈推断规则。规则会在测试过程中突然改变。"),
+                                ],
+                              ),
+                            ),
+                            // const SizedBox(height: 20),
+                            // // 全局参数说明
+                            // Container(
+                            //   padding: const EdgeInsets.all(24),
+                            //   decoration: AppStyle.cardDecoration,
+                            //   child: Column(
+                            //     crossAxisAlignment: CrossAxisAlignment.start,
+                            //     children: [
+                            //       const Text("参数说明", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                            //       const SizedBox(height: 16),
+                            //       const Text("该游戏无需额外配置参数，使用全局设置即可：", style: TextStyle(fontSize: 14, color: AppStyle.textSub)),
+                            //       const SizedBox(height: 12),
+                            //       const Text("• 总时间：从全局设置获取", style: TextStyle(fontSize: 14, color: AppStyle.textSub)),
+                            //       const Text("• 总题目：从全局设置获取", style: TextStyle(fontSize: 14, color: AppStyle.textSub)),
+                            //       const Text("• 难度进阶：从全局设置获取", style: TextStyle(fontSize: 14, color: AppStyle.textSub)),
+                            //     ],
+                            //   ),
+                            // ),
+                          ],
+                        ) : Container(),
+                      ],
+                    ),
+                  ),
                 ),
-                child: const Text("保存", style: TextStyle(fontSize: 18, color: Colors.white, fontWeight: FontWeight.bold)),
-              ),
-            ),
-            const SizedBox(height: 30),
-          ],
+              );
+            }
         ),
       );
     }

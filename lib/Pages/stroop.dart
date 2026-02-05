@@ -196,9 +196,8 @@ class _StroopConfigPageState extends State<StroopConfigPage> {
                                     children: [
                                       Text("颜色密码测试", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                                       SizedBox(height: 4),
-                                      Text("考察抑制控制与选择性注意。\n"
-                                          "请忽略词语本身的意义，只关注它的印刷颜色。请又快又准地选择这个词语的颜色。\n"
-                                          "(例如，您看到用蓝色印刷的“红”字时，正确答案是“蓝”。)",
+                                      Text("测量个体在冲突情境下的选择性注意与抑制控制能力，常用于评估执行功能。\n"
+                                          "屏幕上显示一个颜色词（如“红色”），但用另一种颜色书写（如绿色字体）。被试需尽快说出字体颜色，而非词语本身。",
                                           style: TextStyle(color: AppStyle.textSub, fontSize: 13, height: 1.4)),
                                     ],
                                   ),
@@ -308,7 +307,7 @@ class _StroopConfigPageState extends State<StroopConfigPage> {
           if (_isCustomMode)
             Container(
               padding: const EdgeInsets.all(12),
-              margin: const EdgeInsets.only(bottom: 16),
+              // margin: const EdgeInsets.only(bottom: 16),
               decoration: BoxDecoration(
                 color: Colors.yellow[100],
                 border: Border.all(color: Colors.yellow[400]!),
@@ -316,8 +315,8 @@ class _StroopConfigPageState extends State<StroopConfigPage> {
               ),
               child: Row(
                 children: [
-                  Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 18),
-                  SizedBox(width: 8),
+                  const Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 18),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       "已启用自定义参数模式",
@@ -332,42 +331,46 @@ class _StroopConfigPageState extends State<StroopConfigPage> {
             ),
           
           // 全局难度设置
-          const SizedBox(height: 16),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
+          if (_isCustomMode)
+          const SizedBox(height: 20),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 名称和难度描述
-              Expanded(
-                flex: 2,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text("全局难度设置", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                    // Text("最简单：L1/间隔：1级/最难：L5", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w400, color: AppStyle.textSub)),
+              const Text("预设难度等级", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<int>(
+                  segments: const [
+                    ButtonSegment(value: 1, label: Text("1")),
+                    ButtonSegment(value: 2, label: Text("2")),
+                    ButtonSegment(value: 3, label: Text("3")),
+                    ButtonSegment(value: 4, label: Text("4")),
+                    ButtonSegment(value: 5, label: Text("5")),
                   ],
-                ),
-              ),
-              // 滑块
-              Expanded(
-                flex: 3,
-                child: Slider(
-                  value: (_selectedPresetLevel == -1 ? 1.0 : (_selectedPresetLevel + 1).toDouble()),
-                  min: 1,
-                  max: 5,
-                  divisions: 4,
-                  activeColor: AppStyle.primaryBlue,
-                  onChanged: (value) {
-                    setState(() {
-                      int level = value.toInt();
-                      _updateParamsFromPresetLevel(level - 1);
-                    });
+                  selected: _selectedPresetLevel == -1 ? {} : {_selectedPresetLevel + 1},
+                  emptySelectionAllowed: true,
+                  onSelectionChanged: (Set<int> newSelection) {
+                    if (newSelection.isNotEmpty) {
+                      int level = newSelection.first - 1;
+                      _updateParamsFromPresetLevel(level);
+                    }
                   },
+                  style: ButtonStyle(
+                    backgroundColor: MaterialStateProperty.resolveWith<Color>((states) {
+                      if (states.contains(MaterialState.selected)) {
+                        return AppStyle.primaryBlue;
+                      }
+                      return Colors.white;
+                    }),
+                    foregroundColor: MaterialStateProperty.resolveWith<Color>((states) {
+                      if (states.contains(MaterialState.selected)) {
+                        return Colors.white;
+                      }
+                      return AppStyle.textMain;
+                    }),
+                  ),
                 ),
-              ),
-              // 当前选中
-              Expanded(
-                flex: 1,
-                child: Text("L${_selectedPresetLevel == -1 ? 1 : (_selectedPresetLevel + 1)}", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
               ),
             ],
           ),

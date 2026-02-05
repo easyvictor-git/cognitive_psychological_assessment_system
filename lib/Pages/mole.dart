@@ -2,14 +2,59 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import '../States/global_state.dart';
+import 'mole_config.dart';
+
+final GlobalState globalState = GlobalState.getInstance();
 
 // 入口页面类
 class MolePage extends StatelessWidget {
   const MolePage({super.key});
 
+  // 加载游戏参数
+  Future<Map<String, dynamic>> _loadGameParams() async {
+    final defaultParams = {
+      'distractorType': 1, // 默认无干扰
+      'stimulusDuration': 8, // 默认最长时间
+      'distractorProb': 0.5, // 默认最高概率
+    };
+    return await globalState.loadGameParams('mole', defaultParams);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return const GameScreen();
+    bool fromSetting = context.select((GlobalState globalState) => globalState.fromSetting);
+    if (fromSetting) {
+      // 从设置页面进入，显示参数设置
+      return const MoleConfigPage();
+    } else {
+      // 直接进入游戏，加载保存的参数
+      return FutureBuilder<Map<String, dynamic>>(
+        future: _loadGameParams(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            // 加载中，可以显示一个加载指示器
+            return Scaffold(
+              body: Center(
+                child: CircularProgressIndicator(),
+              ),
+            );
+          } else if (snapshot.hasError) {
+            // 加载出错，使用默认参数
+            return const GameScreen();
+          } else {
+            // 加载成功，使用保存的参数
+            final params = snapshot.data!;
+            return GameScreen(
+              distractorType: params['distractorType'] as int? ?? 1,
+              stimulusDuration: params['stimulusDuration'] as int? ?? 8,
+              distractorProb: params['distractorProb'] as double? ?? 0.5,
+            );
+          }
+        },
+      );
+    }
   }
 }
 
@@ -40,12 +85,26 @@ class WhackAMoleApp extends StatelessWidget {
 }
 
 // 物品类型
-enum ItemType { none, mole, bomb, rabbit }
+enum ItemType {
+  none, mole, bomb, rabbit
+}
+
 // 游戏状态
-enum GameStatus { idle, playing, levelCompleted, allFinished }
+enum GameStatus {
+  idle, playing, levelCompleted, allFinished
+}
 
 class GameScreen extends StatefulWidget {
-  const GameScreen({super.key});
+  final int distractorType;
+  final int stimulusDuration;
+  final double distractorProb;
+
+  const GameScreen({
+    super.key,
+    this.distractorType = 1,
+    this.stimulusDuration = 8,
+    this.distractorProb = 0.5,
+  });
 
   @override
   State<GameScreen> createState() => _GameScreenState();
@@ -91,12 +150,17 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
 
   int currentDuration = startDuration;
   double distractorProb = startDistractorProb;
+  int distractorType = 1;
   Timer? gameLoopTimer;
   Timer? animationTimer;
 
   @override
   void initState() {
     super.initState();
+    // 初始化参数
+    distractorType = widget.distractorType;
+    distractorProb = widget.distractorProb;
+    currentDuration = 2000 - (widget.stimulusDuration - 1) * 250;
     // 页面加载后自动开始游戏
     Future.delayed(const Duration(milliseconds: 500), startGame);
   }
@@ -125,8 +189,9 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
     setState(() {
       currentLevel = level;
       status = GameStatus.playing;
-      currentDuration = startDuration;
-      distractorProb = startDistractorProb;
+      // 保留用户设置的参数，不重置为默认值
+      // currentDuration = startDuration;
+      // distractorProb = startDistractorProb;
       isPoppedUp = false;
       activeIndex = -1;
       currentItem = ItemType.none;
@@ -163,13 +228,21 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
     bool spawnDistractor = false;
 
     // 干扰逻辑
-    if (currentLevel > 1) {
+    if (distractorType > 1) {
       if (random.nextDouble() < distractorProb) spawnDistractor = true;
-      if (distractorProb > endDistractorProb) distractorProb -= 0.02;
     }
 
     if (spawnDistractor) {
-      typeToSpawn = (currentLevel == 2) ? ItemType.bomb : ItemType.rabbit;
+      switch (distractorType) {
+        case 2:
+          typeToSpawn = ItemType.bomb; // 明显干扰
+          break;
+        case 3:
+          typeToSpawn = ItemType.rabbit; // 不明显干扰
+          break;
+        default:
+          typeToSpawn = ItemType.mole;
+      }
     }
 
     setState(() {
@@ -178,9 +251,6 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
       isPoppedUp = true; // 触发钻出动画
       isHit = false;
     });
-
-    // 速度递增
-    if (currentDuration > minDuration) currentDuration -= 40;
 
     // 停留计时器
     gameLoopTimer?.cancel();
@@ -394,9 +464,43 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
 
   Widget _buildInstructionTag() {
     String txt = "";
-    if (currentLevel == 1) txt = "提示: 看到地鼠就打！";
-    if (currentLevel == 2) txt = "提示: 避开炸弹💣！";
-    if (currentLevel == 3) txt = "提示: 别打兔子🐰！";
+    
+    // 根据干扰类型生成提示
+    String distractorTip = "";
+    switch (distractorType) {
+      case 1:
+        distractorTip = "无干扰，专注打地鼠！";
+        break;
+      case 2:
+        distractorTip = "避开炸弹💣，只打地鼠！";
+        break;
+      case 3:
+        distractorTip = "避开兔子🐰，只打地鼠！";
+        break;
+    }
+    
+    // 根据刺激持续时间生成提示
+    String speedTip = "";
+    if (widget.stimulusDuration <= 3) {
+      speedTip = "速度很快，反应要快！";
+    } else if (widget.stimulusDuration <= 5) {
+      speedTip = "速度中等，保持专注！";
+    } else {
+      speedTip = "速度较慢，稳扎稳打！";
+    }
+    
+    // 根据干扰概率生成提示
+    String probTip = "";
+    if (distractorProb >= 0.7) {
+      probTip = "干扰很多，仔细辨别！";
+    } else if (distractorProb >= 0.4) {
+      probTip = "干扰适中，集中注意力！";
+    } else {
+      probTip = "干扰较少，放心打！";
+    }
+    
+    // 组合提示
+    txt = "提示: $distractorTip $speedTip $probTip";
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),

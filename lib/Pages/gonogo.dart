@@ -305,9 +305,7 @@ class _ConfigurationViewState extends State<ConfigurationView> {
                       children: [
                         Text("信号守卫测试", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                         SizedBox(height: 4),
-                        Text("考察反应抑制与注意力控制能力。\n" +
-                            "当看到'Go'刺激时请快速反应，看到'No-Go'刺激时请抑制反应。\n" +
-                            "支持自适应难度调节，可根据表现动态调整刺激呈现时间和相似性。",
+                        Text("评估冲动控制与抑制能力，常用于 ADHD、成瘾等研究。\n当看到'Go'刺激时请快速反应，看到'No-Go'刺激时请抑制反应。\n支持自适应难度调节，可根据表现动态调整刺激呈现时间和相似性。",
                             style: TextStyle(color: AppStyle.textSub, fontSize: 13, height: 1.4)),
                       ],
                     ),
@@ -315,7 +313,7 @@ class _ConfigurationViewState extends State<ConfigurationView> {
                 ],
               ),
             ),
-            const SizedBox(height: 32),
+            const SizedBox(height: 20),
             // 统一参数配置卡片
             Container(
               padding: const EdgeInsets.all(20),
@@ -350,65 +348,69 @@ class _ConfigurationViewState extends State<ConfigurationView> {
                         ],
                       ),
                     ),
-                  
-                  // 全局难度设置
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
+                  // 预设难度等级
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // 名称和难度描述
-                      Expanded(
-                        flex: 2,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text("全局难度设置", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                            // Text("最简单：L1/间隔：1级/最难：L5", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w400, color: AppStyle.textSub)),
+                      const Text("预设难度等级", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        width: double.infinity,
+                        child: SegmentedButton<int>(
+                          segments: const [
+                            ButtonSegment(value: 1, label: Text("1")),
+                            ButtonSegment(value: 2, label: Text("2")),
+                            ButtonSegment(value: 3, label: Text("3")),
+                            ButtonSegment(value: 4, label: Text("4")),
+                            ButtonSegment(value: 5, label: Text("5")),
                           ],
-                        ),
-                      ),
-                      // 滑块
-                      Expanded(
-                        flex: 3,
-                        child: Slider(
-                          value: _selectedPresetLevel?.toDouble() ?? 1.0,
-                          min: 1,
-                          max: 5,
-                          divisions: 4,
-                          activeColor: AppStyle.primaryBlue,
-                          onChanged: (value) {
-                            setState(() {
-                              int level = value.toInt();
-                              _selectedPresetLevel = level;
-                              _isCustomMode = false;
-                              
-                              // 设置对应预设等级的参数
-                              List<int> params = _presetLevels[level - 1];
-                              _stimulusDurationLevel = params[0];
-                              _stimulusDurationMs = 2000 - (_stimulusDurationLevel - 1) * 250;
-                              _goProportionLevel = params[1];
-                              _goProportion = 0.5 + (_goProportionLevel - 1) * 0.15;
-                              _imageSimilarityLevel = params[2];
-                              
-                              // 设置对应的图像相似度值
-                              switch (_imageSimilarityLevel) {
-                                case 1:
-                                  _imageSimilarity = "high_contrast";
-                                  break;
-                                case 2:
-                                  _imageSimilarity = "moderate_similarity";
-                                  break;
-                                case 3:
-                                  _imageSimilarity = "high_similarity";
-                                  break;
-                              }
-                            });
+                          selected: _selectedPresetLevel == null ? {} : {_selectedPresetLevel!},
+                          emptySelectionAllowed: true,
+                          onSelectionChanged: (Set<int> newSelection) {
+                            if (newSelection.isNotEmpty) {
+                              setState(() {
+                                int level = newSelection.first;
+                                _selectedPresetLevel = level;
+                                _isCustomMode = false;
+                                 
+                                // 设置对应预设等级的参数
+                                List<int> params = _presetLevels[level - 1];
+                                _stimulusDurationLevel = params[0];
+                                _stimulusDurationMs = 2000 - (_stimulusDurationLevel - 1) * 250;
+                                _goProportionLevel = params[1];
+                                _goProportion = 0.5 + (_goProportionLevel - 1) * 0.15;
+                                _imageSimilarityLevel = params[2];
+                                 
+                                // 设置对应的图像相似度值
+                                switch (_imageSimilarityLevel) {
+                                  case 1:
+                                    _imageSimilarity = "high_contrast";
+                                    break;
+                                  case 2:
+                                    _imageSimilarity = "moderate_similarity";
+                                    break;
+                                  case 3:
+                                    _imageSimilarity = "high_similarity";
+                                    break;
+                                }
+                              });
+                            }
                           },
+                          style: ButtonStyle(
+                            backgroundColor: MaterialStateProperty.resolveWith<Color>((states) {
+                              if (states.contains(MaterialState.selected)) {
+                                return AppStyle.primaryBlue;
+                              }
+                              return Colors.white;
+                            }),
+                            foregroundColor: MaterialStateProperty.resolveWith<Color>((states) {
+                              if (states.contains(MaterialState.selected)) {
+                                return Colors.white;
+                              }
+                              return AppStyle.textMain;
+                            }),
+                          ),
                         ),
-                      ),
-                      // 当前选中
-                      Expanded(
-                        flex: 1,
-                        child: Text("L${_selectedPresetLevel ?? 1}", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
                       ),
                     ],
                   ),

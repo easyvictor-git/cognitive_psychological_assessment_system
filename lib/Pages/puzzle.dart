@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import '../States/global_state.dart';
 
 void main() {
   runApp(const PuzzleApp());
@@ -41,11 +42,11 @@ class PuzzleGamePage extends StatefulWidget {
 }
 
 class _PuzzleGamePageState extends State<PuzzleGamePage> {
-  // 定义网格：6列 x 4行
-  final int rows = 4;
-  final int cols = 6;
+  // 定义网格，从参数动态加载，设置默认值
+  int rows = 3;
+  int cols = 4;
 
-  late List<int> tiles;
+  List<int> tiles = [];
   int moves = 0;
   bool isSolved = false;
   bool isShuffling = false;
@@ -61,7 +62,27 @@ class _PuzzleGamePageState extends State<PuzzleGamePage> {
   @override
   void initState() {
     super.initState();
+    _loadPuzzleConfig();
+  }
+
+  Future<void> _loadPuzzleConfig() async {
+    final defaultParams = {'pairs': 6};
+    final params = await GlobalState.getInstance().loadGameParams('puzzle', defaultParams);
+    int pairs = params['pairs'] ?? 6;
+    _setGridSize(pairs);
     _initScrambledBoard();
+  }
+
+  void _setGridSize(int pairs) {
+    switch (pairs) {
+      case 2: rows=2; cols=2; break;
+      case 3: rows=2; cols=3; break;
+      case 6: rows=3; cols=4; break;
+      case 8: rows=4; cols=4; break;
+      case 10: rows=4; cols=5; break;
+      case 15: rows=5; cols=6; break;
+      default: rows=3; cols=4;
+    }
   }
 
   void _initScrambledBoard() {
@@ -109,7 +130,8 @@ class _PuzzleGamePageState extends State<PuzzleGamePage> {
     });
     // 模拟重置延迟
     await Future.delayed(const Duration(milliseconds: 500));
-    _initScrambledBoard();
+    // 重新加载配置，确保应用最新的参数设置
+    await _loadPuzzleConfig();
   }
 
   bool _checkOrdered(List<int> currentTiles) {
@@ -222,105 +244,111 @@ class _PuzzleGamePageState extends State<PuzzleGamePage> {
           ),
         ],
       ),
-      body: Stack(
-        children: [
-          // 1. 游戏主体区域
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24.0),
-              child: _buildGameBody(),
+      body: Padding(
+        padding: const EdgeInsets.all(24.0),
+        child: Row(
+          children: [
+            // 1. 游戏主体区域 - 占据大部分空间
+            Expanded(
+              child: Center(
+                child: _buildGameBody(),
+              ),
             ),
-          ),
-
-          // 2. 修改点2：可折叠的参考图组件
-          _buildCollapsibleHint(),
-        ],
+            
+            // 2. 右侧空间 - 用于放置目标参考浮窗
+            SizedBox(
+              width: 280, // 留出足够空间给参考浮窗
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _buildCollapsibleHint(),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
   // 构建可折叠参考图 Widget
   Widget _buildCollapsibleHint() {
-    return Positioned( // 使用 Positioned 定位到右下角
-      bottom: 20,
-      right: 20,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () {
-            setState(() {
-              isHintExpanded = !isHintExpanded; // 切换状态
-            });
-          },
-          borderRadius: BorderRadius.circular(12),
-          child: Container(
-            width: 240, // 固定宽度
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.15),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                )
-              ],
-              border: Border.all(color: Colors.white, width: 2),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Column(
-              mainAxisSize: MainAxisSize.min, // 高度包裹内容
-              children: [
-                // 顶部标题栏（始终显示）
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Row(
-                      children: [
-                        Icon(Icons.image, size: 18, color: Color(0xFF2D6CDF)),
-                        SizedBox(width: 8),
-                        Text(
-                          "目标参考",
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold, // 修正拼写
-                            color: Colors.black87,
-                            fontSize: 14,
-                          ),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () {
+          setState(() {
+            isHintExpanded = !isHintExpanded; // 切换状态
+          });
+        },
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          width: 240, // 固定宽度
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.15),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              )
+            ],
+            border: Border.all(color: Colors.white, width: 2),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min, // 高度包裹内容
+            children: [
+              // 顶部标题栏（始终显示）
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Row(
+                    children: [
+                      Icon(Icons.image, size: 18, color: Color(0xFF2D6CDF)),
+                      SizedBox(width: 8),
+                      Text(
+                        "目标参考",
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold, // 修正拼写
+                          color: Colors.black87,
+                          fontSize: 14,
                         ),
-                      ],
-                    ),
-                    // 箭头动画指示
-                    Icon(
-                      isHintExpanded ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_up,
-                      color: Colors.grey,
-                    ),
-                  ],
-                ),
+                      ),
+                    ],
+                  ),
+                  // 箭头动画指示
+                  Icon(
+                    isHintExpanded ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_up,
+                    color: Colors.grey,
+                  ),
+                ],
+              ),
 
-                // 图片区域（使用 AnimatedCrossFade 或 AnimatedSize 实现折叠动画）
-                // 这里使用 AnimatedContainer 控制高度和透明度
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 300),
-                  curve: Curves.easeOutQuart,
-                  // 展开时高度自适应（大约160），收起时高度为 0
-                  height: isHintExpanded ? 160 : 0,
-                  margin: EdgeInsets.only(top: isHintExpanded ? 8 : 0),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: Opacity(
-                      opacity: isHintExpanded ? 1.0 : 0.0, // 收起时隐藏内容
-                      child: AspectRatio(
-                        aspectRatio: cols / rows,
-                        child: Image.network(
-                          imageUrl,
-                          fit: BoxFit.cover,
-                        ),
+              // 图片区域（使用 AnimatedCrossFade 或 AnimatedSize 实现折叠动画）
+              // 这里使用 AnimatedContainer 控制高度和透明度
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeOutQuart,
+                // 展开时高度自适应（大约160），收起时高度为 0
+                height: isHintExpanded ? 160 : 0,
+                margin: EdgeInsets.only(top: isHintExpanded ? 8 : 0),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Opacity(
+                    opacity: isHintExpanded ? 1.0 : 0.0, // 收起时隐藏内容
+                    child: AspectRatio(
+                      aspectRatio: cols / rows,
+                      child: Image.network(
+                        imageUrl,
+                        fit: BoxFit.cover,
                       ),
                     ),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -328,6 +356,25 @@ class _PuzzleGamePageState extends State<PuzzleGamePage> {
   }
 
   Widget _buildGameBody() {
+    if (tiles.isEmpty) {
+      return AspectRatio(
+        aspectRatio: cols / rows,
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: const [
+              BoxShadow(color: Colors.black12, blurRadius: 20, offset: Offset(0, 10))
+            ],
+            border: Border.all(color: const Color(0xFFD1D9E6), width: 8),
+          ),
+          child: const Center(
+            child: CircularProgressIndicator(),
+          ),
+        ),
+      );
+    }
+
     return AspectRatio(
       aspectRatio: cols / rows,
       child: Container(

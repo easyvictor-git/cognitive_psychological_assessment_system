@@ -41,6 +41,7 @@ dependencies:
   flutter_easyloading: 3.0.5
   flutter_spinkit: 5.2.1
   shared_preferences: 2.0.15
+  image_picker: ^1.0.4
 #  epstudio_ctl_flutter:
 #    git:
 #      url: http://10.10.10.27/backendsoftware/epstudio_ctl_flutter.git

@@ -41,6 +41,8 @@ import 'Pages/ClinicalScale/scale_mmse.dart';
 import 'Pages/ClinicalScale/scale_moca.dart';
 import 'Pages/ClinicalScale/scale_mchatr.dart';
 
+final GlobalState globalState = GlobalState.getInstance();
+
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -705,8 +707,8 @@ class AssessmentPage extends StatelessWidget {
               break;
             case "幸运挑战":
               final defaultParams = {
-                'maxDuration': globalParams["maxGameTimeSec"] ?? 120,
-                'maxTrials': globalParams["maxGameTrials"] ?? 20,
+                'maxDuration': 0, // 取消时间限制
+                'maxTrials': 100, // 固定100题
                 'useAdaptive': globalParams["enableAutoProgression"] ?? true,
                 'selectedPresetIndex': 2, // Level 3
                 'customClarity': 2.0,
@@ -997,6 +999,8 @@ class TrainingPage extends StatelessWidget {
                       task['name'] == '拾光拼图' || 
                       task['name'] == '九宫寻序' || 
                       task['name'] == '数独') {
+                    // 从数字疗法进入，设置为非设置模式
+                    globalState.updateFromSetting(false);
                     // 直接进入游戏
                     Navigator.push(
                       ctx,

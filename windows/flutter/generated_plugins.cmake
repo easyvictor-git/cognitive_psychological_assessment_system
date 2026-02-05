@@ -4,6 +4,7 @@
 
 list(APPEND FLUTTER_PLUGIN_LIST
   epstudio_base_flutter
+  file_selector_windows
   permission_handler_windows
 )
 
