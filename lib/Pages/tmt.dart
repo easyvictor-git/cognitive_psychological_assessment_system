@@ -797,6 +797,10 @@ class _GameScreenState extends State<GameScreen> {
       if (mounted) {
         _stopwatch.stop();
         _timer?.cancel();
+        // 只有Part B结束时才停止数据记录
+        if (widget.mode == GameMode.partB) {
+          _stopRecord();
+        }
         widget.onFinish(_stopwatch.elapsed, _errorCount);
       }
     });
@@ -842,6 +846,10 @@ class _GameScreenState extends State<GameScreen> {
       if (_targetSequence == _totalNodes) {
         _stopwatch.stop();
         _timer?.cancel();
+        // 只有Part B结束时才停止数据记录
+        if (widget.mode == GameMode.partB) {
+          _stopRecord();
+        }
         Future.delayed(const Duration(milliseconds: 500), () {
           widget.onFinish(_stopwatch.elapsed, _errorCount);
         });
@@ -871,6 +879,23 @@ class _GameScreenState extends State<GameScreen> {
         });
       }
     }
+  }
+
+  Future<void> _stopRecord() async {
+    Map params = await initCommonParamsDeviceId();
+    if (params['deviceId'] != '') {
+      if (globalState.devicesList.any((element) => (element.address == params['deviceId']))) {
+        await EPStudioSdkFlutter.instance.stopRecord();
+      }
+    }
+  }
+
+  Future<Map> initCommonParamsDeviceId() async {
+    final defaultParams = {
+      'deviceId': "",
+    };
+    final params = await globalState.loadGameParams('common_params_deviceId', defaultParams);
+    return params;
   }
 
   @override
