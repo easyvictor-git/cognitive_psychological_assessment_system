@@ -730,7 +730,7 @@ class _ComboConfigPanelState extends State<ComboConfigPanel> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                            game.subtitle,
+                            game.title,
                             maxLines: 1,
                             style: TextStyle(
                                 fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,

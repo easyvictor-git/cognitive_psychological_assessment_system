@@ -402,7 +402,7 @@ class FertInstructionPage extends StatelessWidget {
       backgroundColor: Colors.white,
       body: Center(
         child: Container(
-          constraints: const BoxConstraints(maxWidth: 700),
+          // constraints: const BoxConstraints(maxWidth: 700),
           padding: const EdgeInsets.all(40),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,

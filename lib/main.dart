@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cognitive_psychological_assessment_system/Widget/device_manager.dart';
 import 'package:epstudio_sdk_flutter/epstudio_sdk_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
@@ -42,7 +43,6 @@ import 'Pages/ClinicalScale/scale_moca.dart';
 import 'Pages/ClinicalScale/scale_mchatr.dart';
 
 final GlobalState globalState = GlobalState.getInstance();
-
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -102,24 +102,18 @@ class _DoctorPadAppState extends State<DoctorPadApp> with WidgetsBindingObserver
         var data = event.data as List<EPData>;
         // print('dataList: $data');
         // globalState.updateDataList(data);
-        // setState(() {});
-        // dataList: [
-        // EPData{
-        // deviceId: EC:9C:E2:F8:DF:AA,
-        // timestamp: 983,
-        // data: {
-        // 1: [15890.591784050386, 15890.591784050386, 15890.591784050386, 15890.591784050386, ...]
       }
     });
-
     msgStream = EPStudioSdkFlutter.instance.msgStream.listen((event) {
-      // print('msgList: ${event.msg}');
+      // print('msgList: ${event.msg}  - ${DateTime.now()}');
       if (event.type == MessageType.DEVICE) {
         var list = event.msg as List<DeviceInfo>;
         // print('msgList: $list');
         globalState.updateDevicesList(list);
-      } else {
-
+      } else if (event.type == MessageType.GLOBAL_INFO) {
+        GlobalInfo msg = event.msg;
+        globalState.updateGlobalInfo = msg;
+      }  else {
       }
     });
   }
@@ -127,8 +121,7 @@ class _DoctorPadAppState extends State<DoctorPadApp> with WidgetsBindingObserver
   @override
   void dispose() async {
     // TODO: implement dispose
-    // if (globalState.isScreenRecording) await globalState.stopScreenRecord();
-    // if (globalState.isDataRecording) await globalState.stopDataRecord();
+
     dataStream?.cancel();
     msgStream?.cancel();
     WidgetsBinding.instance.removeObserver(this);
@@ -841,7 +834,7 @@ class TrainingPage extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 20),
           child: Row(
             children: [
-              Icon(CupertinoIcons.checkmark_shield_fill, color: AppColors.activeGreen, size: 18),
+              const Icon(CupertinoIcons.checkmark_shield_fill, color: AppColors.activeGreen, size: 18),
               const SizedBox(width: 8),
               Text(
                 "处方化数字疗法 (DTx Prescriptions)",
@@ -1097,375 +1090,18 @@ class AdminPage extends StatefulWidget {
 }
 class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMixin{
 
-  late AnimationController _controller;
-  late Animation<double>  _animation;
-
-  @override
-  void initState() {
-    // TODO: implement initState
-    super.initState();
-
-    initCommonParams();
-
-    _controller = AnimationController(
-      duration: const Duration(seconds: 2),
-      vsync: this,
-    )..repeat();
-
-    _animation = Tween<double>(begin: 0, end: 1).animate(_controller);
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  initDialog(String? address) async {
-    await showDeviceSelectionDialog(
-      context: context,
-      devices: globalState.devicesList,
-      address: address,
-      onPressed: (String addressId) async {
-          if (addressId.isNotEmpty) {
-            if ((globalState.devicesList.any((element) => element.address == addressId))) {
-              if (address != null) {
-                if (address == addressId) { //选择相同设备，未连接，则连接
-                  DeviceInfo deviceInfo = globalState.devicesList.where((element) => element.address == addressId).first;
-                  if (!deviceInfo.isConnecting) {
-                    List<String> connectDevices = [deviceInfo.address];
-                    Future.delayed(const Duration(seconds: 1), () {
-                      connect(connectDevices, globalState);
-                    });
-                  }
-                } else {//选择不同设备，断开之前的设备，在连接
-                  DeviceInfo deviceInfoBefore = globalState.devicesList.where((element) => element.address == address).first;
-                  if (deviceInfoBefore.isConnecting) {
-                    await disconnect([deviceInfoBefore.address]);
-                  }
-
-                  DeviceInfo deviceInfoNext = globalState.devicesList.where((element) => element.address == addressId).first;
-                  saveDeviceId(deviceInfoNext.address);
-                  if (!deviceInfoNext.isConnecting) {
-                    Future.delayed(const Duration(seconds: 1), () {
-                      connect([deviceInfoNext.address], globalState);
-                    });
-                  }
-
-                }
-              } else {
-                DeviceInfo deviceInfo = globalState.devicesList.where((element) => element.address == addressId).first;
-                saveDeviceId(deviceInfo.address);
-                List<String> connectDevices = [deviceInfo.address];
-                if (connectDevices.isNotEmpty) {
-                  Future.delayed(const Duration(seconds: 1), () {
-                    connect(connectDevices, globalState);
-                  });
-                }
-              }
-            }
-          }
-      },
-    );
-  }
-
-  Future<void> showDeviceSelectionDialog({
-    required BuildContext context,
-    required List<DeviceInfo> devices,
-    String? address,
-    ShowDeviceSelectionDialogCallback? onPressed,
-    VoidCallback? onCancel,
-  }) {
-    return showCupertinoModalPopup(
-      context: context,
-      builder: (context) => CupertinoActionSheet(
-        title: const Text('选择设备', style: TextStyle(fontSize: 16)),
-        message: SizedBox(
-          height: devices.length > 6 ? 300 : devices.length * 50, // 最大高度300，超出可滚动
-          child: ListView.builder(
-            shrinkWrap: true,
-            itemCount: devices.length,
-            itemBuilder: (context, index) {
-              final device = devices[index];
-              return CupertinoActionSheetAction(
-                onPressed: () {
-                  Navigator.pop(context);
-                  if (onPressed != null) onPressed(device.address);
-                },
-                child: Row(
-                  children: [
-                    Expanded(child: Center(
-                      child: Text(device.name),
-                    )),
-                    Container(
-                      width: 25,
-                      height: 25,
-                      decoration: BoxDecoration(
-                          color: (address != null && address == device.address) ? AppColors.primaryBlue : Colors.white,
-                          borderRadius: BorderRadius.circular(12.5), // 圆角
-                          border: Border.all(color: AppColors.primaryBlue, width: 2)
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
-        cancelButton: CupertinoActionSheetAction(
-          onPressed: () {
-            Navigator.pop(context);
-            if (onCancel != null) onCancel();
-          },
-          child: const Text('取消'),
-        ),
-      ),
-    );
-  }
-
-  Future scan() async {
-    if (Platform.isAndroid) {
-      bool locationStatus = await RequestPermission(context, {
-        'name': '定位',
-        'commonPermission': Permission.location,
-      }).request();
-      bool bluetoothStatus = await RequestPermission(context, {
-        'name': '蓝牙',
-        'iosPermission': Permission.bluetooth,
-        'androidPermissionGroup': [
-          Permission.bluetoothScan,
-          Permission.bluetoothConnect,
-          Permission.bluetoothAdvertise
-        ],
-      }).request();
-      if (!bluetoothStatus || !locationStatus) return;
-      if (!await EPStudioSdkFlutter.instance.blueIsOpen()) {
-        EasyLoading.showError('请开启蓝牙');
-        return;
-      }
-      globalState.startScanDevices();
-    } else if (Platform.isIOS) {
-      // globalState.updateScreenWidth(MediaQuery.of(context).size.width);
-      bool bluetoothStatus = await RequestPermission(context, {
-        'name': '蓝牙',
-        'iosPermission': Permission.bluetooth,
-        'androidPermissionGroup': [
-          Permission.bluetoothScan,
-          Permission.bluetoothConnect,
-          Permission.bluetoothAdvertise
-        ],
-      }).request();
-      if (!bluetoothStatus) return;
-      if (!await EPStudioSdkFlutter.instance.blueIsOpen()) {
-        EasyLoading.showError('请开启蓝牙');
-        return;
-      }
-      globalState.startScanDevices();
-    } else {
-      //不做操作
-    }
-  }
-
-  Future connect(List<String> deviceIds, GlobalState globalState) async {
-    // EasyLoading.show(status: "设备连接中...");
-    var result = await EPStudioSdkFlutter.instance.connect(deviceIds);//连接设备
-    if (result != null) {
-      print("result 连接设备 : ${result}");
-
-      Future.delayed(const Duration(seconds: 1), () async {
-        if (globalState.devicesList.isNotEmpty) {
-          for(var deviceInfo in globalState.devicesList) {
-            if (deviceInfo.address == deviceIds.first && deviceInfo.supportCollect && deviceInfo.isConnecting) {
-              await EPStudioSdkFlutter.instance.startCollect(deviceIds);
-              print("开启采集成功");
-            }
-
-            if (deviceInfo.address == deviceIds.first && deviceInfo.supportGyro && deviceInfo.isConnecting) {
-              await EPStudioSdkFlutter.instance.startGyroscope(deviceIds.first);
-              print("开启陀螺仪");
-            }
-            // if (EasyLoading.isShow) {
-            //   EasyLoading.dismiss();
-            // }
-          }
-        } else {
-          // if (EasyLoading.isShow) {
-          //   EasyLoading.dismiss();
-          // }
-        }
-      });
-    } else {
-      // if (EasyLoading.isShow) {
-      //   EasyLoading.dismiss();
-      // }
-    }
-  }
-
-  Future disconnect(List<String> deviceIds) async {
-    // EasyLoading.show(status: "设备断开中...");
-    var result = await EPStudioSdkFlutter.instance.disconnect(deviceIds);
-    if (result != null ) {
-      setState(() {
-      });
-      // Future.delayed(const Duration(milliseconds: 1000), () {
-      //   EasyLoading.dismiss();
-      // });
-      print("result 断开设备 : ${result}");
-    }
-  }
-
-  //初始化存储设备ID
-  Future<void> initCommonParams() async {
-    final defaultParams = {
-      'deviceId': "",
-    };
-    final params = await globalState.loadGameParams('common_params_deviceId', defaultParams);
-    if (params['deviceId'] != '') {//存储设备
-      if (globalState.devicesList.isNotEmpty && (globalState.devicesList.any((element) => (element.address == params['deviceId'] && element.isConnecting)))) {
-        setState(() {
-        });
-      } else {
-        Future.wait([scan()]).then((result) {
-          Future.delayed(Duration(milliseconds: globalState.scanTime + 100), () {
-            if (globalState.devicesList.isNotEmpty) {
-              if ((globalState.devicesList.any((element) => element.address == params['deviceId']))) {//扫描到
-                DeviceInfo deviceInfo = globalState.devicesList.where((element) => element.address == params['deviceId']).first;
-                List<String> connectDevices = [deviceInfo.address];
-                if (connectDevices.isNotEmpty) {
-                  Future.delayed(const Duration(seconds: 1), () {
-                    connect(connectDevices, globalState);
-                  });
-                }
-              } else { //未扫描到
-                initDialog(params['deviceId']);
-              }
-            }
-          });
-        });
-      }
-    } else {
-      Future.wait([scan()]).then((result) {
-        Future.delayed(Duration(milliseconds: globalState.scanTime + 50), () {
-          initDialog(null);
-        });
-      });
-    }
-  }
-
-  saveDeviceId(String address) {
-    final defaultParams = {
-      'deviceId': address,
-    };
-    globalState.saveGameParams('common_params_deviceId', defaultParams);
-  }
-
-  Future<Map> initCommonParamsDeviceId() async {
-    final defaultParams = {
-      'deviceId': "",
-    };
-    final params = await globalState.loadGameParams('common_params_deviceId', defaultParams);
-    return params;
-  }
-
   @override
   Widget build(BuildContext context) {
-
-    List <DeviceInfo> deviceList = context.select((GlobalState globalState) => globalState.devicesList);
-
-    DeviceInfo? deviceInfo;
-    if (deviceList.isNotEmpty) {
-      deviceInfo = deviceList.where((element) => element.isConnecting).firstOrNull;
-    }
 
     return ListView(
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.symmetric(horizontal: 40),
       children: [
         // 设备状态卡片
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          child: Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-                color: const Color(0xFF2D3748), // Dark gunmetal
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [BoxShadow(color: const Color(0xFF2D3748).withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 5))]
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(color: Colors.white.withOpacity(0.1), shape: BoxShape.circle),
-                  child: Icon((deviceInfo != null && deviceInfo.isConnecting) ? Icons.bluetooth_connected : Icons.bluetooth_disabled, color: (deviceInfo != null && deviceInfo.isConnecting) ? Colors.lightBlueAccent : Colors.grey),
-                ),
-                const SizedBox(width: 16),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text("Muse EEG Headband (${(deviceInfo != null && deviceInfo.rssi != null) ? deviceInfo.name : ""})", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white)),
-                    const SizedBox(height: 4),
-                    Text("Signal: ${(deviceInfo != null && deviceInfo.rssi != null) ? deviceInfo.rssi : ""}${(deviceInfo != null && deviceInfo.rssi != null) ? "dBm" : ""} • Battery: ${(deviceInfo != null && deviceInfo.batteryLevel != null) ? deviceInfo.batteryLevel : ""}%", style: const TextStyle(color: Colors.greenAccent, fontSize: 12)),
-                  ],
-                ),
-                const Spacer(),
-                (deviceInfo != null) ? Container() : GestureDetector(
-                  onTap: () {
-                    initCommonParams();
-                  },
-                  child: RotationTransition(
-                    turns: _animation,
-                    child: const Icon(Icons.refresh, color: Colors.lightBlueAccent),
-                  ),
-                ),
-                const SizedBox(width: 4,),
-                GestureDetector(
-                  onTap: () async {
-                    print("deviceInfo : ${deviceList}");
-                    if (deviceInfo != null && deviceInfo.isConnecting) {
-                      disconnect([deviceInfo.address]);
-                    } else {
-                      if (deviceList.isNotEmpty) {
-                        Map params = await initCommonParamsDeviceId();
-                        if (params["deviceId"] != '' && deviceList.any((element) => element.address == params["deviceId"])) {
-                          connect([params["deviceId"]], globalState);
-                        }
-                      } else {
-                        Future.wait([scan()]).then((result) {
-                          Future.delayed(Duration(milliseconds: globalState.scanTime + 100), () async {
-                            if (globalState.devicesList.isNotEmpty) {
-                              Map params = await initCommonParamsDeviceId();
-                              if (params["deviceId"] != '' && deviceList.any((element) => element.address == params["deviceId"])) {
-                                List<String> connectDevices = [params["deviceId"]];
-                                if (connectDevices.isNotEmpty) {
-                                  Future.delayed(const Duration(seconds: 1), () {
-                                    connect(connectDevices, globalState);
-                                  });
-                                }
-                              }
-                            }
-                          });
-                        });
-                      }
-                    }
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(border: Border.all(color: Colors.white24), borderRadius: BorderRadius.circular(20)),
-                    child: Text(deviceInfo != null && deviceInfo.isConnecting ? "DISCONNECTED" : "CONNECTED", style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
-                  ),
-                )
-              ],
-            ),
-          ),
-          onTap: () async {
-            initDialog(deviceInfo?.address);
-          },
-        ),
-
+        const DeviceManager(),
         const SizedBox(height: 40),
         const Text("SESSION DATA", style: TextStyle(color: AppColors.textSub, fontWeight: FontWeight.bold, fontSize: 12, letterSpacing: 1.5)),
         const SizedBox(height: 12),
-
         Container(
           decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.withOpacity(0.1))),
           child: Column(
@@ -1540,128 +1176,3 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
     );
   }
 }
-
-// class AdminPage extends StatelessWidget {
-//   final Patient? currentPlayer;
-//   final Function(Patient?) onPatientChanged;
-//
-//   const AdminPage({super.key, required this.currentPlayer, required this.onPatientChanged});
-//
-//   @override
-//   Widget build(BuildContext context) {
-//     return ListView(
-//       physics: const BouncingScrollPhysics(),
-//       padding: const EdgeInsets.symmetric(horizontal: 40),
-//       children: [
-//         // 设备状态卡片
-//         Container(
-//           padding: const EdgeInsets.all(24),
-//           decoration: BoxDecoration(
-//               color: const Color(0xFF2D3748), // Dark gunmetal
-//               borderRadius: BorderRadius.circular(16),
-//               boxShadow: [BoxShadow(color: const Color(0xFF2D3748).withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 5))]
-//           ),
-//           child: Row(
-//             children: [
-//               Container(
-//                 padding: const EdgeInsets.all(10),
-//                 decoration: BoxDecoration(color: Colors.white.withOpacity(0.1), shape: BoxShape.circle),
-//                 child: const Icon(Icons.bluetooth_connected, color: Colors.lightBlueAccent),
-//               ),
-//               const SizedBox(width: 16),
-//               const Column(
-//                 crossAxisAlignment: CrossAxisAlignment.start,
-//                 children: [
-//                   Text("Muse EEG Headband", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white)),
-//                   SizedBox(height: 4),
-//                   Text("Signal: Excellent • Battery: 82%", style: TextStyle(color: Colors.greenAccent, fontSize: 12)),
-//                 ],
-//               ),
-//               const Spacer(),
-//               Container(
-//                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-//                 decoration: BoxDecoration(border: Border.all(color: Colors.white24), borderRadius: BorderRadius.circular(20)),
-//                 child: const Text("CONNECTED", style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
-//               )
-//             ],
-//           ),
-//         ),
-//
-//         const SizedBox(height: 40),
-//         const Text("SESSION DATA", style: TextStyle(color: AppColors.textSub, fontWeight: FontWeight.bold, fontSize: 12, letterSpacing: 1.5)),
-//         const SizedBox(height: 12),
-//
-//         Container(
-//           decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.withOpacity(0.1))),
-//           child: Column(
-//             children: [
-//               _buildSettingItem(
-//                   icon: CupertinoIcons.person_crop_circle,
-//                   title: "Active Patient",
-//                   value: currentPlayer?.name ?? "None Selected",
-//                   isFirst: true,
-//                 context: context
-//               ),
-//               Padding(padding: const EdgeInsets.only(left: 56), child: Divider(height: 1, color: Colors.grey[100])),
-//               _buildSettingItem(
-//                   icon: CupertinoIcons.waveform,
-//                   title: "Severity Index",
-//                   value: currentPlayer != null ? "Level ${currentPlayer!.severityRating}" : "-",
-//                   context: context
-//               ),
-//               Padding(padding: const EdgeInsets.only(left: 56), child: Divider(height: 1, color: Colors.grey[100])),
-//               _buildSettingItem(
-//                   icon: CupertinoIcons.settings,
-//                   title: "Task Settings",
-//                   value: currentPlayer != null ? "Level ${currentPlayer!.severityRating}" : "-",
-//                   context: context
-//               ),
-//             ],
-//           ),
-//         ),
-//
-//         const SizedBox(height: 32),
-//         const Text("DATA EXPORT", style: TextStyle(color: AppColors.textSub, fontWeight: FontWeight.bold, fontSize: 12, letterSpacing: 1.5)),
-//         const SizedBox(height: 12),
-//
-//         Container(
-//           decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.withOpacity(0.1))),
-//           child: Column(
-//             children: [
-//               _buildSettingItem(icon: CupertinoIcons.doc_chart, title: "Export to CSV", isFirst: true, context: context),
-//               Padding(padding: const EdgeInsets.only(left: 56), child: Divider(height: 1, color: Colors.grey[100])),
-//               _buildSettingItem(icon: CupertinoIcons.share, title: "Share Report", context: context),
-//             ],
-//           ),
-//         ),
-//       ],
-//     );
-//   }
-//
-//   Widget _buildSettingItem({
-//     required IconData icon,
-//     required String title,
-//     required BuildContext context,
-//     String? value,
-//     bool isFirst = false
-//   }) {
-//     return ListTile(
-//       contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-//       leading: Icon(icon, color: AppColors.textMain, size: 22),
-//       title: Text(title, style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 15, color: AppColors.textMain)),
-//       trailing: Row(
-//         mainAxisSize: MainAxisSize.min,
-//         children: [
-//           if (value != null) Text(value, style: const TextStyle(color: AppColors.textSub, fontSize: 15)),
-//           const SizedBox(width: 8),
-//           const Icon(CupertinoIcons.chevron_forward, size: 14, color: Colors.grey),
-//         ],
-//       ),
-//       onTap: (){
-//         if (title == "Task Settings") {
-//           context.push("/task_settings");
-//         }
-//       },
-//     );
-//   }
-// }

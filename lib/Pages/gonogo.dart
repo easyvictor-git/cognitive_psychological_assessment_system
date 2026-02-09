@@ -1028,7 +1028,7 @@ class _GonogoTutorialViewState extends State<GonogoTutorialView> {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     elevation: 2,
                   ),
-                  child: const Text("开始正式测评", style: TextStyle(fontSize: 18)),
+                  child: const Text("开始测评", style: TextStyle(fontSize: 18)),
                 ),
               )
             ],

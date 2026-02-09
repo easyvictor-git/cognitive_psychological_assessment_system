@@ -12,40 +12,28 @@ class GlobalState with ChangeNotifier {
   GlobalState._();
   static GlobalState getInstance() => _instance;
 
+  //设备信息
   List<DeviceInfo> _devicesList = [];
   List<DeviceInfo> get devicesList => _devicesList;
   //更新设备列表数据
   void updateDevicesList(List<DeviceInfo> data) async {
     _devicesList = data;
-    // if (_devicesList.isNotEmpty) {
-    //   for (var element in _devicesList) {
-    //     DeviceInfo deviceInfo = element;
-    //     print("deviceInfo : ${deviceInfo.toJSON()}");
-    //   }
-    // }
-    // print("_devicesList : ${_devicesList}");
     notifyListeners();
   }
 
+  //扫描时间
   int scanTime = 3000;
   bool _isScanning = false;
   bool get isScanning => _isScanning;
 
   //开始扫描
-  void startScanDevices() async {
+  Future startScanDevices() async {
     if (_isScanning) return;
-
     await EPStudioSdkFlutter.instance.startScan(timeout: 3);
     _isScanning = true;
-    // EasyLoading.show(
-    //   status: '扫描中...',
-    //   maskType: EasyLoadingMaskType.black,
-    // );
     Future.delayed(Duration(milliseconds: scanTime), () {
       stopScan();
-      // EasyLoading.dismiss();
     });
-
     notifyListeners();
   }
 
@@ -56,11 +44,50 @@ class GlobalState with ChangeNotifier {
     notifyListeners();
   }
 
+  //连接
+  Future connect(List<String> deviceIds, GlobalState globalState) async {
+    var result = await EPStudioSdkFlutter.instance.connect(deviceIds);//连接设备
+    if (result != null) {
+      print("connect : ${result}");
+      Future.delayed(const Duration(milliseconds: 50), () async {
+        if (globalState.devicesList.isNotEmpty) {
+          for(var deviceInfo in globalState.devicesList) {
+            if (deviceInfo.address == deviceIds.first && deviceInfo.supportCollect && deviceInfo.isConnecting) {
+              await EPStudioSdkFlutter.instance.startCollect(deviceIds);
+              print("开启采集成功");
+            }
+
+            if (deviceInfo.address == deviceIds.first && deviceInfo.supportGyro && deviceInfo.isConnecting) {
+              await EPStudioSdkFlutter.instance.startGyroscope(deviceIds.first);
+              print("开启陀螺仪");
+            }
+          }
+        }
+      });
+    }
+  }
+
+  Future disconnect(List<String> deviceIds) async {
+    var result = await EPStudioSdkFlutter.instance.disconnect(deviceIds);
+    if (result != null ) {
+      print("disconnect : ${result}");
+    }
+  }
+
   //系统设置进入或评估中心进入
   bool _fromSetting = true;
   bool get fromSetting => _fromSetting;
   updateFromSetting(bool value) {
     _fromSetting = value;
+    notifyListeners();
+  }
+
+  //全局信息
+  GlobalInfo _globalInfo = GlobalInfo(false, false, ApplicationScene.WORKSTATION);
+  GlobalInfo get globalInfo => _globalInfo;
+  set updateGlobalInfo(GlobalInfo globalInfo) {
+    _globalInfo = globalInfo;
+    print("_globalInfo : ${_globalInfo.toJSON()}");
     notifyListeners();
   }
 
@@ -74,10 +101,8 @@ class GlobalState with ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       final jsonString = jsonEncode(params);
       await prefs.setString(gameName, jsonString);
-      // EasyLoading.showToast("保存游戏参数成功");
       debugPrint('保存游戏参数成功: $gameName = $jsonString');
     } catch (e) {
-      // EasyLoading.showToast("保存游戏参数失败");
       debugPrint('保存游戏参数失败: $e');
     }
   }
@@ -95,9 +120,6 @@ class GlobalState with ChangeNotifier {
         debugPrint('加载游戏参数成功: $gameName = $jsonString');
         return params;
       } else {
-        // debugPrint('未找到游戏参数，使用默认值: $gameName');
-        // // 如果没有找到，保存默认值
-        // await saveGameParams(gameName, defaultParams);
         return defaultParams;
       }
     } catch (e) {

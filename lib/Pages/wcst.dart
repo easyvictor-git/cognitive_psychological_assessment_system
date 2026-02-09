@@ -242,74 +242,49 @@ class WelcomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold( // 使用 Scaffold 确保有正确的 Material 样式
+    return Scaffold(
       backgroundColor: Colors.white,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 30),
+      body: Center(
+        child: Container(
+          // constraints: const BoxConstraints(maxWidth: 700),
+          padding: const EdgeInsets.all(40),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.psychology, size: 60, color: Color(0xFF0F62FE)),
-              const SizedBox(height: 20),
-              const Text(
-                "秘密规则分类测验",
-                style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Colors.black87),
+              Container(
+                width: 120, height: 120,
+                decoration: BoxDecoration(color: AppStyle.secondaryBlue, borderRadius: BorderRadius.circular(60)),
+                child: const Icon(Icons.category, size: 60, color: Colors.teal),
               ),
+              const SizedBox(height: 32),
+              const Text("任务说明: 秘密规则", style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 24),
               const Text(
-                "Wisconsin Card Sorting Test",
-                style: TextStyle(fontSize: 16, color: Colors.grey),
+                "本次测试中，屏幕上会显示不同的卡片。\n\n" 
+                    "请根据隐含规则将下方的卡片与上方4张示例卡片中的一张进行匹配。\n\n" 
+                    "系统会告诉你对错，但不会告诉你匹配规则（颜色、形状或数量）。\n\n" 
+                    "请根据反馈推断规则，注意：规则会在测试过程中突然改变。",
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 16, height: 1.6, color: Colors.black87),
               ),
-              const SizedBox(height: 40),
-              _buildInstructionRow(Icons.touch_app, "操作说明", "将下方的卡片与上方4张示例卡片中的一张进行匹配。"),
-              _buildInstructionRow(Icons.lightbulb, "规则提示", "我不会告诉你匹配规则（颜色、形状或数量），但我会告诉你对错。"),
-              _buildInstructionRow(Icons.change_circle, "注意变化", "请根据反馈推断规则。注意：规则会在测试过程中突然改变。"),
               const Spacer(),
               SizedBox(
                 width: double.infinity,
-                height: 50,
+                height: 56,
                 child: ElevatedButton(
                   onPressed: onStart,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF0F62FE),
+                    backgroundColor: AppStyle.primaryBlue,
+                    foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    elevation: 3,
+                    elevation: 10,
                   ),
-                  child: const Text("开始测评", style: TextStyle(fontSize: 18, color: Colors.white, fontWeight: FontWeight.bold)),
+                  child: const Text("开始测评", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 ),
               ),
-              const SizedBox(height: 30),
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildInstructionRow(IconData icon, String title, String desc) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 20),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(color: const Color(0xFFEFF6FF), borderRadius: BorderRadius.circular(8)),
-            child: Icon(icon, color: const Color(0xFF0F62FE), size: 24),
-          ),
-          const SizedBox(width: 15),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                const SizedBox(height: 4),
-                Text(desc, style: const TextStyle(color: Colors.black54, height: 1.3, fontSize: 13)),
-              ],
-            ),
-          )
-        ],
       ),
     );
   }
