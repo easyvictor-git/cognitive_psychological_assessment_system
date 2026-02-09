@@ -1,11 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'dart:math';
+import 'package:epstudio_sdk_flutter/epstudio_sdk_flutter.dart';
+import 'package:flutter_easyloading/flutter_easyloading.dart';
 import '../Colors/app_style.dart';
 import '../States/global_state.dart';
 
 // 初始化全局状态
 final GlobalState globalState = GlobalState.getInstance();
+
+// 初始化通用参数和设备ID
+Future<Map> initCommonParamsDeviceId() async {
+  final defaultParams = {
+    'deviceId': "",
+  };
+  final params = await globalState.loadGameParams('common_params_deviceId', defaultParams);
+  return params;
+}
 
 // ---------------------------------------------------------------------------
 // 1. 数据模型与枚举
@@ -272,7 +283,16 @@ class WelcomeScreen extends StatelessWidget {
                 width: double.infinity,
                 height: 56,
                 child: ElevatedButton(
-                  onPressed: onStart,
+                  onPressed: () async {
+                    Map params = await initCommonParamsDeviceId();
+                    if (params['deviceId'] != '' && globalState.devicesList.any((e) => e.address == params['deviceId'] && e.isConnecting)) {
+                      await EPStudioSdkFlutter.instance.startRecord();
+                      onStart();
+                    } else {
+                      EasyLoading.showToast(params['deviceId'] == '' ? "请添加设备" : "请连接设备");
+                      return;
+                    }
+                  },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppStyle.primaryBlue,
                     foregroundColor: Colors.white,
@@ -414,10 +434,15 @@ class _GameScreenState extends State<GameScreen> {
     Future.delayed(const Duration(milliseconds: 700), _dealNext);
   }
 
-  void _finish(String reason) {
+  void _finish(String reason) async {
     int score = 400 + (_categoriesCompleted * 500) - (_totalErrors * 5) - (_perseverativeErrors * 15);
     if (score < 0) score = 0;
     if (score > 4800) score = 4892;
+
+    Map params = await initCommonParamsDeviceId();
+    if (params['deviceId'] != '' && globalState.devicesList.any((e) => e.address == params['deviceId'])) {
+      await EPStudioSdkFlutter.instance.stopRecord();
+    }
 
     widget.onGameOver({
       'score': score.toInt(),
@@ -429,60 +454,72 @@ class _GameScreenState extends State<GameScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.black54),
-          onPressed: () {
-            showDialog(context: context, builder: (c) => AlertDialog(
-              title: const Text("确认退出"),
-              content: const Text("当前测评进度将丢失。"),
-              actions: [
-                TextButton(onPressed: ()=>Navigator.pop(c), child: const Text("取消")),
-                TextButton(onPressed: (){Navigator.pop(c); widget.onQuit();}, child: const Text("退出", style: TextStyle(color: Colors.red))),
-              ],
-            ));
-          },
+    return WillPopScope(
+      onWillPop: () async {
+        return false;
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back, color: Colors.black54),
+            onPressed: () {
+              showDialog(context: context, builder: (c) => AlertDialog(
+                title: const Text("确认退出"),
+                content: const Text("当前测评进度将丢失。"),
+                actions: [
+                  TextButton(onPressed: ()=>Navigator.pop(c), child: const Text("取消")),
+                  TextButton(onPressed: () async {
+                    Map params = await initCommonParamsDeviceId();
+                    if (params['deviceId'] != '' && globalState.devicesList.any((e) => e.address == params['deviceId'])) {
+                      await EPStudioSdkFlutter.instance.stopRecord();
+                    }
+                    Navigator.pop(c);
+                    widget.onQuit();
+                  }, child: const Text("退出", style: TextStyle(color: Colors.red))),
+                ],
+              ));
+            },
+          ),
+          title: Text("进度 $_cardsUsed/$_maxCards", style: const TextStyle(color: Colors.black87, fontSize: 16)),
+          centerTitle: true,
+          backgroundColor: Colors.white,
+          elevation: 1,
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 16),
+              child: Center(child: Text("阶段: $_categoriesCompleted", style: const TextStyle(color: Colors.grey, fontWeight: FontWeight.bold))),
+            )
+          ],
         ),
-        title: Text("进度 $_cardsUsed/$_maxCards", style: const TextStyle(color: Colors.black87, fontSize: 16)),
-        centerTitle: true,
-        backgroundColor: Colors.white,
-        elevation: 1,
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: Center(child: Text("阶段: $_categoriesCompleted", style: const TextStyle(color: Colors.grey, fontWeight: FontWeight.bold))),
-          )
-        ],
-      ),
-      body: LayoutBuilder(
-          builder: (context, constraints) {
-            bool isSmall = constraints.maxHeight < 550;
-            double topSize = isSmall ? 50 : 65;
-            double bottomSize = isSmall ? 85 : 110;
+        body: LayoutBuilder(
+            builder: (context, constraints) {
+              bool isSmall = constraints.maxHeight < 550;
+              double topSize = isSmall ? 50 : 65;
+              double bottomSize = isSmall ? 85 : 110;
 
-            return Column(
-              children: [
-                const SizedBox(height: 20),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: List.generate(4, (i) => GestureDetector(
-                    onTap: () => _handleSelect(i),
-                    child: PlayingCard(model: _keyCards[i], size: topSize),
-                  )),
-                ),
-                const Spacer(),
-                Text(_feedbackMsg, style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: _feedbackColor)),
-                const Spacer(),
-                if (_currentCard != null)
-                  PlayingCard(model: _currentCard!, size: bottomSize, isActive: true)
-                else
-                  SizedBox(height: bottomSize * 1.4),
-                const Spacer(),
-                const SizedBox(height: 10),
-              ],
-            );
-          }
+              return Column(
+                children: [
+                  const SizedBox(height: 20),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: List.generate(4, (i) => GestureDetector(
+                      onTap: () => _handleSelect(i),
+                      child: PlayingCard(model: _keyCards[i], size: topSize),
+                    )),
+                  ),
+                  const Spacer(),
+                  Text(_feedbackMsg, style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: _feedbackColor)),
+                  const Spacer(),
+                  if (_currentCard != null)
+                    PlayingCard(model: _currentCard!, size: bottomSize, isActive: true)
+                  else
+                    SizedBox(height: bottomSize * 1.4),
+                  const Spacer(),
+                  const SizedBox(height: 10),
+                ],
+              );
+            }
+        ),
       ),
     );
   }
@@ -513,7 +550,16 @@ class ResultScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: const Color(0xFFF4F7FB),
       appBar: AppBar(
-        leading: IconButton(icon: const Icon(Icons.close, color: Colors.black), onPressed: onRestart),
+        leading: IconButton(
+          icon: const Icon(Icons.close, color: Colors.black),
+          onPressed: () async {
+            Map params = await initCommonParamsDeviceId();
+            if (params['deviceId'] != '' && globalState.devicesList.any((e) => e.address == params['deviceId'])) {
+              await EPStudioSdkFlutter.instance.stopRecord();
+            }
+            onRestart();
+          }
+        ),
         backgroundColor: Colors.transparent,
         elevation: 0,
         title: const Text("测评报告", style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),

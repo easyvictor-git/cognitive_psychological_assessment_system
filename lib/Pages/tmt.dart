@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'dart:math';
 import 'dart:async';
+import 'package:epstudio_sdk_flutter/epstudio_sdk_flutter.dart';
+import 'package:flutter_easyloading/flutter_easyloading.dart';
 import '../States/global_state.dart';
 import '../Colors/app_style.dart';
 import '../Widget/commom_tip.dart';
@@ -372,7 +374,19 @@ class TMTInstructionPage extends StatelessWidget {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  onPressed: () {
+                  onPressed: () async {
+                    Map params = await initCommonParamsDeviceId();
+                    if (params['deviceId'] != '') {
+                      if (globalState.devicesList.any((element) => (element.address == params['deviceId'] && element.isConnecting))) {
+                        await EPStudioSdkFlutter.instance.startRecord();
+                      } else {
+                        EasyLoading.showToast("请连接设备");
+                        return;
+                      }
+                    } else {
+                      EasyLoading.showToast("请添加设备");
+                      return;
+                    }
                     Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -391,6 +405,14 @@ class TMTInstructionPage extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<Map> initCommonParamsDeviceId() async {
+    final defaultParams = {
+      'deviceId': "",
+    };
+    final params = await globalState.loadGameParams('common_params_deviceId', defaultParams);
+    return params;
   }
 }
 
@@ -503,51 +525,56 @@ class IntroScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(32),
-          child: Container(
-            constraints: const BoxConstraints(maxWidth: 500),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.psychology, size: 80, color: Color(0xFF64B5F6)),
-                const SizedBox(height: 24),
-                const Text(
-                  "TMT 综合测评",
-                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  "测评分为两个阶段 (Part A & Part B)\n请尽可能快地完成连线，且不要出错。",
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.grey, fontSize: 16, height: 1.5),
-                ),
-                const SizedBox(height: 40),
-
-                _buildPhaseCard(
-                    "第一阶段: Part A",
-                    "单纯的数字连线。\n按顺序连接：1 -> 2 -> 3 ...",
-                    Icons.looks_one,
-                    Colors.blueAccent
-                ),
-
-                const SizedBox(height: 40),
-                SizedBox(
-                  width: double.infinity,
-                  height: 50,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.blueAccent,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                    onPressed: onStart,
-                    child: const Text("开始 Part A", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+    return WillPopScope(
+      onWillPop: () async {
+        return false;
+      },
+      child: Scaffold(
+        body: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(32),
+            child: Container(
+              constraints: const BoxConstraints(maxWidth: 500),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.psychology, size: 80, color: Color(0xFF64B5F6)),
+                  const SizedBox(height: 24),
+                  const Text(
+                    "TMT 综合测评",
+                    style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 12),
+                  const Text(
+                    "测评分为两个阶段 (Part A & Part B)\n请尽可能快地完成连线，且不要出错。",
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.grey, fontSize: 16, height: 1.5),
+                  ),
+                  const SizedBox(height: 40),
+
+                  _buildPhaseCard(
+                      "第一阶段: Part A",
+                      "单纯的数字连线。\n按顺序连接：1 -> 2 -> 3 ...",
+                      Icons.looks_one,
+                      Colors.blueAccent
+                  ),
+
+                  const SizedBox(height: 40),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 50,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.blueAccent,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      onPressed: onStart,
+                      child: const Text("开始 Part A", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -594,63 +621,68 @@ class IntermissionScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF121212),
-      body: Center(
-        child: Container(
-          padding: const EdgeInsets.all(32),
-          constraints: const BoxConstraints(maxWidth: 500),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.check_circle_outline, size: 60, color: Colors.greenAccent),
-              const SizedBox(height: 20),
-              const Text("Part A 完成!", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 40),
+    return WillPopScope(
+      onWillPop: () async {
+        return false;
+      },
+      child: Scaffold(
+        backgroundColor: const Color(0xFF121212),
+        body: Center(
+          child: Container(
+            padding: const EdgeInsets.all(32),
+            constraints: const BoxConstraints(maxWidth: 500),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.check_circle_outline, size: 60, color: Colors.greenAccent),
+                const SizedBox(height: 20),
+                const Text("Part A 完成!", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 40),
 
-              const Divider(color: Colors.white24),
-              const SizedBox(height: 40),
+                const Divider(color: Colors.white24),
+                const SizedBox(height: 40),
 
-              const Text("准备进入第二阶段", style: TextStyle(color: Colors.grey, fontSize: 16)),
-              const SizedBox(height: 10),
-              const Text("Part B: 认知转换", style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.orangeAccent)),
-              const SizedBox(height: 24),
+                const Text("准备进入第二阶段", style: TextStyle(color: Colors.grey, fontSize: 16)),
+                const SizedBox(height: 10),
+                const Text("Part B: 认知转换", style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.orangeAccent)),
+                const SizedBox(height: 24),
 
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Colors.orangeAccent.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.orangeAccent.withOpacity(0.3)),
-                ),
-                child: const Column(
-                  children: [
-                    Text("规则变化", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.orangeAccent)),
-                    SizedBox(height: 12),
-                    Text(
-                      "你需要交替连接数字和字母：\n\n1 ➔ A ➔ 2 ➔ B ➔ 3 ➔ C ...",
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 18, height: 1.4),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 40),
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.orangeAccent,
-                    foregroundColor: Colors.black,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: Colors.orangeAccent.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.orangeAccent.withOpacity(0.3)),
                   ),
-                  onPressed: onStartB,
-                  child: const Text("开始 Part B", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  child: const Column(
+                    children: [
+                      Text("规则变化", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.orangeAccent)),
+                      SizedBox(height: 12),
+                      Text(
+                        "你需要交替连接数字和字母：\n\n1 ➔ A ➔ 2 ➔ B ➔ 3 ➔ C ...",
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 18, height: 1.4),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+
+                const SizedBox(height: 40),
+                SizedBox(
+                  width: double.infinity,
+                  height: 50,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.orangeAccent,
+                      foregroundColor: Colors.black,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    onPressed: onStartB,
+                    child: const Text("开始 Part B", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -845,64 +877,69 @@ class _GameScreenState extends State<GameScreen> {
   Widget build(BuildContext context) {
     Color headerColor = widget.mode == GameMode.partA ? Colors.blueAccent : Colors.orangeAccent;
 
-    return Scaffold(
-      body: AnimatedContainer(
-        duration: const Duration(milliseconds: 100),
-        color: _isPenaltyFlash ? const Color(0xFF4A1A1A) : const Color(0xFF1E1E1E),
-        child: SafeArea(
-          child: Column(
-            children: [
-              // 状态栏
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                color: Colors.black26,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(widget.mode == GameMode.partA ? Icons.looks_one : Icons.shuffle, color: headerColor, size: 20),
-                        const SizedBox(width: 8),
-                        Text(widget.mode == GameMode.partA ? "Part A" : "Part B",
-                            style: TextStyle(color: headerColor, fontWeight: FontWeight.bold, fontSize: 18)),
-                      ],
-                    ),
-                    Text("${(_stopwatch.elapsedMilliseconds / 1000).toStringAsFixed(1)}s",
-                        style: const TextStyle(fontFamily: 'Monospace', fontSize: 20, color: Colors.white)),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (ctx, constraints) {
-                    if (!_isLayoutReady) {
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        _generateNodes(Size(constraints.maxWidth, constraints.maxHeight));
-                        setState(() {});
-                      });
-                      return const Center(child: CircularProgressIndicator());
-                    }
-
-                    return GestureDetector(
-                      onPanStart: _onPanStart,
-                      onPanUpdate: _onPanUpdate,
-                      onPanEnd: _onPanEnd,
-                      behavior: HitTestBehavior.opaque,
-                      child: CustomPaint(
-                        size: Size.infinite,
-                        painter: TMTPainter(
-                          nodes: _nodes,
-                          currentDragPos: _currentDragPos,
-                          lastConnectedSeq: _targetSequence,
-                          nodeRadius: _nodeRadius,
-                          themeColor: headerColor,
-                        ),
+    return WillPopScope(
+      onWillPop: () async {
+        return false;
+      },
+      child: Scaffold(
+        body: AnimatedContainer(
+          duration: const Duration(milliseconds: 100),
+          color: _isPenaltyFlash ? const Color(0xFF4A1A1A) : const Color(0xFF1E1E1E),
+          child: SafeArea(
+            child: Column(
+              children: [
+                // 状态栏
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  color: Colors.black26,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(widget.mode == GameMode.partA ? Icons.looks_one : Icons.shuffle, color: headerColor, size: 20),
+                          const SizedBox(width: 8),
+                          Text(widget.mode == GameMode.partA ? "Part A" : "Part B",
+                              style: TextStyle(color: headerColor, fontWeight: FontWeight.bold, fontSize: 18)),
+                        ],
                       ),
-                    );
-                  },
+                      Text("${(_stopwatch.elapsedMilliseconds / 1000).toStringAsFixed(1)}s",
+                          style: const TextStyle(fontFamily: 'Monospace', fontSize: 20, color: Colors.white)),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (ctx, constraints) {
+                      if (!_isLayoutReady) {
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          _generateNodes(Size(constraints.maxWidth, constraints.maxHeight));
+                          setState(() {});
+                        });
+                        return const Center(child: CircularProgressIndicator());
+                      }
+
+                      return GestureDetector(
+                        onPanStart: _onPanStart,
+                        onPanUpdate: _onPanUpdate,
+                        onPanEnd: _onPanEnd,
+                        behavior: HitTestBehavior.opaque,
+                        child: CustomPaint(
+                          size: Size.infinite,
+                          painter: TMTPainter(
+                            nodes: _nodes,
+                            currentDragPos: _currentDragPos,
+                            lastConnectedSeq: _targetSequence,
+                            nodeRadius: _nodeRadius,
+                            themeColor: headerColor,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1016,6 +1053,14 @@ class ReportScreen extends StatelessWidget {
     required this.onRestart
   });
 
+  Future<Map> initCommonParamsDeviceId() async {
+    final defaultParams = {
+      'deviceId': "",
+    };
+    final params = await globalState.loadGameParams('common_params_deviceId', defaultParams);
+    return params;
+  }
+
   @override
   Widget build(BuildContext context) {
     double secA = resultA.duration.inMilliseconds / 1000.0;
@@ -1103,7 +1148,15 @@ class ReportScreen extends StatelessWidget {
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
-                onPressed: onRestart,
+                onPressed: () async {
+                    Map params = await initCommonParamsDeviceId();
+                    if (params['deviceId'] != '') {
+                      if (globalState.devicesList.any((element) => (element.address == params['deviceId']))) {
+                        await EPStudioSdkFlutter.instance.stopRecord();
+                      }
+                    }
+                    onRestart();
+                  },
               ),
             ),
           ],
