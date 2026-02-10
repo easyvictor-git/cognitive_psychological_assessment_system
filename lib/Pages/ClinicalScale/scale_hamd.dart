@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
+import '../../Common/Algorithms/paradigm_analyzer.dart';
 
 void main() {
   runApp(const HAMDApp());
@@ -309,6 +310,12 @@ class _HAMDAssessmentPageState extends State<HAMDAssessmentPage> {
       maxScore += itemMax;
     }
 
+    // 提取题目得分数据
+    final List<int> questionScores = [];
+    for (int i = 0; i < hamdData.length; i++) {
+      questionScores.add(_answers[i] ?? 0);
+    }
+
     final bool? shouldReset = await Navigator.push(
       context,
       MaterialPageRoute(
@@ -316,6 +323,7 @@ class _HAMDAssessmentPageState extends State<HAMDAssessmentPage> {
           score: totalScore,
           maxScore: maxScore,
           resultData: resultData,
+          questionScores: questionScores,
         ),
       ),
     );
@@ -461,23 +469,76 @@ class _HAMDAssessmentPageState extends State<HAMDAssessmentPage> {
 // ----------------------
 // 5. 结果页面 (复用风格)
 // ----------------------
-class AssessmentResultPage extends StatelessWidget {
+class AssessmentResultPage extends StatefulWidget {
   final int score;
   final int maxScore;
   final Map<String, dynamic> resultData;
+  final List<int> questionScores;
 
   const AssessmentResultPage({
     super.key,
     required this.score,
     required this.maxScore,
     required this.resultData,
+    required this.questionScores,
   });
 
   @override
+  State<AssessmentResultPage> createState() => _AssessmentResultPageState();
+}
+
+class _AssessmentResultPageState extends State<AssessmentResultPage> {
+  String? analysisContent;
+  bool isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    // 异步获取大模型分析结果
+    _fetchAnalysisResult();
+  }
+
+  // 调用大模型获取分析结果
+  Future<void> _fetchAnalysisResult() async {
+    try {
+      // 构建scoresDetail字符串
+      final String scoresDetail = widget.questionScores.join('、');
+      
+      final analyzer = CognitiveParadigmAnalyzer();
+      final result1 = await analyzer.analyze(
+        paradigmId: 'Scales-HAMD',
+        indexList: ['scoresDetail'],
+        rawData: {
+          'scoresDetail': scoresDetail
+        },
+        participantInfo: '',
+        clinicalContext: '',
+      );
+      
+      // 提取analysis.content
+      final jsonResult = result1.toJson();
+      if (jsonResult.containsKey('analysis') && jsonResult['analysis'] is Map) {
+        final analysis = jsonResult['analysis'] as Map;
+        if (analysis.containsKey('content')) {
+          setState(() {
+            analysisContent = analysis['content'] as String;
+          });
+        }
+      }
+    } catch (e) {
+      print('获取分析结果失败: $e');
+    } finally {
+      setState(() {
+        isLoading = false;
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final Color themeColor = resultData['color'];
-    final String level = resultData['level'];
-    final String description = resultData['desc'];
+    final Color themeColor = widget.resultData['color'];
+    final String level = widget.resultData['level'];
+    final String description = analysisContent ?? widget.resultData['desc'];
 
     return Scaffold(
       appBar: AppBar(
@@ -491,76 +552,136 @@ class AssessmentResultPage extends StatelessWidget {
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             const SizedBox(height: 20),
             // 分数展示卡片
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(32),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: [
-                  BoxShadow(
-                    color: themeColor.withOpacity(0.1),
-                    blurRadius: 20,
-                    offset: const Offset(0, 10),
-                  ),
-                ],
-              ),
-              child: Column(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      SizedBox(
-                        width: 140,
-                        height: 140,
-                        child: CircularProgressIndicator(
-                          value: score / maxScore,
-                          strokeWidth: 12,
-                          backgroundColor: Colors.grey[100],
-                          valueColor: AlwaysStoppedAnimation<Color>(themeColor),
-                          strokeCap: StrokeCap.round,
-                        ),
+                  // 左侧分数展示卡片
+                  Expanded(
+                    flex: 1,
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(24),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(24),
+                        boxShadow: [
+                          BoxShadow(
+                            color: themeColor.withOpacity(0.1),
+                            blurRadius: 20,
+                            offset: const Offset(0, 10),
+                          ),
+                        ],
                       ),
-                      Column(
-                        mainAxisSize: MainAxisSize.min,
+                      child: Column(
                         children: [
                           Text(
-                            "$score",
-                            style: TextStyle(
-                              fontSize: 48,
-                              fontWeight: FontWeight.bold,
-                              color: themeColor,
-                              height: 1.0,
-                            ),
-                          ),
-                          Text(
-                            "/$maxScore",
+                            "总得分",
                             style: TextStyle(
                               fontSize: 16,
-                              color: Colors.grey[500],
+                              fontWeight: FontWeight.bold,
+                              color: Colors.grey[800],
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                          Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              SizedBox(
+                                width: 140,
+                                height: 140,
+                                child: CircularProgressIndicator(
+                                  value: widget.score / widget.maxScore,
+                                  strokeWidth: 12,
+                                  backgroundColor: Colors.grey[100],
+                                  valueColor: AlwaysStoppedAnimation<Color>(themeColor),
+                                  strokeCap: StrokeCap.round,
+                                ),
+                              ),
+                              Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    "${widget.score}",
+                                    style: TextStyle(
+                                      fontSize: 48,
+                                      fontWeight: FontWeight.bold,
+                                      color: themeColor,
+                                      height: 1.0,
+                                    ),
+                                  ),
+                                  Text(
+                                    "/${widget.maxScore}",
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      color: Colors.grey[500],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 20),
+                          Container(
+                            padding:
+                            const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: themeColor,
+                              borderRadius: BorderRadius.circular(50),
+                            ),
+                            child: Text(
+                              level,
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
                             ),
                           ),
                         ],
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-                  Container(
-                    padding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: themeColor,
-                      borderRadius: BorderRadius.circular(50),
                     ),
-                    child: Text(
-                      level,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
+                  ),
+                  const SizedBox(width: 20),
+                  // 右侧坐标图
+                  Expanded(
+                    flex: 1,
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(24),
+                      decoration: BoxDecoration(
                         color: Colors.white,
+                        borderRadius: BorderRadius.circular(24),
+                        boxShadow: [
+                          BoxShadow(
+                            color: themeColor.withOpacity(0.1),
+                            blurRadius: 20,
+                            offset: const Offset(0, 10),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        children: [
+                          Text(
+                            "题目得分分布",
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.grey[800],
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                          Container(
+                            width: double.infinity,
+                            height: 200,
+                            child: ScoreLineChart(themeColor: themeColor, questionScores: widget.questionScores),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -593,6 +714,15 @@ class AssessmentResultPage extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 12),
+                  isLoading ? 
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      CircularProgressIndicator(color: themeColor),
+                      const SizedBox(width: 12),
+                      const Text("正在生成专业分析...", style: TextStyle(color: Colors.grey)),
+                    ],
+                  ) :
                   Text(
                     description,
                     style: TextStyle(
@@ -663,6 +793,186 @@ class AssessmentResultPage extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+// ----------------------
+// 5. 分数连线图组件
+// ----------------------
+class ScoreLineChart extends StatelessWidget {
+  final Color themeColor;
+  final List<int> questionScores;
+
+  const ScoreLineChart({super.key, required this.themeColor, required this.questionScores});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      height: double.infinity,
+      child: CustomPaint(
+        painter: LineChartPainter(
+          scores: questionScores,
+          themeColor: themeColor,
+        ),
+      ),
+    );
+  }
+}
+
+class LineChartPainter extends CustomPainter {
+  final List<int> scores;
+  final Color themeColor;
+
+  LineChartPainter({required this.scores, required this.themeColor});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double width = size.width;
+    final double height = size.height;
+    final double padding = 40;
+    final double chartWidth = width - padding * 2;
+    final double chartHeight = height - padding * 2;
+
+    // 绘制坐标轴
+    final Paint axisPaint = Paint()
+      ..color = Colors.grey[300]!
+      ..strokeWidth = 2;
+
+    // X轴
+    canvas.drawLine(
+      Offset(padding, height - padding),
+      Offset(width - padding, height - padding),
+      axisPaint,
+    );
+
+    // Y轴
+    canvas.drawLine(
+      Offset(padding, padding),
+      Offset(padding, height - padding),
+      axisPaint,
+    );
+
+    // 绘制Y轴刻度和标签
+    final TextPainter textPainter = TextPainter(
+      textAlign: TextAlign.center,
+      textDirection: TextDirection.ltr,
+    );
+
+    // 计算最大分数值用于Y轴刻度
+    int maxScoreValue = scores.isNotEmpty ? scores.reduce((a, b) => a > b ? a : b) : 4;
+    if (maxScoreValue < 4) maxScoreValue = 4; // 确保至少显示到4分
+
+    for (int i = 0; i <= maxScoreValue; i++) {
+      final double y = height - padding - (i / maxScoreValue) * chartHeight;
+      canvas.drawLine(
+        Offset(padding - 5, y),
+        Offset(padding, y),
+        axisPaint,
+      );
+
+      textPainter.text = TextSpan(
+        text: "$i",
+        style: TextStyle(
+          color: Colors.grey[600],
+          fontSize: 12,
+        ),
+      );
+      textPainter.layout();
+      textPainter.paint(
+        canvas,
+        Offset(padding - 25, y - textPainter.height / 2),
+      );
+    }
+
+    // 绘制X轴刻度和标签
+    for (int i = 0; i < scores.length; i++) {
+      final double x = padding + (i / (scores.length - 1)) * chartWidth;
+      canvas.drawLine(
+        Offset(x, height - padding),
+        Offset(x, height - padding + 5),
+        axisPaint,
+      );
+
+      textPainter.text = TextSpan(
+        text: "${i + 1}",
+        style: TextStyle(
+          color: Colors.grey[600],
+          fontSize: 12,
+        ),
+      );
+      textPainter.layout();
+      textPainter.paint(
+        canvas,
+        Offset(x - textPainter.width / 2, height - padding + 10),
+      );
+    }
+
+    // 绘制Y轴单位标签
+    textPainter.text = TextSpan(
+      text: "分数",
+      style: TextStyle(
+        color: Colors.grey[600],
+        fontSize: 12,
+        fontWeight: FontWeight.bold,
+      ),
+    );
+    textPainter.layout();
+    textPainter.paint(
+      canvas,
+      Offset(padding - 30, padding - 30),
+    );
+
+    // 绘制X轴单位标签
+    textPainter.text = TextSpan(
+      text: "题目数量",
+      style: TextStyle(
+        color: Colors.grey[600],
+        fontSize: 12,
+        fontWeight: FontWeight.bold,
+      ),
+    );
+    textPainter.layout();
+    textPainter.paint(
+      canvas,
+      Offset(width - padding - textPainter.width / 2, height - padding + 30),
+    );
+
+    // 绘制数据线
+    final Paint linePaint = Paint()
+      ..color = themeColor
+      ..strokeWidth = 3
+      ..style = PaintingStyle.stroke;
+
+    // 绘制点
+    final Paint pointPaint = Paint()
+      ..color = themeColor
+      ..style = PaintingStyle.fill;
+
+    final double pointRadius = 4;
+
+    // 绘制连线
+    for (int i = 0; i < scores.length - 1; i++) {
+      final double x1 = padding + (i / (scores.length - 1)) * chartWidth;
+      final double y1 = height - padding - (scores[i] / maxScoreValue) * chartHeight;
+      final double x2 = padding + ((i + 1) / (scores.length - 1)) * chartWidth;
+      final double y2 = height - padding - (scores[i + 1] / maxScoreValue) * chartHeight;
+
+      canvas.drawLine(Offset(x1, y1), Offset(x2, y2), linePaint);
+    }
+
+    // 绘制数据点
+    for (int i = 0; i < scores.length; i++) {
+      final double x = padding + (i / (scores.length - 1)) * chartWidth;
+      final double y = height - padding - (scores[i] / maxScoreValue) * chartHeight;
+
+      canvas.drawCircle(Offset(x, y), pointRadius, pointPaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) {
+    return false;
   }
 }
 

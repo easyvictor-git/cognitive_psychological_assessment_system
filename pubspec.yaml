@@ -19,7 +19,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 version: 1.0.0+1
 
 environment:
-  sdk: '>=3.3.3 <4.0.0'
+  sdk: '>=3.3.3 <=4.0.0'
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions
@@ -42,6 +42,10 @@ dependencies:
   flutter_spinkit: 5.2.1
   shared_preferences: 2.0.15
   image_picker: ^1.0.4
+  langchain: ^0.1.0
+  langchain_openai: ^0.1.0
+  # 如果你还需要处理JSON或HTTP请求，可以取消下面行的注释
+  # http: ^1.2.0
 #  epstudio_ctl_flutter:
 #    git:
 #      url: http://10.10.10.27/backendsoftware/epstudio_ctl_flutter.git

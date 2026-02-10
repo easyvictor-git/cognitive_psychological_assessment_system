@@ -645,13 +645,6 @@ class _GameEnginePageState extends State<GameEnginePage> {
 
     if (trend != 0) _trendHistory.add(trend);
 
-    // 震荡检测：如果在高低之间反复横跳 (如 +1, -1, +1, -1)
-    if (_trendHistory.length >= 6) {
-      var tail = _trendHistory.sublist(_trendHistory.length - 4);
-      bool osc = (tail[0] != tail[1] && tail[1] != tail[2] && tail[2] != tail[3]);
-      if (osc) return "检测到能力阈值震荡 (测试完成)";
-    }
-
     // 应用变化
     if (change != 0) {
       setState(() {
@@ -663,10 +656,7 @@ class _GameEnginePageState extends State<GameEnginePage> {
       });
     }
 
-    // 触顶/触底检测
-    if (_currentDifficulty == 0.0 && change < 0) return "已达最低难度 (地板效应)";
-    if (_currentDifficulty == 1.0 && change > 0) return "已达最高难度 (天花板效应)";
-
+    // 移除提前结束游戏的逻辑，确保完成所有设置的题目数
     return null;
   }
 

@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../Common/Utils/request_permission.dart';
 import '../States/global_state.dart';
 import 'dart:io';
+import 'dart:async';
 
 import '../main.dart';
 
@@ -24,6 +25,7 @@ class _DeviceManagerState extends State<DeviceManager> with SingleTickerProvider
 
   late AnimationController _controller;
   late Animation<double>  _animation;
+  Timer? _connectionTimer;
 
   @override
   void initState() {
@@ -38,12 +40,38 @@ class _DeviceManagerState extends State<DeviceManager> with SingleTickerProvider
     )..repeat();
 
     _animation = Tween<double>(begin: 0, end: 1).animate(_controller);
+
+    // 启动定时器，每五分钟检查一次设备连接状态
+    startConnectionTimer();
   }
 
   @override
   void dispose() {
     _controller.dispose();
+    _connectionTimer?.cancel();
     super.dispose();
+  }
+
+  void startConnectionTimer() {
+    // 每5秒执行一次检查
+    _connectionTimer = Timer.periodic(const Duration(seconds: 5), (timer) {
+      checkAndConnectDevice();
+    });
+  }
+
+  Future<void> checkAndConnectDevice() async {
+    // 检查当前是否有设备连接
+    List<DeviceInfo> deviceList = globalState.devicesList;
+    bool hasConnectedDevice = deviceList.any((element) => element.isConnecting);
+
+    if (!hasConnectedDevice) {
+      // 没有设备连接，检查是否有保存的设备ID
+      Map params = await initCommonParamsDeviceId();
+      if (params['deviceId'] != '') {
+        // 有保存的设备ID，尝试连接
+        connect([params['deviceId']], globalState);
+      }
+    }
   }
 
   @override
@@ -271,7 +299,7 @@ class _DeviceManagerState extends State<DeviceManager> with SingleTickerProvider
         if (globalState.devicesList.isNotEmpty) {
           for(var deviceInfo in globalState.devicesList) {
             if (deviceInfo.address == deviceIds.first && deviceInfo.supportCollect && deviceInfo.isConnecting) {
-              await EPStudioSdkFlutter.instance.startCollect(deviceIds);
+              await EPStudioSdkFlutter.instance.enableDevice(deviceIds.first, "collect", true);
               print("开启采集成功");
             }
 
