@@ -610,7 +610,14 @@ class _AQ10AssessmentResultPageState extends State<AQ10AssessmentResultPage> {
                   ),
                   const SizedBox(height: 16),
                   if (isLoading)
-                    const Center(child: CircularProgressIndicator())
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        CircularProgressIndicator(color: themeColor),
+                        const SizedBox(width: 12),
+                        const Text("正在生成专业分析...", style: TextStyle(color: Colors.grey)),
+                      ],
+                    )
                   else if (analysisContent.isNotEmpty)
                     Text(
                       analysisContent,
