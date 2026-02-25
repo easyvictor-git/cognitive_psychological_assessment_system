@@ -406,13 +406,21 @@ class _BrainTopographyGridCard extends StatelessWidget {
           const SizedBox(height: 8),
           Expanded(
             child: Row(
-              children: const [
+              children: [
                 Expanded(
-                  child: _BrainTopographyItem(title: "N200", color: Colors.blue),
+                  flex: 2,
+                  child: Row(
+                    children: const [
+                      Expanded(child: EEGTopography()),
+                      SizedBox(width: 8),
+                      Expanded(child: EEGTopography()),
+                    ],
+                  ),
                 ),
-                SizedBox(width: 8),
-                Expanded(
-                  child: _BrainTopographyItem(title: "N450", color: Colors.red),
+                const SizedBox(width: 12),
+                const Expanded(
+                  flex: 0,
+                  child: ColorScale(),
                 ),
               ],
             ),
@@ -432,196 +440,202 @@ class _BrainTopographyGridCard extends StatelessWidget {
   }
 }
 
-class _BrainTopographyItem extends StatelessWidget {
-  final String title;
-  final Color color;
-  const _BrainTopographyItem({required this.title, required this.color});
-
+class EEGTopography extends StatelessWidget {
+  const EEGTopography({super.key});
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.grey.shade50,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(4),
-            child: Text(title, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: color)),
-          ),
-          Expanded(
-            child: Row(
-              children: [
-                Expanded(
-                  flex: 5,
-                  child: CustomPaint(
-                    painter: _BrainTopographyPainter(),
-                    size: Size.infinite,
-                  ),
-                ),
-                Expanded(
-                  flex: 1,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(width: 8, height: 8, color: Colors.red),
-                      Container(width: 8, height: 8, color: Colors.orange),
-                      Container(width: 8, height: 8, color: Colors.yellow),
-                      Container(width: 8, height: 8, color: Colors.lightGreen),
-                      Container(width: 8, height: 8, color: Colors.green),
-                      Container(width: 8, height: 8, color: Colors.blue),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
+    return CustomPaint(size: Size.infinite, painter: EEGTopographyPainter());
   }
 }
 
-class _BrainTopographyPainter extends CustomPainter {
-  const _BrainTopographyPainter();
+class EEGTopographyPainter extends CustomPainter {
+  // 10-20电极系统的标准位置
+  final List<Map<String, dynamic>> electrodePositions = [
+    {"name": "Fp1", "pos": Offset(-0.4, -0.8), "intensity": 0.9},
+    {"name": "Fp2", "pos": Offset(0.4, -0.8), "intensity": 0.85},
+    {"name": "F7", "pos": Offset(-0.7, -0.5), "intensity": 0.6},
+    {"name": "F3", "pos": Offset(-0.3, -0.5), "intensity": 0.75},
+    {"name": "Fz", "pos": Offset(0.0, -0.5), "intensity": 0.8},
+    {"name": "F4", "pos": Offset(0.3, -0.5), "intensity": 0.7},
+    {"name": "F8", "pos": Offset(0.7, -0.5), "intensity": 0.55},
+    {"name": "T3", "pos": Offset(-0.8, 0.0), "intensity": 0.4},
+    {"name": "C3", "pos": Offset(-0.3, 0.0), "intensity": 0.65},
+    {"name": "Cz", "pos": Offset(0.0, 0.0), "intensity": 0.7},
+    {"name": "C4", "pos": Offset(0.3, 0.0), "intensity": 0.6},
+    {"name": "T4", "pos": Offset(0.8, 0.0), "intensity": 0.35},
+    {"name": "T5", "pos": Offset(-0.7, 0.5), "intensity": 0.5},
+    {"name": "P3", "pos": Offset(-0.3, 0.5), "intensity": 0.6},
+    {"name": "Pz", "pos": Offset(0.0, 0.5), "intensity": 0.65},
+    {"name": "P4", "pos": Offset(0.3, 0.5), "intensity": 0.55},
+    {"name": "T6", "pos": Offset(0.7, 0.5), "intensity": 0.45},
+    {"name": "O1", "pos": Offset(-0.4, 0.8), "intensity": 0.55},
+    {"name": "O2", "pos": Offset(0.4, 0.8), "intensity": 0.5},
+  ];
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    final headWidth = size.width * 0.4;
-    final headHeight = size.height * 0.55;
+    final double headWidth = max(min(size.width, size.height) / 2 - 10, 50.0);
+    final double headHeight = headWidth * 1.15;
 
-    final headPath = Path();
-    headPath.addOval(Rect.fromCenter(
-      center: center,
-      width: headWidth * 2,
-      height: headHeight * 2,
-    ));
-    headPath.close();
+    final headRect = Rect.fromCenter(
+        center: center,
+        width: headWidth * 2,
+        height: headHeight * 2
+    );
+    canvas.drawOval(headRect, Paint()..color = Colors.grey.shade100);
 
-    canvas.clipPath(headPath);
+    _drawInterpolatedHeatmap(canvas, center, headWidth, headHeight);
 
-    // 为每个电极点分配权重值，模拟实际脑电数据，确保各种颜色都能展示
-    final electrodeWeights = [
-      {'name': 'Fp1', 'x': -0.5, 'y': -0.7, 'weight': 0.9},
-      {'name': 'Fp2', 'x': 0.5, 'y': -0.7, 'weight': 0.3},
-      {'name': 'F3', 'x': -0.7, 'y': -0.4, 'weight': 0.7},
-      {'name': 'F4', 'x': 0.7, 'y': -0.4, 'weight': 0.4},
-      {'name': 'C3', 'x': -0.8, 'y': 0.0, 'weight': 0.8},
-      {'name': 'C4', 'x': 0.8, 'y': 0.0, 'weight': 0.5},
-      {'name': 'P3', 'x': -0.7, 'y': 0.4, 'weight': 0.6},
-      {'name': 'P4', 'x': 0.7, 'y': 0.4, 'weight': 0.2},
-      {'name': 'O1', 'x': -0.4, 'y': 0.7, 'weight': 0.35},
-      {'name': 'O2', 'x': 0.4, 'y': 0.7, 'weight': 0.85},
-      {'name': 'Fz', 'x': 0.0, 'y': -0.7, 'weight': 0.65},
-      {'name': 'Cz', 'x': 0.0, 'y': 0.0, 'weight': 0.75},
-      {'name': 'Pz', 'x': 0.0, 'y': 0.7, 'weight': 0.45},
-    ];
+    _drawElectrodes(canvas, center, headWidth, headHeight);
 
-    // 绘制基于每个电极点的热力图分布
-    for (double i = 0; i < size.width; i += 2) {
-      for (double j = 0; j < size.height; j += 2) {
-        final point = Offset(i, j);
-        if (!headPath.contains(point)) continue;
+    canvas.drawOval(headRect, Paint()..color = Colors.grey.shade400..style = PaintingStyle.stroke..strokeWidth = 1.5);
+  }
 
-        // 为每个电极点计算热力贡献
-        double totalIntensity = 0;
-        for (final electrode in electrodeWeights) {
-          final electrodeX = center.dx + headWidth * (electrode['x'] as num).toDouble();
-          final electrodeY = center.dy + headHeight * (electrode['y'] as num).toDouble();
-          final electrodePoint = Offset(electrodeX, electrodeY);
-          final distance = (point - electrodePoint).distance;
-          final weight = electrode['weight'] as num;
+  void _drawInterpolatedHeatmap(Canvas canvas, Offset center, double headWidth, double headHeight) {
+    final int gridSize = 100;
+    final double cellSize = headWidth * 2 / gridSize;
 
-          // 距离越近，热力强度越高
-          final intensity = weight.toDouble() * (1.0 / (1.0 + distance * 0.05));
-          totalIntensity += intensity;
-        }
+    for (int x = 0; x < gridSize; x++) {
+      for (int y = 0; y < gridSize; y++) {
+        final double gridX = center.dx - headWidth + x * cellSize + cellSize / 2;
+        final double gridY = center.dy - headHeight + y * cellSize + cellSize / 2;
+        final Offset point = Offset(gridX, gridY);
 
-        // 归一化总强度值
-        final normalizedIntensity = totalIntensity / 5.0;
+        if (_isPointInHead(point, center, headWidth, headHeight)) {
+          double intensity = _calculateInterpolatedIntensity(point, center, headWidth, headHeight);
+          intensity = intensity.clamp(0.0, 1.0);
 
-        if (normalizedIntensity > 0.3) {
-          // 根据强度值设置颜色
-          Color color;
-          if (normalizedIntensity > 0.8) {
-            color = Colors.red.withOpacity(0.95);
-          } else if (normalizedIntensity > 0.7) {
-            color = Colors.orange.withOpacity(0.85);
-          } else if (normalizedIntensity > 0.6) {
-            color = Colors.yellow.withOpacity(0.75);
-          } else if (normalizedIntensity > 0.5) {
-            color = Colors.lightGreen.withOpacity(0.65);
-          } else if (normalizedIntensity > 0.4) {
-            color = Colors.green.withOpacity(0.55);
-          } else {
-            color = Colors.blue.withOpacity(0.45);
-          }
+          final Color color = _getColorFromIntensity(intensity);
 
-          // 绘制热力分布
-          canvas.drawCircle(point, 1.5, Paint()..color = color..style = PaintingStyle.fill);
+          final double dotSize = cellSize * 1.2;
+          canvas.drawCircle(point, dotSize / 2, Paint()..color = color);
         }
       }
     }
+  }
 
-    // 为每个电极点绘制单独的等高线
-    for (final electrode in electrodeWeights) {
-      final electrodeX = center.dx + headWidth * (electrode['x'] as num).toDouble();
-      final electrodeY = center.dy + headHeight * (electrode['y'] as num).toDouble();
-      final electrodePoint = Offset(electrodeX, electrodeY);
-      final weight = electrode['weight'] as num;
-      
-      // 根据电极点的权重值调整等高线数量和范围
-      final contourCount = 3;
-      final maxRadius = 25.0 * weight.toDouble();
-      
-      for (int i = 1; i <= contourCount; i++) {
-        final radius = maxRadius * (i / contourCount);
-        
-        // 检查等高线是否在头部轮廓内
-        final testPoint = electrodePoint + Offset(radius, 0);
-        if (headPath.contains(testPoint)) {
-          canvas.drawCircle(electrodePoint, radius, Paint()
-            ..color = Colors.white.withOpacity(0.4)
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 0.8);
-        }
-      }
+  double _calculateInterpolatedIntensity(Offset point, Offset center, double headWidth, double headHeight) {
+    double totalIntensity = 0.0;
+    double totalWeight = 0.0;
+
+    for (var electrode in electrodePositions) {
+      final Offset electrodeOffset = Offset(
+          center.dx + (electrode["pos"] as Offset).dx * headWidth,
+          center.dy + (electrode["pos"] as Offset).dy * headHeight
+      );
+
+      double distance = (point - electrodeOffset).distance;
+      if (distance < 0.1) distance = 0.1;
+
+      double weight = 1.0 / (distance * distance);
+      totalIntensity += (electrode["intensity"] as double) * weight;
+      totalWeight += weight;
     }
 
-    final textPainter = TextPainter(
-      textDirection: TextDirection.ltr,
-      textAlign: TextAlign.center,
+    return totalWeight > 0 ? totalIntensity / totalWeight : 0.0;
+  }
+
+  Color _getColorFromIntensity(double intensity) {
+    if (intensity < 0.33) {
+      double t = intensity / 0.33;
+      return Color.lerp(Colors.blue, Colors.green, t)!;
+    } else if (intensity < 0.66) {
+      double t = (intensity - 0.33) / 0.33;
+      return Color.lerp(Colors.green, Colors.yellow, t)!;
+    } else {
+      double t = (intensity - 0.66) / 0.34;
+      return Color.lerp(Colors.yellow, Colors.red, t)!;
+    }
+  }
+
+  void _drawElectrodes(Canvas canvas, Offset center, double headWidth, double headHeight) {
+    final double electrodeSize = headWidth / 25;
+    final double fontSize = headWidth / 14;
+    for (var electrode in electrodePositions) {
+      final Offset electrodeOffset = Offset(
+          center.dx + (electrode["pos"] as Offset).dx * headWidth,
+          center.dy + (electrode["pos"] as Offset).dy * headHeight
+      );
+
+      canvas.drawCircle(electrodeOffset, electrodeSize, Paint()..color = Colors.black);
+
+      final TextPainter textPainter = TextPainter(
+          text: TextSpan(
+              text: electrode["name"] as String,
+              style: TextStyle(color: Colors.black, fontSize: fontSize)
+          ),
+          textDirection: TextDirection.ltr
+      )..layout();
+
+      textPainter.paint(
+          canvas,
+          Offset(
+              electrodeOffset.dx - textPainter.width / 2,
+              electrodeOffset.dy + electrodeSize + 2
+          )
+      );
+    }
+  }
+
+  bool _isPointInHead(Offset point, Offset center, double headWidth, double headHeight) {
+    final double dx = (point.dx - center.dx) / headWidth;
+    final double dy = (point.dy - center.dy) / headHeight;
+    return dx * dx + dy * dy <= 1.0;
+  }
+
+  @override
+  bool shouldRepaint(old) => false;
+}
+
+class ColorScale extends StatelessWidget {
+  const ColorScale({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(size: const Size(30, double.infinity), painter: ColorScalePainter());
+  }
+}
+
+class ColorScalePainter extends CustomPainter {
+  Color _getColorFromIntensity(double intensity) {
+    if (intensity < 0.33) {
+      double t = intensity / 0.33;
+      return Color.lerp(Colors.blue, Colors.green, t)!;
+    } else if (intensity < 0.66) {
+      double t = (intensity - 0.33) / 0.33;
+      return Color.lerp(Colors.green, Colors.yellow, t)!;
+    } else {
+      double t = (intensity - 0.66) / 0.34;
+      return Color.lerp(Colors.yellow, Colors.red, t)!;
+    }
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double scaleWidth = 12.0;
+    final double scaleHeight = size.height * 0.7;
+    final double scaleLeft = (size.width - scaleWidth) / 2;
+    final double scaleTop = (size.height - scaleHeight) / 2;
+
+    for (int i = 0; i < 100; i++) {
+      final double y = scaleTop + (i / 99) * scaleHeight;
+      final double intensity = 1.0 - (i / 99);
+      final Color color = _getColorFromIntensity(intensity);
+
+      canvas.drawRect(
+          Rect.fromLTWH(scaleLeft, y, scaleWidth, scaleHeight / 100),
+          Paint()..color = color
+      );
+    }
+
+    canvas.drawRect(
+        Rect.fromLTWH(scaleLeft, scaleTop, scaleWidth, scaleHeight),
+        Paint()..color = Colors.grey.shade400..style = PaintingStyle.stroke..strokeWidth = 1
     );
 
-    for (final electrode in electrodeWeights) {
-      final x = center.dx + headWidth * (electrode['x'] as num).toDouble();
-      final y = center.dy + headHeight * (electrode['y'] as num).toDouble();
-      final pos = Offset(x, y);
-
-      canvas.drawCircle(pos, 3, Paint()
-        ..color = Colors.black.withOpacity(0.8)
-        ..style = PaintingStyle.fill);
-      canvas.drawCircle(pos, 3, Paint()
-        ..color = Colors.white.withOpacity(0.9)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1);
-
-      textPainter.text = TextSpan(
-        text: electrode['name'] as String,
-        style: TextStyle(
-          fontSize: 7,
-          color: Colors.black.withOpacity(0.8),
-          fontWeight: FontWeight.bold,
-        ),
-      );
-      textPainter.layout();
-      textPainter.paint(canvas, Offset(pos.dx - textPainter.width / 2, pos.dy - textPainter.height / 2 - 5));
-    }
-
-    canvas.drawPath(headPath, Paint()..color = Colors.black.withOpacity(0.6)..style = PaintingStyle.stroke..strokeWidth = 2.5);
+    TextPainter(text: const TextSpan(text: "High", style: TextStyle(color: Colors.black, fontSize: 9, fontWeight: FontWeight.bold)), textDirection: TextDirection.ltr)..layout()..paint(canvas, Offset(scaleLeft + scaleWidth + 5, scaleTop));
+    TextPainter(text: const TextSpan(text: "Low", style: TextStyle(color: Colors.black, fontSize: 9, fontWeight: FontWeight.bold)), textDirection: TextDirection.ltr)..layout()..paint(canvas, Offset(scaleLeft + scaleWidth + 5, scaleTop + scaleHeight - 12));
   }
 
   @override

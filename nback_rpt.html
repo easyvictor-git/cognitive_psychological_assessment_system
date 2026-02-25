@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>N-back 综合过程分析报告</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f4f6f9; padding: 20px; color: #333; }
+        .container { max-width: 950px; margin: 0 auto; background: #fff; padding: 25px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        h2 { border-left: 5px solid #2980b9; padding-left: 10px; color: #2c3e50; font-size: 18px; margin-top: 30px; }
+        .chart-box { width: 100%; height: 350px; margin-bottom: 10px; }
+        .insight-box { background: #eef2f7; border: 1px solid #dce4ec; padding: 15px; border-radius: 6px; font-size: 14px; color: #555; line-height: 1.5; margin-bottom: 30px; }
+        .highlight { font-weight: bold; color: #e74c3c; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>N-back 认知控制过程分析 (Accuracy &amp; RT)</h1>
+
+    <h2>1. 任务表现维持度 (Accuracy Trajectory)</h2>
+    <div class="insight-box">
+        <strong>趋势解读：</strong>
+        此图反映“认知耐力”。
+        <br>在低负荷 (1-back) 下，准确率保持在 95% 以上的天花板水平。
+        <br>在高负荷 (3-back) 下，从 <span class="highlight">Block 4</span> 开始，准确率出现显著下滑，表明认知资源耗竭，无法维持高强度的信息刷新。
+    </div>
+    <div id="accChart" class="chart-box" _echarts_instance_="ec_1771988631654" style="-webkit-user-select: none; position: relative;"><div style="position: relative; width: 950px; height: 350px; padding: 0px; margin: 0px; border-width: 0px; cursor: default;"><canvas data-zr-dom-id="zr_0" width="950" height="350" style="position: absolute; left: 0px; top: 0px; width: 950px; height: 350px; -webkit-user-select: none; padding: 0px; margin: 0px; border-width: 0px;"></canvas></div><div class="" style="position: absolute; display: block; border-style: solid; white-space: nowrap; z-index: 9999999; box-shadow: rgba(0, 0, 0, 0.2) 1px 2px 10px; transition: opacity 0.2s cubic-bezier(0.23, 1, 0.32, 1), visibility 0.2s cubic-bezier(0.23, 1, 0.32, 1), transform 0.4s cubic-bezier(0.23, 1, 0.32, 1); background-color: rgb(255, 255, 255); border-width: 1px; border-radius: 4px; color: rgb(102, 102, 102); font-style: normal; font-variant-caps: normal; font-weight: normal; font-width: normal; font-size: 14px; font-family: sans-serif; font-size-adjust: none; font-kerning: auto; font-variant-alternates: normal; font-variant-ligatures: normal; font-variant-numeric: normal; font-variant-east-asian: normal; font-variant-position: normal; font-variant-emoji: normal; font-feature-settings: normal; font-optical-sizing: auto; font-variation-settings: normal; line-height: 21px; padding: 10px; top: 0px; left: 0px; transform: translate3d(702px, 211px, 0px); border-color: rgb(255, 255, 255); pointer-events: none; visibility: hidden; opacity: 0;"><div style="margin: 0px 0 0;line-height:1;"><div style="margin: 0px 0 0;line-height:1;"><div style="font-size:14px;color:#666;font-weight:400;line-height:1;">Block 6</div><div style="margin: 10px 0 0;line-height:1;"><div style="margin: 0px 0 0;line-height:1;"><div style="margin: 0px 0 0;line-height:1;"><span style="display:inline-block;margin-right:4px;border-radius:10px;width:10px;height:10px;background-color:#2ecc71;"></span><span style="font-size:14px;color:#666;font-weight:400;margin-left:2px">1-back</span><span style="float:right;margin-left:20px;font-size:14px;color:#666;font-weight:900">98</span><div style="clear:both"></div></div><div style="clear:both"></div></div><div style="margin: 10px 0 0;line-height:1;"><div style="margin: 0px 0 0;line-height:1;"><span style="display:inline-block;margin-right:4px;border-radius:10px;width:10px;height:10px;background-color:#f39c12;"></span><span style="font-size:14px;color:#666;font-weight:400;margin-left:2px">2-back</span><span style="float:right;margin-left:20px;font-size:14px;color:#666;font-weight:900">83</span><div style="clear:both"></div></div><div style="clear:both"></div></div><div style="margin: 10px 0 0;line-height:1;"><div style="margin: 0px 0 0;line-height:1;"><span style="display:inline-block;margin-right:4px;border-radius:10px;width:10px;height:10px;background-color:#e74c3c;"></span><span style="font-size:14px;color:#666;font-weight:400;margin-left:2px">3-back</span><span style="float:right;margin-left:20px;font-size:14px;color:#666;font-weight:900">42</span><div style="clear:both"></div></div><div style="clear:both"></div></div><div style="clear:both"></div></div><div style="clear:both"></div></div><div style="clear:both"></div></div></div></div>
+
+    <h2>2. 认知处理效率 (Correct Reaction Time Trend)</h2>
+    <div class="insight-box">
+        <strong>速度-准确率权衡分析：</strong>
+        此图仅包含“做对试次”的反应时。
+        <br>注意 3-back (红线) 的走势：虽然准确率在下降（见上图），但反应时却呈现 <span class="highlight">先慢后快</span> 的异常趋势。
+        <br>这通常提示被试在后期放弃了“谨慎思考”，转为<strong>冲动反应</strong>（牺牲准确率换取速度），或者是彻底的认知疲劳导致无法进行深层加工。
+    </div>
+    <div id="rtChart" class="chart-box" _echarts_instance_="ec_1771988631655" style="-webkit-user-select: none; position: relative;"><div style="position: relative; width: 950px; height: 350px; padding: 0px; margin: 0px; border-width: 0px;"><canvas data-zr-dom-id="zr_0" width="950" height="350" style="position: absolute; left: 0px; top: 0px; width: 950px; height: 350px; -webkit-user-select: none; padding: 0px; margin: 0px; border-width: 0px;"></canvas></div><div class=""></div></div>
+</div>
+
+<script>
+    // --- 模拟数据 ---
+    const blocks = ['Block 1', 'Block 2', 'Block 3', 'Block 4', 'Block 5', 'Block 6'];
+
+    // 准确率数据 (%)
+    const accData = {
+        '1back': [98, 99, 98, 99, 97, 98],
+        '2back': [90, 92, 91, 88, 85, 83],
+        '3back': [75, 72, 68, 55, 48, 42] // 崩盘
+    };
+
+    // 正确反应时数据 (ms)
+    // 逻辑：
+    // 1-back: 简单，一直很快，很稳
+    // 2-back: 适中，有练习效应 (RT 变快)
+    // 3-back: 困难。初期因为谨慎而很慢 (800ms+)。后期因为疲劳/放弃，反而可能出现"瞎按"导致的数值波动或下降，或者因为处理极度困难变得更慢。
+    // 这里模拟一种经典模式：随着疲劳，处理变得越来越慢，直到彻底变慢。
+    const rtData = {
+        '1back': [420, 415, 410, 412, 415, 418],
+        '2back': [650, 630, 610, 600, 595, 605], // 练习效应：越做越熟练
+        '3back': [850, 880, 920, 950, 910, 890]  // 疲劳效应：越来越慢，最后可能因为放弃稍微掉一点
+    };
+
+    // --- 公共配置 ---
+    const commonGrid = { left: '3%', right: '4%', bottom: '3%', containLabel: true };
+    const colors = {'1back': '#2ecc71', '2back': '#f39c12', '3back': '#e74c3c'};
+
+    // --- Chart 1: Accuracy ---
+    const chartAcc = echarts.init(document.getElementById('accChart'));
+    chartAcc.setOption({
+        tooltip: { trigger: 'axis' },
+        legend: { data: ['1-back', '2-back', '3-back'], bottom: 0 },
+        grid: commonGrid,
+        xAxis: { type: 'category', data: blocks },
+        yAxis: { type: 'value', name: '准确率 (%)', min: 0, max: 100 },
+        series: [
+            { name: '1-back', type: 'line', data: accData['1back'], itemStyle: {color: colors['1back']}, smooth: true },
+            { name: '2-back', type: 'line', data: accData['2back'], itemStyle: {color: colors['2back']}, smooth: true },
+            { name: '3-back', type: 'line', data: accData['3back'], itemStyle: {color: colors['3back']}, smooth: true, lineStyle: {width: 4} }
+        ]
+    });
+
+    // --- Chart 2: Reaction Time ---
+    const chartRT = echarts.init(document.getElementById('rtChart'));
+    chartRT.setOption({
+        tooltip: { trigger: 'axis', axisPointer: { type: 'line' } },
+        legend: { data: ['1-back', '2-back', '3-back'], bottom: 0 },
+        grid: commonGrid,
+        xAxis: { type: 'category', data: blocks },
+        yAxis: {
+            type: 'value',
+            name: '正确反应时 (ms)',
+            min: 300, // RT一般不会低于300ms
+            max: 1000
+        },
+        series: [
+            {
+                name: '1-back', type: 'line', data: rtData['1back'],
+                itemStyle: {color: colors['1back']}, smooth: true, symbol: 'circle'
+            },
+            {
+                name: '2-back', type: 'line', data: rtData['2back'],
+                itemStyle: {color: colors['2back']}, smooth: true, symbol: 'triangle'
+            },
+            {
+                name: '3-back', type: 'line', data: rtData['3back'],
+                itemStyle: {color: colors['3back']}, smooth: true,
+                lineStyle: {width: 4}, symbol: 'diamond', symbolSize: 8,
+                // 添加 MarkArea 强调高负荷下的高耗时
+                markLine: {
+                    data: [{ type: 'average', name: '平均值' }],
+                    lineStyle: { opacity: 0.3 }
+                }
+            }
+        ]
+    });
+
+    window.addEventListener('resize', () => {
+        chartAcc.resize();
+        chartRT.resize();
+    });
+</script>
+
+</body></html>

@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IGT 决策过程分析报告</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f0f2f5; padding: 20px; color: #333; }
+        .container { max-width: 900px; margin: 0 auto; background: #fff; padding: 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+        h2 { border-left: 5px solid #8e44ad; padding-left: 10px; color: #2c3e50; font-size: 18px; margin-top: 30px; }
+        .chart-box { width: 100%; height: 320px; margin-bottom: 10px; }
+        .insight-box { background: #f9f9f9; border: 1px solid #eee; padding: 15px; border-radius: 6px; font-size: 14px; color: #555; line-height: 1.5; margin-bottom: 30px; }
+        .bad-deck { color: #e74c3c; font-weight: bold; }
+        .good-deck { color: #27ae60; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Iowa Gambling Task (IGT) 过程分析</h1>
+
+    <h2>1. 风险学习曲线 (Net Score Evolution)</h2>
+    <div class="insight-box">
+        <strong>趋势解读：</strong> 此图反映被试构建“风险直觉”的过程。
+        Y轴 &gt; 0 表示倾向于有利牌堆 (C/D)。
+        该被试在 <span class="bad-deck">Block 2</span> 遭遇挫折后，于 <span class="good-deck">Block 3</span> 开始显著建立风险规避策略，曲线呈稳步上升趋势，符合典型健康人群的学习模式。
+    </div>
+    <div id="learningCurve" class="chart-box" _echarts_instance_="ec_1771988439953" style="-webkit-user-select: none; position: relative;"><div style="position: relative; width: 900px; height: 320px; padding: 0px; margin: 0px; border-width: 0px; cursor: default;"><canvas data-zr-dom-id="zr_0" width="900" height="320" style="position: absolute; left: 0px; top: 0px; width: 900px; height: 320px; -webkit-user-select: none; padding: 0px; margin: 0px; border-width: 0px;"></canvas><div style="position: absolute !important; visibility: hidden !important; padding: 0px !important; margin: 0px !important; border-width: 0px !important; width: 0px !important; height: 0px !important; inset: 0px auto auto 0px !important;"></div><div style="position: absolute !important; visibility: hidden !important; padding: 0px !important; margin: 0px !important; border-width: 0px !important; width: 0px !important; height: 0px !important; inset: 0px 0px auto auto !important;"></div><div style="position: absolute !important; visibility: hidden !important; padding: 0px !important; margin: 0px !important; border-width: 0px !important; width: 0px !important; height: 0px !important; inset: auto auto 0px 0px !important;"></div><div style="position: absolute !important; visibility: hidden !important; padding: 0px !important; margin: 0px !important; border-width: 0px !important; width: 0px !important; height: 0px !important; inset: auto 0px 0px auto !important;"></div></div><div class="" style="position: absolute; display: block; border-style: solid; white-space: nowrap; z-index: 9999999; box-shadow: rgba(0, 0, 0, 0.2) 1px 2px 10px; transition: opacity 0.2s cubic-bezier(0.23, 1, 0.32, 1), visibility 0.2s cubic-bezier(0.23, 1, 0.32, 1), transform 0.4s cubic-bezier(0.23, 1, 0.32, 1); background-color: rgb(255, 255, 255); border-width: 1px; border-radius: 4px; color: rgb(102, 102, 102); font-style: normal; font-variant-caps: normal; font-weight: normal; font-width: normal; font-size: 14px; font-family: sans-serif; font-size-adjust: none; font-kerning: auto; font-variant-alternates: normal; font-variant-ligatures: normal; font-variant-numeric: normal; font-variant-east-asian: normal; font-variant-position: normal; font-variant-emoji: normal; font-feature-settings: normal; font-optical-sizing: auto; font-variation-settings: normal; line-height: 21px; padding: 10px; top: 0px; left: 0px; transform: translate3d(740px, 231px, 0px); border-color: rgb(255, 255, 255); pointer-events: none; visibility: hidden; opacity: 0;"><div style="margin: 0px 0 0;line-height:1;"><div style="margin: 0px 0 0;line-height:1;"><div style="font-size:14px;color:#666;font-weight:400;line-height:1;">Block 5
+        (81-100)</div><div style="margin: 10px 0 0;line-height:1;"><div style="margin: 0px 0 0;line-height:1;"><div style="margin: 0px 0 0;line-height:1;"><span style="display:inline-block;margin-right:4px;border-radius:10px;width:10px;height:10px;background-color:#8e44ad;"></span><span style="float:right;margin-left:10px;font-size:14px;color:#666;font-weight:900">8</span><div style="clear:both"></div></div><div style="clear:both"></div></div><div style="clear:both"></div></div><div style="clear:both"></div></div><div style="clear:both"></div></div></div></div>
+
+    <h2>2. 逐次选牌路径与反馈 (Decision Trace &amp; Outcome)</h2>
+    <div class="insight-box">
+        <strong>策略微观分析：</strong>
+        该图详细记录了 100 次决策的分布。
+        注意观察红点（惩罚）后的行为：在第 15-20 次试验中，被试连续点击 <span class="bad-deck">Deck B</span> 并遭遇大额惩罚，随后立即切换策略，体现了正常的惩罚敏感性。后期主要集中在 <span class="good-deck">Deck C/D</span>。
+    </div>
+    <div id="rasterPlot" class="chart-box" style="height: 400px; -webkit-user-select: none; position: relative;" _echarts_instance_="ec_1771988439954"><div style="position: relative; width: 900px; height: 400px; padding: 0px; margin: 0px; border-width: 0px;"><canvas data-zr-dom-id="zr_0" width="900" height="400" style="position: absolute; left: 0px; top: 0px; width: 900px; height: 400px; -webkit-user-select: none; padding: 0px; margin: 0px; border-width: 0px;"></canvas></div><div class=""></div></div>
+</div>
+
+<script>
+    // --- 模拟数据生成 ---
+    // 模拟一个典型的“先探索，后学习”的过程
+    function generateIGTData() {
+        let trials = [];
+        let blockScores = [0, -4, 2, 6, 8]; // 模拟5个Block的净得分 (Good - Bad)
+
+        // 生成100次具体的选牌数据
+        // 前20次：比较随机 (Exploration)
+        // 中间：遭遇惩罚，开始纠结
+        // 后期：主要选 C 和 D (Exploitation)
+        for (let i = 1; i <= 100; i++) {
+            let deck;
+            let outcome = 'win'; // win or loss
+            let amount = 50;
+
+            if (i <= 20) {
+                // 随机探索期
+                deck = ['A', 'B', 'C', 'D'][Math.floor(Math.random() * 4)];
+            } else if (i <= 40) {
+                // 惩罚期，可能还在试错
+                deck = Math.random() > 0.6 ? ['A', 'B'][Math.floor(Math.random()*2)] : ['C', 'D'][Math.floor(Math.random()*2)];
+            } else {
+                // 学习期，偏好 C/D
+                deck = Math.random() > 0.8 ? ['A', 'B'][Math.floor(Math.random()*2)] : ['C', 'D'][Math.floor(Math.random()*2)];
+            }
+
+            // 模拟惩罚机制 (A/B 高频或大额惩罚)
+            if ((deck === 'A' || deck === 'B') && Math.random() > 0.6) {
+                outcome = 'loss';
+                amount = -250;
+            }
+            if ((deck === 'C' || deck === 'D') && Math.random() > 0.8) {
+                outcome = 'loss'; // C/D 偶尔也有小惩罚
+                amount = -50;
+            }
+
+            // 将 Deck 转换为 Y轴坐标: A=3, B=2, C=1, D=0 (坏牌在上面，好牌在下面，或者反过来)
+            // 这里设定：坏牌(A,B)在上方区域，好牌(C,D)在下方区域，视觉上符合“下沉到安全区”或“上浮到风险区”
+            let yIndex = {'A': 3, 'B': 2, 'C': 1, 'D': 0}[deck];
+
+            trials.push({
+                trial: i,
+                deck: deck,
+                yIndex: yIndex,
+                outcome: outcome,
+                amount: amount
+            });
+        }
+        return { blockScores, trials };
+    }
+
+    const data = generateIGTData();
+
+    // --- Chart 1: 学习曲线 (Block Score) ---
+    const chart1 = echarts.init(document.getElementById('learningCurve'));
+    const option1 = {
+        tooltip: { trigger: 'axis' },
+        grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+        xAxis: {
+            type: 'category',
+            data: ['Block 1\n(1-20)', 'Block 2\n(21-40)', 'Block 3\n(41-60)', 'Block 4\n(61-80)', 'Block 5\n(81-100)'],
+            axisTick: { show: false }
+        },
+        yAxis: {
+            type: 'value',
+            name: '净得分 (好牌 - 坏牌)',
+            splitLine: { lineStyle: { type: 'dashed' } }
+        },
+        series: [{
+            data: data.blockScores,
+            type: 'line',
+            smooth: true,
+            symbolSize: 10,
+            lineStyle: { width: 4, color: '#8e44ad' },
+            itemStyle: { color: '#8e44ad' },
+            markLine: {
+                data: [{ yAxis: 0 }],
+                lineStyle: { color: '#999', type: 'solid' },
+                symbol: 'none'
+            },
+            areaStyle: {
+                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{
+                    offset: 0, color: 'rgba(142, 68, 173, 0.4)'
+                }, {
+                    offset: 1, color: 'rgba(142, 68, 173, 0.0)'
+                }])
+            }
+        }]
+    };
+    chart1.setOption(option1);
+
+    // --- Chart 2: 选牌路径 Raster Plot ---
+    const chart2 = echarts.init(document.getElementById('rasterPlot'));
+
+    // 处理数据以适应散点图
+    const scatterData = data.trials.map(item => {
+        return {
+            value: [item.trial, item.yIndex, item.amount],
+            itemStyle: {
+                // 亏损显示为红色，盈利显示为绿色，圆点
+                color: item.amount < 0 ? '#e74c3c' : '#27ae60',
+                // 亏损的点大一点，视觉冲击力更强
+                shadowBlur: item.amount < 0 ? 10 : 0,
+                shadowColor: 'rgba(231, 76, 60, 0.5)'
+            },
+            symbolSize: item.amount < 0 ? 12 : 8
+        };
+    });
+
+    const option2 = {
+        tooltip: {
+            formatter: function (params) {
+                const deckMap = {3: 'A', 2: 'B', 1: 'C', 0: 'D'};
+                const val = params.value;
+                return `Trial ${val[0]}<br/>Deck: <b>${deckMap[val[1]]}</b><br/>Result: ${val[2] > 0 ? '+' : ''}${val[2]}`;
+            }
+        },
+        grid: { left: '3%', right: '4%', bottom: '10%', top: '5%', containLabel: true },
+        xAxis: {
+            type: 'value',
+            min: 1, max: 100,
+            name: 'Trial Sequence',
+            splitLine: { show: false }
+        },
+        yAxis: {
+            type: 'category',
+            data: ['Deck D (Good)', 'Deck C (Good)', 'Deck B (Bad)', 'Deck A (Bad)'],
+            splitLine: { show: true, lineStyle: { type: 'dashed' } },
+            axisLabel: { fontWeight: 'bold' }
+        },
+        series: [{
+            type: 'scatter',
+            data: scatterData,
+            symbol: 'circle'
+        }]
+    };
+    chart2.setOption(option2);
+
+    window.addEventListener('resize', () => {
+        chart1.resize();
+        chart2.resize();
+    });
+</script>
+
+</body></html>
