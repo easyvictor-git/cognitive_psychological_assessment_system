@@ -1,3 +1,4 @@
+import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:epstudio_sdk_flutter/epstudio_sdk_flutter.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -292,19 +293,22 @@ class _DeviceManagerState extends State<DeviceManager> with SingleTickerProvider
   }
 
   Future connect(List<String> deviceIds, GlobalState globalState) async {
-    var result = await EPStudioSdkFlutter.instance.connect(deviceIds);//连接设备
+
+    await EPStudioCtl.instance.deviceCtl.setSceneDeviceListBinding(deviceIds, SceneName.EEG.name);
+    var result = await EPStudioSdkFlutter.instance.connectWithScene(deviceIds);//连接设备
     if (result != null) {
       print("connect : ${result}");
       Future.delayed(const Duration(milliseconds: 50), () async {
         if (globalState.devicesList.isNotEmpty) {
           for(var deviceInfo in globalState.devicesList) {
-            if (deviceInfo.address == deviceIds.first && deviceInfo.supportCollect && deviceInfo.isConnecting) {
-              await EPStudioSdkFlutter.instance.enableDevice(deviceIds.first, "collect", true);
+            if (deviceIds.contains(deviceInfo.address) && deviceInfo.supportCollect && deviceInfo.isConnecting && deviceInfo.enableCollect && !deviceInfo.isCollecting) {
+              await EPStudioSdkFlutter.instance.enableDevice(deviceInfo.address, "collect", true);
               print("开启采集成功");
             }
 
-            if (deviceInfo.address == deviceIds.first && deviceInfo.supportGyro && deviceInfo.isConnecting) {
-              await EPStudioSdkFlutter.instance.startGyroscope(deviceIds.first);
+            if (deviceIds.contains(deviceInfo.address) && deviceInfo.supportGyro && deviceInfo.isConnecting && deviceInfo.enableGyro && !deviceInfo.gyroIng) {
+              await EPStudioSdkFlutter.instance.enableDevice(deviceInfo.address, "gyro", true);
+              // await EPStudioSdkFlutter.instance.startGyroscope(deviceIds.first);
               print("开启陀螺仪");
             }
           }

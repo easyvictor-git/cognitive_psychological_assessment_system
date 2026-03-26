@@ -102,6 +102,8 @@ class GlobalState with ChangeNotifier {
       final jsonString = jsonEncode(params);
       await prefs.setString(gameName, jsonString);
       debugPrint('保存游戏参数成功: $gameName = $jsonString');
+      // 通知监听器参数已变化
+      notifyListeners();
     } catch (e) {
       debugPrint('保存游戏参数失败: $e');
     }
@@ -126,6 +128,18 @@ class GlobalState with ChangeNotifier {
       debugPrint('加载游戏参数失败，使用默认值: $e');
       return defaultParams;
     }
+  }
+
+  /// 获取全局通用配置参数
+  Future<Map<String, dynamic>> getGlobalParams() async {
+    final defaultParams = {
+      'exportReport': true,
+      'maxGameTimeSec': 100,
+      'maxGameTrials': 37,
+      'enableAutoProgression': true,
+      'showInstructions': true,
+    };
+    return await loadGameParams('common_params', defaultParams);
   }
 
   Future<bool> initParams() async {

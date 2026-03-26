@@ -1,6 +1,10 @@
+import 'package:cognitive_psychological_assessment_system/main.dart';
+import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
+import 'package:epstudio_base_flutter/epstudio_base_flutter.dart' as base;
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import '../../Common/Algorithms/paradigm_analyzer.dart';
+import '../../Model/report_model.dart';
 
 void main() {
   runApp(const HAMDApp());
@@ -242,6 +246,22 @@ class _HAMDAssessmentPageState extends State<HAMDAssessmentPage> {
   final Map<int, int> _answers = {};
   final ScrollController _scrollController = ScrollController();
 
+  String evaluationType = "evaluationClinicalScales";
+
+  addEvaluationRecord(EvaluationRecordsVO recordsVO) async {
+    var result = await EPStudioCtl.instance.supabaseCtl.addEvaluationRecord(recordsVO);
+    print("result 添加评估报告: ${result}");
+    if (result.result) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('报告已上传')),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('报告上传失败')),
+      );
+    }
+  }
+
   int get totalScore => _answers.values.fold(0, (sum, score) => sum + score);
   bool get isComplete => _answers.length == hamdData.length;
 
@@ -316,6 +336,40 @@ class _HAMDAssessmentPageState extends State<HAMDAssessmentPage> {
       questionScores.add(_answers[i] ?? 0);
     }
 
+    var nowTime = base.DateUtils.dateToStr();
+    String id = StringUtil.uuid();
+    String name = "HAMD 汉密尔顿抑郁量表";
+    Map map = {"sub": "汉密尔顿抑郁"};
+    ReportModel reportModel = ReportModel(
+        id: id,
+        name: name,
+        totalScore: totalScore,
+        maxScore: maxScore,
+        type: map["sub"],
+        severityLevel: resultData['level'],
+        updateTime: nowTime,
+        color: resultData['color'],
+        desc: resultData['desc'],
+        questionScores: questionScores,
+        AIDesc: ''
+    );
+    var res = GuineaPigCtl.instance.getCurrentGuineaPig();
+    // print("res getCurrentGuineaPig : ${res}");
+    GuineaPig? guineaPig;
+    if (res.data != null) {
+      guineaPig = res.data;
+    }
+    EvaluationRecordsVO recordsVO = EvaluationRecordsVO(
+        id: id,
+        evaluationName : name,
+        evaluationType: evaluationType,
+        subjects: {guineaPig?.id ?? "" : {}},
+        reportData : reportModel.toJson(),
+        startTime: nowTime,
+        endTime: nowTime
+    );
+    addEvaluationRecord(recordsVO);
+
     final bool? shouldReset = await Navigator.push(
       context,
       MaterialPageRoute(
@@ -324,6 +378,7 @@ class _HAMDAssessmentPageState extends State<HAMDAssessmentPage> {
           maxScore: maxScore,
           resultData: resultData,
           questionScores: questionScores,
+          id: id,
         ),
       ),
     );
@@ -474,6 +529,7 @@ class AssessmentResultPage extends StatefulWidget {
   final int maxScore;
   final Map<String, dynamic> resultData;
   final List<int> questionScores;
+  final String id;
 
   const AssessmentResultPage({
     super.key,
@@ -481,6 +537,7 @@ class AssessmentResultPage extends StatefulWidget {
     required this.maxScore,
     required this.resultData,
     required this.questionScores,
+    required this.id
   });
 
   @override
@@ -496,6 +553,20 @@ class _AssessmentResultPageState extends State<AssessmentResultPage> {
     super.initState();
     // 异步获取大模型分析结果
     _fetchAnalysisResult();
+  }
+
+  updateEvaluationRecord(EvaluationRecordsVO recordsVO) async {
+    var result = await EPStudioCtl.instance.supabaseCtl.updateEvaluationRecord(recordsVO);
+    print("result 更新量表数据: ${result}");
+    // if (result.result) {
+    //   ScaffoldMessenger.of(context).showSnackBar(
+    //     const SnackBar(content: Text('更新成功')),
+    //   );
+    // } else {
+    //   ScaffoldMessenger.of(context).showSnackBar(
+    //     const SnackBar(content: Text('更新失败')),
+    //   );
+    // }
   }
 
   // 调用大模型获取分析结果
@@ -520,9 +591,14 @@ class _AssessmentResultPageState extends State<AssessmentResultPage> {
       if (jsonResult.containsKey('analysis') && jsonResult['analysis'] is Map) {
         final analysis = jsonResult['analysis'] as Map;
         if (analysis.containsKey('content')) {
+          String analysisContent = analysis['content'] as String;
           setState(() {
-            analysisContent = analysis['content'] as String;
+            this.analysisContent = analysisContent;
           });
+
+          EvaluationRecordsVO recordsVO = EvaluationRecordsVO(
+              id: widget.id, reportData: {"AIDesc": analysisContent});
+          await updateEvaluationRecord(recordsVO);
         }
       }
     } catch (e) {

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cognitive_psychological_assessment_system/Widget/device_manager.dart';
+import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:epstudio_sdk_flutter/epstudio_sdk_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
@@ -9,12 +10,8 @@ import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
-import 'Common/Utils/request_permission.dart';
 import 'Pages/patient/patient.dart';
 import 'Routers/router.dart'; // 引入iOS风格组件库
-
-import 'dart:io';
-import 'package:permission_handler/permission_handler.dart';
 
 import 'States/global_state.dart';
 
@@ -44,8 +41,52 @@ import 'Pages/ClinicalScale/scale_mchatr.dart';
 
 final GlobalState globalState = GlobalState.getInstance();
 
+// 1. 量表数据
+final List<Map<String, dynamic>> scaleItems = [
+  {'title': 'PHQ-9', 'sub': '抑郁症自评', 'icon': Icons.assignment, 'color': Colors.indigo},
+  {'title': 'GAD-7', 'sub': '焦虑症筛查', 'icon': Icons.waves, 'color': Colors.blueGrey},
+  {'title': 'MMSE', 'sub': '精神状态检查', 'icon': Icons.psychology, 'color': Colors.teal},
+  {'title': 'MoCA', 'sub': '蒙特利尔评估', 'icon': Icons.menu_book, 'color': Colors.deepPurple},
+  {'title': 'M-CHAT', 'sub': '婴幼儿孤独症', 'icon': Icons.child_friendly, 'color': Colors.pink[300]},
+  {'title': 'AQ10', 'sub': '孤独症谱系(简版)', 'icon': Icons.extension, 'color': Colors.orange[800]},
+  {'title': 'AQ50', 'sub': '孤独症谱系(完整版)', 'icon': Icons.extension, 'color': Colors.orange[600]},
+  {'title': 'AD8', 'sub': '早期痴呆', 'icon': Icons.hourglass_empty, 'color': Colors.brown},
+  {'title': 'HAMD', 'sub': '汉密尔顿抑郁', 'icon': Icons.assignment_ind, 'color': const Color(0xFF1976D2)},
+  {'title': 'HAMA', 'sub': '汉密尔顿焦虑', 'icon': Icons.warning_amber_rounded, 'color': const Color(0xFFFF7043)},
+  {'title': 'DARS', 'sub': '快感缺失评定', 'icon': Icons.filter_hdr_rounded, 'color': const Color(0xFF6E665F)},
+  {'title': 'PANAS', 'sub': '情感量表', 'icon': Icons.contrast, 'color': const Color(0xFFAB47BC)},
+  {'title': 'QIDS-SR16', 'sub': '抑郁症状快速', 'icon': Icons.fact_check_outlined, 'color': const Color(0xFF5C6BC0)},
+  {'title': 'S-AI', 'sub': '焦虑敏感问卷', 'icon': Icons.timer_outlined, 'color': const Color(0xFFEF5350)},
+  {'title': 'BIS/BAS', 'sub': '行为抑制/激活', 'icon': Icons.compare_arrows_rounded, 'color': const Color(0xFF26A69A)},
+];
+
+// 2. 任务数据
+final List<Map<String, dynamic>> taskItems = [
+  {'title': '颜色密码', 'route': '/stroop_instruction_page', 'sub': '色词干扰', 'time': 5, 'icon': Icons.palette, 'color': Colors.red[400]},
+  {'title': '闪电定位器', 'route': '/dot_probe_instruction_page', 'sub': '注意偏向', 'time': 5, 'icon': Icons.center_focus_strong, 'color': Colors.blue[600]},
+  {'title': '记忆寻宝图', 'route': '/card_instruction_page', 'sub': '视觉显像', 'time': 5, 'icon': Icons.grid_view, 'color': Colors.green[600]},
+  {'title': '幸运挑战', 'route': '/igt_instruction_page', 'sub': '风险博弈', 'time': 5, 'icon': Icons.casino, 'color': Colors.amber[700]},
+  {'title': '信号守卫', 'route': '/gonogo_tutorial_view', 'sub': '抑制控制', 'time': 5, 'icon': Icons.traffic, 'color': Colors.deepOrange},
+  {'title': '时空回响', 'route': '/tutorial_view', 'sub': '工作记忆', 'time': 5, 'icon': Icons.layers, 'color': Colors.indigo},
+  {'title': '数字字母迷宫', 'route': '/tmt_instruction_page', 'sub': 'TMT执行功能', 'time': 5, 'icon': Icons.gesture, 'color': Colors.blueGrey},
+  {'title': '情绪识别', 'route': '/fert_instruction_page', 'sub': 'Ekman脸谱', 'time': 5, 'icon': Icons.face, 'color': Colors.purple[300]},
+  {'title': '秘密规则', 'route': '/wcst_instruction_page', 'sub': 'WCST卡片分类', 'time': 5, 'icon': Icons.category, 'color': Colors.teal},
+];
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  await EPStudioCtl.instance.initLogger(saveLog: true, color: true, level: Level.verbose);
+  await EPStudioCtl.instance.init();
+
+  final logger = SDKLogger.instance;
+
+  var user = await UserCtl.instance.login("admin", "123456");
+  if (user.result) {
+    var userVO = user.data!;
+  }
+  logger.i("登陆: $user");
+
 
   var color = false;
   assert((){
@@ -215,6 +256,47 @@ class _MainDashboardState extends State<MainDashboard> {
   int _selectedIndex = 0;
   Patient? _currentPatient;
 
+  @override
+  void initState() {
+    super.initState();
+    // 进入主界面时查询患者列表
+    _fetchPatientList();
+    initApplicationScene();
+  }
+
+  initApplicationScene() async{
+    await EPStudioCtl.instance.supabaseCtl.init([SceneName.EEG]);
+  }
+
+  // 查询患者列表
+  void _fetchPatientList() async {
+    // 调用与 patient.dart 中相同的逻辑获取患者列表
+    SupabaseGuineapigVO supabaseGuineapigVO = SupabaseGuineapigVO();
+    var currentResult = await UserCtl.instance.currentUser();
+    var res = await EPStudioCtl.instance.supabaseCtl.dbListModel(
+      supabaseGuineapigVO,
+      (data) => SupabaseGuineapigVO.fromJson(data),
+      filter: (f) => f
+          .eq(
+            "team_id",
+            currentResult != null
+                ? (currentResult.data as UserVO).teamId
+                : ""
+          )
+          .eq("delete_flag", 0)
+          .order("update_time", ascending: false),
+      column: "id,team_id,name,creator_id,gender,age,remark,meta_data"
+    );
+
+    if (res.result) {
+      var configSchemeList = res.data;
+      if (configSchemeList != null && configSchemeList.isNotEmpty) {
+        var source = configSchemeList.asMap().map((key, value) => MapEntry(value.id!, value.toGuineaPig()));
+        GlobalStates.instance.guineaPig.addAll(source);
+      }
+    }
+  }
+
   // 页面列表
   List<Widget> _getCurrentPages() {
     return [
@@ -240,38 +322,145 @@ class _MainDashboardState extends State<MainDashboard> {
   }
 
   void _showPatientDialog() {
-    showCupertinoDialog(
+    // 从 GlobalStates 获取患者列表
+    var guineaPigMap = GlobalStates.instance.guineaPig;
+    List<dynamic> patients = guineaPigMap.values.toList();
+    
+    // 临时变量存储选中的患者
+    Patient? selectedPatient = _currentPatient;
+    
+    // 保存外部的 setState 引用
+    final mainSetState = setState;
+    
+    showDialog(
       context: context,
-      builder: (ctx) => CupertinoAlertDialog(
-        title: const Text('选择患者档案'),
-        content: const Text('所有医疗数据必须归档至具体患者。\n请选择或创建档案。'),
-        actions: [
-          CupertinoDialogAction(
-            child: const Text('模拟: 张大爷 (轻度认知障碍)'),
-            onPressed: () {
-              setState(() => _currentPatient = Patient(id: '001', name: '张大爷', info: '78岁 | MCI 风险', severityRating: 3));
-              // globalState.currentPatient = Patient(id: '001', name: '张大爷', info: '78岁 | MCI 风险', severityRating: 3);
-              Navigator.pop(ctx);
-            },
-          ),
-          CupertinoDialogAction(
-            isDefaultAction: true,
-            child: const Text('新建档案'),
-            onPressed: () {
-              setState(() => _currentPatient = Patient(id: '999', name: '访客测试', info: '未知年龄 | 首次建档'));
-              // globalState.currentPatient = Patient(id: '999', name: '访客测试', info: '未知年龄 | 首次建档');
-                  Navigator.pop(ctx);
-            },
-          ),
-          CupertinoDialogAction(
-            isDestructiveAction: true,
-            child: const Text('取消'),
-            onPressed: () {
-              Navigator.pop(ctx);
-            },
-          ),
-        ],
-      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setState) {
+            return AlertDialog(
+              title: const Text('选择当前患者档案'),
+              content: Container(
+                width: 400,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      decoration: InputDecoration(
+                        hintText: '搜索患者姓名...',
+                        prefixIcon: Icon(Icons.search),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Expanded(
+                      child: ListView.builder(
+                        itemCount: patients.length,
+                        padding: EdgeInsets.zero,
+                        itemBuilder: (context, index) {
+                          var patient = patients[index];
+                          // 性别映射：MALE -> 男，FEMALE -> 女
+                          String gender = patient.gender ?? '';
+                          if (gender.toUpperCase() == 'MALE') {
+                            gender = '男';
+                          } else if (gender.toUpperCase() == 'FEMALE') {
+                            gender = '女';
+                          }
+                          
+                          bool isSelected = selectedPatient?.id == patient.id;
+                          
+                          return GestureDetector(
+                            onTap: () {
+                              setState(() {
+                                selectedPatient = Patient(
+                                  id: patient.id,
+                                  name: patient.name,
+                                  info: '${gender} ${patient.age}岁',
+                                  severityRating: 0,
+                                );
+                              });
+                            },
+                            child: Container(
+                              margin: EdgeInsets.zero,
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                border: Border.all(
+                                  color: isSelected ? Colors.blue : Colors.grey,
+                                  width: 1,
+                                ),
+                                borderRadius: BorderRadius.circular(8),
+                                color: isSelected ? Colors.blue.withOpacity(0.1) : Colors.transparent,
+                              ),
+                              child: Row(
+                                children: [
+                                  Checkbox(
+                                    value: isSelected,
+                                    onChanged: (value) {
+                                      if (value == true) {
+                                        setState(() {
+                                          selectedPatient = Patient(
+                                            id: patient.id,
+                                            name: patient.name,
+                                            info: '${gender} ${patient.age}岁',
+                                            severityRating: 0,
+                                          );
+                                        });
+                                      } else {
+                                        setState(() {
+                                          selectedPatient = null;
+                                        });
+                                      }
+                                    },
+                                  ),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(patient.name, style: const TextStyle(fontWeight: FontWeight.w500)),
+                                        Text('ID: ${patient.id}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                                      ],
+                                    ),
+                                  ),
+                                  Text('${gender} ${patient.age}岁'),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                  },
+                  child: const Text('取消'),
+                ),
+                TextButton(
+                  onPressed: () async {
+                    // 点击确定后，更新当前患者
+                    if (selectedPatient != null) {
+                      await GuineaPigCtl.instance.setCurrentGuineaPigCache(selectedPatient!.id);
+                      // 使用外部的 setState
+                      mainSetState(() {
+                        _currentPatient = selectedPatient;
+                      });
+                    } else {
+                      await GuineaPigCtl.instance.setCurrentGuineaPigCache(null);
+                    }
+                    Navigator.pop(ctx);
+                  },
+                  child: const Text('确定'),
+                ),
+              ],
+            );
+          },
+        );
+      },
     );
   }
 
@@ -422,37 +611,6 @@ class AssessmentPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 1. 量表数据
-    final List<Map<String, dynamic>> scaleItems = [
-      {'title': 'PHQ-9', 'sub': '抑郁症自评', 'icon': Icons.assignment, 'color': Colors.indigo},
-      {'title': 'GAD-7', 'sub': '焦虑症筛查', 'icon': Icons.waves, 'color': Colors.blueGrey},
-      {'title': 'MMSE', 'sub': '精神状态检查', 'icon': Icons.psychology, 'color': Colors.teal},
-      {'title': 'MoCA', 'sub': '蒙特利尔评估', 'icon': Icons.menu_book, 'color': Colors.deepPurple},
-      {'title': 'M-CHAT', 'sub': '婴幼儿孤独症', 'icon': Icons.child_friendly, 'color': Colors.pink[300]},
-      {'title': 'AQ10', 'sub': '孤独症谱系(简版)', 'icon': Icons.extension, 'color': Colors.orange[800]},
-      {'title': 'AQ50', 'sub': '孤独症谱系(完整版)', 'icon': Icons.extension, 'color': Colors.orange[600]},
-      {'title': 'AD8', 'sub': '早期痴呆', 'icon': Icons.hourglass_empty, 'color': Colors.brown},
-      {'title': 'HAMD', 'sub': '汉密尔顿抑郁', 'icon': Icons.assignment_ind, 'color': const Color(0xFF1976D2)},
-      {'title': 'HAMA', 'sub': '汉密尔顿焦虑', 'icon': Icons.warning_amber_rounded, 'color': const Color(0xFFFF7043)},
-      {'title': 'DARS', 'sub': '快感缺失评定', 'icon': Icons.filter_hdr_rounded, 'color': const Color(0xFF6E665F)},
-      {'title': 'PANAS', 'sub': '情感量表', 'icon': Icons.contrast, 'color': const Color(0xFFAB47BC)},
-      {'title': 'QIDS-SR16', 'sub': '抑郁症状快速', 'icon': Icons.fact_check_outlined, 'color': const Color(0xFF5C6BC0)},
-      {'title': 'S-AI', 'sub': '焦虑敏感问卷', 'icon': Icons.timer_outlined, 'color': const Color(0xFFEF5350)},
-      {'title': 'BIS/BAS', 'sub': '行为抑制/激活', 'icon': Icons.compare_arrows_rounded, 'color': const Color(0xFF26A69A)},
-    ];
-
-    // 2. 任务数据
-    final List<Map<String, dynamic>> taskItems = [
-      {'title': '颜色密码', 'route': '/stroop_instruction_page', 'sub': '色词干扰', 'icon': Icons.palette, 'color': Colors.red[400]},
-      {'title': '闪电定位器', 'route': '/dot_probe_instruction_page', 'sub': '注意偏向', 'icon': Icons.center_focus_strong, 'color': Colors.blue[600]},
-      {'title': '记忆寻宝图', 'route': '/card_instruction_page', 'sub': '视觉显像', 'icon': Icons.grid_view, 'color': Colors.green[600]},
-      {'title': '幸运挑战', 'route': '/igt_instruction_page', 'sub': '风险博弈', 'icon': Icons.casino, 'color': Colors.amber[700]},
-      {'title': '信号守卫', 'route': '/gonogo_tutorial_view', 'sub': '抑制控制', 'icon': Icons.traffic, 'color': Colors.deepOrange},
-      {'title': '时空回响', 'route': '/tutorial_view', 'sub': '工作记忆', 'icon': Icons.layers, 'color': Colors.indigo},
-      {'title': '数字字母迷宫', 'route': '/tmt_instruction_page', 'sub': 'TMT执行功能', 'icon': Icons.gesture, 'color': Colors.blueGrey},
-      {'title': '情绪识别', 'route': '/fert_instruction_page', 'sub': 'Ekman脸谱', 'icon': Icons.face, 'color': Colors.purple[300]},
-      {'title': '秘密规则', 'route': '/wcst_instruction_page', 'sub': 'WCST卡片分类', 'icon': Icons.category, 'color': Colors.teal},
-    ];
 
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
@@ -551,6 +709,22 @@ class AssessmentPage extends StatelessWidget {
       onTap: () async {
         // 处理临床量表的特殊导航
         String title = item['title'];
+
+       var exists = scaleItems.any((map) => map["title"] == title);
+        if (exists) {
+          var res = GuineaPigCtl.instance.getCurrentGuineaPig();
+          // print("res getCurrentGuineaPig : ${res}");
+          GuineaPig? guineaPig;
+          if (res.data != null) {
+            guineaPig = res.data;
+          }
+          if (guineaPig == null) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('请选择当前患者')),
+            );
+            return;
+          }
+        }
         if (title == 'AD8') {
           // 跳转到AD8早期痴呆量表
           Navigator.push(
@@ -1171,6 +1345,142 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
       onTap: (){
         if (title == "Task Settings") {
           context.push("/task_settings");
+        } else if (title == "Active Patient") {
+          // 显示患者选择对话框
+          // 从 GlobalStates 获取患者列表
+          var guineaPigMap = GlobalStates.instance.guineaPig;
+          List<dynamic> patients = guineaPigMap.values.toList();
+          
+          showDialog(
+            context: context,
+            builder: (ctx) {
+              // 在对话框内部创建一个状态变量
+              Patient? selectedPatient = widget.currentPlayer;
+              
+              return StatefulBuilder(
+                builder: (context, setState) {
+                  return AlertDialog(
+                    title: const Text('选择当前患者档案'),
+                    content: Container(
+                      width: 400,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          TextField(
+                            decoration: InputDecoration(
+                              hintText: '搜索患者姓名...',
+                              prefixIcon: Icon(Icons.search),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          Expanded(
+                            child: ListView.builder(
+                              itemCount: patients.length,
+                              padding: EdgeInsets.zero,
+                              itemBuilder: (context, index) {
+                                var patient = patients[index];
+                                // 性别映射：MALE -> 男，FEMALE -> 女
+                                String gender = patient.gender ?? '';
+                                if (gender.toUpperCase() == 'MALE') {
+                                  gender = '男';
+                                } else if (gender.toUpperCase() == 'FEMALE') {
+                                  gender = '女';
+                                }
+                                
+                                bool isSelected = selectedPatient?.id == patient.id;
+                                
+                                return GestureDetector(
+                                  onTap: () {
+                                    setState(() {
+                                      selectedPatient = Patient(
+                                        id: patient.id,
+                                        name: patient.name,
+                                        info: '${gender} ${patient.age}岁',
+                                        severityRating: 0,
+                                      );
+                                    });
+                                  },
+                                  child: Container(
+                                    margin: EdgeInsets.zero,
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      border: Border.all(
+                                        color: isSelected ? Colors.blue : Colors.grey,
+                                        width: 1,
+                                      ),
+                                      borderRadius: BorderRadius.circular(8),
+                                      color: isSelected ? Colors.blue.withOpacity(0.1) : Colors.transparent,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Checkbox(
+                                          value: isSelected,
+                                          onChanged: (value) {
+                                            if (value == true) {
+                                              setState(() {
+                                                selectedPatient = Patient(
+                                                  id: patient.id,
+                                                  name: patient.name,
+                                                  info: '${gender} ${patient.age}岁',
+                                                  severityRating: 0,
+                                                );
+                                              });
+                                            } else {
+                                              setState(() {
+                                                selectedPatient = null;
+                                              });
+                                            }
+                                          },
+                                        ),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(patient.name, style: const TextStyle(fontWeight: FontWeight.w500)),
+                                              Text('ID: ${patient.id}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                                            ],
+                                          ),
+                                        ),
+                                        Text('${gender} ${patient.age}岁'),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                        },
+                        child: const Text('取消'),
+                      ),
+                      TextButton(
+                        onPressed: () async {
+                          // 点击确定后，更新当前患者
+                          if (selectedPatient != null) {
+                            await GuineaPigCtl.instance.setCurrentGuineaPigCache(selectedPatient!.id);
+                          } else {
+                            await GuineaPigCtl.instance.setCurrentGuineaPigCache(null);
+                          }
+                          widget.onPatientChanged(selectedPatient);
+                          Navigator.pop(ctx);
+                        },
+                        child: const Text('确定'),
+                      ),
+                    ],
+                  );
+                },
+              );
+            },
+          );
         }
       },
     );

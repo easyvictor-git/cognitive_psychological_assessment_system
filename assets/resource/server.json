@@ -1,0 +1,10 @@
+{
+  "remoteUrl": "https://apitest.neuramatrix.net/",
+  "assetsConfirmUrl": "https://apitest.neuramatrix.net/sharefiles/domain.json",
+  "supabaseUrl": "http://10.10.10.49:8000/",
+  "supabaseAnonKey": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyAgCiAgICAicm9sZSI6ICJhbm9uIiwKICAgICJpc3MiOiAic3VwYWJhc2UtZGVtbyIsCiAgICAiaWF0IjogMTY0MTc2OTIwMCwKICAgICJleHAiOiAxNzk5NTM1NjAwCn0.dc_X5iR_VP_qT0zsiyj_I_OZ2T9FtRU2BBNWN8Bu4GE",
+  "supabaseAccountSuffix": "@nex-rehab.net",
+  "dbPassword": "NJ_2024!!",
+  "teamId": "nex_rehab",
+  "isSyncToRemote": "true"
+}

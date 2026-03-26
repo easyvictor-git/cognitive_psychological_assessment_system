@@ -1,7 +1,14 @@
+import 'package:cognitive_psychological_assessment_system/main.dart';
+import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
+import 'package:epstudio_base_flutter/epstudio_base_flutter.dart' as base;
 import 'package:flutter/material.dart';
 import 'dart:math';
 
 import '../../Colors/app_style.dart';
+import '../../Model/prescription_model.dart';
+import '../../Model/report_model.dart';
+import '../../States/global_state.dart';
+import '../ClinicalScale/scale_aq10.dart';
 
 // ==========================================
 // 0. 全局样式常量 (Apple Health / Clean Style)
@@ -59,9 +66,9 @@ class Patient {
 
 class GameTask {
   final String name;
-  final int minMinutes;
+  final int durationSeconds;
   final String type;
-  GameTask(this.name, this.minMinutes, this.type);
+  GameTask(this.name, this.durationSeconds, this.type);
 }
 
 // 新增：数字处方模型
@@ -81,7 +88,11 @@ class DigitalPrescription {
   });
 
   bool isActiveOn(DateTime date) {
-    return !date.isBefore(startDate) && !date.isAfter(endDate);
+    // 只比较日期部分，不考虑时间部分
+    DateTime dateOnly = DateTime(date.year, date.month, date.day);
+    DateTime startDateOnly = DateTime(startDate.year, startDate.month, startDate.day);
+    DateTime endDateOnly = DateTime(endDate.year, endDate.month, endDate.day);
+    return !dateOnly.isBefore(startDateOnly) && !dateOnly.isAfter(endDateOnly);
   }
 }
 
@@ -203,10 +214,83 @@ class _DashboardLevel1State extends State<DashboardLevel1> {
   String _selectedGender = "全部";
   bool _sortByAgeAsc = true;
   Set<RiskType> _selectedRisks = {};
+  List<SupabaseGuineapigVO> guineapigList = [];
+
+  @override
+  void initState() {
+    // TODO: implement initState
+    super.initState();
+    guineapig_dbListModel();
+  }
+
+  guineapig_dbListModel() async {
+    SupabaseGuineapigVO supabaseGuineapigVO = SupabaseGuineapigVO();
+    var currentResult = await UserCtl.instance.currentUser();
+    var res = await EPStudioCtl.instance.supabaseCtl.dbListModel(supabaseGuineapigVO,
+            (data) => SupabaseGuineapigVO.fromJson(data),
+        filter: (f) => f
+            .eq(
+            "team_id",
+            currentResult != null
+                ? (currentResult.data as UserVO).teamId
+                : "")
+            .eq("delete_flag", 0)
+            .order("update_time", ascending: false),
+        column: "id,team_id,name,creator_id,gender,age,remark,meta_data");
+    SDKLogger.instance.i("患者列表 : ${res}");
+    if (res.result) {
+      var configSchemeList = res.data;
+
+      // 清空现有患者列表
+      guineapigList.clear();
+
+      if (configSchemeList == null || (configSchemeList != null && configSchemeList.isEmpty) ) {
+        return;
+      }
+
+      guineapigList = configSchemeList;
+
+      if (guineapigList.isNotEmpty) {
+        var source = guineapigList.asMap().map((key, value) => MapEntry(value.id!, value.toGuineaPig()));
+        GlobalStates.instance.guineaPig.addAll(source);
+      }
+
+      // 更新UI
+      setState(() {});
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    List<Patient> filteredList = _mockPatients.where((p) {
+    // 将 guineapigList 转换为 Patient 对象列表
+    List<Patient> patientList = guineapigList.map((guinea) {
+      // 提取头像URL（从meta_data或使用默认值）
+      String imageUrl = "https://api.dicebear.com/7.x/avataaars/png?seed=${guinea.name ?? 'default'}";
+      
+      // 性别映射：MALE -> 男，FEMALE -> 女
+      String gender = guinea.gender ?? '';
+      if (gender.toUpperCase() == 'MALE') {
+        gender = '男';
+      } else if (gender.toUpperCase() == 'FEMALE') {
+        gender = '女';
+      }
+      
+      return Patient(
+        id: guinea.id ?? '',
+        name: guinea.name ?? '',
+        gender: gender,
+        age: guinea.age ?? 0,
+        imageUrl: imageUrl,
+        risks: {RiskType.asd: 4, RiskType.ad: 2}, // 暂时为空，可根据实际数据添加
+        reports: [Report("r1", "2023-10-01", "CARS-2 孤独症评定量表", "社交互动存在明显障碍，目光接触少。", 34, "轻中度"),
+          Report("r2", "2023-07-15", "ABC 孤独症行为量表", "感觉能力异常，语言沟通困难。", 62, "筛查阳性"),
+          Report("r3", "2023-04-10", "PEP-3 心理教育量表", "认知发展滞后于同龄儿童约1.5年。", 0, "发展迟缓"),
+          Report("r4", "2023-09-01", "SDS 抑郁自评", "情绪低落，睡眠障碍。", 58, "轻度抑郁")], // 暂时为空，可根据实际数据添加
+      );
+    }).toList();
+
+    // 过滤和排序
+    List<Patient> filteredList = patientList.where((p) {
       bool nameMatch = p.name.contains(_searchKey);
       bool genderMatch = _selectedGender == "全部" || p.gender == _selectedGender;
       bool riskMatch = _selectedRisks.isEmpty || p.risks.keys.any((r) => _selectedRisks.contains(r));
@@ -262,13 +346,12 @@ class _DashboardLevel1State extends State<DashboardLevel1> {
                   padding: const EdgeInsets.only(right: 24),
                   child: ElevatedButton.icon(
                     onPressed: () async {
-                      final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => AddPatientPage()));
-                      if (result != null) {
-                        setState(() {
-                          // 重新构建UI以显示新添加的患者
-                        });
-                      }
-                    },
+                        final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => AddPatientPage()));
+                        if (result != null) {
+                          // 添加成功，重新从数据库获取患者列表
+                          await guineapig_dbListModel();
+                        }
+                      },
                     icon: const Icon(Icons.add, size: 16),
                     label: const Text("添加患者"),
                     style: ElevatedButton.styleFrom(
@@ -447,57 +530,129 @@ class _DashboardLevel1State extends State<DashboardLevel1> {
   }
 
   Widget _buildCleanCard(Patient p) {
-    return GestureDetector(
-      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PatientDetailLevel2(patient: p))),
-      child: Container(
-        decoration: AppStyle.cardDecoration,
+    return Dismissible(
+      key: Key(p.id),
+      direction: DismissDirection.endToStart,
+      dismissThresholds: const {
+        DismissDirection.endToStart: 0.2, // 只需要滑动20%的宽度就会触发删除
+      },
+      background: Container(
+        decoration: BoxDecoration(
+          color: Colors.red,
+          borderRadius: BorderRadius.circular(12),
+        ),
         padding: const EdgeInsets.all(16.0),
-        child: Row(
-          children: [
-            CircleAvatar(radius: 26, backgroundImage: NetworkImage(p.imageUrl), backgroundColor: Colors.grey[200]),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(p.name, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppStyle.textMain)),
-                  const SizedBox(height: 4),
-                  Text("${p.gender}, ${p.age}岁", style: TextStyle(fontSize: 13, color: AppStyle.textSub)),
-                ],
+        child: const Align(
+          alignment: Alignment.centerRight,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Icon(Icons.delete, color: Colors.white),
+              SizedBox(width: 8),
+              Text('删除', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            ],
+          ),
+        ),
+      ),
+      confirmDismiss: (direction) async {
+        return await showDialog(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('确认删除'),
+            content: Text('确定要删除患者 ${p.name} 吗？'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const Text('取消'),
               ),
-            ),
-            Container(width: 1, height: 40, color: Colors.grey[200]),
-            const SizedBox(width: 16),
-            Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: p.risks.entries.map((e) {
-                Color c = _getRiskColor(e.key);
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 2),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(_getRiskName(e.key), style: TextStyle(fontSize: 10, color: c, fontWeight: FontWeight.bold)),
-                      const SizedBox(width: 5),
-                      Row(children: List.generate(5, (i) => Container(
-                        margin: const EdgeInsets.only(right: 2),
-                        width: 5, height: 5,
-                        decoration: BoxDecoration(
-                            color: i < e.value ? c : Colors.grey[200],
-                            shape: BoxShape.circle
-                        ),
-                      ))),
-                    ],
-                  ),
-                );
-              }).toList(),
-            )
-          ],
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const Text('删除', style: TextStyle(color: Colors.red)),
+              ),
+            ],
+          ),
+        );
+      },
+      onDismissed: (direction) {
+        // 执行删除操作
+        _deletePatient(p);
+      },
+      child: GestureDetector(
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PatientDetailLevel2(patient: p))),
+        child: Container(
+          decoration: AppStyle.cardDecoration,
+          padding: const EdgeInsets.all(16.0),
+          child: Row(
+            children: [
+              CircleAvatar(radius: 26, backgroundImage: NetworkImage(p.imageUrl), backgroundColor: Colors.grey[200]),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(p.name, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppStyle.textMain)),
+                    const SizedBox(height: 4),
+                    Text("${p.gender}, ${p.age}岁", style: TextStyle(fontSize: 13, color: AppStyle.textSub)),
+                  ],
+                ),
+              ),
+              Container(width: 1, height: 40, color: Colors.grey[200]),
+              const SizedBox(width: 16),
+              Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: p.risks.entries.map((e) {
+                  Color c = _getRiskColor(e.key);
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(_getRiskName(e.key), style: TextStyle(fontSize: 10, color: c, fontWeight: FontWeight.bold)),
+                        const SizedBox(width: 5),
+                        Row(children: List.generate(5, (i) => Container(
+                          margin: const EdgeInsets.only(right: 2),
+                          width: 5, height: 5,
+                          decoration: BoxDecoration(
+                              color: i < e.value ? c : Colors.grey[200],
+                              shape: BoxShape.circle
+                          ),
+                        ))),
+                      ],
+                    ),
+                  );
+                }).toList(),
+              )
+            ],
+          ),
         ),
       ),
     );
+  }
+
+  // 删除患者
+  void _deletePatient(Patient p) async {
+    // 创建 SupabaseGuineapigVO 对象
+    SupabaseGuineapigVO supabaseGuineapigVO = SupabaseGuineapigVO(id: p.id);
+    
+    // 调用删除接口
+    var result = await EPStudioCtl.instance.supabaseCtl.dbDeleteModel(supabaseGuineapigVO);
+    
+    if (result.result) {
+      // 删除成功，重新获取患者列表
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('患者删除成功')),
+      );
+      
+      // 重新获取患者列表
+      guineapig_dbListModel();
+    } else {
+      // 删除失败
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('删除失败')),
+      );
+    }
   }
 
   String _getRiskName(RiskType r) => r == RiskType.depression ? "抑" : r.toString().split('.').last.toUpperCase();
@@ -523,6 +678,207 @@ class PatientDetailLevel2 extends StatefulWidget {
 }
 
 class _PatientDetailLevel2State extends State<PatientDetailLevel2> {
+  String evaluationType = "evaluationClinicalScales";
+  List reportLimitList = [];//限制最新三个
+  List<DigitalPrescription> _prescriptions = []; // 患者的处方列表
+  GlobalState _globalState = GlobalState.getInstance();
+  int _totalGameTimeSeconds = 100; // 默认100秒
+
+  List<EvaluationRecordsVO> prescriptionList = [];
+  DateTime _selectedDate = DateTime.now(); // 当前选中的日期
+  
+  @override
+  void initState() {
+    super.initState();
+    // 加载初始全局参数
+    _loadGlobalParams();
+    // 监听全局参数变化
+    _globalState.addListener(_onGlobalStateChanged);
+    
+    // 原来的初始化代码
+    listEvaluationRecord();
+    String formattedDate = "${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}-${_selectedDate.day.toString().padLeft(2, '0')}";
+    listEvaluationPrescription(formattedDate);
+  }
+  
+  // 更新选中的日期
+  void updateSelectedDate(DateTime date) {
+    setState(() {
+      _selectedDate = date;
+      String formattedDate = "${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}-${_selectedDate.day.toString().padLeft(2, '0')}";
+      listEvaluationPrescription(formattedDate);
+    });
+  }
+  
+  @override
+  void dispose() {
+    // 移除监听器
+    _globalState.removeListener(_onGlobalStateChanged);
+    super.dispose();
+  }
+  
+  // 加载全局参数
+  void _loadGlobalParams() async {
+    final params = await _globalState.getGlobalParams();
+    setState(() {
+      _totalGameTimeSeconds = params['maxGameTimeSec'] as int? ?? 100;
+    });
+  }
+  
+  // 全局参数变化时的回调
+  void _onGlobalStateChanged() {
+    _loadGlobalParams();
+  }
+
+  //评估表
+  listEvaluationRecord() async {
+    if (widget.patient != null) {
+      var res = await EPStudioCtl.instance.supabaseCtl.listPageEvaluationRecord(1,3,
+          evaluationType : evaluationType,
+          guineaPigIds: [widget.patient.id]
+      );
+      print("res : ${res}");
+      if (res.result) {
+        var recordList = res.data?.data;
+
+        if (recordList == null || (recordList != null && recordList.isEmpty) ) {
+          return;
+        }
+
+        List temp = [];
+        for (var item in recordList) {
+          try {
+            print("item : ${item.toJSON()}");
+            print("item.reportData : ${item.reportData}");
+            // // 解析config_data字段
+            if (item.reportData != null) {
+              ReportModel reportModel = ReportModel.fromJson(item.reportData!);
+              temp.add(reportModel);
+            }
+          } catch (e) {
+            print("解析动作数据出错: $e");
+          }
+        }
+
+        reportLimitList = temp.take(3).toList();
+      }
+    } else { //没有患者不做操作
+      reportLimitList = [];
+    }
+
+    setState(() {
+    });
+  }
+
+  //处方表
+  listEvaluationPrescription(String? nowTime) async {
+    // 每次调用前先清空处方列表
+    prescriptionList.clear();
+
+    if (widget.patient != null) {
+      var res = await EPStudioCtl.instance.supabaseCtl
+          .listEvaluationRecord(evaluationType: "evaluationTask", guineaPigIds: [
+        widget.patient!.id
+      ], timeRange: [
+        Triple("scheduled_start_time", null, nowTime),
+        Triple("scheduled_end_time", nowTime, null)
+      ]
+        // timeRange: Triple("scheduled_start_time", startTime, endTime)
+      );
+      print("res 处方列表 : ${res}");
+      if (res.result) {
+        var recordList = res.data;
+
+        if (recordList == null || (recordList != null && recordList.isEmpty) ) {
+          return;
+        }
+
+        for (var item in recordList) {
+          try {
+            print("item : ${item.toJSON()}");
+            print("item.configData : ${item.configData}");
+            prescriptionList.add(item);
+          } catch (e) {
+            print("解析动作数据出错: $e");
+          }
+        }
+      }
+    } else { //没有患者不做操作
+      prescriptionList = [];
+    }
+
+    setState(() {
+    });
+  }
+
+  addEvaluationRecord(EvaluationRecordsVO recordsVO) async {
+    var result = await EPStudioCtl.instance.supabaseCtl.addEvaluationRecord(recordsVO);
+    print("result 添加处方: ${result}");
+    if (result.result) {
+      String datePart = "${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}-${_selectedDate.day.toString().padLeft(2, '0')}";
+      listEvaluationPrescription(datePart);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('保存成功')),
+      );
+
+      // setState(() {
+      // });
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('保存失败')),
+      );
+    }
+  }
+
+  // 处理删除处方
+  Future<void> handleDeletePrescription(EvaluationRecordsVO prescription) async {
+    // 显示确认对话框
+    await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('删除处方'),
+        content: const Text('确定要删除这个处方吗？'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
+          TextButton(
+            onPressed: () async {
+              // 找到处方在列表中的索引
+              int index = prescriptionList.indexWhere((p) => p.id == prescription.id);
+              if (index != -1) {
+                // 调用删除方法
+                await removeEvaluationRecord(index);
+                // 刷新处方列表
+                String datePart = "${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}-${_selectedDate.day.toString().padLeft(2, '0')}";
+                listEvaluationPrescription(datePart);
+              }
+              Navigator.pop(ctx);
+            },
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  removeEvaluationRecord(int index) async {
+    EvaluationRecordsVO recordsVO = prescriptionList[index];
+    var result = await EPStudioCtl.instance.supabaseCtl.removeEvaluationRecord(recordsVO.id!);
+    print("result 删除处方: ${result}");
+    if (result.result) {
+      prescriptionList.removeAt(index);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('删除成功')),
+      );
+
+      setState(() {
+      });
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('删除失败')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -561,8 +917,344 @@ class _PatientDetailLevel2State extends State<PatientDetailLevel2> {
                 _buildHeader("历史测评档案 (History)"),
                 _buildReportHistoryList(),
                 const SizedBox(height: 24),
-                _buildHeader("数字处方 (Prescription)"),
-                PrescriptionCardWithMiniCalendar(prescriptions: _mockPrescriptions),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text("数字处方 (Prescription)", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                    ElevatedButton.icon(
+                      onPressed: () {
+                        // 显示添加处方对话框
+                        showDialog(
+                          context: context,
+                          builder: (ctx) {
+                            final TextEditingController _doctorNameController = TextEditingController();
+                            final FocusNode _doctorNameFocusNode = FocusNode();
+                            DateTime _startDate = DateTime.now().copyWith(hour: 0, minute: 0, second: 0, millisecond: 0);
+                            DateTime _endDate = DateTime.now().add(const Duration(days: 30)).copyWith(hour: 0, minute: 0, second: 0, millisecond: 0);
+                            List<GameTask> _selectedTasks = [];
+                            // 游戏列表数据（使用全局的taskItems）
+                            final List<Map<String, dynamic>> games = taskItems;
+
+                            // 对话框显示后自动将焦点设置到医生名称输入框
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              _doctorNameFocusNode.requestFocus();
+                            });
+                            
+                            // 使用StatefulBuilder来管理弹窗内的状态
+                            return Dialog(
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: StatefulBuilder(
+                                builder: (BuildContext context, StateSetter setState) {
+                                  // 使用类级别的_totalGameTimeSeconds变量
+                                  int totalGameTimeSeconds = _totalGameTimeSeconds;
+                                  
+                                  // 监听全局参数变化
+                                  GlobalState globalState = GlobalState.getInstance();
+                                  globalState.addListener(() {
+                                    setState(() {
+                                      totalGameTimeSeconds = _totalGameTimeSeconds;
+                                    });
+                                  });
+                                  
+                                  return Container(
+                                    width: MediaQuery.of(context).size.width * 0.5,
+                                    padding: const EdgeInsets.all(20),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        // 标题和关闭按钮
+                                        Row(
+                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            const Text('添加处方', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                                            IconButton(
+                                              onPressed: () => Navigator.pop(ctx),
+                                              icon: const Icon(Icons.close),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 20),
+                                        
+                                        // 医生名称输入
+                                        Row(
+                                          children: [
+                                            const Text('医生名称', style: TextStyle(fontWeight: FontWeight.bold)),
+                                            const SizedBox(width: 16),
+                                            Expanded(
+                                              child: TextField(
+                                                controller: _doctorNameController,
+                                                focusNode: _doctorNameFocusNode,
+                                                onTapOutside: (event) {
+                                                  // 点击输入框外部时移除焦点
+                                                  _doctorNameFocusNode.unfocus();
+                                                },
+                                                decoration: const InputDecoration(
+                                                  hintText: '请输入医生名称',
+                                                  border: OutlineInputBorder(),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 20),
+                                        
+                                        // 时间选择
+                                        Row(
+                                          children: [
+                                            const Text('开始时间', style: TextStyle(fontWeight: FontWeight.bold)),
+                                            const SizedBox(width: 16),
+                                            Expanded(
+                                              child: ElevatedButton(
+                                                onPressed: () async {
+                                                  final DateTime? picked = await showDatePicker(
+                                                    context: ctx,
+                                                    initialDate: _startDate,
+                                                    firstDate: DateTime.now(),
+                                                    lastDate: DateTime.now().add(const Duration(days: 365)),
+                                                  );
+                                                  if (picked != null) {
+                                                    setState(() {
+                                                      _startDate = picked.copyWith(hour: 0, minute: 0, second: 0, millisecond: 0);
+                                                    });
+                                                  }
+                                                },
+                                                style: ElevatedButton.styleFrom(
+                                                  backgroundColor: Colors.white,
+                                                  foregroundColor: Colors.black,
+                                                  shape: RoundedRectangleBorder(
+                                                    borderRadius: BorderRadius.circular(8),
+                                                    side: const BorderSide(color: Colors.grey),
+                                                  ),
+                                                ),
+                                                child: Row(
+                                                  children: [
+                                                    const Icon(Icons.calendar_today, size: 14),
+                                                    const SizedBox(width: 8),
+                                                    Text('${_startDate.year}-${_startDate.month.toString().padLeft(2, '0')}-${_startDate.day.toString().padLeft(2, '0')}', style: const TextStyle(fontSize: 12)),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 16),
+                                            const Text('结束时间', style: TextStyle(fontWeight: FontWeight.bold)),
+                                            const SizedBox(width: 16),
+                                            Expanded(
+                                              child: ElevatedButton(
+                                                onPressed: () async {
+                                                  final DateTime? picked = await showDatePicker(
+                                                    context: ctx,
+                                                    initialDate: _endDate,
+                                                    firstDate: _startDate,
+                                                    lastDate: _startDate.add(const Duration(days: 365)),
+                                                  );
+                                                  if (picked != null) {
+                                                    setState(() {
+                                                      _endDate = picked.copyWith(hour: 0, minute: 0, second: 0, millisecond: 0);
+                                                    });
+                                                  }
+                                                },
+                                                style: ElevatedButton.styleFrom(
+                                                  backgroundColor: Colors.white,
+                                                  foregroundColor: Colors.black,
+                                                  shape: RoundedRectangleBorder(
+                                                    borderRadius: BorderRadius.circular(8),
+                                                    side: const BorderSide(color: Colors.grey),
+                                                  ),
+                                                ),
+                                                child: Row(
+                                                  children: [
+                                                    const Icon(Icons.calendar_today, size: 14),
+                                                    const SizedBox(width: 8),
+                                                    Text('${_endDate.year}-${_endDate.month.toString().padLeft(2, '0')}-${_endDate.day.toString().padLeft(2, '0')}', style: const TextStyle(fontSize: 12)),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 20),
+                                        
+                                        // 选择游戏
+                                        const Align(
+                                          alignment: Alignment.centerLeft,
+                                          child: Text('选择游戏', style: TextStyle(fontWeight: FontWeight.bold)),
+                                        ),
+                                        const SizedBox(height: 12),
+                                        Container(
+                                          height: 200,
+                                          child: SingleChildScrollView(
+                                            child: Column(
+                                              children: games.map((game) {
+                                                GameTask gameTask = GameTask(game['title'] as String, totalGameTimeSeconds, game['sub']as String);
+                                                bool isSelected = _selectedTasks.any((task) => task.name == game['title']);
+                                                return GestureDetector(
+                                                  onTap: () {
+                                                    setState(() {
+                                                      if (isSelected) {
+                                                        _selectedTasks.removeWhere((task) => task.name == game['title']);
+                                                      } else {
+                                                        _selectedTasks.add(gameTask);
+                                                      }
+                                                    });
+                                                  },
+                                                  child: Container(
+                                                    margin: const EdgeInsets.only(bottom: 12),
+                                                    padding: const EdgeInsets.all(16),
+                                                    decoration: BoxDecoration(
+                                                      border: Border.all(
+                                                        color: isSelected ? kAccentBlue : Colors.grey.shade300,
+                                                        width: 1,
+                                                      ),
+                                                      borderRadius: BorderRadius.circular(8),
+                                                      color: isSelected ? kAccentBlue.withOpacity(0.2) : Colors.white,
+                                                    ),
+                                                    child: Row(
+                                                      children: [
+                                                        Icon(game['icon'] as IconData, size: 20, color: game['color'] as Color),
+                                                        const SizedBox(width: 12),
+                                                        Expanded(
+                                                          child: Column(
+                                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                                            children: [
+                                                              Text(game['title'] as String, style: const TextStyle(fontWeight: FontWeight.bold)),
+                                                              Text('${game['sub']} | ${totalGameTimeSeconds} s', style: const TextStyle(color: kTextSecondary, fontSize: 12)),
+                                                            ],
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                );
+                                              }).toList(),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 24),
+                                        
+                                        // 确定按钮
+                                        SizedBox(
+                                          width: double.infinity,
+                                          child: ElevatedButton(
+                                            onPressed: () {
+                                              // 检查必填项
+                                              if (_doctorNameController.text.isEmpty) {
+                                                ScaffoldMessenger.of(context).showSnackBar(
+                                                  const SnackBar(content: Text('请输入医生名称')),
+                                                );
+                                                return;
+                                              }
+                                              
+                                              if (_selectedTasks.isEmpty) {
+                                                ScaffoldMessenger.of(context).showSnackBar(
+                                                  const SnackBar(content: Text('请选择至少一个游戏')),
+                                                );
+                                                return;
+                                              }
+
+                                              final prescriptionId = 'Rx-${DateTime.now().millisecondsSinceEpoch}';
+                                              // 创建新处方
+                                              DigitalPrescription newPrescription = DigitalPrescription(
+                                                id: prescriptionId,
+                                                prescriber: _doctorNameController.text,
+                                                startDate: _startDate,
+                                                endDate: _endDate,
+                                                tasks: _selectedTasks,
+                                              );
+
+                                              String id = StringUtil.uuid();
+                                              String doctorName = _doctorNameController.text;
+                                              String formattedDate = "${_startDate.year}-${_startDate.month.toString().padLeft(2, '0')}-${_startDate.day.toString().padLeft(2, '0')}";
+                                              String formattedEndDate = "${_endDate.year}-${_endDate.month.toString().padLeft(2, '0')}-${_endDate.day.toString().padLeft(2, '0')}";
+                                              // 构建tasks数组，包含_selectedTasks中元素的name
+                                              List tasks = _selectedTasks.map((task) => task.name).toList();
+
+                                              PrescriptionModel prescriptionModel = PrescriptionModel(
+                                                  id: id,
+                                                  name: doctorName,
+                                                  num: prescriptionId,
+                                                  startTime: formattedDate,
+                                                  endTime: formattedEndDate,
+                                                  scheduledStartTime: formattedDate,
+                                                  scheduledEndTime: formattedEndDate,
+                                                  scheduledDuration: 0,
+                                                  desc: "",
+                                                  tasks: tasks
+                                              );
+
+                                              EvaluationRecordsVO recordsVO = EvaluationRecordsVO(
+                                                  id: id,
+                                                  evaluationName : doctorName,
+                                                  evaluationType: "evaluationTask",
+                                                  subjects: {widget.patient.id : {}},
+                                                  configData : prescriptionModel.toJson(),
+                                                  startTime: formattedDate,
+                                                  endTime: formattedEndDate,
+                                                  scheduledStartTime: formattedDate,
+                                                  scheduledDuration: 0,
+                                                  scheduledEndTime: formattedEndDate
+                                              );
+
+                                              addEvaluationRecord(recordsVO);
+
+                                              // 回调传递参数
+                                              print('添加处方: ${newPrescription.id}');
+                                              print('医生: ${newPrescription.prescriber}');
+                                              print('开始时间: ${newPrescription.startDate}');
+                                              print('结束时间: ${newPrescription.endDate}');
+                                              print('游戏列表: ${newPrescription.tasks.map((t) => t.name).toList()}');
+                                              
+                                              // 关闭对话框
+                                              Navigator.pop(ctx, newPrescription);
+                                            },
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor: kAccentBlue,
+                                              foregroundColor: Colors.white,
+                                              padding: const EdgeInsets.symmetric(vertical: 12),
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius: BorderRadius.circular(8),
+                                              ),
+                                            ),
+                                            child: const Text('确定'),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                }
+                              ),
+                            );
+                          },
+                        ).then((value) {
+                          if (value != null) {
+                            // 添加新处方到列表并更新UI
+                            setState(() {
+                              _prescriptions.add(value);
+                            });
+                          }
+                        });
+                      },
+                      icon: const Icon(Icons.add, size: 16),
+                      label: const Text('添加处方'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: kAccentBlue,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                PrescriptionCardWithMiniCalendar(
+                  prescriptions: _prescriptions, 
+                  prescriptionList: prescriptionList,
+                  onDateSelected: updateSelectedDate,
+                  onDeletePrescription: handleDeletePrescription,
+                ),
                 // 依从性卡片已删除
               ],
             ),
@@ -585,20 +1277,30 @@ class _PatientDetailLevel2State extends State<PatientDetailLevel2> {
   }
 
   Widget _buildReportHistoryList() {
-    if (widget.patient.reports.isEmpty) return const Card(color: kCardColor, child: Padding(padding: EdgeInsets.all(20), child: Text("暂无历史报告")));
-    return Column(children: widget.patient.reports.map((report) {
+    if (reportLimitList.isEmpty) return const Card(color: kCardColor, child: Padding(padding: EdgeInsets.all(20), child: Text("暂无历史报告")));
+    return Column(children: reportLimitList.map((report) {
+      ReportModel reportModel = report;
       return Container(
         margin: const EdgeInsets.only(bottom: 8),
         child: InkWell(
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ReportDetailLevel3(report: report))),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) {
+            // return AQ10AssessmentResultPage(
+            //   score: reportModel.totalScore,
+            //   maxScore: reportModel.maxScore,
+            //   resultData: resultData,
+            //   questionScores: reportModel.questionScores as List<int>,
+            //   id: reportModel.id,
+            // );
+            return ScaleReportDetailPage(report: report);
+          })),
           child: Card(
             color: kCardColor, elevation: 0,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Colors.grey[200]!)),
             child: Padding(padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20), child: Row(children: [
-              Container(padding: const EdgeInsets.all(10), decoration: const BoxDecoration(color: Color(0xFFEBF5FF), shape: BoxShape.circle), child: const Icon(Icons.assignment_outlined, color: kAccentBlue, size: 20)),
+              Container(padding: const EdgeInsets.all(10), decoration: const BoxDecoration(color: Color(0xFFEBF5FF), shape: BoxShape.circle), child: Icon(scaleItems.where((element) => element["sub"] == reportModel.type).first['icon'], color: scaleItems.where((element) => element["sub"] == reportModel.type).first['color'], size: 20)),
               const SizedBox(width: 16),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(report.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)), const SizedBox(height: 4), Text(report.date, style: const TextStyle(color: kTextSecondary, fontSize: 12))])),
-              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [Text(report.level, style: const TextStyle(color: kAccentOrange, fontWeight: FontWeight.bold)), const SizedBox(height: 4), const Row(children: [Text("查看详情", style: TextStyle(color: kTextSecondary, fontSize: 12)), Icon(Icons.chevron_right, size: 14, color: kTextSecondary)])])
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(report.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)), const SizedBox(height: 4), Text(report.updateTime, style: const TextStyle(color: kTextSecondary, fontSize: 12))])),
+              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [Text(report.severityLevel, style: TextStyle(color: report.color, fontWeight: FontWeight.bold)), const SizedBox(height: 4), const Row(children: [Text("查看详情", style: TextStyle(color: kTextSecondary, fontSize: 12)), Icon(Icons.chevron_right, size: 14, color: kTextSecondary)])])
             ])),
           ),
         ),
@@ -613,7 +1315,10 @@ class _PatientDetailLevel2State extends State<PatientDetailLevel2> {
 
 class PrescriptionCardWithMiniCalendar extends StatefulWidget {
   final List<DigitalPrescription> prescriptions;
-  const PrescriptionCardWithMiniCalendar({super.key, required this.prescriptions});
+  final List<EvaluationRecordsVO> prescriptionList;
+  final Function(DateTime) onDateSelected;
+  final Future<void> Function(EvaluationRecordsVO) onDeletePrescription;
+  const PrescriptionCardWithMiniCalendar({super.key, required this.prescriptions, required this.prescriptionList, required this.onDateSelected, required this.onDeletePrescription});
 
   @override
   State<PrescriptionCardWithMiniCalendar> createState() => _PrescriptionCardWithMiniCalendarState();
@@ -622,6 +1327,41 @@ class PrescriptionCardWithMiniCalendar extends StatefulWidget {
 class _PrescriptionCardWithMiniCalendarState extends State<PrescriptionCardWithMiniCalendar> {
   DateTime _currentMonth = DateTime.now();
   DateTime? _selectedDate;
+  int _selectedPrescriptionIndex = 0; // 当前选中的处方索引
+  int _totalGameTimeSeconds = 100; // 默认100秒
+
+  GlobalState _globalState = GlobalState.getInstance();
+
+  @override
+  void initState() {
+    super.initState();
+    // 默认选中今天
+    _selectedDate = DateTime.now().copyWith(hour: 0, minute: 0, second: 0, millisecond: 0);
+    // 加载初始全局参数
+    _loadGlobalParams();
+    // 监听全局参数变化
+    _globalState.addListener(_onGlobalStateChanged);
+  }
+  
+  @override
+  void dispose() {
+    // 移除监听器
+    _globalState.removeListener(_onGlobalStateChanged);
+    super.dispose();
+  }
+  
+  // 加载全局参数
+  void _loadGlobalParams() async {
+    final params = await _globalState.getGlobalParams();
+    setState(() {
+      _totalGameTimeSeconds = params['maxGameTimeSec'] as int? ?? 100;
+    });
+  }
+  
+  // 全局参数变化时的回调
+  void _onGlobalStateChanged() {
+    _loadGlobalParams();
+  }
 
   DateTime get firstDayOfMonth => DateTime(_currentMonth.year, _currentMonth.month, 1);
   DateTime get lastDayOfMonth => DateTime(_currentMonth.year, _currentMonth.month + 1, 0);
@@ -630,30 +1370,52 @@ class _PrescriptionCardWithMiniCalendarState extends State<PrescriptionCardWithM
 
   List<DateTime?> _getCalendarDays() {
     List<DateTime?> days = [];
+    // 计算月初的空白天数（周一为1，周日为7）
     int leadingBlanks = (firstDayWeekday - 1) % 7;
     for (int i = 0; i < leadingBlanks; i++) {
       days.add(null);
     }
+    // 添加月份的天数
     for (int day = 1; day <= daysInMonth; day++) {
       days.add(DateTime(_currentMonth.year, _currentMonth.month, day));
     }
+    // 补全到6行7列（42个格子）
     while (days.length < 42) {
       days.add(null);
     }
     return days;
   }
 
-  List<DigitalPrescription> _getActivePrescriptionsForDate(DateTime date) {
-    return widget.prescriptions.where((p) => p.isActiveOn(date)).toList();
-  }
-
   void _onDateSelected(DateTime date) {
     setState(() {
-      _selectedDate = date;
+      // 确保日期的时间部分是00:00:00，这样才能与处方的startDate和endDate进行正确比较
+      _selectedDate = date.copyWith(hour: 0, minute: 0, second: 0, millisecond: 0);
+      // 重置选中的处方索引，默认显示第一个处方
+      _selectedPrescriptionIndex = 0;
+      // 通知父组件日期被选中
+      widget.onDateSelected(_selectedDate!);
     });
   }
 
-  void _deletePrescription(DigitalPrescription prescription, DateTime selectedDate) {
+  // 处理删除处方后的索引调整
+  void _adjustSelectedIndexAfterDelete() {
+    setState(() {
+      // 检查处方列表是否为空
+      if (widget.prescriptionList.isEmpty) {
+        // 如果处方列表为空，设置索引为-1
+        _selectedPrescriptionIndex = -1;
+      } else {
+        // 确保索引有效
+        if (_selectedPrescriptionIndex < 0 || _selectedPrescriptionIndex >= widget.prescriptionList.length) {
+          // 索引无效，选中第一个处方
+          _selectedPrescriptionIndex = 0;
+        }
+        // 如果索引有效，保持不变
+      }
+    });
+  }
+
+  void _deletePrescription(EvaluationRecordsVO prescription, DateTime selectedDate) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -684,7 +1446,6 @@ class _PrescriptionCardWithMiniCalendarState extends State<PrescriptionCardWithM
   @override
   Widget build(BuildContext context) {
     final calendarDays = _getCalendarDays();
-    final activePrescriptions = _selectedDate != null ? _getActivePrescriptionsForDate(_selectedDate!) : [];
 
     return Card(
       color: kCardColor,
@@ -699,10 +1460,10 @@ class _PrescriptionCardWithMiniCalendarState extends State<PrescriptionCardWithM
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(
-              width: 180,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+                  width: 220,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -710,7 +1471,6 @@ class _PrescriptionCardWithMiniCalendarState extends State<PrescriptionCardWithM
                         onPressed: () {
                           setState(() {
                             _currentMonth = DateTime(_currentMonth.year, _currentMonth.month - 1);
-                            _selectedDate = null;
                           });
                         },
                         icon: const Icon(Icons.chevron_left, size: 18),
@@ -720,7 +1480,6 @@ class _PrescriptionCardWithMiniCalendarState extends State<PrescriptionCardWithM
                         onPressed: () {
                           setState(() {
                             _currentMonth = DateTime(_currentMonth.year, _currentMonth.month + 1);
-                            _selectedDate = null;
                           });
                         },
                         icon: const Icon(Icons.chevron_right, size: 18),
@@ -729,26 +1488,37 @@ class _PrescriptionCardWithMiniCalendarState extends State<PrescriptionCardWithM
                   ),
                   const SizedBox(height: 12),
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: ['一', '二', '三', '四', '五', '六', '日']
-                        .map((d) => Text(d, style: const TextStyle(fontSize: 10, color: kTextSecondary)))
+                        .asMap()
+                        .entries
+                        .map((entry) {
+                          int index = entry.key;
+                          String day = entry.value;
+                          return Container(
+                            width: 26,
+                            margin: index < 6 ? const EdgeInsets.only(right: 4) : null,
+                            alignment: Alignment.center,
+                            child: Text(day, style: const TextStyle(fontSize: 10, color: kTextSecondary)),
+                          );
+                        })
                         .toList(),
                   ),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 4,
                     runSpacing: 4,
+                    alignment: WrapAlignment.start,
                     children: calendarDays.map((date) {
                       if (date == null) {
-                        return const SizedBox(width: 24, height: 24);
+                        return const SizedBox(width: 26, height: 26);
                       }
-                      final isSelected = _selectedDate != null && _selectedDate == date;
+                      final isSelected = _selectedDate != null && _selectedDate!.year == date.year && _selectedDate!.month == date.month && _selectedDate!.day == date.day;
                       final hasPrescription = widget.prescriptions.any((p) => p.isActiveOn(date));
                       return GestureDetector(
                         onTap: () => _onDateSelected(date),
                         child: Container(
-                          width: 24,
-                          height: 24,
+                          width: 26,
+                          height: 26,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
                             color: isSelected
@@ -790,61 +1560,174 @@ class _PrescriptionCardWithMiniCalendarState extends State<PrescriptionCardWithM
                 children: [
                   if (_selectedDate == null)
                     const Text("请选择一个日期查看处方", style: TextStyle(color: kTextSecondary, fontStyle: FontStyle.italic))
-                  else if (activePrescriptions.isEmpty)
-                    Text("${_selectedDate!.year}-${_selectedDate!.month.toString().padLeft(2, '0')}-${_selectedDate!.day.toString().padLeft(2, '0')} 无处方", style: const TextStyle(color: kTextSecondary))
+                  else if (widget.prescriptionList.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(vertical: 60),
+                      alignment: Alignment.center,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.calendar_today, size: 60, color: Colors.grey[300]),
+                          const SizedBox(height: 16),
+                          const Text("暂无处方，点击上方添加处方", style: TextStyle(color: kTextSecondary, fontSize: 16)),
+                        ],
+                      ),
+                    )
                   else
-                    ...activePrescriptions.map((prescription) {
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text('处方 #${prescription.id}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                                  IconButton(
-                                    icon: const Icon(Icons.delete, color: kAccentRed, size: 18),
-                                    onPressed: () => _deletePrescription(prescription, _selectedDate!),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // 横向处方标签
+                        SizedBox(
+                          height: 40,
+                          child: ListView.builder(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: widget.prescriptionList.length,
+                            itemBuilder: (context, index) {
+                              EvaluationRecordsVO prescription = widget.prescriptionList[index];
+                              PrescriptionModel? prescriptionModel;
+                              if (prescription.configData != null) {
+                                prescriptionModel = PrescriptionModel.fromJson(prescription.configData!);
+                              }
+
+                              return GestureDetector(
+                                onTap: () {
+                                  setState(() {
+                                    _selectedPrescriptionIndex = index;
+                                  });
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                                  margin: const EdgeInsets.only(right: 8),
+                                  decoration: BoxDecoration(
+                                    color: _selectedPrescriptionIndex == index ? kAccentBlue : Colors.grey[100],
+                                    borderRadius: BorderRadius.circular(20),
                                   ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Text.rich(TextSpan(children: [
-                                const TextSpan(text: '开方人: ', style: TextStyle(fontWeight: FontWeight.bold)),
-                                TextSpan(text: prescription.prescriber),
-                              ])),
-                              Text.rich(TextSpan(children: [
-                                const TextSpan(text: '生效日期: ', style: TextStyle(fontWeight: FontWeight.bold)),
-                                TextSpan(text: '${prescription.startDate.toLocal().toIso8601String().split('T')[0]}'),
-                              ])),
-                              Text.rich(TextSpan(children: [
-                                const TextSpan(text: '到期日期: ', style: TextStyle(fontWeight: FontWeight.bold)),
-                                TextSpan(text: '${prescription.endDate.toLocal().toIso8601String().split('T')[0]}'),
-                              ])),
-                              const SizedBox(height: 12),
-                              const Text('任务内容:', style: TextStyle(fontWeight: FontWeight.bold)),
-                              const SizedBox(height: 8),
-                              ...prescription.tasks.map((task) {
-                                return Padding(
-                                  padding: const EdgeInsets.only(bottom: 8),
-                                  child: Row(
-                                    children: [
-                                      const Icon(Icons.play_circle_outline, size: 16, color: kAccentBlue),
-                                      const SizedBox(width: 8),
-                                      Expanded(child: Text(task.name)),
-                                      Text('${task.minMinutes} min', style: const TextStyle(color: kTextSecondary)),
-                                    ],
+                                  child: Text(
+                                    '处方${index + 1}',
+                                    style: TextStyle(
+                                      color: _selectedPrescriptionIndex == index ? Colors.white : kTextPrimary,
+                                      fontWeight: _selectedPrescriptionIndex == index ? FontWeight.bold : FontWeight.normal,
+                                    ),
                                   ),
-                                );
-                              }),
-                            ],
+                                ),
+                              );
+                            },
                           ),
                         ),
-                      );
-                    }),
+                        const SizedBox(height: 16),
+                        // 处方详情
+                        Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // 检查是否有选中的处方
+                                if (_selectedPrescriptionIndex >= 0 && _selectedPrescriptionIndex < widget.prescriptionList.length) ...[
+                                  // 获取当前选中的处方及其模型
+                                  ...(() {
+                                    EvaluationRecordsVO prescription = widget.prescriptionList[_selectedPrescriptionIndex];
+                                    PrescriptionModel? prescriptionModel;
+                                    if (prescription.configData != null) {
+                                      prescriptionModel = PrescriptionModel.fromJson(prescription.configData!);
+                                    }
+                                    
+                                    List<Widget> widgets = [
+                                      Row(
+                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text('处方编号: ${prescriptionModel?.num ?? '未知'}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                                          IconButton(
+                                            icon: const Icon(Icons.delete, color: kAccentRed, size: 18),
+                                            onPressed: () async {
+                                              // 调用回调函数删除处方
+                                              await widget.onDeletePrescription(prescription);
+                                              // 延迟一下，确保处方列表已经更新
+                                              Future.delayed(const Duration(milliseconds: 100), () {
+                                                // 调整选中的索引
+                                                _adjustSelectedIndexAfterDelete();
+                                              });
+                                            },
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 12),
+                                      Text('开方医生 ${prescriptionModel?.name ?? '未知'}'),
+                                      const SizedBox(height: 8),
+                                      Text('有效日期 ${prescriptionModel?.scheduledStartTime ?? '未知'} 至 ${prescriptionModel?.scheduledEndTime ?? '未知'}'),
+                                      const SizedBox(height: 16),
+                                      const Text('训练内容:', style: TextStyle(fontWeight: FontWeight.bold)),
+                                      const SizedBox(height: 12),
+                                    ];
+                                    
+                                    if (prescriptionModel != null && prescriptionModel.tasks != null) {
+                                      widgets.addAll(prescriptionModel.tasks!.map((task) {
+                                        // 从全局taskItems中查找对应的游戏信息
+                                        Map<String, dynamic>? gameInfo;
+                                        for (var item in taskItems) {
+                                          if (item['title'] == task) {
+                                            gameInfo = item;
+                                            break;
+                                          }
+                                        }
+                                        
+                                        return Container(
+                                          margin: const EdgeInsets.only(bottom: 12),
+                                          padding: const EdgeInsets.all(12),
+                                          decoration: BoxDecoration(
+                                            color: Colors.grey[50],
+                                            borderRadius: BorderRadius.circular(8),
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              // 圆圈
+                                              Container(
+                                                width: 20,
+                                                height: 20,
+                                                decoration: BoxDecoration(
+                                                  border: Border.all(color: kAccentBlue, width: 1),
+                                                  borderRadius: BorderRadius.circular(10),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 12),
+                                              // 游戏名称和sub
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(task, style: const TextStyle(fontWeight: FontWeight.bold)),
+                                                    if (gameInfo != null && gameInfo['sub'] != null)
+                                                      Text(gameInfo['sub'] as String, style: const TextStyle(color: kTextSecondary, fontSize: 12)),
+                                                  ],
+                                                ),
+                                              ),
+                                              // 游戏时间
+                                              Text('${_totalGameTimeSeconds}s', style: const TextStyle(color: kTextSecondary)),
+                                            ],
+                                          ),
+                                        );
+                                      }));
+                                    } else {
+                                      widgets.add(const Text('暂无训练内容', style: TextStyle(color: kTextSecondary)));
+                                    }
+                                    
+                                    return widgets;
+                                  }()),
+                                ] else ...[
+                                  // 没有选中的处方时显示的内容
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(vertical: 40),
+                                    alignment: Alignment.center,
+                                    child: const Text('暂无处方', style: TextStyle(color: kTextSecondary)),
+                                  ),
+                                ]
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                 ],
               ),
             ),
@@ -892,7 +1775,26 @@ class AddPatientPage extends StatefulWidget {
 class _AddPatientPageState extends State<AddPatientPage> {
   final TextEditingController _nameController = TextEditingController();
   String _selectedGender = "男";
-  DateTime? _selectedDate;
+  DateTime _selectedDate = DateTime.now();
+
+  //新增患者
+  dbInsertModel(SupabaseGuineapigVO model) async {
+    var result = await EPStudioCtl.instance.supabaseCtl.dbInsertModel(model);
+
+    if (result.result) {
+      // 保存成功后返回上一界面，携带成功标志
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('患者添加成功')),
+      );
+
+      Navigator.pop(context, true);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('添加失败')),
+      );
+    }
+    print("新增患者 result : $result");
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1023,12 +1925,10 @@ class _AddPatientPageState extends State<AddPatientPage> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              _selectedDate != null
-                                  ? "${_selectedDate!.year}-${_selectedDate!.month.toString().padLeft(2, '0')}-${_selectedDate!.day.toString().padLeft(2, '0')}"
-                                  : "请选择出生日期",
-                              style: TextStyle(
+                              "${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}-${_selectedDate.day.toString().padLeft(2, '0')}",
+                              style: const TextStyle(
                                 fontSize: 16,
-                                color: _selectedDate != null ? kTextPrimary : Colors.grey,
+                                color: kTextPrimary,
                               ),
                             ),
                             const Icon(Icons.calendar_today, color: Colors.grey),
@@ -1114,62 +2014,74 @@ class _AddPatientPageState extends State<AddPatientPage> {
     return age;
   }
 
-  void _submitForm() {
+  Future<void> _submitForm() async {
     if (_nameController.text.isEmpty) {
       _showErrorDialog("请输入患者姓名");
       return;
     }
     
-    if (_selectedDate == null) {
-      _showErrorDialog("请选择出生日期");
-      return;
-    }
-    
     // 计算年龄
-    int age = _calculateAge(_selectedDate!);
+    int age = _calculateAge(_selectedDate);
     if (age < 0) {
       _showErrorDialog("请选择有效的出生日期");
       return;
     }
-    
-    // 生成唯一ID
-    String newId = (int.parse(_mockPatients.last.id) + 1).toString();
-    
+
+    var currentResult = await UserCtl.instance.currentUser();
+    String teamId = currentResult != null ? (currentResult.data as UserVO).teamId : "";
+    String creatorId = currentResult != null ? (currentResult.data as UserVO).account : "";
+
     // 生成随机头像
     String randomSeed = _nameController.text + DateTime.now().millisecondsSinceEpoch.toString();
     String avatarUrl = "https://api.dicebear.com/7.x/avataaars/png?seed=$randomSeed";
-    
-    // 创建新患者
-    Patient newPatient = Patient(
+
+    var nowTime = base.DateUtils.dateToStr();
+    var newId = StringUtil.uuid();
+    var model = SupabaseGuineapigVO(
       id: newId,
       name: _nameController.text,
-      gender: _selectedGender,
+      gender: _selectedGender == "男" ? "MALE" : "FEMALE",
       age: age,
-      imageUrl: avatarUrl,
-      risks: {},
-      reports: [],
+      teamId: teamId,
+      creatorId: creatorId,
+      createTime: nowTime,
+      updateTime: nowTime,
+      headImgUrl: avatarUrl
     );
+
+    dbInsertModel(model);
+
+    // 创建新患者
+    // Patient newPatient = Patient(
+    //   id: newId,
+    //   name: _nameController.text,
+    //   gender: _selectedGender,
+    //   age: age,
+    //   imageUrl: avatarUrl,
+    //   risks: {},
+    //   reports: [],
+    // );
     
     // 添加到患者列表
-    _mockPatients.add(newPatient);
-    
+    // _mockPatients.add(newPatient);
+
     // 显示成功消息并返回
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('添加成功'),
-        content: const Text('患者信息已成功添加'),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              Navigator.pop(context, true); // 返回true表示添加成功
-            },
-            child: const Text('确定'),
-          ),
-        ],
-      ),
-    );
+    // showDialog(
+    //   context: context,
+    //   builder: (ctx) => AlertDialog(
+    //     title: const Text('添加成功'),
+    //     content: const Text('患者信息已成功添加'),
+    //     actions: [
+    //       TextButton(
+    //         onPressed: () {
+    //           Navigator.pop(ctx);
+    //           Navigator.pop(context, true); // 返回true表示添加成功
+    //         },
+    //         child: const Text('确定'),
+    //       ),
+    //     ],
+    //   ),
+    // );
   }
 
   void _showErrorDialog(String message) {
@@ -1186,5 +2098,465 @@ class _AddPatientPageState extends State<AddPatientPage> {
         ],
       ),
     );
+  }
+}
+
+// ==========================================
+// 4. SCALE REPORT DETAIL PAGE
+// ==========================================
+
+class ScaleReportDetailPage extends StatefulWidget {
+  final ReportModel report;
+  const ScaleReportDetailPage({super.key, required this.report});
+
+  @override
+  State<ScaleReportDetailPage> createState() => _ScaleReportDetailPageState();
+}
+
+class _ScaleReportDetailPageState extends State<ScaleReportDetailPage> {
+  String analysisContent = '';
+  bool isLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    analysisContent = widget.report.AIDesc ?? '';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ReportModel report = widget.report;
+    final Color themeColor = report.color ?? Colors.blue;
+    final String level = report.severityLevel ?? '';
+    final String description = report.desc ?? '';
+    final List<dynamic> questionScores = report.questionScores;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text("测评报告详情"),
+        centerTitle: true,
+        leading: IconButton(
+          icon: const Icon(Icons.close),
+          onPressed: () => Navigator.pop(context),
+        ),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 10),
+            // 分数展示卡片和折线图
+            Row(
+              children: [
+                // 左侧分数展示卡片
+                Expanded(
+                  flex: 1,
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(24),
+                      boxShadow: [
+                        BoxShadow(
+                          color: themeColor.withOpacity(0.1),
+                          blurRadius: 20,
+                          offset: const Offset(0, 10),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      children: [
+                        Text(
+                          "总得分",
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.grey[800],
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            SizedBox(
+                              width: 140,
+                              height: 140,
+                              child: CircularProgressIndicator(
+                                value: report.totalScore / report.maxScore,
+                                strokeWidth: 12,
+                                backgroundColor: Colors.grey[100],
+                                valueColor: AlwaysStoppedAnimation<Color>(themeColor),
+                                strokeCap: StrokeCap.round,
+                              ),
+                            ),
+                            Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  "${report.totalScore}",
+                                  style: TextStyle(
+                                    fontSize: 48,
+                                    fontWeight: FontWeight.bold,
+                                    color: themeColor,
+                                    height: 1.0,
+                                  ),
+                                ),
+                                Text(
+                                  "/${report.maxScore}",
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    color: Colors.grey[500],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 20),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: themeColor,
+                            borderRadius: BorderRadius.circular(50),
+                          ),
+                          child: Text(
+                            level,
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                // 右侧题目得分分布
+                Expanded(
+                  flex: 1,
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(24),
+                      boxShadow: [
+                        BoxShadow(
+                          color: themeColor.withOpacity(0.1),
+                          blurRadius: 20,
+                          offset: const Offset(0, 10),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      children: [
+                        Text(
+                          "题目得分分布",
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.grey[800],
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        Container(
+                          width: double.infinity,
+                          height: 200,
+                          child: ScaleScoreLineChart(questionScores, themeColor: themeColor),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 32),
+
+            // 说明文字
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Colors.grey[200]!),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.analytics_outlined, color: Colors.grey[800]),
+                      const SizedBox(width: 8),
+                      Text(
+                        "结果解读",
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.grey[800],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  if (isLoading)
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        CircularProgressIndicator(color: themeColor),
+                        const SizedBox(width: 12),
+                        const Text("正在生成专业分析...", style: TextStyle(color: Colors.grey)),
+                      ],
+                    )
+                  else if (analysisContent.isNotEmpty)
+                    Text(
+                      analysisContent,
+                      style: TextStyle(
+                        fontSize: 16,
+                        height: 1.6,
+                        color: Colors.grey[800],
+                      ),
+                    )
+                  else
+                    Text(
+                      description,
+                      style: TextStyle(
+                        fontSize: 16,
+                        height: 1.6,
+                        color: Colors.grey[800],
+                      ),
+                    ),
+                  const SizedBox(height: 24),
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFF7ED), // Orange 50
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFFFCC80)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Row(
+                          children: [
+                            Icon(
+                              Icons.warning_amber_rounded,
+                              color: Color(0xFFEA580C),
+                              size: 20,
+                            ),
+                            SizedBox(width: 8),
+                            Text(
+                              "重要免责声明",
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFFEA580C),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          "本测评结果仅用于筛查和参考，不能作为正式诊断依据。如果您因相关症状感到痛苦，请务必前往专业医疗机构进行综合评估。",
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: Color(0xFF9A3412), // Orange 900
+                            height: 1.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// 分数折线图组件
+class ScaleScoreLineChart extends StatelessWidget {
+  final List<dynamic> scores;
+  final Color themeColor;
+
+  const ScaleScoreLineChart(this.scores, {super.key, required this.themeColor});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      height: double.infinity,
+      child: CustomPaint(
+        painter: ScaleLineChartPainter(
+          scores: scores,
+          themeColor: themeColor,
+        ),
+      ),
+    );
+  }
+}
+
+class ScaleLineChartPainter extends CustomPainter {
+  final List<dynamic> scores;
+  final Color themeColor;
+
+  ScaleLineChartPainter({required this.scores, required this.themeColor});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double width = size.width;
+    final double height = size.height;
+    final double padding = 40;
+    final double chartWidth = width - padding * 2;
+    final double chartHeight = height - padding * 2;
+
+    // 绘制坐标轴
+    final Paint axisPaint = Paint()
+      ..color = Colors.grey[300]!
+      ..strokeWidth = 2;
+
+    // X轴
+    canvas.drawLine(
+      Offset(padding, height - padding),
+      Offset(width - padding, height - padding),
+      axisPaint,
+    );
+
+    // Y轴
+    canvas.drawLine(
+      Offset(padding, padding),
+      Offset(padding, height - padding),
+      axisPaint,
+    );
+
+    // 绘制Y轴刻度和标签
+    final TextPainter textPainter = TextPainter(
+      textAlign: TextAlign.center,
+      textDirection: TextDirection.ltr,
+    );
+
+    // 计算最大分数值
+    int maxScoreValue = scores.isNotEmpty ? scores.reduce((a, b) => a > b ? a : b) : 1;
+    if (maxScoreValue == 0) maxScoreValue = 1;
+
+    // 绘制Y轴刻度和标签
+    for (int i = 0; i <= maxScoreValue; i++) {
+      final double y = height - padding - (i / maxScoreValue) * chartHeight;
+      canvas.drawLine(
+        Offset(padding - 5, y),
+        Offset(padding, y),
+        axisPaint,
+      );
+
+      textPainter.text = TextSpan(
+        text: "$i",
+        style: TextStyle(
+          color: Colors.grey[600],
+          fontSize: 12,
+        ),
+      );
+      textPainter.layout();
+      textPainter.paint(
+        canvas,
+        Offset(padding - 25, y - textPainter.height / 2),
+      );
+    }
+
+    // 绘制X轴刻度和标签
+    for (int i = 0; i < scores.length; i++) {
+      final double x = padding + (i / (scores.length - 1)) * chartWidth;
+      canvas.drawLine(
+        Offset(x, height - padding),
+        Offset(x, height - padding + 5),
+        axisPaint,
+      );
+
+      textPainter.text = TextSpan(
+        text: "${i + 1}",
+        style: TextStyle(
+          color: Colors.grey[600],
+          fontSize: 12,
+        ),
+      );
+      textPainter.layout();
+      textPainter.paint(
+        canvas,
+        Offset(x - textPainter.width / 2, height - padding + 10),
+      );
+    }
+
+    // 绘制Y轴单位标签
+    textPainter.text = TextSpan(
+      text: "分数",
+      style: TextStyle(
+        color: Colors.grey[600],
+        fontSize: 12,
+        fontWeight: FontWeight.bold,
+      ),
+    );
+    textPainter.layout();
+    textPainter.paint(
+      canvas,
+      Offset(padding - 30, padding - 30),
+    );
+
+    // 绘制X轴单位标签
+    textPainter.text = TextSpan(
+      text: "题目数量",
+      style: TextStyle(
+        color: Colors.grey[600],
+        fontSize: 12,
+        fontWeight: FontWeight.bold,
+      ),
+    );
+    textPainter.layout();
+    textPainter.paint(
+      canvas,
+      Offset(width - padding - textPainter.width / 2, height - padding + 30),
+    );
+
+    // 绘制数据线
+    final Paint linePaint = Paint()
+      ..color = themeColor
+      ..strokeWidth = 3
+      ..style = PaintingStyle.stroke;
+
+    // 绘制点
+    final Paint pointPaint = Paint()
+      ..color = themeColor
+      ..style = PaintingStyle.fill;
+
+    final double pointRadius = 4;
+
+    // 绘制连线
+    for (int i = 0; i < scores.length - 1; i++) {
+      final double x1 = padding + (i / (scores.length - 1)) * chartWidth;
+      final double y1 = height - padding - (scores[i] / maxScoreValue) * chartHeight;
+      final double x2 = padding + ((i + 1) / (scores.length - 1)) * chartWidth;
+      final double y2 = height - padding - (scores[i + 1] / maxScoreValue) * chartHeight;
+
+      canvas.drawLine(Offset(x1, y1), Offset(x2, y2), linePaint);
+    }
+
+    // 绘制数据点
+    for (int i = 0; i < scores.length; i++) {
+      final double x = padding + (i / (scores.length - 1)) * chartWidth;
+      final double y = height - padding - (scores[i] / maxScoreValue) * chartHeight;
+
+      canvas.drawCircle(Offset(x, y), pointRadius, pointPaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) {
+    return false;
   }
 }

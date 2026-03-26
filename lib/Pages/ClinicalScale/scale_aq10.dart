@@ -1,6 +1,10 @@
+import 'package:cognitive_psychological_assessment_system/main.dart';
+import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
+import 'package:epstudio_base_flutter/epstudio_base_flutter.dart' as base;
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:cognitive_psychological_assessment_system/Common/Algorithms/paradigm_analyzer.dart';
+import 'package:cognitive_psychological_assessment_system/Model/report_model.dart';
 
 void main() {
   runApp(const AQ10App());
@@ -117,6 +121,22 @@ class _AQ10AssessmentPageState extends State<AQ10AssessmentPage> {
   final Map<int, int> _answers = {};
   final ScrollController _scrollController = ScrollController();
 
+  String evaluationType = "evaluationClinicalScales";
+
+  addEvaluationRecord(EvaluationRecordsVO recordsVO) async {
+    var result = await EPStudioCtl.instance.supabaseCtl.addEvaluationRecord(recordsVO);
+    print("result 添加评估报告: ${result}");
+    if (result.result) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('报告已上传')),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('报告上传失败')),
+      );
+    }
+  }
+
   // AQ 特定计分逻辑
   int get totalScore {
     int score = 0;
@@ -197,6 +217,40 @@ class _AQ10AssessmentPageState extends State<AQ10AssessmentPage> {
       questionScores.add(score);
     }
 
+    var nowTime = base.DateUtils.dateToStr();
+    String id = StringUtil.uuid();
+    String name = "AQ10 孤独症谱系评估(简版)";
+    Map map = {"sub": "孤独症谱系(简版)"};
+    ReportModel reportModel = ReportModel(
+        id: id,
+        name: name,
+        totalScore: totalScore,
+        maxScore: 10,
+        type: map["sub"],
+        severityLevel: resultData['level'],
+        updateTime: nowTime,
+        color: resultData['color'],
+        desc: resultData['desc'],
+        questionScores: questionScores,
+        AIDesc: ''
+    );
+    var res = GuineaPigCtl.instance.getCurrentGuineaPig();
+    // print("res getCurrentGuineaPig : ${res}");
+    GuineaPig? guineaPig;
+    if (res.data != null) {
+      guineaPig = res.data;
+    }
+    EvaluationRecordsVO recordsVO = EvaluationRecordsVO(
+        id: id,
+        evaluationName : name,
+        evaluationType: evaluationType,
+        subjects: {guineaPig?.id ?? "" : {}},
+        reportData : reportModel.toJson(),
+        startTime: nowTime,
+        endTime: nowTime
+    );
+    addEvaluationRecord(recordsVO);
+
     final bool? shouldReset = await Navigator.push(
       context,
       MaterialPageRoute(
@@ -205,6 +259,7 @@ class _AQ10AssessmentPageState extends State<AQ10AssessmentPage> {
           maxScore: 10,
           resultData: resultData,
           questionScores: questionScores,
+          id: id,
         ),
       ),
     );
@@ -377,6 +432,7 @@ class AQ10AssessmentResultPage extends StatefulWidget {
   final int maxScore;
   final Map<String, dynamic> resultData;
   final List<int> questionScores;
+  final String id;
 
   const AQ10AssessmentResultPage({
     super.key,
@@ -384,6 +440,7 @@ class AQ10AssessmentResultPage extends StatefulWidget {
     required this.maxScore,
     required this.resultData,
     required this.questionScores,
+    required this.id
   });
 
   @override
@@ -415,9 +472,15 @@ class _AQ10AssessmentResultPageState extends State<AQ10AssessmentResultPage> {
       if (jsonResult.containsKey('analysis') && jsonResult['analysis'] is Map) {
         final analysis = jsonResult['analysis'] as Map;
         if (analysis.containsKey('content')) {
+
           setState(() {
             analysisContent = analysis['content'] as String;
           });
+
+          EvaluationRecordsVO recordsVO = EvaluationRecordsVO(
+              id: widget.id, reportData: {"AIDesc": analysisContent});
+
+          await updateEvaluationRecord(recordsVO);
         }
       }
     } catch (e) {
@@ -427,6 +490,20 @@ class _AQ10AssessmentResultPageState extends State<AQ10AssessmentResultPage> {
         isLoading = false;
       });
     }
+  }
+
+  updateEvaluationRecord(EvaluationRecordsVO recordsVO) async {
+    var result = await EPStudioCtl.instance.supabaseCtl.updateEvaluationRecord(recordsVO);
+    print("result 更新量表数据: ${result}");
+    // if (result.result) {
+    //   ScaffoldMessenger.of(context).showSnackBar(
+    //     const SnackBar(content: Text('更新成功')),
+    //   );
+    // } else {
+    //   ScaffoldMessenger.of(context).showSnackBar(
+    //     const SnackBar(content: Text('更新失败')),
+    //   );
+    // }
   }
 
   @override

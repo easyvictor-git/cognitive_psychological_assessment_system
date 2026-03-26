@@ -1,5 +1,9 @@
+import 'package:cognitive_psychological_assessment_system/main.dart';
+import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
+import 'package:epstudio_base_flutter/epstudio_base_flutter.dart' as base;
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
+import 'package:cognitive_psychological_assessment_system/Model/report_model.dart';
 
 void main() {
   runApp(const AQ50App());
@@ -156,6 +160,22 @@ class _AQ50AssessmentPageState extends State<AQ50AssessmentPage> {
   final Map<int, int> _answers = {};
   final ScrollController _scrollController = ScrollController();
 
+  String evaluationType = "evaluationClinicalScales";
+
+  addEvaluationRecord(EvaluationRecordsVO recordsVO) async {
+    var result = await EPStudioCtl.instance.supabaseCtl.addEvaluationRecord(recordsVO);
+    print("result 添加评估报告: ${result}");
+    if (result.result) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('报告已上传')),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('报告上传失败')),
+      );
+    }
+  }
+
   // AQ 特定计分逻辑
   int get totalScore {
     int score = 0;
@@ -224,7 +244,7 @@ class _AQ50AssessmentPageState extends State<AQ50AssessmentPage> {
     final resultData = getResultInterpretation(totalScore);
     final List<int> questionScores = [];
     for (int i = 0; i < questionsData.length; i++) {
-      int questionId = i + 1; // 题目编号从1开始
+      int questionId = i + 1;
       bool isAgreeGroup = agreeScoreQuestions.contains(questionId);
       int optionIndex = _answers[i] ?? 0;
       int score = 0;
@@ -235,6 +255,40 @@ class _AQ50AssessmentPageState extends State<AQ50AssessmentPage> {
       }
       questionScores.add(score);
     }
+
+    var nowTime = base.DateUtils.dateToStr();
+    String id = StringUtil.uuid();
+    String name = "AQ50 孤独症谱系评估(完整版)";
+    Map map = {"sub": "孤独症谱系(完整版)"};
+    ReportModel reportModel = ReportModel(
+        id: id,
+        name: name,
+        totalScore: totalScore,
+        maxScore: 50,
+        type: map["sub"],
+        severityLevel: resultData['level'],
+        updateTime: nowTime,
+        color: resultData['color'],
+        desc: resultData['desc'],
+        questionScores: questionScores,
+        AIDesc: ''
+    );
+    var res = GuineaPigCtl.instance.getCurrentGuineaPig();
+    // print("res getCurrentGuineaPig : ${res}");
+    GuineaPig? guineaPig;
+    if (res.data != null) {
+      guineaPig = res.data;
+    }
+    EvaluationRecordsVO recordsVO = EvaluationRecordsVO(
+        id: id,
+        evaluationName : name,
+        evaluationType: evaluationType,
+        subjects: {guineaPig?.id ?? "" : {}},
+        reportData : reportModel.toJson(),
+        startTime: nowTime,
+        endTime: nowTime
+    );
+    addEvaluationRecord(recordsVO);
 
     final bool? shouldReset = await Navigator.push(
       context,
