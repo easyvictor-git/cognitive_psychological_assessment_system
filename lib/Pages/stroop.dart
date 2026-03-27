@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'package:cognitive_psychological_assessment_system/Routers/router.dart';
 import 'package:cognitive_psychological_assessment_system/Widget/commom_tip.dart';
+import 'package:cognitive_psychological_assessment_system/Common/Utils/record_manager.dart';
 import 'package:epstudio_sdk_flutter/epstudio_sdk_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
@@ -237,8 +238,13 @@ class _StroopConfigPageState extends State<StroopConfigPage> {
                                   } else {
                                     Map params = await initCommonParamsDeviceId();
                                     if (params['deviceId'] != '') {
-                                      if (globalState.devicesList.any((element) => (element.address == params['deviceId'] && element.isConnecting))) {
-                                        await EPStudioSdkFlutter.instance.startRecord();
+                                      if (globalState.isDeviceConnected(params['deviceId'])) {
+                                        // 使用安全的录制方法，处理底层状态机异常
+                                        bool success = await RecordManager.instance.safeStartRecord();
+                                        if (!success) {
+                                          EasyLoading.showToast("录制启动失败");
+                                          return;
+                                        }
                                       } else {
                                         EasyLoading.showToast("请连接设备");
                                         return;
@@ -577,11 +583,16 @@ class _StroopInstructionPageState extends State<StroopInstructionPage> {
                 width: double.infinity,
                 height: 56,
                 child: FilledButton(
-                  onPressed: () async {
+                onPressed: () async {
                     Map params = await initCommonParamsDeviceId();
                     if (params['deviceId'] != '') {
-                      if (globalState.devicesList.any((element) => (element.address == params['deviceId'] && element.isConnecting))) {
-                        await EPStudioSdkFlutter.instance.startRecord();
+                      if (globalState.isDeviceConnected(params['deviceId'])) {
+                        // 使用安全的录制方法，处理底层状态机异常
+                        bool success = await RecordManager.instance.safeStartRecord();
+                        if (!success) {
+                          EasyLoading.showToast("录制启动失败");
+                          return;
+                        }
                       } else {
                         EasyLoading.showToast("请连接设备");
                         return;
@@ -864,16 +875,12 @@ class _StroopGamePageState extends State<StroopGamePage> with TickerProviderStat
 
   Future<void> _finishGame() async {
     bool exportReport = await globalState.initParams();
-    Map params = await initCommonParamsDeviceId();
-    if (params['deviceId'] != '') {
-      if (globalState.devicesList.any((element) => (element.address == params['deviceId']))) {
-        EasyLoading.show(status: "数据停止记录");
-        await EPStudioSdkFlutter.instance.stopRecord();
-        if (EasyLoading.isShow) {
-          EasyLoading.dismiss();
-        }
-      }
-    }
+    
+    // ===== 关键修复：无条件停止录制 =====
+    // 只要有录制在进行，就必须停止，不管设备是否还连接
+    print('🛑 [Stroop] _finishGame 被调用，准备停止录制');
+    await RecordManager.instance.safeStopRecord();
+    
     if (exportReport) {
       Navigator.pushReplacement(context,
           MaterialPageRoute(builder: (c) => StroopResultPage(logs: _logs)));
@@ -914,12 +921,9 @@ class _StroopGamePageState extends State<StroopGamePage> with TickerProviderStat
                     onHomePressed: () async {
                       Map params = await initCommonParamsDeviceId();
                       if (params['deviceId'] != '') {
-                        if (globalState.devicesList.any((element) => (element.address == params['deviceId']))) {
-                          EasyLoading.show(status: "数据停止记录");
-                          await EPStudioSdkFlutter.instance.stopRecord();
-                          if (EasyLoading.isShow) {
-                            EasyLoading.dismiss();
-                          }
+                        if (globalState.isDeviceConnected(params['deviceId'])) {
+                          // 使用安全的停止录制方法
+                          await RecordManager.instance.safeStopRecord();
                         }
                       }
                       context.go('/');

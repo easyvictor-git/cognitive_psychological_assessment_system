@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'dart:math';
 import 'dart:async';
+import 'package:cognitive_psychological_assessment_system/Common/Utils/record_manager.dart';
 import 'package:epstudio_sdk_flutter/epstudio_sdk_flutter.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 import '../States/global_state.dart';
@@ -377,8 +378,13 @@ class TMTInstructionPage extends StatelessWidget {
                   onPressed: () async {
                     Map params = await initCommonParamsDeviceId();
                     if (params['deviceId'] != '') {
-                      if (globalState.devicesList.any((element) => (element.address == params['deviceId'] && element.isConnecting))) {
-                        await EPStudioSdkFlutter.instance.startRecord();
+                      if (globalState.isDeviceConnected(params['deviceId'])) {
+                        // 使用安全的录制方法，处理底层状态机异常
+                        bool success = await RecordManager.instance.safeStartRecord();
+                        if (!success) {
+                          EasyLoading.showToast("录制启动失败");
+                          return;
+                        }
                       } else {
                         EasyLoading.showToast("请连接设备");
                         return;
@@ -882,12 +888,10 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   Future<void> _stopRecord() async {
-    Map params = await initCommonParamsDeviceId();
-    if (params['deviceId'] != '') {
-      if (globalState.devicesList.any((element) => (element.address == params['deviceId']))) {
-        await EPStudioSdkFlutter.instance.stopRecord();
-      }
-    }
+    // ===== 关键修复：无条件停止录制 =====
+    // 只要有录制在进行，就必须停止，不管设备是否还连接
+    print('🛑 [TMT] _stopRecord 被调用，准备停止录制');
+    await RecordManager.instance.safeStopRecord();
   }
 
   Future<Map> initCommonParamsDeviceId() async {
@@ -1174,12 +1178,9 @@ class ReportScreen extends StatelessWidget {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
                 onPressed: () async {
-                    Map params = await initCommonParamsDeviceId();
-                    if (params['deviceId'] != '') {
-                      if (globalState.devicesList.any((element) => (element.address == params['deviceId']))) {
-                        await EPStudioSdkFlutter.instance.stopRecord();
-                      }
-                    }
+                    // ===== 关键修复：无条件停止录制 =====
+                    print('🛑 [TMT] 重新测试，准备停止录制');
+                    await RecordManager.instance.safeStopRecord();
                     onRestart();
                   },
               ),

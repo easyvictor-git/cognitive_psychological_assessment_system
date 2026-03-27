@@ -1,17 +1,176 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:epstudio_sdk_flutter/epstudio_sdk_flutter.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 
-import '../main.dart';
+import '../main.dart' show MockDataEvent, MockMsgEvent;
 
 class GlobalState with ChangeNotifier {
   static final GlobalState _instance = GlobalState._();
   GlobalState._();
   static GlobalState getInstance() => _instance;
 
+  // ================= Mock Mode 状态管理 =================
+  bool _isMockMode = false;
+  bool get isMockMode => _isMockMode;
+  
+  /// Mock 模式下检查设备是否已连接
+  bool isMockDeviceConnected(String deviceId) {
+    return _isMockMode && deviceId == _mockDeviceId;
+  }
+  
+  /// 统一检查设备是否已连接（支持真实设备和 Mock 设备）
+  bool isDeviceConnected(String deviceId) {
+    // Mock Mode 下直接返回 true
+    if (_isMockMode && deviceId == _mockDeviceId) {
+      return true;
+    }
+    // 真实设备检查
+    return _devicesList.any((element) => (element.address == deviceId && element.isConnecting));
+  }
+  
+  // Mock 数据流控制器
+  StreamController<dynamic>? _mockDataStreamController;
+  StreamController<dynamic>? _mockMsgStreamController;
+  Timer? _mockDataTimer;
+  int _mockPackageNumber = 0;
+  static const String _mockDeviceId = "00:11:22:33:44:55";
+  static const String _mockDeviceName = "Mock_EEG_Band";
+  
+  /// 初始化 Mock Mode 状态（从本地存储加载）
+  Future<void> initMockMode() async {
+    final prefs = await SharedPreferences.getInstance();
+    _isMockMode = prefs.getBool('is_mock_mode') ?? false;
+    notifyListeners();
+  }
+  
+  /// 切换 Mock Mode 状态
+  Future<void> toggleMockMode(bool value) async {
+    if (_isMockMode == value) return;
+    
+    _isMockMode = value;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('is_mock_mode', value);
+    
+    if (value) {
+      // 开启 Mock Mode：启动虚拟设备
+      await _startMockDevice();
+    } else {
+      // 关闭 Mock Mode：停止虚拟设备
+      await _stopMockDevice();
+    }
+    
+    notifyListeners();
+  }
+  
+  /// 启动 Mock 虚拟设备
+  Future<void> _startMockDevice() async {
+    // 停止之前的 Mock 流
+    await _stopMockDevice();
+    
+    // 创建 Mock 控制器
+    _mockDataStreamController = StreamController<dynamic>.broadcast();
+    _mockMsgStreamController = StreamController<dynamic>.broadcast();
+    
+    // 发送全局信息更新
+    _globalInfo = GlobalInfo(true, false, ApplicationScene.WORKSTATION);
+    
+    // 自动保存 Mock 设备 ID（这样认知任务页面可以正常检查设备）
+    await saveGameParams('common_params_deviceId', {'deviceId': _mockDeviceId});
+    
+    // 启动数据生成定时器（250Hz 采样率 = 每 4ms 一个样本，但按包发送）
+    // 每 40ms 发送一个包含 10 个点的包（模拟 250Hz）
+    _mockPackageNumber = 0;
+    _mockDataTimer = Timer.periodic(const Duration(milliseconds: 40), (timer) {
+      _generateMockData();
+    });
+    
+    notifyListeners();
+  }
+  
+  /// 停止 Mock 虚拟设备
+  Future<void> _stopMockDevice() async {
+    _mockDataTimer?.cancel();
+    _mockDataTimer = null;
+    
+    await _mockDataStreamController?.close();
+    _mockDataStreamController = null;
+    
+    await _mockMsgStreamController?.close();
+    _mockMsgStreamController = null;
+    
+    _mockPackageNumber = 0;
+    
+    // 清空设备列表
+    _devicesList = [];
+    _globalInfo = GlobalInfo(false, false, ApplicationScene.WORKSTATION);
+    
+    notifyListeners();
+  }
+  
+  /// 生成 Mock 脑电数据
+  void _generateMockData() {
+    if (_mockDataStreamController?.isClosed ?? true) return;
+    
+    final now = DateTime.now();
+    final timestamp = now.millisecondsSinceEpoch;
+    final timestampMicro = now.microsecondsSinceEpoch;
+    
+    // 生成模拟数据：4 个通道，每包 10 个点（模拟 250Hz，每 40ms 一包）
+    final Map<int, List<double>> data = {};
+    const channelCount = 4;
+    const pointsPerPackage = 10;
+    
+    for (int ch = 0; ch < channelCount; ch++) {
+      data[ch] = [];
+      for (int i = 0; i < pointsPerPackage; i++) {
+        // 生成正弦波 + 随机噪声（模拟真实脑电信号）
+        final time = (_mockPackageNumber * pointsPerPackage + i) / 250.0; // 时间（秒）
+        final freq = 10.0 + ch * 2; // 不同通道不同频率
+        final amplitude = 100.0; // 幅值（微伏）
+        final noise = (Random().nextDouble() - 0.5) * 20; // 随机噪声
+        final value = amplitude * sin(2 * pi * freq * time) + noise;
+        data[ch]!.add(value);
+      }
+    }
+    
+    // 生成时间点列表
+    final times = List<int>.generate(pointsPerPackage, (i) {
+      return timestamp + (i * 4); // 每 4ms 一个点
+    });
+    
+    final epData = EPData(
+      _mockDeviceId,
+      timestamp,
+      data,
+      timestampMicro,
+      timestampFirst: times.first,
+      packageNumber: _mockPackageNumber,
+      packageNumbers: [_mockPackageNumber],
+      times: times,
+      samplingRate: 250.0,
+      timesDetail: times,
+    );
+    
+    _mockPackageNumber++;
+    
+    // 发送数据事件
+    _mockDataStreamController?.add(MockDataEvent(
+      dataType: DataType.EP,
+      data: [epData],
+    ));
+  }
+  
+  /// 获取 Mock 数据流（如果启用了 Mock Mode）
+  Stream<dynamic>? get mockDataStream => _mockDataStreamController?.stream;
+  
+  /// 获取 Mock 消息流（如果启用了 Mock Mode）
+  Stream<dynamic>? get mockMsgStream => _mockMsgStreamController?.stream;
+  
   //设备信息
   List<DeviceInfo> _devicesList = [];
   List<DeviceInfo> get devicesList => _devicesList;
@@ -154,5 +313,35 @@ class GlobalState with ChangeNotifier {
     final params = await loadGameParams('common_params', defaultParams);
     bool exportReport = params['exportReport'] as bool? ?? true;
     return exportReport;
+  }
+
+  // ================= Mock 数据上云标签方法 =================
+  
+  /// 获取数据上云时的 Mock 标签
+  /// 当 Mock Mode 启用时，返回 "[Mock_Debug]" 标签，否则返回空字符串
+  String getMockTagForCloudUpload() {
+    return _isMockMode ? "[Mock_Debug]" : "";
+  }
+  
+  /// 为数据上云的记录添加 Mock 标签（如果启用了 Mock Mode）
+  /// [originalData] 原始数据对象（需要包含 remark 或 metaData 字段）
+  /// 返回添加了 Mock 标签的数据对象
+  Map<String, dynamic> addMockTagToRecord(Map<String, dynamic> originalData) {
+    if (!_isMockMode) return originalData;
+    
+    final mockTag = "[Mock_Debug]";
+    final updatedData = Map<String, dynamic>.from(originalData);
+    
+    // 优先添加到 remark 字段
+    if (updatedData.containsKey('remark')) {
+      final existingRemark = updatedData['remark']?.toString() ?? '';
+      updatedData['remark'] = existingRemark.isEmpty 
+          ? mockTag 
+          : '$existingRemark $mockTag';
+    } else {
+      updatedData['remark'] = mockTag;
+    }
+    
+    return updatedData;
   }
 }

@@ -58,6 +58,7 @@ dependencies:
     git:
       url: http://10.10.10.27/backendsoftware/epstudio_ctl_flutter.git
       ref: dev-supabase
+  scidart: ^0.0.2-dev.12
 
 dev_dependencies:
   flutter_test:

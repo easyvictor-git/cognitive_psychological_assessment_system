@@ -267,11 +267,11 @@ class _DashboardLevel1State extends State<DashboardLevel1> {
       // 提取头像URL（从meta_data或使用默认值）
       String imageUrl = "https://api.dicebear.com/7.x/avataaars/png?seed=${guinea.name ?? 'default'}";
       
-      // 性别映射：MALE -> 男，FEMALE -> 女
+      // 性别映射：M -> 男，F -> 女
       String gender = guinea.gender ?? '';
-      if (gender.toUpperCase() == 'MALE') {
+      if (gender.toUpperCase() == 'M') {
         gender = '男';
-      } else if (gender.toUpperCase() == 'FEMALE') {
+      } else if (gender.toUpperCase() == 'F') {
         gender = '女';
       }
       
@@ -301,37 +301,6 @@ class _DashboardLevel1State extends State<DashboardLevel1> {
 
     return Scaffold(
       backgroundColor: AppStyle.bg,
-      // appBar: AppBar(
-      //   backgroundColor: Colors.transparent,
-      //   elevation: 0,
-      //   centerTitle: false,
-      //   title: const Text("患者管理中心", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppStyle.textMain)),
-      //   actions: [
-      //     Padding(
-      //       padding: const EdgeInsets.only(right: 24),
-      //       child: ElevatedButton.icon(
-      //         onPressed: () async {
-      //           final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => AddPatientPage()));
-      //           if (result != null) {
-      //             setState(() {
-      //               // 重新构建UI以显示新添加的患者
-      //             });
-      //           }
-      //         },
-      //         icon: const Icon(Icons.add, size: 16),
-      //         label: const Text("添加患者"),
-      //         style: ElevatedButton.styleFrom(
-      //           backgroundColor: AppStyle.primaryBlue,
-      //           foregroundColor: Colors.white,
-      //           shape: RoundedRectangleBorder(
-      //             borderRadius: BorderRadius.circular(8),
-      //           ),
-      //           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      //         ),
-      //       ),
-      //     ),
-      //   ],
-      // ),
       body: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(40, 50, 40, 20),
@@ -1840,11 +1809,9 @@ class _AddPatientPageState extends State<AddPatientPage> {
                         hintText: "请输入患者姓名",
                         hintStyle: TextStyle(color: Colors.grey),
                         border: OutlineInputBorder(
-                          // borderRadius: BorderRadius.circular(8),
                           borderSide: BorderSide(color: Colors.grey, width: 1),
                         ),
                         focusedBorder: OutlineInputBorder(
-                          // borderRadius: BorderRadius.circular(8),
                           borderSide: BorderSide(color: kAccentBlue, width: 2),
                         ),
                         contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -1883,8 +1850,6 @@ class _AddPatientPageState extends State<AddPatientPage> {
               ),
             ),
             const SizedBox(height: 16),
-            
-
             
             // 日期选择
             Card(
@@ -1965,8 +1930,6 @@ class _AddPatientPageState extends State<AddPatientPage> {
     );
   }
 
-
-
   Widget _buildGenderOption(String gender) {
     bool isSelected = _selectedGender == gender;
     return GestureDetector(
@@ -2032,56 +1995,38 @@ class _AddPatientPageState extends State<AddPatientPage> {
     String creatorId = currentResult != null ? (currentResult.data as UserVO).account : "";
 
     // 生成随机头像
-    String randomSeed = _nameController.text + DateTime.now().millisecondsSinceEpoch.toString();
-    String avatarUrl = "https://api.dicebear.com/7.x/avataaars/png?seed=$randomSeed";
+    //String randomSeed = _nameController.text + DateTime.now().millisecondsSinceEpoch.toString();
+    //String avatarUrl = "https://api.dicebear.com/7.x/avataaars/png?seed=$randomSeed";
 
     var nowTime = base.DateUtils.dateToStr();
     var newId = StringUtil.uuid();
+    
     var model = SupabaseGuineapigVO(
       id: newId,
       name: _nameController.text,
-      gender: _selectedGender == "男" ? "MALE" : "FEMALE",
+      gender: _selectedGender == "男" ? "M" : "F",
       age: age,
       teamId: teamId,
       creatorId: creatorId,
       createTime: nowTime,
       updateTime: nowTime,
-      headImgUrl: avatarUrl
+      headImgUrl: null,
+      deleteFlag: 0,
     );
 
-    dbInsertModel(model);
+    // ================= 👇 开始添加抓虫打印代码 👇 =================
+    try {
+      var payload = model.toJSON();
+      print("====== 🚨 抓虫：准备发给数据库的真实数据 🚨 ======");
+      print(payload);
+      print("==================================================");
+    } catch (e) {
+      print("🚨 序列化 VO 失败: $e");
+    }
+    // ================= 👆 结束添加抓虫打印代码 👆 =================
 
-    // 创建新患者
-    // Patient newPatient = Patient(
-    //   id: newId,
-    //   name: _nameController.text,
-    //   gender: _selectedGender,
-    //   age: age,
-    //   imageUrl: avatarUrl,
-    //   risks: {},
-    //   reports: [],
-    // );
-    
-    // 添加到患者列表
-    // _mockPatients.add(newPatient);
-
-    // 显示成功消息并返回
-    // showDialog(
-    //   context: context,
-    //   builder: (ctx) => AlertDialog(
-    //     title: const Text('添加成功'),
-    //     content: const Text('患者信息已成功添加'),
-    //     actions: [
-    //       TextButton(
-    //         onPressed: () {
-    //           Navigator.pop(ctx);
-    //           Navigator.pop(context, true); // 返回true表示添加成功
-    //         },
-    //         child: const Text('确定'),
-    //       ),
-    //     ],
-    //   ),
-    // );
+    // 原来的插入操作，建议加上 await
+    await dbInsertModel(model);
   }
 
   void _showErrorDialog(String message) {

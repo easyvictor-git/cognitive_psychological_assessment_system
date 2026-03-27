@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math';
+import 'package:cognitive_psychological_assessment_system/Common/Utils/record_manager.dart';
 import 'package:epstudio_sdk_flutter/epstudio_sdk_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
@@ -846,8 +847,13 @@ class _CardInstructionPageState extends State<CardInstructionPage> {
                   onPressed: () async {
                     Map params = await initCommonParamsDeviceId();
                     if (params['deviceId'] != '') {
-                      if (globalState.devicesList.any((element) => (element.address == params['deviceId'] && element.isConnecting))) {
-                        await EPStudioSdkFlutter.instance.startRecord();
+                      if (globalState.isDeviceConnected(params['deviceId'])) {
+                        // 使用安全的录制方法，处理底层状态机异常
+                        bool success = await RecordManager.instance.safeStartRecord();
+                        if (!success) {
+                          EasyLoading.showToast("录制启动失败");
+                          return;
+                        }
                       } else {
                         EasyLoading.showToast("请连接设备");
                         return;
@@ -1387,16 +1393,12 @@ class _GameEnginePageState extends State<GameEnginePage> {
     }
 
     bool exportReport = await globalState.initParams();
-    Map params = await initCommonParamsDeviceId();
-    if (params['deviceId'] != '') {
-      if (globalState.devicesList.any((element) => (element.address == params['deviceId']))) {
-        EasyLoading.show(status: "数据停止记录");
-        await EPStudioSdkFlutter.instance.stopRecord();
-        if (EasyLoading.isShow) {
-          EasyLoading.dismiss();
-        }
-      }
-    }
+    
+    // ===== 关键修复：无条件停止录制 =====
+    // 只要有录制在进行，就必须停止，不管设备是否还连接
+    print('🛑 [Card] _finishAssessment 被调用，准备停止录制');
+    await RecordManager.instance.safeStopRecord();
+    
     if (exportReport) {
       Navigator.pushReplacement(
           context,

@@ -39,6 +39,29 @@ import 'Pages/ClinicalScale/scale_mmse.dart';
 import 'Pages/ClinicalScale/scale_moca.dart';
 import 'Pages/ClinicalScale/scale_mchatr.dart';
 
+// ================= Mock 事件类定义 =================
+/// Mock 数据事件类，模拟 SDK 的 EPStudioDataEvent
+class MockDataEvent {
+  final DataType dataType;
+  final dynamic data;
+  
+  MockDataEvent({
+    required this.dataType,
+    required this.data,
+  });
+}
+
+/// Mock 消息事件类，模拟 SDK 的 EPStudioMsgEvent
+class MockMsgEvent {
+  final MessageType type;
+  final dynamic msg;
+  
+  MockMsgEvent({
+    required this.type,
+    required this.msg,
+  });
+}
+
 final GlobalState globalState = GlobalState.getInstance();
 
 // 1. 量表数据
@@ -76,17 +99,36 @@ final List<Map<String, dynamic>> taskItems = [
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  print('🔥 [Main] ===== 应用启动 =====');
+  
   await EPStudioCtl.instance.initLogger(saveLog: true, color: true, level: Level.verbose);
   await EPStudioCtl.instance.init();
+  print('✅ [Main] EPStudioCtl 初始化完成');
 
   final logger = SDKLogger.instance;
 
+  // 尝试登录
   var user = await UserCtl.instance.login("admin", "123456");
   if (user.result) {
     var userVO = user.data!;
+    // 使用 toString() 避免直接访问可能不存在的字段
+    print('✅ [Main] 用户登录成功: ${userVO.toString()}');
+  } else {
+    // 使用 toString() 避免直接访问可能不存在的字段
+    print('❌ [Main] 用户登录失败: ${user.toString()}');
   }
   logger.i("登陆: $user");
 
+  // 诊断：检查 Supabase 配置
+  print('🔍 [Main] ===== Supabase 配置诊断 =====');
+  try {
+    // 尝试通过反射或其他方式获取 Supabase 配置
+    // 注意：这些字段可能在 SDK 内部，前端无法直接访问
+    print('⚠️ [Main] Supabase URL 和 AnonKey 存储在 SDK 内部，前端无法直接读取');
+    print('⚠️ [Main] 请在 SDK 日志中查找 supabaseUrl 和 supabaseAnonKey 的配置');
+  } catch (e) {
+    print('❌ [Main] 读取 Supabase 配置失败: $e');
+  }
 
   var color = false;
   assert((){
@@ -94,6 +136,8 @@ Future<void> main() async {
     return true;
   }());
   await EPStudioSdkFlutter.instance.init();
+  print('✅ [Main] EPStudioSdkFlutter 初始化完成');
+  print('🔥 [Main] ===== 应用启动完成，进入主界面 =====');
   runApp(const DoctorPadApp());
 }
 
@@ -132,40 +176,78 @@ class _DoctorPadAppState extends State<DoctorPadApp> with WidgetsBindingObserver
 
   @override
   void initState() {
-    // TODO: implement initState
     super.initState();
 
     WidgetsBinding.instance.addObserver(this);
 
-    // 建立socket监听
-    dataStream = EPStudioSdkFlutter.instance.dataStream.listen((event) {
-      if (event.dataType == DataType.EP) {
-        var data = event.data as List<EPData>;
-        // print('dataList: $data');
-        // globalState.updateDataList(data);
-      }
-    });
-    msgStream = EPStudioSdkFlutter.instance.msgStream.listen((event) {
-      // print('msgList: ${event.msg}  - ${DateTime.now()}');
-      if (event.type == MessageType.DEVICE) {
-        var list = event.msg as List<DeviceInfo>;
-        // print('msgList: $list');
-        globalState.updateDevicesList(list);
-      } else if (event.type == MessageType.GLOBAL_INFO) {
-        GlobalInfo msg = event.msg;
-        globalState.updateGlobalInfo = msg;
-      }  else {
-      }
-    });
+    // 初始化 Mock Mode 状态
+    globalState.initMockMode();
+
+    // 根据是否启用 Mock Mode 选择数据源
+    _setupDataStreams();
+
+    // 监听 GlobalState 变化，当 Mock Mode 切换时重新设置数据流
+    globalState.addListener(_onGlobalStateChanged);
+  }
+
+  void _onGlobalStateChanged() {
+    // 当 Mock Mode 状态变化时，重新设置数据流
+    _setupDataStreams();
+  }
+
+  void _setupDataStreams() {
+    // 取消之前的订阅
+    dataStream?.cancel();
+    msgStream?.cancel();
+
+    if (globalState.isMockMode) {
+      // 使用 Mock 数据流
+      dataStream = globalState.mockDataStream?.listen((event) {
+        if (event is MockDataEvent && event.dataType == DataType.EP) {
+          var data = event.data as List<EPData>;
+          // print('Mock dataList: $data');
+        }
+      });
+      
+      msgStream = globalState.mockMsgStream?.listen((event) {
+        if (event is MockMsgEvent) {
+          if (event.type == MessageType.DEVICE) {
+            var list = event.msg as List<DeviceInfo>;
+            globalState.updateDevicesList(list);
+          } else if (event.type == MessageType.GLOBAL_INFO) {
+            GlobalInfo msg = event.msg;
+            globalState.updateGlobalInfo = msg;
+          }
+        }
+      });
+    } else {
+      // 使用真实的 SDK 数据流
+      dataStream = EPStudioSdkFlutter.instance.dataStream.listen((event) {
+        if (event.dataType == DataType.EP) {
+          var data = event.data as List<EPData>;
+          // print('dataList: $data');
+          // globalState.updateDataList(data);
+        }
+      });
+      
+      msgStream = EPStudioSdkFlutter.instance.msgStream.listen((event) {
+        if (event.type == MessageType.DEVICE) {
+          var list = event.msg as List<DeviceInfo>;
+          globalState.updateDevicesList(list);
+        } else if (event.type == MessageType.GLOBAL_INFO) {
+          GlobalInfo msg = event.msg;
+          globalState.updateGlobalInfo = msg;
+        }
+      });
+    }
   }
 
   @override
   void dispose() async {
-    // TODO: implement dispose
-
     dataStream?.cancel();
     msgStream?.cancel();
     WidgetsBinding.instance.removeObserver(this);
+    globalState.removeListener(_onGlobalStateChanged);
     super.dispose();
   }
 
@@ -200,40 +282,6 @@ class _DoctorPadAppState extends State<DoctorPadApp> with WidgetsBindingObserver
     );
   }
 }
-
-// class DoctorPadApp extends StatelessWidget {
-//   const DoctorPadApp({super.key});
-//
-//   @override
-//   Widget build(BuildContext context) {
-//     return MultiProvider(
-//       providers: [
-//         ChangeNotifierProvider(create: (_) => globalState),
-//       ],
-//       child: MaterialApp.router(
-//         routerConfig: router,
-//         debugShowCheckedModeBanner: false,
-//         title: '认知心理评估系统',
-//         theme: ThemeData(
-//           useMaterial3: true,
-//           scaffoldBackgroundColor: AppColors.bg,
-//           fontFamily: 'Roboto',
-//           primaryColor: AppColors.primaryBlue,
-//           colorScheme: ColorScheme.fromSeed(
-//             seedColor: AppColors.primaryBlue,
-//             surface: Colors.white,
-//           ),
-//           // 全局字体统一样式
-//           textTheme: const TextTheme(
-//             displayLarge: TextStyle(color: AppColors.textMain, fontWeight: FontWeight.w700, letterSpacing: -0.8),
-//             bodyLarge: TextStyle(color: AppColors.textMain, fontSize: 16),
-//             bodyMedium: TextStyle(color: AppColors.textSub, fontSize: 14),
-//           ),
-//         ),
-//       ),
-//     );
-//   }
-// }
 
 // 模拟患者数据模型
 class Patient {

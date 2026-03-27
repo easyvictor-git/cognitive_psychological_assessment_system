@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'dart:math';
+import 'package:cognitive_psychological_assessment_system/Common/Utils/record_manager.dart';
 import 'package:epstudio_sdk_flutter/epstudio_sdk_flutter.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 import '../Colors/app_style.dart';
@@ -285,11 +286,21 @@ class WelcomeScreen extends StatelessWidget {
                 child: ElevatedButton(
                   onPressed: () async {
                     Map params = await initCommonParamsDeviceId();
-                    if (params['deviceId'] != '' && globalState.devicesList.any((e) => e.address == params['deviceId'] && e.isConnecting)) {
-                      await EPStudioSdkFlutter.instance.startRecord();
-                      onStart();
+                    if (params['deviceId'] != '') {
+                      if (globalState.isDeviceConnected(params['deviceId'])) {
+                        // 使用安全的录制方法，处理底层状态机异常
+                        bool success = await RecordManager.instance.safeStartRecord();
+                        if (!success) {
+                          EasyLoading.showToast("录制启动失败");
+                          return;
+                        }
+                        onStart();
+                      } else {
+                        EasyLoading.showToast("请连接设备");
+                        return;
+                      }
                     } else {
-                      EasyLoading.showToast(params['deviceId'] == '' ? "请添加设备" : "请连接设备");
+                      EasyLoading.showToast("请添加设备");
                       return;
                     }
                   },
@@ -439,10 +450,10 @@ class _GameScreenState extends State<GameScreen> {
     if (score < 0) score = 0;
     if (score > 4800) score = 4892;
 
-    Map params = await initCommonParamsDeviceId();
-    if (params['deviceId'] != '' && globalState.devicesList.any((e) => e.address == params['deviceId'])) {
-      await EPStudioSdkFlutter.instance.stopRecord();
-    }
+    // ===== 关键修复：无条件停止录制 =====
+    // 只要有录制在进行，就必须停止，不管设备是否还连接
+    print('🛑 [WCST] _finish 被调用，准备停止录制');
+    await RecordManager.instance.safeStopRecord();
 
     widget.onGameOver({
       'score': score.toInt(),
@@ -469,10 +480,9 @@ class _GameScreenState extends State<GameScreen> {
                 actions: [
                   TextButton(onPressed: ()=>Navigator.pop(c), child: const Text("取消")),
                   TextButton(onPressed: () async {
-                    Map params = await initCommonParamsDeviceId();
-                    if (params['deviceId'] != '' && globalState.devicesList.any((e) => e.address == params['deviceId'])) {
-                      await EPStudioSdkFlutter.instance.stopRecord();
-                    }
+                    // ===== 关键修复：无条件停止录制 =====
+                    print('🛑 [WCST] 退出游戏，准备停止录制');
+                    await RecordManager.instance.safeStopRecord();
                     Navigator.pop(c);
                     widget.onQuit();
                   }, child: const Text("退出", style: TextStyle(color: Colors.red))),
@@ -552,11 +562,10 @@ class ResultScreen extends StatelessWidget {
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.close, color: Colors.black),
-          onPressed: () async {
-            Map params = await initCommonParamsDeviceId();
-            if (params['deviceId'] != '' && globalState.devicesList.any((e) => e.address == params['deviceId'])) {
-              await EPStudioSdkFlutter.instance.stopRecord();
-            }
+        onPressed: () async {
+            // ===== 关键修复：无条件停止录制 =====
+            print('🛑 [WCST] 返回主页，准备停止录制');
+            await RecordManager.instance.safeStopRecord();
             onRestart();
           }
         ),

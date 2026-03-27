@@ -43,7 +43,11 @@ final GoRouter router = GoRouter(
     // Task Settings
     GoRoute(
       path: '/task_settings',
-      // builder: (BuildContext context, GoRouterState state) => const TaskSettings(),
+      builder: (BuildContext context, GoRouterState state) => const TaskSettings(),
+    ),
+    // 测评总控台
+    GoRoute(
+      path: '/admin_dashboard',
       builder: (BuildContext context, GoRouterState state) => const AdminDashboardApp(),
     ),
     // 色词干扰

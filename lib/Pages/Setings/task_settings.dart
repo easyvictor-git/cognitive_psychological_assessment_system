@@ -26,15 +26,28 @@ class _TaskSettingsState extends State<TaskSettings> {
   ];
 
   bool _adaptiveEnabled = true;
+  final GlobalState _globalState = GlobalState.getInstance();
 
   @override
   void initState() {
-    // TODO: implement initState
     super.initState();
     initCommonParams();
+    _globalState.initMockMode();
+    _globalState.addListener(_onGlobalStateChanged);
   }
 
-  /// 初始化 Card 游戏参数
+  @override
+  void dispose() {
+    _globalState.removeListener(_onGlobalStateChanged);
+    super.dispose();
+  }
+
+  void _onGlobalStateChanged() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
   Future<void> initCommonParams() async {
     final defaultParams = {
       'exportReport': true,
@@ -51,7 +64,6 @@ class _TaskSettingsState extends State<TaskSettings> {
 
   @override
   Widget build(BuildContext context) {
-    // 使用 LayoutBuilder + SingleChildScrollView 解决高度溢出问题
     return Scaffold(
       backgroundColor: AppStyle.bg,
       appBar: AppBar(
@@ -68,36 +80,158 @@ class _TaskSettingsState extends State<TaskSettings> {
                 child: Padding(
                   padding: const EdgeInsets.all(24.0),
                   child: Column(
-                    // mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      // const SizedBox(height: 40),
                       _buildSectionHeader("认知任务设置 (Cognitive Task Setting)", CupertinoIcons.game_controller),
                       Wrap(
                         spacing: 16,
                         runSpacing: 16,
                         children: taskItems.map((item) => _buildItemTile(item, context: context)).toList(),
                       ),
-                      const SizedBox(height: 16,),
-                      SwitchListTile(
-                        title: const Text("是否出报告",
-                            style: TextStyle(fontWeight: FontWeight.w600)),
-                        // subtitle: const Text("",
-                        //     style:
-                        //     TextStyle(fontSize: 12, color: AppStyle.textSub)),
-                        value: _adaptiveEnabled,
-                        // Fix: activeColor -> activeTrackColor
-                        activeTrackColor: AppStyle.primaryBlue,
-                        onChanged: (v) {
-                          setState(() {
-                            _adaptiveEnabled = v;
-                          });
+                      const SizedBox(height: 24,),
 
-                          final defaultParams = {
-                            'exportReport': _adaptiveEnabled,
-                          };
-                          GlobalState.getInstance().saveGameParams('common_params', defaultParams);
-                        },
-                      )
+                      _buildSectionHeader("全局调控 (Global Settings)", Icons.settings),
+                      Card(
+                        elevation: 2,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Column(
+                          children: [
+                            SwitchListTile(
+                              title: const Text("是否出报告",
+                                  style: TextStyle(fontWeight: FontWeight.w600)),
+                              subtitle: const Text("启用后测试结束自动生成评估报告",
+                                  style: TextStyle(fontSize: 12, color: AppStyle.textSub)),
+                              value: _adaptiveEnabled,
+                              activeTrackColor: AppStyle.primaryBlue,
+                              onChanged: (v) {
+                                setState(() {
+                                  _adaptiveEnabled = v;
+                                });
+
+                                final defaultParams = {
+                                  'exportReport': _adaptiveEnabled,
+                                };
+                                GlobalState.getInstance().saveGameParams('common_params', defaultParams);
+                              },
+                            ),
+                            const Divider(height: 1, indent: 16, endIndent: 16),
+
+                            SwitchListTile(
+                              title: Row(
+                                children: [
+                                  Icon(
+                                    Icons.memory,
+                                    color: _globalState.isMockMode ? Colors.orange : Colors.grey,
+                                    size: 20,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  const Text("虚拟调试模式 (Mock Mode)",
+                                      style: TextStyle(fontWeight: FontWeight.w600)),
+                                ],
+                              ),
+                              subtitle: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    _globalState.isMockMode
+                                      ? "已启用：使用虚拟 EEG 设备生成模拟脑电数据"
+                                      : "已禁用：使用真实 EEG 硬件设备",
+                                    style: const TextStyle(fontSize: 12, color: AppStyle.textSub),
+                                  ),
+                                  if (_globalState.isMockMode) ...[
+                                    const SizedBox(height: 4),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: Colors.orange.shade100,
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Text(
+                                        "DEBUG MODE",
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          color: Colors.orange.shade800,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              value: _globalState.isMockMode,
+                              activeTrackColor: Colors.orange,
+                              onChanged: (v) async {
+                                await _globalState.toggleMockMode(v);
+                              },
+                            ),
+
+                            if (_globalState.isMockMode)
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Divider(),
+                                    const SizedBox(height: 8),
+                                    Row(
+                                      children: [
+                                        Icon(Icons.info_outline, size: 14, color: Colors.grey.shade600),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          "虚拟设备状态",
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: Colors.grey.shade700,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 8),
+                                    _buildMockStatusItem("设备名称", "Mock_EEG_Band"),
+                                    _buildMockStatusItem("MAC地址", "00:11:22:33:44:55"),
+                                    _buildMockStatusItem("采样率", "250 Hz"),
+                                    _buildMockStatusItem("通道数", "4 通道"),
+                                    _buildMockStatusItem("数据类型", "模拟正弦波 + 随机噪声"),
+                                    _buildMockStatusItem("上云标签", "自动添加 [Mock_Debug]"),
+                                  ],
+                                ),
+                              ),
+
+                            const Divider(height: 1, indent: 16, endIndent: 16),
+
+                            ListTile(
+                              leading: Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  color: Colors.indigo.withOpacity(0.1),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Icon(
+                                  Icons.admin_panel_settings,
+                                  color: Colors.indigo,
+                                ),
+                              ),
+                              title: const Text(
+                                "测评总控台",
+                                style: TextStyle(fontWeight: FontWeight.w600),
+                              ),
+                              subtitle: const Text(
+                                "高级游戏参数配置与组合测试方案",
+                                style: TextStyle(fontSize: 12, color: AppStyle.textSub),
+                              ),
+                              trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
+                              onTap: () {
+                                context.push('/admin_dashboard');
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -127,8 +261,6 @@ class _TaskSettingsState extends State<TaskSettings> {
         if (item['route'] != null) {
           GlobalState.getInstance().updateFromSetting(true);
           context.push(item['route']);
-        } else {
-          // _showPatientDialog(globalState);
         }
       },
       child: Container(
@@ -150,7 +282,7 @@ class _TaskSettingsState extends State<TaskSettings> {
             const Spacer(),
             Text(
               item['title'] as String,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppStyle.textMain),
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppStyle.textSub),
               maxLines: 1,
             ),
             Text(
@@ -165,17 +297,6 @@ class _TaskSettingsState extends State<TaskSettings> {
     );
   }
 
-  // 检查是否选择了患者
-  // bool _ensurePatientSelected(GlobalState globalState, VoidCallback onProceed) {
-  //   if (globalState.currentPatient != null) {
-  //     onProceed();
-  //     return true;
-  //   } else {
-  //     _showPatientDialog(globalState);
-  //     return false;
-  //   }
-  // }
-
   void _showPatientDialog(GlobalState globalState) {
     showCupertinoDialog(
       context: context,
@@ -186,7 +307,6 @@ class _TaskSettingsState extends State<TaskSettings> {
           CupertinoDialogAction(
             child:Text('模拟: 张大爷 (轻度认知障碍)'),
             onPressed: () {
-              // setState(() => globalState.currentPatient = Patient(id: '001', name: '张大爷', info: '78岁 | MCI 风险', severityRating: 3));
               Navigator.pop(ctx);
             },
           ),
@@ -194,7 +314,6 @@ class _TaskSettingsState extends State<TaskSettings> {
             isDefaultAction: true,
             child: const Text('新建档案'),
             onPressed: () {
-              // setState(() => globalState.currentPatient = Patient(id: '999', name: '访客测试', info: '未知年龄 | 首次建档'));
               Navigator.pop(ctx);
             },
           ),
@@ -202,6 +321,34 @@ class _TaskSettingsState extends State<TaskSettings> {
             isDestructiveAction: true,
             child: const Text('取消'),
             onPressed: () => Navigator.pop(ctx),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMockStatusItem(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 70,
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                color: Colors.grey.shade600,
+              ),
+            ),
+          ),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 12,
+              color: Colors.grey.shade800,
+              fontFamily: 'monospace',
+            ),
           ),
         ],
       ),
