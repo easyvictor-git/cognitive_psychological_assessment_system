@@ -180,6 +180,75 @@ class GlobalState with ChangeNotifier {
     notifyListeners();
   }
 
+  // ================= 波形数据缓冲 =================
+
+  List<EPData> _dataList = [];
+  List<EPData> get dataList => _dataList;
+
+  // 波形窗口宽度（秒）：缓冲点数 = samplingRate × samplingRateScale
+  double _samplingRateScale = 2.0;
+  double get samplingRateScale => _samplingRateScale;
+
+  final List<double> viewVoltRage = [2.0, 5.0, 10.0, 30.0, 60.0];
+
+  final Map<int, String> timeYList = {
+    10: '±10 μV',
+    50: '±50 μV',
+    100: '±100 μV',
+    500: '±500 μV',
+    1000: '±1 mV',
+    2000: '±2 mV',
+    5000: '±5 mV',
+    10000: '±10 mV',
+  };
+
+  void updateSamplingRateScale(double value) {
+    _samplingRateScale = value;
+    _dataList.clear();
+    notifyListeners();
+  }
+
+  void updateDataList(List<EPData> data) {
+    _dataList = _mergeDataList(_dataList, data);
+    notifyListeners();
+  }
+
+  List<EPData> _mergeDataList(List<EPData> prev, List<EPData> next) {
+    List<EPData> result = [...prev];
+    for (EPData item in next) {
+      DeviceInfo? deviceInfo;
+      try {
+        deviceInfo = _devicesList.firstWhere((d) => d.address == item.deviceId);
+      } catch (_) {}
+
+      int samplingRate = deviceInfo?.samplingRate ??
+          (item.samplingRate?.toInt() ?? 250);
+      int maxLength = (samplingRate * _samplingRateScale).toInt();
+
+      int idx = result.indexWhere((e) => e.deviceId == item.deviceId);
+      if (idx == -1) {
+        result.add(item);
+        continue;
+      }
+
+      EPData itemPrev = result[idx];
+      Set<int> allChannels = {...itemPrev.data.keys, ...item.data.keys};
+      Map<int, List<double>> merged = {};
+      for (int ch in allChannels) {
+        List<double> channelData = [
+          ...(itemPrev.data[ch] ?? []),
+          ...(item.data[ch] ?? []),
+        ];
+        if (channelData.length > maxLength) {
+          channelData = channelData.sublist(channelData.length - maxLength);
+        }
+        merged[ch] = channelData;
+      }
+      result[idx].data = merged;
+    }
+    return result;
+  }
+
   //扫描时间
   int scanTime = 3000;
   bool _isScanning = false;

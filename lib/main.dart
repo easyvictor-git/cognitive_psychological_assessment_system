@@ -11,6 +11,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import 'Pages/patient/patient.dart';
+import 'Pages/bluetooth_page.dart';
 import 'Routers/router.dart'; // 引入iOS风格组件库
 
 import 'States/global_state.dart';
@@ -206,7 +207,7 @@ class _DoctorPadAppState extends State<DoctorPadApp> with WidgetsBindingObserver
       dataStream = globalState.mockDataStream?.listen((event) {
         if (event is MockDataEvent && event.dataType == DataType.EP) {
           var data = event.data as List<EPData>;
-          // print('Mock dataList: $data');
+          globalState.updateDataList(data);
         }
       });
       
@@ -226,8 +227,7 @@ class _DoctorPadAppState extends State<DoctorPadApp> with WidgetsBindingObserver
       dataStream = EPStudioSdkFlutter.instance.dataStream.listen((event) {
         if (event.dataType == DataType.EP) {
           var data = event.data as List<EPData>;
-          // print('dataList: $data');
-          // globalState.updateDataList(data);
+          globalState.updateDataList(data);
         }
       });
       
@@ -356,6 +356,7 @@ class _MainDashboardState extends State<MainDashboard> {
           onPatientChanged: (p) => setState(() => _currentPatient = p)
       ),
       const DashboardLevel1(),
+      const BluetoothPage(),
     ];
   }
 
@@ -516,7 +517,7 @@ class _MainDashboardState extends State<MainDashboard> {
   @override
   Widget build(BuildContext context) {
     final currentPages = _getCurrentPages();
-    final pageTitles = ['评估中心', '数字疗法', '系统设置', '患者管理'];
+    final pageTitles = ['评估中心', '数字疗法', '系统设置', '患者管理', '蓝牙监测'];
 
     return Scaffold(
       body: Row(
@@ -538,6 +539,7 @@ class _MainDashboardState extends State<MainDashboard> {
                 _buildNavItem(1, CupertinoIcons.game_controller, CupertinoIcons.game_controller_solid),
                 _buildNavItem(2, CupertinoIcons.gear, CupertinoIcons.gear_solid),
                 _buildNavItem(3, CupertinoIcons.person_3, CupertinoIcons.person_3_fill),
+                _buildNavItem(4, CupertinoIcons.waveform_path_ecg, CupertinoIcons.waveform_path_ecg),
                 const Spacer(),
                 const Padding(
                   padding: EdgeInsets.only(bottom: 30),
@@ -1320,9 +1322,7 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.symmetric(horizontal: 40),
       children: [
-        // 设备状态卡片
-        const DeviceManager(),
-        const SizedBox(height: 40),
+        const SizedBox(height: 8),
         const Text("SESSION DATA", style: TextStyle(color: AppColors.textSub, fontWeight: FontWeight.bold, fontSize: 12, letterSpacing: 1.5)),
         const SizedBox(height: 12),
         Container(
