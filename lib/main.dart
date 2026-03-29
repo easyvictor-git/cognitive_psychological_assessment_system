@@ -90,6 +90,7 @@ final List<Map<String, dynamic>> taskItems = [
   {'title': '记忆寻宝图', 'route': '/card_instruction_page', 'sub': '视觉显像', 'time': 5, 'icon': Icons.grid_view, 'color': Colors.green[600]},
   {'title': '幸运挑战', 'route': '/igt_instruction_page', 'sub': '风险博弈', 'time': 5, 'icon': Icons.casino, 'color': Colors.amber[700]},
   {'title': '信号守卫', 'route': '/gonogo_tutorial_view', 'sub': '抑制控制', 'time': 5, 'icon': Icons.traffic, 'color': Colors.deepOrange},
+  {'title': '停止信号任务 (SST)', 'route': '/sst_configuration_view', 'sub': '评估反应抑制与冲动控制能力', 'time': 5, 'icon': Icons.stop_circle, 'color': Colors.red},
   {'title': '时空回响', 'route': '/tutorial_view', 'sub': '工作记忆', 'time': 5, 'icon': Icons.layers, 'color': Colors.indigo},
   {'title': '数字字母迷宫', 'route': '/tmt_instruction_page', 'sub': 'TMT执行功能', 'time': 5, 'icon': Icons.gesture, 'color': Colors.blueGrey},
   {'title': '情绪识别', 'route': '/fert_instruction_page', 'sub': 'Ekman脸谱', 'time': 5, 'icon': Icons.face, 'color': Colors.purple[300]},

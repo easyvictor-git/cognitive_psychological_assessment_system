@@ -13,6 +13,7 @@ import 'package:cognitive_psychological_assessment_system/Pages/sudou.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/nback.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/tmt.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/wcst.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/sst_game.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -239,6 +240,23 @@ final GoRouter router = GoRouter(
       builder: (BuildContext context, GoRouterState state) {
         final parameter = state.extra as Map;
         return  const WCSTMainController(fromSetting: false);
+      },
+    ),
+    // SST (Stop Signal Task)
+    GoRoute(
+      path: '/sst',
+      builder: (BuildContext context, GoRouterState state) => const SSTPage(),
+    ),
+    GoRoute(
+      path: '/sst_configuration_view',
+      builder: (BuildContext context, GoRouterState state) => const SSTPage(),
+    ),
+    GoRoute(
+      path: '/sst_tutorial_view',
+      builder: (BuildContext context, GoRouterState state) {
+        final config = state.extra as SSTTaskConfig?;
+        // 如果没传参数（比如直接搜路径进入），给一个默认配置防止崩溃
+        return SSTTutorialView(config: config ?? SSTTaskConfig());
       },
     ),
     // 拾光相册

@@ -3,12 +3,16 @@ import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:epstudio_base_flutter/epstudio_base_flutter.dart' as base;
 import 'package:flutter/material.dart';
 import 'dart:math';
+import 'dart:io';
+import 'dart:convert';
+import 'package:path_provider/path_provider.dart';
 
 import '../../Colors/app_style.dart';
 import '../../Model/prescription_model.dart';
 import '../../Model/report_model.dart';
 import '../../States/global_state.dart';
 import '../ClinicalScale/scale_aq10.dart';
+import '../../Controller/sst_behavior_controller.dart';
 
 // ==========================================
 // 0. 全局样式常量 (Apple Health / Clean Style)
@@ -710,33 +714,137 @@ class _PatientDetailLevel2State extends State<PatientDetailLevel2> {
       if (res.result) {
         var recordList = res.data?.data;
 
-        if (recordList == null || (recordList != null && recordList.isEmpty) ) {
-          return;
-        }
-
-        List temp = [];
-        for (var item in recordList) {
-          try {
-            print("item : ${item.toJSON()}");
-            print("item.reportData : ${item.reportData}");
-            // // 解析config_data字段
-            if (item.reportData != null) {
-              ReportModel reportModel = ReportModel.fromJson(item.reportData!);
-              temp.add(reportModel);
+        if (recordList != null && recordList.isNotEmpty) {
+          List temp = [];
+          for (var item in recordList) {
+            try {
+              print("item : ${item.toJSON()}");
+              print("item.reportData : ${item.reportData}");
+              if (item.reportData != null) {
+                ReportModel reportModel = ReportModel.fromJson(item.reportData!);
+                temp.add(reportModel);
+              }
+            } catch (e) {
+              print("解析动作数据出错: $e");
             }
-          } catch (e) {
-            print("解析动作数据出错: $e");
           }
+          reportLimitList = temp.take(3).toList();
         }
-
-        reportLimitList = temp.take(3).toList();
       }
+
+      // 合并本地SST行为学数据（无论云端是否有记录都执行）
+      await _loadLocalSSTRecords();
+      
     } else { //没有患者不做操作
       reportLimitList = [];
     }
 
     setState(() {
     });
+  }
+  
+  /// 加载本地SST行为学数据记录
+  Future<void> _loadLocalSSTRecords() async {
+    try {
+      final directory = await getApplicationDocumentsDirectory();
+      final sstDir = Directory('${directory.path}/sst_behavioral_records');
+      
+      if (!await sstDir.exists()) {
+        print('⚠️ [Patient] SST本地记录目录不存在');
+        return;
+      }
+      
+      final files = await sstDir.list().where((f) => f.path.endsWith('.json')).toList();
+      print('📂 [Patient] 发现 ${files.length} 个本地SST记录');
+      
+      for (final file in files) {
+        try {
+          final content = await File(file.path).readAsString();
+          final data = jsonDecode(content) as Map<String, dynamic>;
+          
+          // 检查是否属于当前患者
+          if (data['guinea_pig_id'] != widget.patient.id) {
+            continue;
+          }
+          
+          // 转换为ReportModel
+          final reportModel = _convertSSTToReportModel(data);
+          if (reportModel != null) {
+            reportLimitList.insert(0, reportModel); // 插入到列表开头
+          }
+        } catch (e) {
+          print('⚠️ [Patient] 读取SST文件失败: ${file.path}, 错误: $e');
+        }
+      }
+      
+      // 只保留最新的3条记录
+      if (reportLimitList.length > 3) {
+        reportLimitList = reportLimitList.take(3).toList();
+      }
+    } catch (e) {
+      print('❌ [Patient] 加载本地SST记录失败: $e');
+    }
+  }
+  
+  /// 将SST本地数据转换为ReportModel
+  ReportModel? _convertSSTToReportModel(Map<String, dynamic> sstData) {
+    try {
+      final summaryData = sstData['summary_data'] as Map<String, dynamic>? ?? {};
+      
+      return ReportModel(
+        id: sstData['id']?.toString() ?? '',
+        name: '停止信号任务 (SST)',
+        type: 'SST',
+        updateTime: DateTime.fromMillisecondsSinceEpoch(
+          sstData['create_time'] as int? ?? DateTime.now().millisecondsSinceEpoch
+        ).toString().substring(0, 19),
+        totalScore: (summaryData['ssrtEstimated'] as num?)?.toDouble() ?? 0.0,
+        maxScore: 1000.0, // SSRT的最大参考值
+        severityLevel: _getSSRTLevel(summaryData['ssrtEstimated'] as num? ?? 0),
+        desc: _generateSSTDescription(summaryData),
+        color: _getSSRTColor(summaryData['ssrtEstimated'] as num? ?? 0),
+        questionScores: [
+          (summaryData['goAccuracy'] as num? ?? 0).toDouble(),
+          (summaryData['stopSuccessRate'] as num? ?? 0).toDouble(),
+          (summaryData['meanGoRt'] as num? ?? 0).toDouble(),
+          (summaryData['ssrtEstimated'] as num? ?? 0).toDouble(),
+        ],
+        AIDesc: '',
+      );
+    } catch (e) {
+      print('❌ [Patient] 转换SST数据失败: $e');
+      return null;
+    }
+  }
+  
+  /// 根据SSRT值获取等级
+  String _getSSRTLevel(num ssrt) {
+    final ssrtValue = ssrt.toDouble();
+    if (ssrtValue < 150) return '优秀';
+    if (ssrtValue < 200) return '良好';
+    if (ssrtValue < 250) return '正常';
+    if (ssrtValue < 300) return '一般';
+    return '需改善';
+  }
+  
+  /// 生成SST描述
+  String _generateSSTDescription(Map<String, dynamic> summaryData) {
+    final goAccuracy = (((summaryData['goAccuracy'] as num?)?.toDouble() ?? 0.0) * 100).toStringAsFixed(1);
+    final stopSuccessRate = (((summaryData['stopSuccessRate'] as num?)?.toDouble() ?? 0.0) * 100).toStringAsFixed(1);
+    final meanGoRt = (summaryData['meanGoRt'] as num?)?.toDouble() ?? 0.0;
+    final ssrt = (summaryData['ssrtEstimated'] as num?)?.toDouble() ?? 0.0;
+    
+    return 'Go正确率: ${goAccuracy}%, 停止成功率: ${stopSuccessRate}%, Go平均RT: ${meanGoRt.toStringAsFixed(0)}ms, SSRT: ${ssrt.toStringAsFixed(0)}ms';
+  }
+  
+  /// 根据SSRT值获取颜色
+  Color _getSSRTColor(num ssrt) {
+    final ssrtValue = ssrt.toDouble();
+    if (ssrtValue < 150) return const Color(0xFF34C759); // 绿色 - 优秀
+    if (ssrtValue < 200) return const Color(0xFF007AFF); // 蓝色 - 良好
+    if (ssrtValue < 250) return const Color(0xFFFF9500); // 橙色 - 正常
+    if (ssrtValue < 300) return const Color(0xFFFFCC00); // 黄色 - 一般
+    return const Color(0xFFFF3B30); // 红色 - 需改善
   }
 
   //处方表
@@ -1245,31 +1353,45 @@ class _PatientDetailLevel2State extends State<PatientDetailLevel2> {
     );
   }
 
+  /// 根据 reportModel.type 在 scaleItems 或 taskItems 中查找对应图标和颜色，找不到则返回默认值
+  Map<String, dynamic> _resolveReportIcon(ReportModel reportModel) {
+    // 先从量表列表按 sub 匹配
+    final fromScale = scaleItems.firstWhere(
+      (e) => e['sub'] == reportModel.type,
+      orElse: () => <String, dynamic>{},
+    );
+    if (fromScale.isNotEmpty) return fromScale;
+
+    // 再从任务列表按 title 匹配
+    final fromTask = taskItems.firstWhere(
+      (e) => e['title'] == reportModel.name || e['sub'] == reportModel.type,
+      orElse: () => <String, dynamic>{},
+    );
+    if (fromTask.isNotEmpty) return fromTask;
+
+    // 默认：认知任务图标
+    return {'icon': Icons.psychology_alt, 'color': Colors.blueGrey};
+  }
+
   Widget _buildReportHistoryList() {
     if (reportLimitList.isEmpty) return const Card(color: kCardColor, child: Padding(padding: EdgeInsets.all(20), child: Text("暂无历史报告")));
     return Column(children: reportLimitList.map((report) {
       ReportModel reportModel = report;
+      final iconMeta = _resolveReportIcon(reportModel);
+      final IconData iconData = iconMeta['icon'] as IconData? ?? Icons.psychology_alt;
+      final Color iconColor = iconMeta['color'] as Color? ?? Colors.blueGrey;
       return Container(
         margin: const EdgeInsets.only(bottom: 8),
         child: InkWell(
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) {
-            // return AQ10AssessmentResultPage(
-            //   score: reportModel.totalScore,
-            //   maxScore: reportModel.maxScore,
-            //   resultData: resultData,
-            //   questionScores: reportModel.questionScores as List<int>,
-            //   id: reportModel.id,
-            // );
-            return ScaleReportDetailPage(report: report);
-          })),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ScaleReportDetailPage(report: report))),
           child: Card(
             color: kCardColor, elevation: 0,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Colors.grey[200]!)),
             child: Padding(padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20), child: Row(children: [
-              Container(padding: const EdgeInsets.all(10), decoration: const BoxDecoration(color: Color(0xFFEBF5FF), shape: BoxShape.circle), child: Icon(scaleItems.where((element) => element["sub"] == reportModel.type).first['icon'], color: scaleItems.where((element) => element["sub"] == reportModel.type).first['color'], size: 20)),
+              Container(padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: iconColor.withOpacity(0.12), shape: BoxShape.circle), child: Icon(iconData, color: iconColor, size: 20)),
               const SizedBox(width: 16),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(report.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)), const SizedBox(height: 4), Text(report.updateTime, style: const TextStyle(color: kTextSecondary, fontSize: 12))])),
-              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [Text(report.severityLevel, style: TextStyle(color: report.color, fontWeight: FontWeight.bold)), const SizedBox(height: 4), const Row(children: [Text("查看详情", style: TextStyle(color: kTextSecondary, fontSize: 12)), Icon(Icons.chevron_right, size: 14, color: kTextSecondary)])])
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(reportModel.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)), const SizedBox(height: 4), Text(reportModel.updateTime, style: const TextStyle(color: kTextSecondary, fontSize: 12))])),
+              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [Text(reportModel.severityLevel, style: TextStyle(color: reportModel.color, fontWeight: FontWeight.bold)), const SizedBox(height: 4), const Row(children: [Text("查看详情", style: TextStyle(color: kTextSecondary, fontSize: 12)), Icon(Icons.chevron_right, size: 14, color: kTextSecondary)])])
             ])),
           ),
         ),
