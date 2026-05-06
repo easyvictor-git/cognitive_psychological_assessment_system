@@ -11,6 +11,12 @@ import '../States/global_state.dart';
 import '../Widget/device_manager.dart';
 import '../main.dart' show AppColors;
 
+/// 设备 MAC 在 EPData / DeviceInfo 间可能出现大小写或分隔符差异
+bool _deviceIdsEqual(String a, String b) {
+  return a.toUpperCase().replaceAll('-', ':') ==
+      b.toUpperCase().replaceAll('-', ':');
+}
+
 // ================= 蓝牙监测页面 =================
 // 布局：顶部蓝牙设备管理卡片 + 底部示波器（占2/3以上高度）
 
@@ -26,23 +32,38 @@ class _BluetoothPageState extends State<BluetoothPage> {
   bool _pause = false;
   String? _selectedKey;        // "deviceId--channelId" 格式
 
-  // 从 dataList + devicesList 构建通道选项
+  /// 任意设备已蓝牙连接（不等同于已有波形数据）
+  bool _hasConnectingDevice(List<DeviceInfo> devicesList) {
+    return devicesList.any((d) => d.isConnecting);
+  }
+
+  /// 从 dataList（已到波形包） + devicesList（已连接设备的通道元数据）合并构建选项。
+  /// 仅依赖 dataList 时，连接后首包未到会一直无选项——因此必须并入 DeviceInfo.channels。
   Map<String, String> _buildChannelOptions(
       List<EPData> dataList, List<DeviceInfo> devicesList) {
     final Map<String, String> options = {};
+
+    void putOption(String key, String label) {
+      if (!options.containsKey(key)) options[key] = label;
+    }
+
+    // 1) 波形缓冲里已经出现过的通道
     for (var epData in dataList) {
       DeviceInfo? deviceInfo;
-      try {
-        deviceInfo = devicesList.firstWhere((d) => d.address == epData.deviceId);
-      } catch (_) {}
+      for (final d in devicesList) {
+        if (_deviceIdsEqual(d.address, epData.deviceId)) {
+          deviceInfo = d;
+          break;
+        }
+      }
 
-      // 截取 MAC 后5位作为简短设备名备用
       final shortId = epData.deviceId.length > 5
           ? epData.deviceId.substring(epData.deviceId.length - 5)
           : epData.deviceId;
       final deviceName = deviceInfo?.name ?? shortId;
 
-      for (var channelId in epData.data.keys.toList()..sort()) {
+      final keys = epData.data.keys.toList()..sort();
+      for (var channelId in keys) {
         String channelName;
         if (deviceInfo?.channels != null) {
           try {
@@ -55,22 +76,38 @@ class _BluetoothPageState extends State<BluetoothPage> {
         } else {
           channelName = 'Ch$channelId';
         }
-        options['${epData.deviceId}--$channelId'] =
-            '$deviceName / $channelName';
+        putOption('${epData.deviceId}--$channelId',
+            '$deviceName / $channelName');
       }
     }
+
+    // 2) 已连接设备：用 SDK 下发的通道列表生成选项（无需等待首包 EP）
+    // 不按 isChecked 过滤，因为连接时已通过 setChannelStatus 开启全部通道
+    for (final d in devicesList) {
+      if (!d.isConnecting) continue;
+      final chs = d.channels;
+      if (chs == null || chs.isEmpty) continue;
+
+      for (final ch in chs) {
+        final cid = int.tryParse(ch.id);
+        if (cid == null) continue;
+        putOption(
+          '${d.address}--$cid',
+          '${d.name} / ${ch.name}',
+        );
+      }
+    }
+
     return options;
   }
 
-  // 自动选中第一个可用通道
-  void _autoSelectIfNeeded(Map<String, String> options) {
-    if (_selectedKey == null || !options.containsKey(_selectedKey)) {
-      if (options.isNotEmpty) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) setState(() => _selectedKey = options.keys.first);
-        });
-      }
+  /// 当前应展示的通道 key：用户已选优先；否则取第一个可用（避免仅依赖 postFrame 导致首帧仍显示「请先连接」）
+  String? _resolveSelectedKey(Map<String, String> options) {
+    if (options.isEmpty) return null;
+    if (_selectedKey != null && options.containsKey(_selectedKey)) {
+      return _selectedKey;
     }
+    return options.keys.first;
   }
 
   // 根据 selectedKey 构建传给示波器的 data map
@@ -81,9 +118,12 @@ class _BluetoothPageState extends State<BluetoothPage> {
     final channelId = int.tryParse(parts[1]) ?? 0;
 
     DeviceInfo? deviceInfo;
-    try {
-      deviceInfo = devicesList.firstWhere((d) => d.address == deviceId);
-    } catch (_) {}
+    for (final d in devicesList) {
+      if (_deviceIdsEqual(d.address, deviceId)) {
+        deviceInfo = d;
+        break;
+      }
+    }
 
     final shortId = deviceId.length > 5
         ? deviceId.substring(deviceId.length - 5)
@@ -125,7 +165,9 @@ class _BluetoothPageState extends State<BluetoothPage> {
     final devicesList = gs.devicesList;
 
     final options = _buildChannelOptions(dataList, devicesList);
-    _autoSelectIfNeeded(options);
+    final hasConnecting = _hasConnectingDevice(devicesList);
+    final hasCollecting = gs.collectingDevices.isNotEmpty;
+    final effectiveKey = _resolveSelectedKey(options);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -167,17 +209,21 @@ class _BluetoothPageState extends State<BluetoothPage> {
             child: Column(
               children: [
                 // 控制栏
-                _buildOscilloscopeToolbar(gs, options),
+                _buildOscilloscopeToolbar(gs, options, effectiveKey),
                 // 波形图
                 Expanded(
-                  child: _selectedKey != null && options.containsKey(_selectedKey)
+                  child: effectiveKey != null
                       ? _OscilloscopeChart(
-                          key: ValueKey('$_selectedKey-$_pause'),
+                          // 勿把 pause 放进 Key，否则切换暂停会销毁 State，冻结波形丢失导致「暂停无效」
+                          key: ValueKey(effectiveKey),
                           data: _buildChartData(
-                              _selectedKey!, dataList, devicesList),
+                              effectiveKey, dataList, devicesList),
                           pause: _pause,
                         )
-                      : _buildEmptyState(),
+                      : (hasConnecting
+                          ? _buildWaitingOrNoChannelState(
+                              devicesList, collectingReady: hasCollecting)
+                          : _buildEmptyState()),
                 ),
               ],
             ),
@@ -188,7 +234,7 @@ class _BluetoothPageState extends State<BluetoothPage> {
   }
 
   Widget _buildOscilloscopeToolbar(
-      GlobalState gs, Map<String, String> options) {
+      GlobalState gs, Map<String, String> options, String? effectiveKey) {
     const dropdownStyle = TextStyle(color: Colors.white70, fontSize: 13);
     const labelStyle = TextStyle(
         color: Colors.white38, fontSize: 10, letterSpacing: 1.2);
@@ -206,7 +252,7 @@ class _BluetoothPageState extends State<BluetoothPage> {
             label: 'CHANNEL',
             labelStyle: labelStyle,
             child: DropdownButton<String>(
-              value: _selectedKey,
+              value: effectiveKey,
               hint: const Text('选择通道', style: dropdownStyle),
               dropdownColor: const Color(0xFF16213E),
               underline: const SizedBox(),
@@ -354,6 +400,66 @@ class _BluetoothPageState extends State<BluetoothPage> {
       ),
     );
   }
+
+  /// 已连 BLE 但尚无示波通道：区分「未开采集」与「已采集中等数据」
+  Widget _buildWaitingOrNoChannelState(
+    List<DeviceInfo> devicesList, {
+    required bool collectingReady,
+  }) {
+    if (!collectingReady) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(CupertinoIcons.bluetooth, size: 48, color: Colors.white24),
+            const SizedBox(height: 16),
+            const Text(
+              '蓝牙已连接，正在开启脑电采集…',
+              style: TextStyle(color: Colors.white38, fontSize: 14),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              '与评估范式一致需 isConnecting 且 isCollecting；若超过约 15 秒无波形请断开重连',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white12, fontSize: 12),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final connected =
+        devicesList.where((d) => d.isConnecting).toList();
+    final hasChannelMeta = connected
+        .any((d) => d.channels != null && d.channels!.isNotEmpty);
+
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            hasChannelMeta
+                ? CupertinoIcons.waveform_path_ecg
+                : CupertinoIcons.bluetooth,
+            size: 48,
+            color: Colors.white24,
+          ),
+          const SizedBox(height: 16),
+          Text(
+            hasChannelMeta ? '正在接收波形数据…' : '已连接，正在同步通道信息…',
+            style: const TextStyle(color: Colors.white38, fontSize: 14),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            hasChannelMeta
+                ? '若长时间无波形，请确认头皮佩戴与信号质量'
+                : '请稍候或尝试重新扫描连接',
+            style: const TextStyle(color: Colors.white12, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 // ================= 示波器波形图组件 =================
@@ -375,7 +481,7 @@ class _OscilloscopeChart extends StatefulWidget {
 class _OscilloscopeChartState extends State<_OscilloscopeChart> {
   final _gs = GlobalState.getInstance();
 
-  ValueNotifier<String> _valueNotifier = ValueNotifier('');
+  final ValueNotifier<String> _valueNotifier = ValueNotifier('');
   List<double> _liveValues = [];
   List<double> _frozenValues = [];
   late Timer _pollTimer;
@@ -385,14 +491,21 @@ class _OscilloscopeChartState extends State<_OscilloscopeChart> {
     super.initState();
     // 以16ms（≈60fps）轮询，驱动波形刷新
     _pollTimer = Timer.periodic(const Duration(milliseconds: 16), (_) {
+      if (widget.pause) {
+        return;
+      }
+
       final deviceId = widget.data['deviceId'] as String;
       final channelId = widget.data['channelId'] as int;
 
       final dataList = _gs.dataList;
       EPData? epData;
-      try {
-        epData = dataList.firstWhere((e) => e.deviceId == deviceId);
-      } catch (_) {}
+      for (final e in dataList) {
+        if (_deviceIdsEqual(e.deviceId, deviceId)) {
+          epData = e;
+          break;
+        }
+      }
 
       final values = epData?.data[channelId] ?? [];
       final sig = values.join(',');
@@ -406,11 +519,23 @@ class _OscilloscopeChartState extends State<_OscilloscopeChart> {
   @override
   void didUpdateWidget(covariant _OscilloscopeChart oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // 切入暂停：保存当前帧快照
     if (widget.pause && !oldWidget.pause) {
-      setState(() => _frozenValues = [..._liveValues]);
+      final deviceId = widget.data['deviceId'] as String;
+      final channelId = widget.data['channelId'] as int;
+      EPData? epData;
+      for (final e in _gs.dataList) {
+        if (_deviceIdsEqual(e.deviceId, deviceId)) {
+          epData = e;
+          break;
+        }
+      }
+      final snap = epData?.data[channelId];
+      setState(() {
+        _frozenValues = snap != null && snap.isNotEmpty
+            ? List<double>.from(snap)
+            : [..._liveValues];
+      });
     }
-    // 恢复：清除快照
     if (!widget.pause && oldWidget.pause) {
       setState(() => _frozenValues = []);
     }
@@ -431,7 +556,13 @@ class _OscilloscopeChartState extends State<_OscilloscopeChart> {
     return ValueListenableBuilder<String>(
       valueListenable: _valueNotifier,
       builder: (ctx, _, __) {
-        final renderValues = _frozenValues.isNotEmpty ? _frozenValues : _liveValues;
+        final List<double> renderValues;
+        if (widget.pause) {
+          renderValues =
+              _frozenValues.isNotEmpty ? _frozenValues : _liveValues;
+        } else {
+          renderValues = _liveValues;
+        }
         if (renderValues.isEmpty) return _buildEmptyChart();
 
         final int timeYValue = widget.data['timeYValue'] as int? ?? 1000;

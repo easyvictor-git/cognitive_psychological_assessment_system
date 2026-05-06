@@ -15,6 +15,16 @@ import '../main.dart';
 
 final GlobalState globalState = GlobalState.getInstance();
 
+/// 与 GlobalState / SDK 中 MAC 格式一致（大小写、分隔符）
+bool _eqAddr(String a, String b) {
+  return a.toUpperCase().replaceAll('-', ':') ==
+      b.toUpperCase().replaceAll('-', ':');
+}
+
+bool _addrInList(String address, List<String> ids) {
+  return ids.any((id) => _eqAddr(id, address));
+}
+
 class DeviceManager extends StatefulWidget {
   const DeviceManager({super.key});
 
@@ -61,16 +71,15 @@ class _DeviceManagerState extends State<DeviceManager> with SingleTickerProvider
   }
 
   Future<void> checkAndConnectDevice() async {
-    // 检查当前是否有设备连接
-    List<DeviceInfo> deviceList = globalState.devicesList;
-    bool hasConnectedDevice = deviceList.any((element) => element.isConnecting);
+    final deviceList = globalState.devicesList;
+    final hasConnected =
+        deviceList.any((e) => e.isConnecting && e.isCollecting);
 
-    if (!hasConnectedDevice) {
-      // 没有设备连接，检查是否有保存的设备ID
-      Map params = await initCommonParamsDeviceId();
-      if (params['deviceId'] != '') {
-        // 有保存的设备ID，尝试连接
-        connect([params['deviceId']], globalState);
+    if (!hasConnected) {
+      final Map params = await initCommonParamsDeviceId();
+      final String saved = '${params['deviceId'] ?? ''}';
+      if (saved.isNotEmpty) {
+        connect([saved], globalState);
       }
     }
   }
@@ -83,7 +92,11 @@ class _DeviceManagerState extends State<DeviceManager> with SingleTickerProvider
 
     DeviceInfo? deviceInfo;
     if (deviceList.isNotEmpty) {
-      deviceInfo = deviceList.where((element) => element.isConnecting).firstOrNull;
+      deviceInfo = deviceList
+          .where((e) => e.isConnecting && e.isCollecting)
+          .firstOrNull;
+      deviceInfo ??=
+          deviceList.where((e) => e.isConnecting).firstOrNull;
     }
 
     return GestureDetector(
@@ -100,7 +113,17 @@ class _DeviceManagerState extends State<DeviceManager> with SingleTickerProvider
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(color: Colors.white.withOpacity(0.1), shape: BoxShape.circle),
-              child: Icon((deviceInfo != null && deviceInfo.isConnecting) ? Icons.bluetooth_connected : Icons.bluetooth_disabled, color: (deviceInfo != null && deviceInfo.isConnecting) ? Colors.lightBlueAccent : Colors.grey),
+              child: Icon(
+                  (deviceInfo != null &&
+                          deviceInfo.isConnecting &&
+                          deviceInfo.isCollecting)
+                      ? Icons.bluetooth_connected
+                      : Icons.bluetooth_disabled,
+                  color: (deviceInfo != null &&
+                          deviceInfo.isConnecting &&
+                          deviceInfo.isCollecting)
+                      ? Colors.lightBlueAccent
+                      : Colors.grey),
             ),
             const SizedBox(width: 16),
             Column(
@@ -138,7 +161,16 @@ class _DeviceManagerState extends State<DeviceManager> with SingleTickerProvider
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(border: Border.all(color: Colors.white24), borderRadius: BorderRadius.circular(20)),
-                child: Text(deviceInfo != null && deviceInfo.isConnecting ? "DISCONNECTED" : "CONNECTED", style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                child: Text(
+                    deviceInfo != null &&
+                            deviceInfo.isConnecting &&
+                            deviceInfo.isCollecting
+                        ? "DISCONNECTED"
+                        : "CONNECTED",
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold)),
               ),
             )
           ],
@@ -161,33 +193,34 @@ class _DeviceManagerState extends State<DeviceManager> with SingleTickerProvider
         }
 
         if (addressId.isNotEmpty) {
-          if ((globalState.devicesList.any((element) => element.address == addressId))) {
+          if (globalState.devicesList
+              .any((element) => _eqAddr(element.address, addressId))) {
             if (address != null) {
-              if (address == addressId) { //选择相同设备，未连接，则连接
-                DeviceInfo deviceInfo = globalState.devicesList.where((element) => element.address == addressId).first;
+              if (_eqAddr(address, addressId)) {
+                final deviceInfo = globalState.devicesList
+                    .firstWhere((e) => _eqAddr(e.address, addressId));
                 if (!deviceInfo.isConnecting) {
-                  List<String> connectDevices = [deviceInfo.address];
-                  connect(connectDevices, globalState);
+                  connect([deviceInfo.address], globalState);
                 }
-              } else {//选择不同设备，断开之前的设备，在连接
-                DeviceInfo deviceInfoBefore = globalState.devicesList.where((element) => element.address == address).first;
+              } else {
+                final deviceInfoBefore = globalState.devicesList
+                    .firstWhere((e) => _eqAddr(e.address, address));
                 if (deviceInfoBefore.isConnecting) {
                   await disconnect([deviceInfoBefore.address]);
                 }
 
-                DeviceInfo deviceInfoNext = globalState.devicesList.where((element) => element.address == addressId).first;
+                final deviceInfoNext = globalState.devicesList
+                    .firstWhere((e) => _eqAddr(e.address, addressId));
                 saveDeviceId(deviceInfoNext.address);
                 if (!deviceInfoNext.isConnecting) {
                   connect([deviceInfoNext.address], globalState);
                 }
               }
             } else {
-              DeviceInfo deviceInfo = globalState.devicesList.where((element) => element.address == addressId).first;
+              final deviceInfo = globalState.devicesList
+                  .firstWhere((e) => _eqAddr(e.address, addressId));
               saveDeviceId(deviceInfo.address);
-              List<String> connectDevices = [deviceInfo.address];
-              if (connectDevices.isNotEmpty) {
-                connect(connectDevices, globalState);
-              }
+              connect([deviceInfo.address], globalState);
             }
           }
         }
@@ -227,7 +260,10 @@ class _DeviceManagerState extends State<DeviceManager> with SingleTickerProvider
                       width: 25,
                       height: 25,
                       decoration: BoxDecoration(
-                          color: (address != null && address == device.address) ? AppColors.primaryBlue : Colors.white,
+                          color: (address != null &&
+                                  _eqAddr(address, device.address))
+                              ? AppColors.primaryBlue
+                              : Colors.white,
                           borderRadius: BorderRadius.circular(12.5), // 圆角
                           border: Border.all(color: AppColors.primaryBlue, width: 2)
                       ),
@@ -292,28 +328,65 @@ class _DeviceManagerState extends State<DeviceManager> with SingleTickerProvider
     }
   }
 
+  /// 与 epstudio_front 一致：`connect` 后必须 `enableDevice(..., collect, true)`。
+  /// `connectWithScene` 与 `msgStream` 存在时序，故对采集/陀螺仪做多次尝试；MAC 用规范化比较。
   Future connect(List<String> deviceIds, GlobalState globalState) async {
+    await EPStudioCtl.instance.deviceCtl
+        .setSceneDeviceListBinding(deviceIds, SceneName.EEG.name);
+    final result =
+        await EPStudioSdkFlutter.instance.connectWithScene(deviceIds);
+    debugPrint('connectWithScene: $result');
 
-    await EPStudioCtl.instance.deviceCtl.setSceneDeviceListBinding(deviceIds, SceneName.EEG.name);
-    var result = await EPStudioSdkFlutter.instance.connectWithScene(deviceIds);//连接设备
-    if (result != null) {
-      print("connect : ${result}");
-      Future.delayed(const Duration(milliseconds: 50), () async {
-        if (globalState.devicesList.isNotEmpty) {
-          for(var deviceInfo in globalState.devicesList) {
-            if (deviceIds.contains(deviceInfo.address) && deviceInfo.supportCollect && deviceInfo.isConnecting && deviceInfo.enableCollect && !deviceInfo.isCollecting) {
-              await EPStudioSdkFlutter.instance.enableDevice(deviceInfo.address, "collect", true);
-              print("开启采集成功");
-            }
+    for (var attempt = 0; attempt < 15; attempt++) {
+      await Future.delayed(Duration(milliseconds: 60 + attempt * 35));
+      final list = globalState.devicesList;
+      for (final deviceInfo in list) {
+        if (!_addrInList(deviceInfo.address, deviceIds)) continue;
+        if (!deviceInfo.isConnecting) continue;
 
-            if (deviceIds.contains(deviceInfo.address) && deviceInfo.supportGyro && deviceInfo.isConnecting && deviceInfo.enableGyro && !deviceInfo.gyroIng) {
-              await EPStudioSdkFlutter.instance.enableDevice(deviceInfo.address, "gyro", true);
-              // await EPStudioSdkFlutter.instance.startGyroscope(deviceIds.first);
-              print("开启陀螺仪");
+        if (deviceInfo.supportCollect && !deviceInfo.isCollecting) {
+          try {
+            // 开启采集前，先把设备所有通道全部激活，避免场景配置只开放部分通道
+            final chs = deviceInfo.channels;
+            if (chs != null && chs.isNotEmpty) {
+              final allIds = chs
+                  .map((c) => int.tryParse(c.id))
+                  .whereType<int>()
+                  .toList();
+              if (allIds.isNotEmpty) {
+                await EPStudioSdkFlutter.instance
+                    .setChannelStatus(deviceInfo.address, allIds);
+                debugPrint('set all channels: $allIds');
+              }
             }
+            await EPStudioSdkFlutter.instance
+                .enableDevice(deviceInfo.address, 'collect', true);
+            debugPrint('enable collect: ${deviceInfo.address}');
+          } catch (e, s) {
+            debugPrint('enable collect error: $e $s');
           }
         }
-      });
+        if (deviceInfo.supportGyro &&
+            deviceInfo.enableGyro &&
+            !deviceInfo.gyroIng) {
+          try {
+            await EPStudioSdkFlutter.instance
+                .enableDevice(deviceInfo.address, 'gyro', true);
+          } catch (e, s) {
+            debugPrint('enable gyro error: $e $s');
+          }
+        }
+      }
+
+      final allOk = deviceIds.every(
+        (id) => list.any(
+          (d) =>
+              _eqAddr(d.address, id) &&
+              d.isConnecting &&
+              d.isCollecting,
+        ),
+      );
+      if (allOk) break;
     }
   }
 
