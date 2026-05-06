@@ -96,6 +96,7 @@ final List<Map<String, dynamic>> taskItems = [
   {'title': '数字字母迷宫', 'route': '/tmt_instruction_page', 'sub': 'TMT执行功能', 'time': 5, 'icon': Icons.gesture, 'color': Colors.blueGrey},
   {'title': '情绪识别', 'route': '/fert_instruction_page', 'sub': 'Ekman脸谱', 'time': 5, 'icon': Icons.face, 'color': Colors.purple[300]},
   {'title': '秘密规则', 'route': '/wcst_instruction_page', 'sub': 'WCST卡片分类', 'time': 5, 'icon': Icons.category, 'color': Colors.teal},
+  {'title': '恐惧图片', 'route': '/fear_image', 'sub': '关节恐惧评估', 'time': 5, 'icon': Icons.image_outlined, 'color': Colors.teal},
 ];
 
 Future<void> main() async {
@@ -999,6 +1000,16 @@ class AssessmentPage extends StatelessWidget {
               };
 
               params = await globalState.loadGameParams('wcst', defaultParams);
+              break;
+            case "恐惧图片":
+              final defaultParams = {
+                'stimulusDurationMs': 2000,
+                'interStimulusMs': 500,
+                'countJointFear': 20,
+                'countGeneralFear': 20,
+                'countNeutral': 20,
+              };
+              params = await globalState.loadGameParams('fear_image_params', defaultParams);
               break;
             default:
               ;

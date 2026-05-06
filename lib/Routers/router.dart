@@ -14,6 +14,7 @@ import 'package:cognitive_psychological_assessment_system/Pages/nback.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/tmt.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/wcst.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/sst_game.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/fear_image_task.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -258,6 +259,11 @@ final GoRouter router = GoRouter(
         // 如果没传参数（比如直接搜路径进入），给一个默认配置防止崩溃
         return SSTTutorialView(config: config ?? SSTTaskConfig());
       },
+    ),
+    // 关节恐惧图片任务
+    GoRoute(
+      path: '/fear_image',
+      builder: (BuildContext context, GoRouterState state) => const FearImagePage(),
     ),
     // 拾光相册
     GoRoute(

@@ -20,9 +20,11 @@ class _TaskSettingsState extends State<TaskSettings> {
     {'title': '记忆翻牌', 'route': '/card', 'sub': '视觉显像', 'icon': Icons.grid_view, 'color': Colors.green[600]},
     {'title': 'IGT 决策', 'route': '/igt', 'sub': '风险博弈', 'icon': Icons.casino, 'color': Colors.amber[700]},
     {'title': 'Go/No-Go', 'route': '/gonogo', 'sub': '抑制控制', 'icon': Icons.traffic, 'color': Colors.deepOrange},
+    {'title': 'SST', 'route': '/sst', 'sub': '停止信号任务', 'icon': Icons.stop_circle, 'color': Colors.red},
     {'title': 'N-Back', 'route': '/nback', 'sub': '工作记忆', 'icon': Icons.layers, 'color': Colors.indigo},
     {'title': '连线测试', 'sub': 'TMT执行功能', 'icon': Icons.gesture, 'color': Colors.blueGrey},
     {'title': '情绪识别', 'route': '/fert', 'sub': 'Ekman脸谱', 'icon': Icons.face, 'color': Colors.purple[300]},
+    {'title': '恐惧图片', 'route': '/fear_image', 'sub': '关节恐惧评估', 'icon': Icons.image_outlined, 'color': Colors.teal},
   ];
 
   bool _adaptiveEnabled = true;
@@ -194,7 +196,7 @@ class _TaskSettingsState extends State<TaskSettings> {
                                     _buildMockStatusItem("设备名称", "Mock_EEG_Band"),
                                     _buildMockStatusItem("MAC地址", "00:11:22:33:44:55"),
                                     _buildMockStatusItem("采样率", "250 Hz"),
-                                    _buildMockStatusItem("通道数", "4 通道"),
+                                    _buildMockStatusItem("通道数", "5 通道"),
                                     _buildMockStatusItem("数据类型", "模拟正弦波 + 随机噪声"),
                                     _buildMockStatusItem("上云标签", "自动添加 [Mock_Debug]"),
                                   ],

@@ -136,7 +136,12 @@ class SSTPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const SSTConfigurationView();
+    final fromSetting = context.watch<GlobalState>().fromSetting;
+    if (fromSetting) {
+      return const SSTConfigurationView();
+    }
+    // 正式评估入口：直接进入教学说明页，跳过参数配置
+    return SSTTutorialView(config: SSTTaskConfig());
   }
 }
 
@@ -739,10 +744,14 @@ class _SSTGameEngineState extends State<SSTGameEngine> {
   double _leftTapFeedbackOpacity = 0;
   double _rightTapFeedbackOpacity = 0;
 
+  // 屏幕单帧时长（ms），用于写入 JSON 时补偿渲染管线延迟
+  double _frameCompensationMs = 16.67; // 默认 60Hz
+
   @override
   void initState() {
     super.initState();
     _gameStartTime = DateTime.now();
+    _detectRefreshRate();
     _ssdController = SSTStaircaseController(
       mode: widget.config.ssdMode,
       currentSsd: widget.config.initialSsd,
@@ -781,6 +790,22 @@ class _SSTGameEngineState extends State<SSTGameEngine> {
     _stimulusTimer?.cancel();
     _stopSignalTimer?.cancel();
     _nextTrialTimer?.cancel();
+  }
+
+  /// 检测屏幕刷新率，计算单帧补偿时长
+  void _detectRefreshRate() {
+    try {
+      final displays = WidgetsBinding.instance.platformDispatcher.displays;
+      if (displays.isNotEmpty) {
+        final hz = displays.first.refreshRate;
+        if (hz > 0) {
+          _frameCompensationMs = 1000.0 / hz;
+          print('[SST] 屏幕刷新率: ${hz.toStringAsFixed(1)}Hz，单帧补偿: ${_frameCompensationMs.toStringAsFixed(2)}ms');
+        }
+      }
+    } catch (e) {
+      print('[SST] 刷新率检测失败，使用默认60Hz: $e');
+    }
   }
 
   /// 调度下一个试次
@@ -876,12 +901,13 @@ class _SSTGameEngineState extends State<SSTGameEngine> {
 
     if (!mounted || !_isGameActive || _hasResponded) return;
 
-    // 呈现箭头刺激并记录onset
+    // 呈现箭头刺激并记录onset（在 vsync 驱动的帧完成后记录，消除 setState 到 vsync 的随机抖动）
     _currentArrow = Random().nextBool() ? Icons.arrow_back : Icons.arrow_forward;
-    _stimulusOnsetTime = DateTime.now();
-
     _currentTrialSsd = _ssdController.getSsd();
     setState(() {});
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _stimulusOnsetTime = DateTime.now();
+    });
 
     // 计算本试次的总显示时间
     // Go试次: 固定800ms
@@ -919,8 +945,10 @@ class _SSTGameEngineState extends State<SSTGameEngine> {
     if (!mounted || !_isGameActive || !_isStimulusVisible) return;
     
     _isStopSignalVisible = true;
-    _stopSignalOnsetTime = DateTime.now();
     setState(() {});
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _stopSignalOnsetTime = DateTime.now();
+    });
     
     // 注意：不再需要单独的停止信号结束定时器
     // 因为在_startTrial中已经设置了基于动态补偿的总显示时间定时器
@@ -1109,16 +1137,20 @@ class _SSTGameEngineState extends State<SSTGameEngine> {
   SSTReportData _calculateReportData() {
     // 从 SDK 获取当前被试者ID
     final currentPatientId = GuineaPigCtl.instance.getCurrentGuineaPig().data?.id;
-    
+
+    // 渲染管线补偿：postFrameCallback 记录的时间戳比像素实际点亮早约 1 帧
+    // 写入 JSON 时加上单帧时长，使时间戳对齐真实显示时刻
+    final int compMs = _frameCompensationMs.round();
+
     return _behaviorController.calculateMetrics(
       trials: _trialResults.map((r) => SSTTrialData(
         trialIndex: r.trialNumber,
         blockIndex: r.blockNumber,
         condition: r.trialType == SSTTrialType.go ? 'Go' : 'Stop',
         ssd: r.ssd,
-        startTime: r.stimulusOnset.millisecondsSinceEpoch,
-        triggerTime: (r.stopSignalOnset ?? r.stimulusOnset).millisecondsSinceEpoch,
-        rt: r.reactionTimeMs,
+        startTime: r.stimulusOnset.millisecondsSinceEpoch + compMs,
+        triggerTime: (r.stopSignalOnset ?? r.stimulusOnset).millisecondsSinceEpoch + compMs,
+        rt: r.reactionTimeMs != null ? (r.reactionTimeMs! - compMs).clamp(1, 99999) : null,
         userChoice: r.userChoice?.name,
         isCorrect: r.isCorrect,
         outcome: r.outcome.name,

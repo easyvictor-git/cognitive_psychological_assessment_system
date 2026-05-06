@@ -9,6 +9,11 @@ import 'package:flutter_easyloading/flutter_easyloading.dart';
 
 import '../main.dart' show MockDataEvent, MockMsgEvent;
 
+bool _eqDeviceId(String a, String b) {
+  return a.toUpperCase().replaceAll('-', ':') ==
+      b.toUpperCase().replaceAll('-', ':');
+}
+
 class GlobalState with ChangeNotifier {
   static final GlobalState _instance = GlobalState._();
   GlobalState._();
@@ -23,14 +28,19 @@ class GlobalState with ChangeNotifier {
     return _isMockMode && deviceId == _mockDeviceId;
   }
   
-  /// 统一检查设备是否已连接（支持真实设备和 Mock 设备）
+  /// 范式/任务是否允许用脑电：需 **已连接且采集已开**（与 epstudio_front `collectingDevices` 语义一致）
   bool isDeviceConnected(String deviceId) {
-    // Mock Mode 下直接返回 true
     if (_isMockMode && deviceId == _mockDeviceId) {
       return true;
     }
-    // 真实设备检查
-    return _devicesList.any((element) => (element.address == deviceId && element.isConnecting));
+    for (final d in _devicesList) {
+      if (_eqDeviceId(d.address, deviceId) &&
+          d.isConnecting &&
+          d.isCollecting) {
+        return true;
+      }
+    }
+    return false;
   }
   
   // Mock 数据流控制器
@@ -120,9 +130,9 @@ class GlobalState with ChangeNotifier {
     final timestamp = now.millisecondsSinceEpoch;
     final timestampMicro = now.microsecondsSinceEpoch;
     
-    // 生成模拟数据：4 个通道，每包 10 个点（模拟 250Hz，每 40ms 一包）
+    // 生成模拟数据：5 个通道，每包 10 个点
     final Map<int, List<double>> data = {};
-    const channelCount = 4;
+    const channelCount = 5;
     const pointsPerPackage = 10;
     
     for (int ch = 0; ch < channelCount; ch++) {
@@ -174,9 +184,26 @@ class GlobalState with ChangeNotifier {
   //设备信息
   List<DeviceInfo> _devicesList = [];
   List<DeviceInfo> get devicesList => _devicesList;
+
+  /// 已连接且采集中的设备 MAC（与 epstudio_front 一致，供范式与波形缓冲裁剪）
+  List<String> _collectingDevices = [];
+  List<String> get collectingDevices => List.unmodifiable(_collectingDevices);
+
   //更新设备列表数据
   void updateDevicesList(List<DeviceInfo> data) async {
+    final List<String> ids = [];
+    for (final item in data) {
+      if (item.isConnecting && item.isCollecting) {
+        ids.add(item.address);
+      }
+    }
     _devicesList = data;
+    _collectingDevices = ids;
+    _dataList = _dataList
+        .where(
+          (ep) => ids.any((id) => _eqDeviceId(id, ep.deviceId)),
+        )
+        .toList();
     notifyListeners();
   }
 
@@ -217,15 +244,18 @@ class GlobalState with ChangeNotifier {
     List<EPData> result = [...prev];
     for (EPData item in next) {
       DeviceInfo? deviceInfo;
-      try {
-        deviceInfo = _devicesList.firstWhere((d) => d.address == item.deviceId);
-      } catch (_) {}
+      for (final d in _devicesList) {
+        if (_eqDeviceId(d.address, item.deviceId)) {
+          deviceInfo = d;
+          break;
+        }
+      }
 
       int samplingRate = deviceInfo?.samplingRate ??
           (item.samplingRate?.toInt() ?? 250);
       int maxLength = (samplingRate * _samplingRateScale).toInt();
 
-      int idx = result.indexWhere((e) => e.deviceId == item.deviceId);
+      int idx = result.indexWhere((e) => _eqDeviceId(e.deviceId, item.deviceId));
       if (idx == -1) {
         result.add(item);
         continue;

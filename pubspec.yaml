@@ -85,6 +85,10 @@ flutter:
 
   assets:
     - assets/images/
+    - assets/images/踝膝恐惧/ankle sprain/
+    - assets/images/踝膝恐惧/knee sprain/
+    - assets/images/踝膝恐惧/一般恐惧/
+    - assets/images/踝膝恐惧/一般照片/
     - assets/resource/server.json
 
   # To add assets to your application, add an assets section, like this:

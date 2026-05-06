@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:epstudio_sdk_flutter/epstudio_sdk_flutter.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
+import 'csv_eeg_recorder.dart';
 
 /// 录制管理器
 /// 封装安全的录制控制方法，处理底层状态机异常
@@ -22,6 +23,7 @@ class RecordManager {
     try {
       // 第一次尝试开始录制
       await EPStudioSdkFlutter.instance.startRecord();
+      _startCsvRecorder();
       return true;
     } catch (e) {
       final errorStr = e.toString();
@@ -43,6 +45,7 @@ class RecordManager {
           // 再次尝试开始录制
           await EPStudioSdkFlutter.instance.startRecord();
           print('成功开始新录制');
+          _startCsvRecorder();
           
           if (EasyLoading.isShow) {
             EasyLoading.dismiss();
@@ -64,6 +67,16 @@ class RecordManager {
     }
   }
 
+  /// startRecord 成功后启动并行 CSV 录制器
+  void _startCsvRecorder() {
+    final path = GlobalStates.instance.currentRecord?.storagePath;
+    if (path != null && path.isNotEmpty) {
+      CsvEegRecorder.instance.start(path);
+    } else {
+      print('⚠️ [RecordManager] storagePath 为空，跳过 CSV 录制');
+    }
+  }
+
   /// 安全停止录制
   /// 
   /// 确保 stopRecord 被稳定执行，不会因为页面 pop 而中断
@@ -72,7 +85,14 @@ class RecordManager {
     try {
       print('🎬 [RecordManager] ===== 开始停止录制 =====');
       EasyLoading.show(status: "数据停止记录");
-      
+
+      // 先停止 CSV 录制器并写盘，确保 CSV 文件在 SDK 扫描目录前已落地
+      print('📄 [RecordManager] 写入 CSV 文件...');
+      final csvPaths = await CsvEegRecorder.instance.stop();
+      if (csvPaths.isNotEmpty) {
+        print('✅ [RecordManager] CSV 文件已写入 (${csvPaths.length} 个)，SDK 上传扫描时会自动包含');
+      }
+
       print('🎬 [RecordManager] 调用 EPStudioSdkFlutter.instance.stopRecord()...');
       await EPStudioSdkFlutter.instance.stopRecord();
       print('✅ [RecordManager] 成功停止录制');
