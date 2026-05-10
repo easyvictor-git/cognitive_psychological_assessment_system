@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:cognitive_psychological_assessment_system/Widget/device_manager.dart';
 import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:epstudio_sdk_flutter/epstudio_sdk_flutter.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/widgets.dart';
@@ -99,7 +101,19 @@ final List<Map<String, dynamic>> taskItems = [
   {'title': '恐惧图片', 'route': '/fear_image', 'sub': '关节恐惧评估', 'time': 5, 'icon': Icons.image_outlined, 'color': Colors.teal},
 ];
 
+/// 临时绕过 SSL 证书验证（仅供测试，正式版须续签服务器证书后删除）
+class _BypassCertHttpOverrides extends HttpOverrides {
+  @override
+  HttpClient createHttpClient(SecurityContext? context) {
+    return super.createHttpClient(context)
+      ..badCertificateCallback = (cert, host, port) => true;
+  }
+}
+
 Future<void> main() async {
+  // 临时绕过过期的服务器 SSL 证书，待服务器续签后删除此行
+  HttpOverrides.global = _BypassCertHttpOverrides();
+
   WidgetsFlutterBinding.ensureInitialized();
 
   print('🔥 [Main] ===== 应用启动 =====');
@@ -110,27 +124,26 @@ Future<void> main() async {
 
   final logger = SDKLogger.instance;
 
-  // 尝试登录
-  var user = await UserCtl.instance.login("admin", "123456");
-  if (user.result) {
-    var userVO = user.data!;
-    // 使用 toString() 避免直接访问可能不存在的字段
-    print('✅ [Main] 用户登录成功: ${userVO.toString()}');
-  } else {
-    // 使用 toString() 避免直接访问可能不存在的字段
-    print('❌ [Main] 用户登录失败: ${user.toString()}');
+  // 登录，最多重试 3 次（冷启动时 Supabase Auth 可能还未就绪）
+  const int _maxLoginRetries = 3;
+  const Duration _loginRetryDelay = Duration(seconds: 2);
+  bool _loginSuccess = false;
+  for (int attempt = 1; attempt <= _maxLoginRetries; attempt++) {
+    final user = await UserCtl.instance.login("admin", "123456");
+    if (user.result) {
+      print('✅ [Main] 用户登录成功 (第 $attempt 次): ${user.data}');
+      logger.i("登陆成功: $user");
+      _loginSuccess = true;
+      break;
+    }
+    print('⚠️ [Main] 登录失败 (第 $attempt/$_maxLoginRetries 次): ${user}');
+    if (attempt < _maxLoginRetries) {
+      await Future.delayed(_loginRetryDelay);
+    }
   }
-  logger.i("登陆: $user");
-
-  // 诊断：检查 Supabase 配置
-  print('🔍 [Main] ===== Supabase 配置诊断 =====');
-  try {
-    // 尝试通过反射或其他方式获取 Supabase 配置
-    // 注意：这些字段可能在 SDK 内部，前端无法直接访问
-    print('⚠️ [Main] Supabase URL 和 AnonKey 存储在 SDK 内部，前端无法直接读取');
-    print('⚠️ [Main] 请在 SDK 日志中查找 supabaseUrl 和 supabaseAnonKey 的配置');
-  } catch (e) {
-    print('❌ [Main] 读取 Supabase 配置失败: $e');
+  if (!_loginSuccess) {
+    print('❌ [Main] 登录最终失败，将以未登录状态启动，患者数据不可用');
+    logger.e("登陆失败，已重试 $_maxLoginRetries 次");
   }
 
   var color = false;
@@ -323,16 +336,16 @@ class _MainDashboardState extends State<MainDashboard> {
     // 调用与 patient.dart 中相同的逻辑获取患者列表
     SupabaseGuineapigVO supabaseGuineapigVO = SupabaseGuineapigVO();
     var currentResult = await UserCtl.instance.currentUser();
+    final String teamId = (currentResult != null && currentResult.result == true && currentResult.data != null)
+        ? (currentResult.data as UserVO).teamId
+        : "";
+    if (teamId.isEmpty) return;
+
     var res = await EPStudioCtl.instance.supabaseCtl.dbListModel(
       supabaseGuineapigVO,
       (data) => SupabaseGuineapigVO.fromJson(data),
       filter: (f) => f
-          .eq(
-            "team_id",
-            currentResult != null
-                ? (currentResult.data as UserVO).teamId
-                : ""
-          )
+          .eq("team_id", teamId)
           .eq("delete_flag", 0)
           .order("update_time", ascending: false),
       column: "id,team_id,name,creator_id,gender,age,remark,meta_data"
@@ -706,7 +719,83 @@ class AssessmentPage extends StatelessWidget {
             runSpacing: 16,
             children: taskItems.map((item) => _buildItemTile(item, globalState, context: context)).toList(),
           ),
+
+          // ── DEBUG ONLY: 仅 debug 构建可见，release 包自动剔除 ──
+          if (kDebugMode) ...[
+            const SizedBox(height: 40),
+            _buildSectionHeader("DEBUG 调试入口", CupertinoIcons.wrench_fill),
+            Wrap(
+              spacing: 16,
+              runSpacing: 16,
+              children: [
+                _buildDebugTile(
+                  context,
+                  title: 'Stroop理想EEG',
+                  sub: '低噪·固定种子',
+                  icon: Icons.biotech,
+                  color: Colors.indigo,
+                  route: '/stroop_rpt_debug',
+                ),
+                _buildDebugTile(
+                  context,
+                  title: 'Stroop高噪演示',
+                  sub: '高噪+模板注入',
+                  icon: Icons.electric_bolt,
+                  color: Colors.deepPurple,
+                  route: '/stroop_rpt_debug_noise',
+                ),
+                _buildDebugTile(
+                  context,
+                  title: 'Stroop真实EDF',
+                  sub: '真实数据·补偿×2',
+                  icon: Icons.sensors,
+                  color: Colors.teal,
+                  route: '/stroop_rpt_debug_real',
+                ),
+              ],
+            ),
+          ],
         ],
+      ),
+    );
+  }
+
+  Widget _buildDebugTile(
+    BuildContext context, {
+    required String title,
+    required String sub,
+    required IconData icon,
+    required Color color,
+    required String route,
+  }) {
+    return GestureDetector(
+      onTap: () => context.push(route),
+      child: Container(
+        width: 150,
+        height: 100,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: color.withOpacity(0.08),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: color.withOpacity(0.4)),
+          boxShadow: [
+            BoxShadow(color: color.withOpacity(0.1), blurRadius: 6, offset: const Offset(0, 2))
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, size: 22, color: color.withOpacity(0.8)),
+            const Spacer(),
+            Text(title,
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: color),
+                maxLines: 1),
+            Text(sub,
+                style: TextStyle(fontSize: 10, color: color.withOpacity(0.6)),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis),
+          ],
+        ),
       ),
     );
   }

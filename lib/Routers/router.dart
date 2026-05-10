@@ -19,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../Pages/stroop.dart';
+import '../Pages/stroop_rpt.dart';
 import '../Pages/ClinicalScale/scale_mchatr.dart';
 import '../Pages/ClinicalScale/scale_mmse.dart';
 import '../Pages/ClinicalScale/scale_moca.dart';
@@ -289,6 +290,30 @@ final GoRouter router = GoRouter(
     GoRoute(
       path: '/sudou',
       builder: (BuildContext context, GoRouterState state) => const SudokuGamePage(),
+    ),
+
+    // [DEBUG] Stroop EEG 报告 — 理想数据模式（固定低噪声，验证算法）
+    GoRoute(
+      path: '/stroop_rpt_debug',
+      builder: (BuildContext context, GoRouterState state) =>
+          const iPadStroopUltraDashboard(
+              debugMode: StroopDebugMode.ideal),
+    ),
+
+    // [DEBUG] Stroop EEG 报告 — 高噪演示模式（高噪声 + 软模板注入保底）
+    GoRoute(
+      path: '/stroop_rpt_debug_noise',
+      builder: (BuildContext context, GoRouterState state) =>
+          const iPadStroopUltraDashboard(
+              debugMode: StroopDebugMode.highNoise),
+    ),
+
+    // [DEBUG] Stroop EEG 报告 — 真实 EDF 数据模式（N450 注入 ×2 幅值）
+    GoRoute(
+      path: '/stroop_rpt_debug_real',
+      builder: (BuildContext context, GoRouterState state) =>
+          const iPadStroopUltraDashboard(
+              debugMode: StroopDebugMode.realData),
     ),
 
     // M-CHAT
