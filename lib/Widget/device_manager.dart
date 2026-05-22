@@ -346,7 +346,10 @@ class _DeviceManagerState extends State<DeviceManager> with SingleTickerProvider
 
         if (deviceInfo.supportCollect && !deviceInfo.isCollecting) {
           try {
-            // 开启采集前，先把设备所有通道全部激活，避免场景配置只开放部分通道
+            // 把所有通道全部激活，覆盖场景默认的部分通道配置。
+            // setChannelStatus 已完成：① 更新内存缓存 ② 发 BLE 指令 ③ 更新 scene 配置，
+            // 不需要再调 setDeviceConfigWithScene——后者内部会重新读 scene（EEG 场景=2通道）
+            // 并再次调 setChannelStatus([1,2])，把五通道配置覆盖回两通道。
             final chs = deviceInfo.channels;
             if (chs != null && chs.isNotEmpty) {
               final allIds = chs
@@ -356,7 +359,9 @@ class _DeviceManagerState extends State<DeviceManager> with SingleTickerProvider
               if (allIds.isNotEmpty) {
                 await EPStudioSdkFlutter.instance
                     .setChannelStatus(deviceInfo.address, allIds);
-                debugPrint('set all channels: $allIds');
+                debugPrint('setChannelStatus: $allIds');
+                // 给设备足够时间处理新配置，再开启采集
+                await Future.delayed(const Duration(milliseconds: 150));
               }
             }
             await EPStudioSdkFlutter.instance

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -652,16 +654,47 @@ class _FearImageGameEngineState extends State<FearImageGameEngine> {
         return;
       }
 
-      // 构建 trial 序列（固定顺序，不随机）
+      // 伪随机均匀交织序列
+      // 种子由三类图片数量决定：相同配置 → 相同顺序（可复现）
+      final int seed = widget.config.countJointFear * 10000 +
+                       widget.config.countGeneralFear * 100 +
+                       widget.config.countNeutral;
+      final rng = Random(seed);
+
+      // 各类别内部随机打乱（种子固定，顺序可复现）
+      final shuffledJoint   = List<String>.from(jointFearPaths)..shuffle(rng);
+      final shuffledGeneral = List<String>.from(generalFearPaths)..shuffle(rng);
+      final shuffledNeutral = List<String>.from(neutralPaths)..shuffle(rng);
+
+      // 生成交织的类别顺序（同类不连续）
+      final categorySeq = _buildInterleavedSequence(
+        widget.config.countJointFear,
+        widget.config.countGeneralFear,
+        widget.config.countNeutral,
+        rng,
+      );
+
+      // 按类别顺序依次取图片
+      final catIdx = {
+        ImageCategory.jointFear:   0,
+        ImageCategory.generalFear: 0,
+        ImageCategory.neutral:     0,
+      };
       final seq = <_TrialItem>[];
-      for (final p in jointFearPaths) {
-        seq.add(_TrialItem(index: seq.length, jointMode: widget.jointMode, category: ImageCategory.jointFear,   imagePath: p));
-      }
-      for (final p in generalFearPaths) {
-        seq.add(_TrialItem(index: seq.length, jointMode: widget.jointMode, category: ImageCategory.generalFear, imagePath: p));
-      }
-      for (final p in neutralPaths) {
-        seq.add(_TrialItem(index: seq.length, jointMode: widget.jointMode, category: ImageCategory.neutral,     imagePath: p));
+      for (final cat in categorySeq) {
+        final String path;
+        switch (cat) {
+          case ImageCategory.jointFear:   path = shuffledJoint[catIdx[cat]!];
+          case ImageCategory.generalFear: path = shuffledGeneral[catIdx[cat]!];
+          case ImageCategory.neutral:     path = shuffledNeutral[catIdx[cat]!];
+        }
+        catIdx[cat] = catIdx[cat]! + 1;
+        seq.add(_TrialItem(
+          index:     seq.length,
+          jointMode: widget.jointMode,
+          category:  cat,
+          imagePath: path,
+        ));
       }
       _trialSequence = seq;
 
@@ -719,6 +752,36 @@ class _FearImageGameEngineState extends State<FearImageGameEngine> {
     } else {
       _finishGame("完成所有试次");
     }
+  }
+
+  /// 生成均匀交织的类别序列（同类图片不连续出现）。
+  ///
+  /// 算法：维护一个待选池，每步随机选取一个与上次类别不同的项。
+  /// 若所有剩余项均与上次相同（仅在某类数量超过总数一半时触发），
+  /// 则退化为任意选取（保证不死循环）。
+  List<ImageCategory> _buildInterleavedSequence(
+    int countJF, int countGF, int countN, Random rng) {
+    final pool = <ImageCategory>[
+      ...List.filled(countJF, ImageCategory.jointFear),
+      ...List.filled(countGF, ImageCategory.generalFear),
+      ...List.filled(countN, ImageCategory.neutral),
+    ];
+
+    final result = <ImageCategory>[];
+    while (pool.isNotEmpty) {
+      final last = result.isEmpty ? null : result.last;
+      final validIdx = <int>[];
+      for (int i = 0; i < pool.length; i++) {
+        if (pool[i] != last) validIdx.add(i);
+      }
+      final candidates = validIdx.isEmpty
+          ? List.generate(pool.length, (i) => i)
+          : validIdx;
+      final chosen = candidates[rng.nextInt(candidates.length)];
+      result.add(pool[chosen]);
+      pool.removeAt(chosen);
+    }
+    return result;
   }
 
   FearImageTrialData _buildTrialData(_TrialItem item) {

@@ -424,11 +424,11 @@ class _MainDashboardState extends State<MainDashboard> {
                         padding: EdgeInsets.zero,
                         itemBuilder: (context, index) {
                           var patient = patients[index];
-                          // 性别映射：MALE -> 男，FEMALE -> 女
+                          // 性别映射：云端 varchar 兼容 MALE/FEMALE/M/F
                           String gender = patient.gender ?? '';
-                          if (gender.toUpperCase() == 'MALE') {
+                          if (gender.toUpperCase() == 'MALE' || gender.toUpperCase() == 'M') {
                             gender = '男';
-                          } else if (gender.toUpperCase() == 'FEMALE') {
+                          } else if (gender.toUpperCase() == 'FEMALE' || gender.toUpperCase() == 'F') {
                             gender = '女';
                           }
                           
@@ -1531,11 +1531,11 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
                               padding: EdgeInsets.zero,
                               itemBuilder: (context, index) {
                                 var patient = patients[index];
-                                // 性别映射：MALE -> 男，FEMALE -> 女
+                                // 性别映射：云端 varchar 兼容 MALE/FEMALE/M/F
                                 String gender = patient.gender ?? '';
-                                if (gender.toUpperCase() == 'MALE') {
+                                if (gender.toUpperCase() == 'MALE' || gender.toUpperCase() == 'M') {
                                   gender = '男';
-                                } else if (gender.toUpperCase() == 'FEMALE') {
+                                } else if (gender.toUpperCase() == 'FEMALE' || gender.toUpperCase() == 'F') {
                                   gender = '女';
                                 }
                                 

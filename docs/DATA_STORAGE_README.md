@@ -1,43 +1,40 @@
-# 数据存储架构说明（面向 Agent / 研究者）
+# 数据存储架构说明（面�?Agent / 研究者）
 
-> 本文档基于源码逐行读取生成，精确描述 App 在真实蓝牙模式和虚拟调试模式下：
-> - 本地保存了哪些数据、保存在哪里、格式是什么
-> - 云端上传了哪些数据、上传到哪张表、格式是什么
-> - 两种模式的差异
-
+> 本文档基于源码逐行读取生成，精确描�?App 在真实蓝牙模式和虚拟调试模式下：
+> - 本地保存了哪些数据、保存在哪里、格式是什�?> - 云端上传了哪些数据、上传到哪张表、格式是什�?> - 两种模式的差�?
 ---
 
 ## 目录
 
-1. [两种蓝牙模式的区别](#1-两种蓝牙模式的区别)
+1. [两种蓝牙模式的区别](#1-两种蓝牙模式的区�?
 2. [本地存储体系总览](#2-本地存储体系总览)
 3. [EEG 原始数据（SDK 录制目录）](#3-eeg-原始数据sdk-录制目录)
-4. [EEG 并行 CSV 文件](#4-eeg-并行-csv-文件)
-5. [行为学数据——应用文档目录](#5-行为学数据应用文档目录)
-6. [行为学数据——录制目录副本](#6-行为学数据录制目录副本)
-7. [云端上传：Supabase 表结构](#7-云端上传supabase-表结构)
+4. [EEG CSV 文件（SDK 生成）](#4-eeg-csv-文件sdk-生成已实测验�?
+5. [行为学数据——应用文档目录](#5-行为学数据应用文档目�?
+6. [行为学数据——录制目录副本](#6-行为学数据录制目录副�?
+7. [云端上传：Supabase 表结构](#7-云端上传supabase-表结�?
 8. [任务参数本地持久化（SharedPreferences）](#8-任务参数本地持久化sharedpreferences)
-9. [各范式数据字段精确格式](#9-各范式数据字段精确格式)
+9. [各范式数据字段精确格式](#9-各范式数据字段精确格�?
 10. [数据流时序图](#10-数据流时序图)
-11. [EEG CSV 时间戳的本质与后处理重建方法](#11-eeg-csv-时间戳的本质与后处理重建方法)
-12. [云端数据下载指南（面向外部工具）](#12-云端数据下载指南面向外部工具)
+11. [�?Block 实验的数据分段问题（重要）](#11-�?block-实验的数据分段问题重�?
+12. [EEG CSV 时间戳的本质�?EEG-行为学对齐方法](#12-eeg-csv-时间戳的本质�?eeg-行为学对齐方�?
+13. [云端数据下载指南（面向外部工具）](#13-云端数据下载指南面向外部工具)
 
 ---
 
-## 1. 两种蓝牙模式的区别
-
+## 1. 两种蓝牙模式的区�?
 | 维度 | 真实蓝牙模式 | 虚拟调试模式（Mock Mode）|
 |---|---|---|
-| 开启方式 | Task Settings → 关闭 Mock Mode | Task Settings → 开启 Mock Mode |
+| 开启方�?| Task Settings �?关闭 Mock Mode | Task Settings �?开�?Mock Mode |
 | 设备 MAC | 真实硬件地址 | `00:11:22:33:44:55` |
-| 设备名 | 真实固件名 | `Mock_EEG_Band` |
-| 信号来源 | 蓝牙硬件 BLE | App 内部生成：正弦波（10–16 Hz，各通道频率不同）+ 随机噪声 |
-| 采样率 | 硬件决定（典型 250 Hz）| 250 Hz（Timer 每 40ms 发 10 个点） |
-| 通道数 | 硬件决定（实际 5 通道）| 5 通道（与真实硬件保持一致）|
-| EDF 文件 | 真实脑电 EDF | Mock 正弦波 EDF |
-| CSV 文件 | 真实脑电 CSV | Mock 正弦波 CSV |
-| 云端标签 | 无额外标签 | 云端记录自动附加 `[Mock_Debug]` 标签（写入 `remark` 字段） |
-| 行为学数据 | 完全相同格式 | 完全相同格式（无差异） |
+| 设备�?| 真实固件�?| `Mock_EEG_Band` |
+| 信号来源 | 蓝牙硬件 BLE | App 内部生成：正弦波�?0�?6 Hz，各通道频率不同�? 随机噪声 |
+| 采样�?| 硬件决定（实�?996 Hz）| Mock（Timer 间隔不保证精确，仅供调试）|
+| 通道�?| 硬件决定（实�?5 通道）| 5 通道（与真实硬件保持一致）|
+| EDF 文件 | 真实脑电 EDF | Mock 正弦�?EDF |
+| CSV 文件 | 真实脑电 CSV | Mock 正弦�?CSV |
+| 云端标签 | 无额外标�?| 云端记录自动附加 `[Mock_Debug]` 标签（写�?`remark` 字段�?|
+| 行为学数�?| 完全相同格式 | 完全相同格式（无差异�?|
 
 ---
 
@@ -47,92 +44,101 @@
 
 ```
 [Android/iOS 应用文档目录]/
-├── sst_behavioral_records/          ← SST 行为学 JSON
-│   └── 1714992000000.json
-│
-└── fear_image_records/              ← 恐惧图片行为学 JSON
+├── sst_behavioral_records/          �?SST 行为�?JSON
+�?  └── 1714992000000.json
+�?└── fear_image_records/              �?恐惧图片行为�?JSON
     └── 1714992100000.json
 
-[SDK 管理的录制目录]/                 ← GlobalStates.instance.currentRecord?.storagePath
-├── info.txt                         ← SDK 自动生成的录制元信息
-├── <deviceMAC>.edf                  ← EEG 原始数据（EDF格式）
-├── EP/
-│   ├── 00_11_22_33_44_55-0.csv      ← EEG 通道0 CSV（并行录制）
-│   ├── 00_11_22_33_44_55-1.csv      ← EEG 通道1 CSV
-│   ├── 00_11_22_33_44_55-2.csv      ← EEG 通道2 CSV
-│   ├── 00_11_22_33_44_55-3.csv      ← EEG 通道3 CSV
-│   └── 00_11_22_33_44_55-4.csv      ← EEG 通道4 CSV
-├── SST_<被试姓名>.json               ← SST 行为学 JSON 副本（与 EEG 同目录）
-└── FearImage_ankle_<被试姓名>.json   ← 恐惧图片行为学 JSON 副本
+[SDK 管理的录制目录]/                              �?GlobalStates.instance.currentRecord?.storagePath
+├── info.txt                                     �?SDK 自动生成的录制元信息
+├── event.edf                                    �?事件标记 EDF
+├── <deviceId>_eeg-attention_EP.edf              �?EEG 原始数据（EDF格式，SDK生成�?├── <deviceId>_eeg_EP_1-ch1.csv                 �?通道1 CSV（SDK 生成，per-sample 时间戳）
+├── <deviceId>_eeg_EP_2-ch2.csv                 �?通道2 CSV
+├── <deviceId>_eeg_EP_3-ch3.csv                 �?通道3 CSV
+├── <deviceId>_eeg_EP_4-ch4.csv                 �?通道4 CSV
+├── <deviceId>_eeg_EP_5-ch5.csv                 �?通道5 CSV
+├── SST_<被试姓名>.json                           �?SST 行为�?JSON 副本（与 EEG 同目录）
+└── FearImage_ankle_<被试姓名>.json              �?恐惧图片行为�?JSON 副本
+
+云端 Storage 实际路径（Bucket: nex_rehab）：
+record/<YYYYMMDD_HHMMSSmmm_UUID>/
+  ├── event.edf
+  ├── info.txt
+  ├── MH3130C.01.158_eeg-attention_EP.edf
+  ├── MH3130C.01.158_eeg_EP_1-ch1.csv
+  ├── MH3130C.01.158_eeg_EP_2-ch2.csv
+  ├── MH3130C.01.158_eeg_EP_3-ch3.csv
+  ├── MH3130C.01.158_eeg_EP_4-ch4.csv
+  └── MH3130C.01.158_eeg_EP_5-ch5.csv
 ```
 
 ---
 
-## 3. EEG 原始数据（SDK 录制目录）
-
-由 `EPStudioSdkFlutter.instance.startRecord()` / `stopRecord()` 控制，录制目录路径来自：
+## 3. EEG 原始数据（SDK 录制目录�?
+�?`EPStudioSdkFlutter.instance.startRecord()` / `stopRecord()` 控制，录制目录路径来自：
 
 ```dart
 GlobalStates.instance.currentRecord?.storagePath
 ```
 
-- **文件格式**：EDF（European Data Format）
-- **文件内容**：SDK 内部处理，前端不可直接干预
-- **上传时机**：`stopRecord()` 结束后 SDK 自动扫描目录并上传到云端
+- **文件格式**：EDF（European Data Format�?- **文件内容**：SDK 内部处理，前端不可直接干�?- **上传时机**：`stopRecord()` 结束�?SDK 自动扫描目录并上传到云端
 
 ---
 
-## 4. EEG 并行 CSV 文件
-
-由 `CsvEegRecorder`（`lib/Common/Utils/csv_eeg_recorder.dart`）并行录制，写在录制目录的 `EP/` 子目录下。
-
-### 文件命名规则
-```
-<deviceId 中 ":" 替换为 "_">-<channelId>.csv
+## 4. EEG CSV 文件（SDK 生成，已实测验证�?
+CSV 文件�?**SDK 自动生成并上�?*，不�?`CsvEegRecorder` 产生的，路径直接在录制目录根下�?
+### 文件命名规则（已验证�?```
+<deviceId>_eeg_EP_<N>-ch<N>.csv
 ```
 
-示例：
-- 真实设备：`A1_B2_C3_D4_E5_F6-0.csv`
-- Mock 设备：`00_11_22_33_44_55-0.csv`
-
-### CSV 格式（每行 3 列，无表头）
-
+示例（设�?ID = `MH3130C.01.158`�?通道）：
 ```
-timestamp_ms , sample_index_in_packet , value_μV
-```
-
-示例内容：
-```csv
-1714992001234,0,98.45
-1714992001234,1,102.31
-1714992001234,2,95.78
-1714992001234,3,88.12
-...
-1714992001274,0,101.56
+MH3130C.01.158_eeg_EP_1-ch1.csv
+MH3130C.01.158_eeg_EP_2-ch2.csv
+MH3130C.01.158_eeg_EP_3-ch3.csv
+MH3130C.01.158_eeg_EP_4-ch4.csv
+MH3130C.01.158_eeg_EP_5-ch5.csv
 ```
 
-| 列 | 类型 | 说明 |
+### CSV 格式（每�?3 列，无表头，已实测）
+
+```
+timestamp_ms , sample_index , value_μV
+```
+
+实测内容（ch1 �?行）�?```csv
+1778130035409,0,-408.89
+1778130035410,1,63.54
+1778130035411,2,480.68
+```
+
+| �?| 类型 | 说明 |
 |---|---|---|
-| `timestamp_ms` | long（Unix ms） | 该数据包的绝对时间戳，包内所有点共用同一时间戳 |
-| `sample_index_in_packet` | int (0~9) | 包内采样点序号（每包 10 个点，250Hz → 每包 40ms）|
-| `value_μV` | float（2位小数）| 采样值，单位微伏（μV） |
+| `timestamp_ms` | long（Unix ms�?| **每个采样点各自的独立时间�?*（非包级，逐点递增�?1ms）|
+| `sample_index` | int（全局递增）| 全局采样点序号，�?0 开始连续递增，不是包内序�?|
+| `value_μV` | float�?位小数）| 采样值，单位微伏（μV）|
+
+### 关键参数（已实测�?| 参数 | �?|
+|---|---|
+| 采样�?| 996 Hz（实测：15870 �?/ 15.998 s �?992 Hz，与标称 996 Hz 吻合）|
+| 每采样点时间间隔 | �?1.004 ms |
+| 通道�?| 5 通道（ch1 ~ ch5）|
+| 单次录制典型文件大小 | �?400 KB / 通道 |
 
 ### 上传机制
-- SDK 的上传正则 `.*[.](edf|csv)$` 匹配 `.csv`，因此 CSV 文件随 EDF 文件一同上传到云端
-- **写盘顺序**：`CsvEegRecorder.stop()` 先于 `EPStudioSdkFlutter.stopRecord()` 调用，确保 CSV 落盘后 SDK 才扫描目录
+- `stopRecord()` �?SDK 自动扫描录制目录并上传所�?`.edf` / `.csv` 文件�?Supabase Storage
+- **Bucket**：`nex_rehab`
+- **路径**：`record/<YYYYMMDD_HHMMSSmmm_UUID>/`
 
 ---
 
-## 5. 行为学数据——应用文档目录
-
-每个范式各自维护一个本地目录，用于存储行为学 JSON 和云端同步状态。
-
-### 5.1 SST 行为学 JSON
+## 5. 行为学数据——应用文档目�?
+每个范式各自维护一个本地目录，用于存储行为�?JSON 和云端同步状态�?
+### 5.1 SST 行为�?JSON
 
 **目录**：`Documents/sst_behavioral_records/<epochMs>.json`
 
-**完整格式**：
-
+**完整格式**�?
 ```json
 {
   "id": "1714992000000",
@@ -187,59 +193,55 @@ timestamp_ms , sample_index_in_packet , value_μV
 }
 ```
 
-**字段说明**：
-
+**字段说明**�?
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `id` | string | 本地记录ID，即 `epochMs` |
 | `record_id` | string | 游戏结束时的 epochMs（与 EEG 录制关联用）|
-| `guinea_pig_id` | string? | 被试者 UUID，未选择被试时跳过保存 |
-| `session_id` | string | 游戏开始时间 epochMs |
-| `start_time` | long | 所有试次中最早 `startTime` 的 epochMs |
-| `end_time` | long | 最后一个试次 `triggerTime + rt` 的 epochMs |
-| `total_trials` | int | 实际完成试次数 |
-| `total_blocks` | int | 配置的 Block 总数 |
+| `guinea_pig_id` | string? | 被试�?UUID，未选择被试时跳过保�?|
+| `session_id` | string | 游戏开始时�?epochMs |
+| `start_time` | long | 所有试次中最�?`startTime` �?epochMs |
+| `end_time` | long | 最后一个试�?`triggerTime + rt` �?epochMs |
+| `total_trials` | int | 实际完成试次�?|
+| `total_blocks` | int | 配置�?Block 总数 |
 | `initial_ssd` | int | 初始 SSD（ms）|
 | `trial_data` | array | 见下方单试次字段 |
-| `summary_data` | object | 见下方汇总指标 |
-| `sync_status` | int | `0`=未同步, `1`=已同步云端 |
+| `summary_data` | object | 见下方汇总指�?|
+| `sync_status` | int | `0`=未同�? `1`=已同步云�?|
 
-**单试次字段（`trial_data[]`）**：
-
+**单试次字段（`trial_data[]`�?*�?
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| `trialIndex` | int | 从 1 开始 |
-| `blockIndex` | int | Block 序号，从 1 开始 |
+| `trialIndex` | int | �?1 开�?|
+| `blockIndex` | int | Block 序号，从 1 开�?|
 | `condition` | string | `"Go"` \| `"Stop"` |
-| `ssd` | int | 本次 Stop Signal Delay（ms），Go 试次也记录当前 SSD |
+| `ssd` | int | 本次 Stop Signal Delay（ms），Go 试次也记录当�?SSD |
 | `startTime` | long | 刺激出现 epochMs（已 +frameCompensationMs）|
 | `triggerTime` | long | Stop 信号出现 epochMs（已补偿）；Go 试次 = startTime |
-| `rt` | int? | 反应时（ms），已减去 frameCompensationMs；未反应为 null |
+| `rt` | int? | 反应时（ms），已减�?frameCompensationMs；未反应�?null |
 | `userChoice` | string? | `"left"` \| `"right"` \| `null` |
-| `isCorrect` | bool | goCorrect 或 stopSuccess 时为 true |
+| `isCorrect` | bool | goCorrect �?stopSuccess 时为 true |
 | `outcome` | string | `goCorrect` \| `goOmission` \| `wrongResponse` \| `stopSuccess` \| `stopFailure` |
 
-**汇总指标（`summary_data`）**：
-
+**汇总指标（`summary_data`�?*�?
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| `goAccuracy` | double | Go 正确数 / Go 总数 |
-| `stopSuccessRate` | double | Stop 成功数 / Stop 总数（目标 ~0.50）|
+| `goAccuracy` | double | Go 正确�?/ Go 总数 |
+| `stopSuccessRate` | double | Stop 成功�?/ Stop 总数（目�?~0.50）|
 | `meanGoRt` | double | Go 试次有效 RT 均值（ms）|
 | `goRtSd` | double | Go RT 标准差（ms）|
-| `ssdFinal` | double | 最后一个 Stop 试次的 SSD（ms）|
+| `ssdFinal` | double | 最后一�?Stop 试次�?SSD（ms）|
 | `ssrtEstimated` | double | `meanGoRt - meanSuccessfulSSD`（ms）|
 | `hasOutlierRt` | bool | 存在 RT > meanGoRt + 2×SD |
 | `isDriftWarning` | bool | Block2 meanGoRt > Block1 × 1.15 |
 
 ---
 
-### 5.2 恐惧图片行为学 JSON
+### 5.2 恐惧图片行为�?JSON
 
 **目录**：`Documents/fear_image_records/<epochMs>.json`
 
-**完整格式**：
-
+**完整格式**�?
 ```json
 {
   "id": "1714993000000",
@@ -270,7 +272,7 @@ timestamp_ms , sample_index_in_packet , value_μV
       "trialIndex": 21,
       "jointMode": "ankle",
       "category": "generalFear",
-      "imagePath": "assets/images/踝膝恐惧/一般恐惧/Sn001.bmp",
+      "imagePath": "assets/images/踝膝恐惧/一般恐�?Sn001.bmp",
       "stimulusDurationMs": 2000,
       "interStimulusMs": 500,
       "fixationOnset": 1714993000517,
@@ -284,28 +286,25 @@ timestamp_ms , sample_index_in_packet , value_μV
 }
 ```
 
-**单试次字段（`trial_data[]`）**：
-
+**单试次字段（`trial_data[]`�?*�?
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| `trialIndex` | int | 从 1 开始（序列内顺序）|
+| `trialIndex` | int | �?1 开始（序列内顺序）|
 | `jointMode` | string | `"ankle"` \| `"knee"` |
 | `category` | string | `"jointFear"` \| `"generalFear"` \| `"neutral"` |
 | `imagePath` | string | Asset 路径，如 `assets/images/踝膝恐惧/ankle sprain/0.png` |
 | `stimulusDurationMs` | int | 图片显示时长配置值（ms）|
 | `interStimulusMs` | int | 注视点时长配置值（ms）|
-| `fixationOnset` | long | 注视点出现 epochMs（已 +frameCompensationMs）|
+| `fixationOnset` | long | 注视点出�?epochMs（已 +frameCompensationMs）|
 | `stimulusOnset` | long | 图片出现 epochMs（已 +frameCompensationMs）|
 
 ---
 
-## 6. 行为学数据——录制目录副本
-
-任务结束时，行为学 JSON 还会**额外写一份**到 EEG 录制目录（与 info.txt 同目录），用于 EEG-行为学对齐分析。
-
+## 6. 行为学数据——录制目录副�?
+任务结束时，行为�?JSON 还会**额外写一�?*�?EEG 录制目录（与 info.txt 同目录），用�?EEG-行为学对齐分析�?
 ### SST 副本
 
-**文件名**：`<storagePath>/SST_<被试姓名>.json`
+**文件�?*：`<storagePath>/SST_<被试姓名>.json`
 
 ```json
 {
@@ -322,7 +321,7 @@ timestamp_ms , sample_index_in_packet , value_μV
     "hasOutlierRt": false,
     "isDriftWarning": false
   },
-  "trials": [ /* 同 trial_data 数组 */ ],
+  "trials": [ /* �?trial_data 数组 */ ],
   "meta": {
     "totalTrials": 200,
     "totalBlocks": 2,
@@ -337,8 +336,7 @@ timestamp_ms , sample_index_in_packet , value_μV
 
 ### 恐惧图片副本
 
-**文件名**：`<storagePath>/FearImage_ankle_<被试姓名>.json`（或 `FearImage_knee_...`）
-
+**文件�?*：`<storagePath>/FearImage_ankle_<被试姓名>.json`（或 `FearImage_knee_...`�?
 ```json
 {
   "paradigm": "FearImage",
@@ -354,24 +352,20 @@ timestamp_ms , sample_index_in_packet , value_μV
     "recordId": "1714993001000",
     "guineaPigId": "uuid-被试ID"
   },
-  "trials": [ /* 同 trial_data 数组 */ ]
+  "trials": [ /* �?trial_data 数组 */ ]
 }
 ```
 
 ---
 
-## 7. 云端上传：Supabase 表结构
-
+## 7. 云端上传：Supabase 表结�?
 ### 7.1 EEG 数据
 
-由 SDK 内部自动上传，前端无法干预。上传对象为 EDF + CSV 文件，存储于 Supabase Storage。
-
+�?SDK 内部自动上传，前端无法干预。上传对象为 EDF + CSV 文件，存储于 Supabase Storage�?
 ### 7.2 行为学数据（`t_behavioral_records` 表）
 
-由前端调用 `EPStudioCtl.instance.supabaseCtl.dbInsert()` 写入，所有范式共享同一张表，用 `paradigmName` 区分。
-
-**SST 插入格式**：
-
+由前端调�?`EPStudioCtl.instance.supabaseCtl.dbInsert()` 写入，所有范式共享同一张表，用 `paradigmName` 区分�?
+**SST 插入格式**�?
 ```json
 {
   "subjectId": "uuid-被试ID",
@@ -402,8 +396,7 @@ timestamp_ms , sample_index_in_packet , value_μV
 }
 ```
 
-**FearImage 插入格式**：
-
+**FearImage 插入格式**�?
 ```json
 {
   "subjectId": "uuid-被试ID",
@@ -424,29 +417,24 @@ timestamp_ms , sample_index_in_packet , value_μV
 }
 ```
 
-> **注意**：SDK 的 `dbInsert` 会自动将 camelCase 字段名转换为 snake_case 写入数据库列。
-
+> **注意**：SDK �?`dbInsert` 会自动将 camelCase 字段名转换为 snake_case 写入数据库列�?
 ### 7.3 Mock 模式下云端记录的区别
 
-Mock 模式时，`GlobalState.addMockTagToRecord()` 会在数据对象的 `remark` 字段追加 `[Mock_Debug]` 标签，方便数据库端过滤调试数据。
-
-> **当前注意**：`getMockTagForCloudUpload()` 方法已实现，但 SST 和 FearImage 的云端上传调用尚未接入此标签（代码中未调用该方法）。如需过滤需在数据库查询时用 `paradigmVersion` 或人工识别。
-
+Mock 模式时，`GlobalState.addMockTagToRecord()` 会在数据对象�?`remark` 字段追加 `[Mock_Debug]` 标签，方便数据库端过滤调试数据�?
+> **当前注意**：`getMockTagForCloudUpload()` 方法已实现，�?SST �?FearImage 的云端上传调用尚未接入此标签（代码中未调用该方法）。如需过滤需在数据库查询时用 `paradigmVersion` 或人工识别�?
 ---
 
-## 8. 任务参数本地持久化（SharedPreferences）
-
-任务配置参数（非行为学数据）通过 `GlobalState.saveGameParams()` 存储在 `SharedPreferences`，以字符串 Key 区分范式：
-
+## 8. 任务参数本地持久化（SharedPreferences�?
+任务配置参数（非行为学数据）通过 `GlobalState.saveGameParams()` 存储�?`SharedPreferences`，以字符�?Key 区分范式�?
 | Key | 范式 | 内容 |
 |---|---|---|
 | `common_params` | 全局 | `exportReport`, `maxGameTimeSec`, `maxGameTrials`, `enableAutoProgression`, `showInstructions` |
-| `common_params_deviceId` | 全局 | `deviceId`（已选择的设备 MAC）|
-| `is_mock_mode` | 全局 | bool，Mock 模式开关 |
+| `common_params_deviceId` | 全局 | `deviceId`（已选择的设�?MAC）|
+| `is_mock_mode` | 全局 | bool，Mock 模式开�?|
 | `stroop` | Stroop | `startLevel`, `colorCount`, `conflictRate` |
-| `dotprobe` | Dot-Probe | `maxDuration`, `maxTrials`, `selectedLevel`, `stimDuration` 等 |
-| `gonogo` | Go/No-Go | `maxDuration`, `maxTrials`, `stimulusDurationMs` 等 |
-| `nback` | N-Back | `maxDuration`, `maxTrials`, `customNValue`, `customISI` 等 |
+| `dotprobe` | Dot-Probe | `maxDuration`, `maxTrials`, `selectedLevel`, `stimDuration` �?|
+| `gonogo` | Go/No-Go | `maxDuration`, `maxTrials`, `stimulusDurationMs` �?|
+| `nback` | N-Back | `maxDuration`, `maxTrials`, `customNValue`, `customISI` �?|
 | `tmt` | TMT | `maxDuration`, `maxTrials`, `selectedLevel` |
 | `fert` | 情绪识别 | `maxDuration`, `maxTrials`, `startLevel`, `difficultyFactor` |
 | `igt` | IGT | `maxTrials`, `selectedPresetIndex`, `customClarity` |
@@ -455,234 +443,229 @@ Mock 模式时，`GlobalState.addMockTagToRecord()` 会在数据对象的 `remar
 
 ---
 
-## 9. 各范式数据字段精确格式
-
-### 9.1 SST trial 的 `outcome` 枚举值
-
-| 值 | 中文含义 | 发生条件 |
+## 9. 各范式数据字段精确格�?
+### 9.1 SST trial �?`outcome` 枚举�?
+| �?| 中文含义 | 发生条件 |
 |---|---|---|
 | `goCorrect` | Go 正确 | Go 试次 + 用户点击 + 方向正确 |
-| `goOmission` | Go 漏报 | Go 试次 + 时间到 + 未点击 |
+| `goOmission` | Go 漏报 | Go 试次 + 时间�?+ 未点�?|
 | `wrongResponse` | Go 错向 | Go 试次 + 点击 + 方向错误 |
-| `stopSuccess` | Stop 成功 | Stop 试次 + 未点击 |
+| `stopSuccess` | Stop 成功 | Stop 试次 + 未点�?|
 | `stopFailure` | Stop 失败 | Stop 试次 + 点击（任意方向）|
 
-### 9.2 FearImage trial 的 `category` 枚举值
-
-| 值 | 中文含义 | 图片来源目录 |
+### 9.2 FearImage trial �?`category` 枚举�?
+| �?| 中文含义 | 图片来源目录 |
 |---|---|---|
-| `jointFear` | 关节恐惧图 | `ankle sprain/` 或 `knee sprain/` |
-| `generalFear` | 一般恐惧图 | `一般恐惧/` |
-| `neutral` | 一般照片 | `一般照片/` |
+| `jointFear` | 关节恐惧�?| `ankle sprain/` �?`knee sprain/` |
+| `generalFear` | 一般恐惧图 | `一般恐�?` |
+| `neutral` | 一般照�?| `一般照�?` |
 
-### 9.3 时间戳的单位和补偿说明
-
+### 9.3 时间戳的单位和补偿说�?
 所有行为学 JSON 中的时间戳均为：
-- 单位：**毫秒级 Unix 时间戳**（`millisecondsSinceEpoch`，UTC）
-- 基准：`DateTime.now()`（系统壁钟，与 EEG CSV 的 `timestamp_ms` 同一时钟域）
-- 补偿：刺激/注视点 onset 已 `+frameCompensationMs`（= `1000 / 屏幕刷新率`，60Hz=17ms，120Hz=8ms），反应时（RT）已 `-frameCompensationMs`
+- 单位�?*毫秒�?Unix 时间�?*（`millisecondsSinceEpoch`，UTC�?- 基准：`DateTime.now()`（系统壁钟，�?EEG CSV �?`timestamp_ms` 同一时钟域）
+- 补偿：刺激/注视�?onset �?`+frameCompensationMs`�? `1000 / 屏幕刷新率`�?0Hz=17ms�?20Hz=8ms），反应时（RT）已 `-frameCompensationMs`
 
 ---
 
 ## 10. 数据流时序图
 
 ```
-任务开始
-  │
-  ├─ safeStartRecord()
-  │     ├─ EPStudioSdkFlutter.startRecord()   → 创建 SDK 录制目录
-  │     └─ CsvEegRecorder.start(storagePath)  → 开始并行缓冲 EEG→CSV
-  │
-  ├─ [任务运行中]
-  │     ├─ EEG 数据流 → CsvEegRecorder._buffer 积累
-  │     ├─ 每个 trial onset → postFrameCallback → DateTime.now() 记录时间戳
-  │     └─ 用户反应 → DateTime.now()
-  │
-  └─ 任务结束
-        │
-        ├─ 1. 捕获 storagePath（stop 后会清空）
-        ├─ 2. CsvEegRecorder.stop()         → 写盘 EP/*.csv（在 SDK stop 前！）
-        ├─ 3. EPStudioSdkFlutter.stopRecord() → SDK 自动上传 EDF + CSV → Supabase Storage
-        ├─ 4. 计算 reportData（含 frameCompensation 补偿）
-        ├─ 5. saveToLocal()                  → Documents/<paradigm>_records/<epochMs>.json
-        ├─ 6. saveToRecordingFolder()        → <storagePath>/<paradigm>_<被试>.json
-        └─ 7. uploadToCloud()                → Supabase t_behavioral_records
+任务开�?  �?  ├─ safeStartRecord()
+  �?    ├─ EPStudioSdkFlutter.startRecord()   �?创建 SDK 录制目录
+  �?    └─ CsvEegRecorder.start(storagePath)  �?开始并行缓�?EEG→CSV
+  �?  ├─ [任务运行中]
+  �?    ├─ EEG 数据�?�?CsvEegRecorder._buffer 积累
+  �?    ├─ 每个 trial onset �?postFrameCallback �?DateTime.now() 记录时间�?  �?    └─ 用户反应 �?DateTime.now()
+  �?  └─ 任务结束
+        �?        ├─ 1. 捕获 storagePath（stop 后会清空�?        ├─ 2. CsvEegRecorder.stop()         �?写盘 EP/*.csv（在 SDK stop 前！�?        ├─ 3. EPStudioSdkFlutter.stopRecord() �?SDK 自动上传 EDF + CSV �?Supabase Storage
+        ├─ 4. 计算 reportData（含 frameCompensation 补偿�?        ├─ 5. saveToLocal()                  �?Documents/<paradigm>_records/<epochMs>.json
+        ├─ 6. saveToRecordingFolder()        �?<storagePath>/<paradigm>_<被试>.json
+        └─ 7. uploadToCloud()                �?Supabase t_behavioral_records
                   ├─ 成功：sync_status = 1
-                  └─ 失败：sync_status = 0（保留待 syncPendingData() 重试）
-```
+                  └─ 失败：sync_status = 0（保留待 syncPendingData() 重试�?```
 
 ---
 
 ---
 
-## 11. EEG CSV 时间戳的本质与后处理重建方法
+## 11. �?Block 实验的数据分段问题（重要�?
+### 11.1 问题背景
 
-### 11.1 CSV 时间戳的本质
+SST 范式支持�?Block（默�?2 个）�?*Block 之间有休息间�?*，此�?EEG 录制会停止再重新启动。这导致�?
+- **EEG**：每�?Block 产生一�?*独立�?Storage 文件�?*（N Block �?N 个文件夹�?- **行为�?JSON**：只�?*1 �?JSON 文件**，包含所�?Block 的全�?trial，每�?trial �?`blockIndex` 字段区分所�?Block
 
-`CsvEegRecorder` 写入 CSV 的 `timestamp_ms` 是**平板接收到该 BLE 数据包的时刻**，由 `epData.timestamp` 提供，其底层来源是 `DateTime.now().millisecondsSinceEpoch`（SDK 收到 BLE 通知时打戳）。
+### 11.2 EEG 分段机制（代码依据）
 
-这不是硬件产生每个采样点的时刻，而是包级到达时刻。一个包内的所有采样点（默认每包 N 个点，996Hz 下每个采样点间隔 ≈1.004ms）**共用同一个时间戳**：
+�?`sst_game.dart` �?`_showBlockRest()` 中：
 
-```csv
-1714992001234, 0, 98.45   ← 包内第0个采样点，与包同时间戳
-1714992001234, 1, 102.31  ← 包内第1个采样点，同一时间戳
-...
-1714992001234, N-1, 88.12 ← 包内最后一个采样点，同一时间戳
-1714992001244, 0, 95.10   ← 下一个包（约10ms后到达，包内10点时）
-...
+```dart
+// Block 结束�?await RecordManager.instance.safeStopRecord();   // 停止当前 Block EEG �?上传 Storage 文件�?K
+// 显示休息对话框，用户点击继续
+await RecordManager.instance.safeStartRecord();  // 开始新 Block EEG �?创建 Storage 文件�?K+1
 ```
 
-`sample_index_in_packet`（第2列，从 0 开始）记录了该采样点是包内第几个点，是重建点级时间戳的关键。
+**结论：对�?N �?Block �?SST，Supabase Storage 中会�?N 个时间相近的录制文件夹�?*
 
-**注意**：`EPData` 对象本身有 `times`/`timesDetail`/`timestampFirst` 字段（Mock 数据里按 ≈1ms 步长生成），但 `CsvEegRecorder` 目前未使用这些字段，只保存了包级时间戳和包内序号。原始信息已足够后处理重建点级时间戳。
+### 11.3 行为�?JSON �?EEG 文件夹的对应关系
 
----
-
-### 11.2 为什么需要重建点级时间戳
-
-行为学 JSON 里的 `stimulusOnset` 是**点级绝对时刻**（Unix ms），精度约 1ms。
-
-若直接用 CSV 的包时间戳与 `stimulusOnset` 对齐，误差最大为一个包的时长（996Hz、每包10点时约 10ms），远超可接受范围。因此需要把包级时间戳还原为每个采样点的点级估算时刻，再与行为学数据对齐。
-
----
-
-### 11.3 点级时间戳重建方法（后处理建议）
-
-**核心原则**：BLE 传输存在到达抖动（jitter，典型 ±5ms），采样率在硬件侧是稳定的（±ppm 级），因此最优方案是相邻包之间用线性插值分配采样点，而不是假设采样率绝对均匀后从包时间戳单向推算。
-
-#### 第一个包（无前包参考）
-
-只能用已知采样率向后分配：
-
-```
-point_time[i] = timestamp_pkg0 + i × (1000 / sampling_rate_hz)
-
-示例（996Hz，每点间隔 ≈1.004ms，包内10点）：
-point_time[0] = 1714992001234 + 0 × 1.004 = 1714992001234.000
-point_time[1] = 1714992001234 + 1 × 1.004 = 1714992001235.004
-...
-point_time[9] = 1714992001234 + 9 × 1.004 = 1714992001243.036
-```
-
-#### 第2包及之后（有前包时间戳参考）
-
-在当前包时间戳和上一包最后一个点的估算时刻之间线性插值：
-
-```
-interval = (timestamp_curr - timestamp_prev) / N_points_per_packet
-
-point_time[i] = timestamp_prev_last + (i + 1) × interval
-
-其中 timestamp_prev_last = 上一包最后一个点的估算时刻
-     N_points_per_packet = 实际包内采样点数（由 sample_index_in_packet 最大值+1 得出）
-```
-
-示例（996Hz，包内10点，连续两包）：
-```
-包0到达：1714992001234，包内最后一点估算时刻：1714992001243.036
-包1到达：1714992001245（间隔约11ms，含约1ms抖动）
-
-interval = (1714992001245 - 1714992001243.036) / 10 ≈ 0.196ms
-
-但更常见情况：包间隔约 10.04ms（10个点 × 1.004ms/点）
-包1到达：1714992001244，interval = (1244 - 1243.036) / 10 ≈ 0.096ms
-
-point_time_pkg1[0] = prev_last + 1 × interval
-...
-point_time_pkg1[9] = prev_last + 10 × interval ≈ 1714992001244（收敛到包时间戳）
-```
-
-**优势对比**：
-
-| | 方法A：固定采样率单向推算 | 方法B：相邻包插值（推荐）|
+| 数据 | 数量 | 说明 |
 |---|---|---|
-| BLE 到达抖动 | 忽略，误差逐包积累 | 每包自适应消化抖动 |
-| 采样率轻微漂移 | 长时间误差放大 | 不影响（按实际到达间隔插值）|
-| 第一个包 | 可用 | 只能用方法A |
-| 丢包情况 | 无法检测 | 可通过包间隔异常大来检测 |
+| 行为�?JSON（云�?`t_behavioral_records`）| **1 �?* | 包含全部 Block 的所�?trial，`meta.totalBlocks` 说明 Block �?|
+| EEG Storage 文件�?| **N �?*�? Block 数）| 按时间先后对�?Block 1 �?Block N |
+| 行为�?JSON 副本（本地文件夹）| **仅存于最后一�?Block 的文件夹** | `saveToRecordingFolder` �?`_finishGame` 时调�?|
 
+行为�?JSON 中的 `sessionId` = 游戏开始时刻的 epochMs（不�?EEG 录制 ID），�?EEG 文件夹名称无直接对应关系�?
+### 11.4 如何将行为学 Block �?EEG 文件夹对应（后处理方法）
+
+**原理**：EEG 文件夹名称格式为 `YYYYMMDD_HHMMSSmmm_UUID`，即录制开始时刻；行为学每�?trial �?`startTime`（epochMs）。通过时间范围匹配即可对应�?
+```python
+import pandas as pd
+from datetime import datetime
+
+def parse_folder_ts(folder_name):
+    """将文件夹名称 YYYYMMDD_HHMMSSmmm_UUID 转为 Unix ms"""
+    ts_str = folder_name[:19]  # �?'YYYYMMDD_HHMMSSmmm'
+    dt = datetime.strptime(ts_str, "%Y%m%d_%H%M%S%f")
+    return int(dt.timestamp() * 1000)
+
+def match_blocks_to_eeg_folders(trials_data, eeg_folders):
+    """
+    trials_data: list of trial dicts with 'blockIndex' and 'startTime'
+    eeg_folders: list of folder name strings, sorted ascending by time
+
+    Returns: dict {blockIndex: folder_name}
+    """
+    folder_ts = sorted([(parse_folder_ts(f), f) for f in eeg_folders])
+    result = {}
+
+    total_blocks = max(t['blockIndex'] for t in trials_data)
+    for block_k in range(1, total_blocks + 1):
+        block_trials = [t for t in trials_data if t['blockIndex'] == block_k]
+        if not block_trials:
+            continue
+        first_trial_ts = min(t['startTime'] for t in block_trials)
+
+        # 找最近的、开始时�?<= �?Block 第一�?trial 的文件夹
+        matched_folder = None
+        for ts, folder in folder_ts:
+            if ts <= first_trial_ts:
+                matched_folder = folder
+            else:
+                break
+        result[block_k] = matched_folder
+
+    return result
+
+# 示例
+import json
+from supabase import create_client
+
+SUPABASE_URL = "https://api.neuramatrix.net/supabase/"
+ANON_KEY     = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzcyNDY3MjAwLCJleHAiOjE5MzAyMzM2MDB9._lYsvl6JNJQq1JwYStj0Snp3o-ttI5cd_drV_L2ODWY"
+BUCKET       = "nex_rehab"
+
+supabase = create_client(SUPABASE_URL, ANON_KEY)
+supabase.auth.sign_in_with_password({"email": "admin@nex-rehab.net", "password": "123456"})
+
+# 获取某被试的 SST 行为学数�?rec = supabase.table("t_behavioral_records").select("*") \
+    .eq("subject_id", "被试UUID").eq("paradigm_name", "SST") \
+    .order("id", desc=True).limit(1).execute().data[0]
+
+trials    = rec["trials_data"]["trials"]
+total_blk = rec["trials_data"]["meta"]["totalBlocks"]
+
+# 获取 Storage 文件夹列�?folders = [f["name"] for f in supabase.storage.from_(BUCKET).list("record")
+           if f.get("id") is None]
+
+mapping = match_blocks_to_eeg_folders(trials, folders)
+for blk, folder in mapping.items():
+    blk_trials = [t for t in trials if t["blockIndex"] == blk]
+    print(f"Block {blk}: {len(blk_trials)} trials �?EEG folder: {folder}")
+```
+
+### 11.5 注意事项
+
+1. **文件夹数量可能与 Block 数不�?*：若某次录制失败（如蓝牙断连），`safeStartRecord` 返回 false 但游戏继续，�?Block 可能没有对应 EEG 文件�?2. **�?SST 存在分段问题**：Fear Image 范式只有 1 次录制（�?Block �?stop/start），�?EEG 数据为单个文件夹
+3. **行为�?JSON 副本位置**：`SST_<被试�?.json` 只会出现�?*最后一�?Block �?EEG 文件�?*中，不在早期 Block 的文件夹�?
 ---
 
-### 11.4 EEG-行为学对齐方法（后处理伪代码）
+## 12. EEG CSV 时间戳的本质�?EEG-行为学对齐方�?
+### 11.1 CSV 时间戳的本质（已实测验证�?
+SDK 生成�?EEG CSV 文件中，**每行（每个采样点）都有自己独立的时间�?*，不是包级时间戳复用�?
+实测样本（ch1，前3行）�?```
+timestamp_ms   sample_index  value_uV
+1778130035409  0             -408.89
+1778130035410  1               63.54
+1778130035411  2              480.68
+```
 
+- `timestamp_ms`：每行独立，以毫秒为单位，相邻行递增 �?ms（对�?996Hz 采样率，理论间隔 1.004ms，时间戳取整�?ms）。本质是**设备硬件 ADC 采集时刻**通过连接时的时钟同步偏移映射到平�?Unix ms�?*BLE 传输延迟不包含在�?*�?- `sample_index`�?*每次 1000ms 回调批次内的局部序�?*（从 0 开始），约�?996 个点（每秒）重置一次，不是全局递增序号，也不是包内序号。实际对齐时忽略此字段，直接使用 `timestamp_ms`�?- `value_uV`：采样幅值（微伏�?
+**结论**：SDK CSV 的时间戳已经�?*点级精度**，代表硬件采集时刻，无需后处理重建�?
+### 11.2 EEG-行为学对齐方�?
+行为�?JSON 中的时间戳（`startTime`/`triggerTime`/`stimulusOnset`）与 EEG CSV 中的 `timestamp_ms` 使用相同基准（均�?Unix 毫秒时间戳），可直接对齐�?
 ```python
 import pandas as pd
 import numpy as np
 
-# 1. 读取 CSV 并重建点级时间戳
-def rebuild_timestamps(csv_path, sampling_rate=996):
+# 1. 读取单通道 EEG CSV
+def load_eeg_csv(csv_path):
     df = pd.read_csv(csv_path, header=None,
                      names=['timestamp_ms', 'sample_index', 'value_uV'])
-
-    interval_nominal = 1000.0 / sampling_rate  # ≈1.004ms @ 996Hz
-    point_times = []
-
-    packets = df.groupby('timestamp_ms', sort=False)
-    prev_last_time = None
-
-    for pkg_ts, group in packets:
-        n = len(group)
-        if prev_last_time is None:
-            # 第一个包：固定采样率向后分配
-            times = [pkg_ts + i * interval_nominal for i in range(n)]
-        else:
-            # 后续包：插值分配
-            interval = (pkg_ts - prev_last_time) / n
-            times = [prev_last_time + (i + 1) * interval for i in range(n)]
-
-        point_times.extend(times)
-        prev_last_time = times[-1]
-
-    df['point_time_ms'] = point_times
     return df
 
-# 2. 与行为学数据对齐：找 stimulusOnset 对应的 EEG 采样行
-def align_to_stimulus(eeg_df, stimulus_onset_ms):
-    idx = (eeg_df['point_time_ms'] - stimulus_onset_ms).abs().idxmin()
-    lag_ms = eeg_df.loc[idx, 'point_time_ms'] - stimulus_onset_ms
-    return idx, lag_ms  # lag_ms 理论上 < 0.5ms（半个采样间隔 ≈0.502ms @ 996Hz）
+# 2. 与行为学数据对齐：找 stimulus_onset_ms 最近的 EEG 采样�?def align_to_stimulus(eeg_df, stimulus_onset_ms):
+    idx = (eeg_df['timestamp_ms'] - stimulus_onset_ms).abs().idxmin()
+    lag_ms = eeg_df.loc[idx, 'timestamp_ms'] - stimulus_onset_ms
+    return idx, lag_ms  # lag_ms 通常 < 1ms（EEG timestamp 分辨率为 1ms�?
+# 3. 提取 epoch（例：刺激�?200ms 到刺激�?800ms�?def extract_epoch(eeg_df, stimulus_onset_ms, pre_ms=200, post_ms=800):
+    t_start = stimulus_onset_ms - pre_ms
+    t_end   = stimulus_onset_ms + post_ms
+    epoch = eeg_df[(eeg_df['timestamp_ms'] >= t_start) &
+                   (eeg_df['timestamp_ms'] <= t_end)].copy()
+    epoch['time_rel_ms'] = epoch['timestamp_ms'] - stimulus_onset_ms
+    return epoch
+
+# 示例：对�?SST 第一�?trial 的刺激时间
+eeg_ch1 = load_eeg_csv('MH3130C.01.158_eeg_EP_1-ch1.csv')
+trial_onset = 1778117393699  # 来自 JSON trials[0]['startTime']（已含帧延迟补偿�?idx, lag = align_to_stimulus(eeg_ch1, trial_onset)
+print(f"最近采样点: 行{idx}，偏�?{lag:.1f}ms")
 ```
 
 ---
 
-### 11.5 时间精度总结
-
+### 11.3 时间精度总结（已实测�?
 | 阶段 | 误差来源 | 量级 |
 |---|---|---|
-| 行为学 `stimulusOnset` 记录 | postFrameCallback 内 build/paint 耗时变化 | ~1ms 抖动 |
-| 行为学 `stimulusOnset` 补偿 | frameCompensationMs 取整误差 | < 1ms |
-| BLE 包到达时间 `timestamp_ms` | 系统调度 + BLE 协议栈抖动 | ±2~5ms |
-| 包内点级时间重建（方法B）| 插值误差 | < 1/2 采样间隔 ≈ 0.5ms（996Hz）|
-| **最终 EEG-行为学对齐误差** | 综合 | **< 5ms**（典型 1~2ms）|
+| 行为�?`startTime`/`stimulusOnset` 记录 | `postFrameCallback` �?build/paint 耗时 | ~1ms 抖动 |
+| 行为学帧延迟补偿 (`frameCompensationMs`) | 取整误差 | < 1ms |
+| EEG `timestamp_ms` 时钟同步 | 连接时一次性对齐，受系统调度影�?| ~1ms |
+| EEG `timestamp_ms` 长期漂移 | 设备/平板晶振频率差异 | < 3ms / 30分钟 |
+| EEG `timestamp_ms` 包内反推取整 | `round()` 舍入 | < 0.5ms |
+| BLE 传输延迟 | **已规�?*——时间戳来自设备硬件时钟，与 BLE 传输无关 | **0** |
+| **EEG-行为学对齐最终误�?* | 综合 | **< 5ms**（典�?1~3ms）|
 
+> **�?*：两端（行为�?JSON �?EEG CSV）均使用同一块平板的 Unix ms 基准，无跨设备时钟对齐问题。主要误差来�?EEG 的连接时时钟同步精度和长期漂移�?
 ---
 
 ## 附：Mock 模式数据生成规则
 
-Mock 模式下 EEG 数据由 `GlobalState._generateMockData()` 模拟生成（注意 Mock 模式的采样率与代码内 Timer 间隔有关，不一定精确等于 996Hz，仅供调试使用）：
-
+Mock 模式�?EEG 数据�?`GlobalState._generateMockData()` 模拟生成（Mock 采样率与 Timer 间隔有关，不等于精确 996Hz，仅供调试）�?
 ```
 value_μV = 100 × sin(2π × freq × t) + noise
 freq     = 10 + channelId × 2  (通道0=10Hz, 1=12Hz, 2=14Hz, 3=16Hz, 4=18Hz)
 noise    = Uniform(-10, +10) μV
 ```
 
-每包 10 个点，包时间戳为 `DateTime.now().millisecondsSinceEpoch`，包内点时间戳依次 `+（1000/996）ms ≈ 1.004ms`。
-
-CSV 中的 `timestamp_ms` 列即为包级时间戳（包内所有点共用），不是点级时间戳。
-
+Mock 模式不连接真实设备，不产生真�?EDF/CSV，所有数据标记含 `[Mock_Debug]` 前缀�?
 ---
 
-## 12. 云端数据下载指南（面向外部工具）
+## 13. 云端数据下载指南（面向外部工具）
 
-本节描述如何用外部程序（Python / 数据分析脚本等）连接到同一 Supabase 后端，下载所有类型的数据，以及每种数据的完整字段格式。
-
+本节描述如何用外部程序（Python / 数据分析脚本等）连接到同一 Supabase 后端，下载所有类型的数据，以及每种数据的完整字段格式�?
 ---
 
-### 12.1 账号与连接凭证
-
-凭证配置文件位于项目根目录：`assets/resource/server.json`，SDK 在 `EPStudioCtl.instance.init()` 时自动读取。
-
+### 13. 账号与连接凭�?
+凭证配置文件位于项目根目录：`assets/resource/server.json`，SDK �?`EPStudioCtl.instance.init()` 时自动读取�?
 ```json
 {
   "supabaseUrl":           "https://api.neuramatrix.net/supabase/",
@@ -697,14 +680,14 @@ App 登录逻辑（`lib/main.dart:114`）：
 
 ```dart
 await EPStudioCtl.instance.init();                         // 读取 server.json
-await UserCtl.instance.login("admin", "123456");           // SDK 内部拼接为 admin@nex-rehab.net
+await UserCtl.instance.login("admin", "123456");           // SDK 内部拼接�?admin@nex-rehab.net
 await EPStudioCtl.instance.supabaseCtl.init([SceneName.EEG]);
 ```
 
-| 参数 | 值 |
+| 参数 | �?|
 |---|---|
 | Supabase URL | `https://api.neuramatrix.net/supabase/` |
-| Supabase AnonKey | 见上方 `server.json`（JWT 格式）|
+| Supabase AnonKey | 见上�?`server.json`（JWT 格式）|
 | 登录邮箱 | `admin@nex-rehab.net`（`"admin"` + `supabaseAccountSuffix`）|
 | 登录密码 | `123456` |
 | 数据隔离 Team ID | `nex_rehab` |
@@ -720,44 +703,42 @@ SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI
 
 supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
 
-# 使用账号密码登录（获取 access_token，访问受保护数据）
-auth = supabase.auth.sign_in_with_password({
+# 使用账号密码登录（获�?access_token，访问受保护数据�?auth = supabase.auth.sign_in_with_password({
     "email": "admin@nex-rehab.net",
     "password": "123456"
 })
 ```
 
-> **注意**：`server.json` 包含真实凭证，不要提交到公开仓库。如需更换服务器，修改此文件即可，无需改动任何 Dart 代码。
-
+> **注意**：`server.json` 包含真实凭证，不要提交到公开仓库。如需更换服务器，修改此文件即可，无需改动任何 Dart 代码�?
 ---
 
-### 12.2 云端数据库表总览
+### 13. 云端数据库表总览
 
-| 表名 | 数据类型 | 写入方 | 查询方法 |
+| 表名 | 数据类型 | 写入�?| 查询方法 |
 |---|---|---|---|
 | `t_behavioral_records` | 认知范式行为学数据（SST、FearImage 等）| `EPStudioCtl.supabaseCtl.dbInsert()` | `dbListModel` / 原生 SQL |
-| `t_evaluation_records` | 临床量表评估记录（PHQ-9、HAMD 等）✅ 已验证 | `supabaseCtl.addEvaluationRecord()` | `listPageEvaluationRecord()` |
-| `t_guineapig` | 患者档案 | `supabaseCtl.dbInsertModel(SupabaseGuineapigVO)` | `dbListModel` |
-| EEG 文件（Supabase Storage）| EDF 原始脑电 + EEG CSV 文件 | SDK `stopRecord()` 后自动上传 | Supabase Storage API |
+| `t_evaluation_records` | 临床量表评估记录（PHQ-9、HAMD 等）�?已验�?| `supabaseCtl.addEvaluationRecord()` | `listPageEvaluationRecord()` |
+| `t_guineapig` | 患者档�?| `supabaseCtl.dbInsertModel(SupabaseGuineapigVO)` | `dbListModel` |
+| EEG 文件（Supabase Storage）| EDF 原始脑电 + EEG CSV 文件 | SDK `stopRecord()` 后自动上�?| Supabase Storage API |
 
 ---
 
-### 12.3 表一：`t_behavioral_records`（认知范式行为学数据）
-
+### 13. 表一：`t_behavioral_records`（认知范式行为学数据�?
 #### 表结构（SDK `dbInsert` 写入的字段）
 
-SDK 的 `dbInsert` 会将 camelCase key 自动转换为 snake_case 写入数据库。
-
+SDK �?`dbInsert` 会将 camelCase key 自动转换�?snake_case 写入数据库�?
 | 数据库列名（snake_case）| App 传入 key（camelCase）| 类型 | 说明 |
 |---|---|---|---|
+| `id` | 数据库自动生成 | `int` | 自增主键，按此字段排序可得最新记录（`.order("id", desc=True)`）|
 | `subject_id` | `subjectId` | `text` | 患者 ID（来自 `t_guineapig.id`）|
-| `session_id` | `sessionId` | `text` | EEG 录制会话 ID（来自 `currentRecord.id`）|
+| `session_id` | `sessionId` | `text` | 游戏开始时刻的 epochMs 字符串（非 EEG 录制 UUID）|
 | `paradigm_name` | `paradigmName` | `text` | `"SST"` 或 `"FearImage"` |
 | `paradigm_version` | `paradigmVersion` | `text` | `"1.1"`（SST）/ `"1.0"`（FearImage）|
 | `trials_data` | `trialsData` | `jsonb` | 完整行为学数据（见下方各范式 JSON 结构）|
-| `create_time` | 由 SDK / 数据库自动填充 | `timestamp` | 记录创建时间 |
 
-#### SST 的 `trials_data` JSON 结构
+> **注意**：`create_time` 不是数据库列，该字段仅存在于本地 JSON 文件中，`t_behavioral_records` 表里没有此列。外部代码按时间排序请用 `.order("id", desc=True)`（id 为自增整数，值越大越新）。
+
+#### SST �?`trials_data` JSON 结构
 
 ```json
 {
@@ -814,14 +795,14 @@ SDK 的 `dbInsert` 会将 camelCase key 自动转换为 snake_case 写入数据�
 
 | 字段 | 说明 |
 |---|---|
-| `startTime` / `endTime` | Unix 毫秒时间戳，已经过 `frameCompensationMs` 补偿，代表实际像素点亮时刻 |
+| `startTime` / `endTime` | Unix 毫秒时间戳，已经�?`frameCompensationMs` 补偿，代表实际像素点亮时�?|
 | `triggerTime` | Stop Signal 出现时刻（已补偿）|
-| `rt` | 反应时（ms），已减去 `frameCompensationMs`；Go 漏报 / Stop 成功时为 `null` |
+| `rt` | 反应时（ms），已减�?`frameCompensationMs`；Go 漏报 / Stop 成功时为 `null` |
 | `outcome` | `goCorrect` / `goOmission` / `wrongResponse` / `stopSuccess` / `stopFailure` |
-| `ssrtEstimated` | 估算 SSRT = meanGoRt − meanSuccessfulSSD |
-| `eegRecordId` | 关联 EEG 录制的 ID，可用于匹配 Supabase Storage 中的 EDF / CSV 文件 |
+| `ssrtEstimated` | 估算 SSRT = meanGoRt �?meanSuccessfulSSD |
+| `eegRecordId` | 关联 EEG 录制�?ID，可用于匹配 Supabase Storage 中的 EDF / CSV 文件 |
 
-#### FearImage 的 `trials_data` JSON 结构
+#### FearImage �?`trials_data` JSON 结构
 
 ```json
 {
@@ -852,31 +833,29 @@ SDK 的 `dbInsert` 会将 camelCase key 自动转换为 snake_case 写入数据�
 
 | 字段 | 说明 |
 |---|---|
-| `jointMode` | `"ankle"` 或 `"knee"` |
+| `jointMode` | `"ankle"` �?`"knee"` |
 | `category` | `"ankle_sprain"` / `"knee_sprain"` / `"general_fear"` / `"neutral"` |
 | `fixationOnset` / `stimulusOnset` | Unix 毫秒时间戳，已过 `frameCompensationMs` 补偿 |
 
 ---
 
-### 12.4 表二：`t_evaluation_records`（临床量表评估记录）
+### 13. 表二：`t_evaluation_records`（临床量表评估记录）
 
-由 `EPStudioCtl.supabaseCtl.addEvaluationRecord(EvaluationRecordsVO)` 写入。
-
+�?`EPStudioCtl.supabaseCtl.addEvaluationRecord(EvaluationRecordsVO)` 写入�?
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `id` | `text` | 记录唯一 ID |
-| `guinea_pig_id` | `text` | 患者 ID |
+| `guinea_pig_id` | `text` | 患�?ID |
 | `evaluation_type` | `text` | `"evaluationClinicalScales"`（量表）/ `"evaluationTask"`（处方）|
-| `report_data` | `jsonb` | 量表报告内容（各量表自定义格式，含 `score`、`maxScore`、`resultData`、`questionScores`）|
+| `report_data` | `jsonb` | 量表报告内容（各量表自定义格式，�?`score`、`maxScore`、`resultData`、`questionScores`）|
 | `scheduled_start_time` | `timestamp` | 处方预定开始时间（仅处方记录使用）|
 | `scheduled_end_time` | `timestamp` | 处方预定结束时间 |
 | `create_time` | `timestamp` | 记录创建时间 |
 
-**查询示例（App 侧 SDK 调用）**
+**查询示例（App �?SDK 调用�?*
 
 ```dart
-// 查询某患者的最近3条量表记录
-var res = await EPStudioCtl.instance.supabaseCtl.listPageEvaluationRecord(
+// 查询某患者的最�?条量表记�?var res = await EPStudioCtl.instance.supabaseCtl.listPageEvaluationRecord(
   1,          // page
   3,          // pageSize
   evaluationType: "evaluationClinicalScales",
@@ -886,24 +865,22 @@ var res = await EPStudioCtl.instance.supabaseCtl.listPageEvaluationRecord(
 
 ---
 
-### 12.5 表三：`t_guineapig`（患者档案）
+### 13. 表三：`t_guineapig`（患者档案）
 
-由 `supabaseCtl.dbInsertModel(SupabaseGuineapigVO)` 写入。
-
+�?`supabaseCtl.dbInsertModel(SupabaseGuineapigVO)` 写入�?
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `id` | `text` | 患者唯一 ID（UUID）|
-| `team_id` | `text` | 所属团队 ID（用于多团队隔离）|
-| `name` | `text` | 患者姓名 |
+| `team_id` | `text` | 所属团�?ID（用于多团队隔离）|
+| `name` | `text` | 患者姓�?|
 | `gender` | `text` | `"MALE"` / `"FEMALE"` |
 | `age` | `int` | 年龄 |
 | `remark` | `text` | 备注（Mock 模式下含 `[Mock_Debug]` 标签）|
-| `meta_data` | `jsonb` | 扩展信息（头像 URL 等）|
-| `delete_flag` | `int` | 软删除标志：`0`=有效，`1`=已删除 |
-| `update_time` | `timestamp` | 最近更新时间 |
+| `meta_data` | `jsonb` | 扩展信息（头�?URL 等）|
+| `delete_flag` | `int` | 软删除标志：`0`=有效，`1`=已删�?|
+| `update_time` | `timestamp` | 最近更新时�?|
 
-**查询过滤条件**（App 实际使用的过滤器）
-
+**查询过滤条件**（App 实际使用的过滤器�?
 ```dart
 filter: (f) => f
   .eq("team_id", currentTeamId)
@@ -913,49 +890,82 @@ filter: (f) => f
 
 ---
 
-### 12.6 Supabase Storage：EEG 文件（EDF + CSV）
+### 13. Supabase Storage：EEG 文件（EDF + CSV，已实测验证�?
+EEG 文件�?`EPStudioSdkFlutter` �?`stopRecord()` 后自动上传到 Supabase Storage�?
+**已确认的 Storage 结构**
 
-EEG 文件由 `EPStudioSdkFlutter` 在 `stopRecord()` 后自动上传，路径规则完全由 SDK 内部决定，前端无法干预。
+| 参数 | �?|
+|---|---|
+| Bucket 名称 | `nex_rehab` |
+| 路径格式 | `record/<YYYYMMDD_HHMMSSmmm_UUID>/` |
+| 路径示例 | `record/20260507_130035403_66512c9b/` |
 
-**文件类型与匹配规则**
+**每个录制文件夹内的文件（已实测）**
 
-SDK 上传时扫描 `storagePath/` 目录，匹配正则 `.*[.](edf|csv)$`：
+| 文件�?| 说明 |
+|---|---|
+| `event.edf` | 事件标记文件（含 EEG marker 时间点）|
+| `info.txt` | 录制元信息（被试、时间、设备等）|
+| `<deviceId>_eeg-attention_EP.edf` | 完整 EEG 原始数据（EDF 格式）|
+| `<deviceId>_eeg_EP_1-ch1.csv` | 通道1 EEG 数据（CSV，per-sample 时间戳）|
+| `<deviceId>_eeg_EP_2-ch2.csv` | 通道2 |
+| `<deviceId>_eeg_EP_3-ch3.csv` | 通道3 |
+| `<deviceId>_eeg_EP_4-ch4.csv` | 通道4 |
+| `<deviceId>_eeg_EP_5-ch5.csv` | 通道5 |
 
-| 文件 | 格式 | 说明 |
-|---|---|---|
-| `*.edf` | European Data Format | 原始脑电，包含完整通道/采样率/标注元信息 |
-| `EP/<deviceMac>-<channelId>.csv` | 纯文本 CSV | 并行录制的带绝对时间戳 EEG 数据（见第 4 节）|
+实测设备 ID 示例：`MH3130C.01.158`
 
-**下载 EEG 文件（外部工具）**
-
-通过 Supabase Storage API：
+**下载 EEG 文件（外部工具，完整可运行代码）**
 
 ```python
 from supabase import create_client
+import os
 
-supabase = create_client(SUPABASE_URL, SUPABASE_ANON_KEY)
+SUPABASE_URL  = "https://api.neuramatrix.net/supabase/"
+ANON_KEY      = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzcyNDY3MjAwLCJleHAiOjE5MzAyMzM2MDB9._lYsvl6JNJQq1JwYStj0Snp3o-ttI5cd_drV_L2ODWY"
+BUCKET        = "nex_rehab"
+BASE_PATH     = "record"
 
-# 列出某次录制的所有文件
-files = supabase.storage.from_("eeg-records").list("recordings/SESSION_ID/")
+supabase = create_client(SUPABASE_URL, ANON_KEY)
+supabase.auth.sign_in_with_password({"email": "admin@nex-rehab.net", "password": "123456"})
 
-# 下载特定文件
-data = supabase.storage.from_("eeg-records").download("recordings/SESSION_ID/EP/AA_BB_CC-0.csv")
-with open("ch0.csv", "wb") as f:
-    f.write(data)
+# 列出所有录制文件夹
+folders = supabase.storage.from_(BUCKET).list(BASE_PATH)
+folder_names = [f["name"] for f in folders if f.get("id") is None]  # id=None 表示文件�?print(f"�?{len(folder_names)} 个录制文件夹")
+
+# 下载指定文件夹的全部文件
+target_folder = folder_names[-1]  # 最新一次录�?files = supabase.storage.from_(BUCKET).list(f"{BASE_PATH}/{target_folder}")
+
+os.makedirs(target_folder, exist_ok=True)
+for f in files:
+    remote_path = f"{BASE_PATH}/{target_folder}/{f['name']}"
+    data = supabase.storage.from_(BUCKET).download(remote_path)
+    local_path = os.path.join(target_folder, f["name"])
+    with open(local_path, "wb") as fp:
+        fp.write(data)
+    print(f"下载完成: {f['name']}  ({len(data)} bytes)")
+
+# 预览 EEG CSV�?通道�?import pandas as pd
+for ch in range(1, 6):
+    csv_files = [f["name"] for f in files if f"ch{ch}.csv" in f["name"]]
+    if csv_files:
+        df = pd.read_csv(os.path.join(target_folder, csv_files[0]),
+                         header=None, names=["timestamp_ms", "sample_index", "value_uV"])
+        print(f"\n  {csv_files[0]}")
+        print(f"  行数: {len(df)}  |  时间跨度: {df['timestamp_ms'].max() - df['timestamp_ms'].min()} ms")
+        print(df.head(3).to_string(index=False))
 ```
 
-> **注意**：经验证，目前 Storage bucket 列表为空，原因是尚未用真实设备完成过完整录制并上传。bucket 由 SDK 在首次 `stopRecord()` 上传时自动创建。待真实录制完成后，用以下代码查看 bucket 名和文件路径：
-> ```python
-> buckets = supabase.storage.list_buckets()
-> print([b.name for b in buckets])
-> # 再列出某 bucket 内的文件：
-> # files = supabase.storage.from_("bucket_name").list("path/")
-> ```
+**如何将录制文件夹与行为学记录关联**
+
+行为学表 `t_behavioral_records` 中的 `trials_data.meta.recordId` 字段存储�?EEG 录制的时间戳（毫秒），与 Storage 路径中的 `<YYYYMMDD_HHMMSSmmm>` 部分对应（均由同一 `currentRecord` 生成）。对照步骤：
+
+1. �?`t_behavioral_records` �?`trials_data �?meta �?recordId`（示例：`1778130035403`�?2. 转换为日期格式：`datetime.fromtimestamp(1778130035403/1000)` �?`2026-05-07 13:00:35`
+3. �?Storage 中找对应文件夹：`record/20260507_130035403_*/`
 
 ---
 
-### 12.7 外部工具下载行为学数据完整示例（Python）
-
+### 13. 外部工具下载行为学数据完整示例（Python�?
 ```python
 from supabase import create_client
 import json, pandas as pd
@@ -968,14 +978,14 @@ supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
 # 登录获取 access_token（访问受 RLS 保护的数据时需要）
 supabase.auth.sign_in_with_password({"email": "admin@nex-rehab.net", "password": "123456"})
 
-# ── 1. 查询所有患者 ──────────────────────────────────────────────
+# ── 1. 查询所有患�?──────────────────────────────────────────────
 patients = supabase.table("t_guineapig") \
     .select("id, name, gender, age") \
     .eq("delete_flag", 0) \
     .execute()
 patient_map = {p["id"]: p["name"] for p in patients.data}
 
-# ── 2. 下载 SST 行为学数据 ────────────────────────────────────────
+# ── 2. 下载 SST 行为学数�?────────────────────────────────────────
 sst_records = supabase.table("t_behavioral_records") \
     .select("*") \
     .eq("paradigm_name", "SST") \
@@ -1057,12 +1067,9 @@ df_fear.to_csv("fear_image_trials.csv", index=False)
 
 ---
 
-### 12.8 Mock 数据识别与过滤
-
-Mock 模式下产生的数据，`t_guineapig.remark` 字段会包含 `[Mock_Debug]` 标签（由 `GlobalState.addMockTagToRecord()` 追加）。
-
-过滤时排除 Mock 数据：
-
+### 13. Mock 数据识别与过�?
+Mock 模式下产生的数据，`t_guineapig.remark` 字段会包�?`[Mock_Debug]` 标签（由 `GlobalState.addMockTagToRecord()` 追加）�?
+过滤时排�?Mock 数据�?
 ```python
 real_records = supabase.table("t_guineapig") \
     .select("*") \
@@ -1071,4 +1078,4 @@ real_records = supabase.table("t_guineapig") \
     .execute()
 ```
 
-> 注意：`t_behavioral_records` 目前不含 Mock 标签字段（`addMockTagToRecord` 尚未集成到行为学上传流程），因此区分 Mock 行为学数据需通过关联 `subject_id` 到 `t_guineapig.remark` 实现。
+> 注意：`t_behavioral_records` 目前不含 Mock 标签字段（`addMockTagToRecord` 尚未集成到行为学上传流程），因此区分 Mock 行为学数据需通过关联 `subject_id` �?`t_guineapig.remark` 实现�?

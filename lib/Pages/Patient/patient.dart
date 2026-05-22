@@ -230,14 +230,17 @@ class _DashboardLevel1State extends State<DashboardLevel1> {
   guineapig_dbListModel() async {
     SupabaseGuineapigVO supabaseGuineapigVO = SupabaseGuineapigVO();
     var currentResult = await UserCtl.instance.currentUser();
+    final String teamId = (currentResult != null && currentResult.result == true && currentResult.data != null)
+        ? (currentResult.data as UserVO).teamId
+        : "";
+    if (teamId.isEmpty) {
+      SDKLogger.instance.w("guineapig_dbListModel: 未登录或 teamId 为空，跳过患者列表查询");
+      return;
+    }
     var res = await EPStudioCtl.instance.supabaseCtl.dbListModel(supabaseGuineapigVO,
             (data) => SupabaseGuineapigVO.fromJson(data),
         filter: (f) => f
-            .eq(
-            "team_id",
-            currentResult != null
-                ? (currentResult.data as UserVO).teamId
-                : "")
+            .eq("team_id", teamId)
             .eq("delete_flag", 0)
             .order("update_time", ascending: false),
         column: "id,team_id,name,creator_id,gender,age,remark,meta_data");
@@ -271,11 +274,11 @@ class _DashboardLevel1State extends State<DashboardLevel1> {
       // 提取头像URL（从meta_data或使用默认值）
       String imageUrl = "https://api.dicebear.com/7.x/avataaars/png?seed=${guinea.name ?? 'default'}";
       
-      // 性别映射：M -> 男，F -> 女
+      // 性别映射：云端 varchar 兼容 MALE/FEMALE/M/F
       String gender = guinea.gender ?? '';
-      if (gender.toUpperCase() == 'M') {
+      if (gender.toUpperCase() == 'MALE' || gender.toUpperCase() == 'M') {
         gender = '男';
-      } else if (gender.toUpperCase() == 'F') {
+      } else if (gender.toUpperCase() == 'FEMALE' || gender.toUpperCase() == 'F') {
         gender = '女';
       }
       
@@ -2113,8 +2116,12 @@ class _AddPatientPageState extends State<AddPatientPage> {
     }
 
     var currentResult = await UserCtl.instance.currentUser();
-    String teamId = currentResult != null ? (currentResult.data as UserVO).teamId : "";
-    String creatorId = currentResult != null ? (currentResult.data as UserVO).account : "";
+    if (currentResult == null || currentResult.result != true || currentResult.data == null) {
+      _showErrorDialog("未登录，无法新建患者，请检查网络后重启应用");
+      return;
+    }
+    String teamId = (currentResult.data as UserVO).teamId;
+    String creatorId = (currentResult.data as UserVO).account;
 
     // 生成随机头像
     //String randomSeed = _nameController.text + DateTime.now().millisecondsSinceEpoch.toString();
