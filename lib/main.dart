@@ -21,6 +21,7 @@ import 'States/global_state.dart';
 // 导入游戏页面
 import 'Pages/match.dart';
 import 'Pages/mole.dart';
+import 'Pages/mot_game.dart';
 import 'Pages/puzzle.dart';
 import 'Pages/schulte.dart';
 import 'Pages/sudou.dart';
@@ -99,6 +100,7 @@ final List<Map<String, dynamic>> taskItems = [
   {'title': '情绪识别', 'route': '/fert_instruction_page', 'sub': 'Ekman脸谱', 'time': 5, 'icon': Icons.face, 'color': Colors.purple[300]},
   {'title': '秘密规则', 'route': '/wcst_instruction_page', 'sub': 'WCST卡片分类', 'time': 5, 'icon': Icons.category, 'color': Colors.teal},
   {'title': '恐惧图片', 'route': '/fear_image', 'sub': '关节恐惧评估', 'time': 5, 'icon': Icons.image_outlined, 'color': Colors.teal},
+  {'title': '多目标追踪 (MOT)', 'route': '/mot_configuration_view', 'sub': '动态视觉注意容量', 'time': 12, 'icon': Icons.blur_circular, 'color': Colors.indigo},
 ];
 
 /// 临时绕过 SSL 证书验证（仅供测试，正式版须续签服务器证书后删除）
@@ -1099,6 +1101,9 @@ class AssessmentPage extends StatelessWidget {
                 'countNeutral': 20,
               };
               params = await globalState.loadGameParams('fear_image_params', defaultParams);
+              break;
+            case "多目标追踪 (MOT)":
+              params = await globalState.loadGameParams('mot_params', MOTTaskConfig().toJson());
               break;
             default:
               ;

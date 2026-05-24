@@ -188,8 +188,9 @@ class SSTBehaviorController {
   Future<String?> saveToRecordingFolder(
     SSTReportData reportData,
     String recordingFolderPath,
-    String patientName,
-  ) async {
+    String patientName, {
+    Map<String, dynamic>? eegSessionMeta,
+  }) async {
     try {
       final safeName = patientName.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
       final fileName = 'SST_$safeName.json';
@@ -218,6 +219,7 @@ class SSTBehaviorController {
           'endTime': reportData.endTime,
           'recordId': reportData.recordId,
           'guineaPigId': reportData.guineaPigId,
+          if (eegSessionMeta != null) ...eegSessionMeta,
         },
       };
 
@@ -235,7 +237,11 @@ class SSTBehaviorController {
   /// 上传到 Supabase 云端 (t_behavioral_records 表)
   /// [localId] - 本地记录ID
   /// [dataRecordId] - 脑电数据记录ID（用于关联）
-  Future<bool> uploadToCloud(String localId, {String? dataRecordId}) async {
+  Future<bool> uploadToCloud(
+    String localId, {
+    String? dataRecordId,
+    Map<String, dynamic>? eegSessionMeta,
+  }) async {
     try {
       final storagePath = await _getStoragePath();
       final filePath = '$storagePath/$localId.json';
@@ -262,6 +268,7 @@ class SSTBehaviorController {
           'endTime': localData['end_time'],
           'recordId': localData['record_id'],
           if (dataRecordId != null) 'eegRecordId': dataRecordId,
+          if (eegSessionMeta != null) ...eegSessionMeta,
         },
       };
 

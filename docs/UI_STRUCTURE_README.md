@@ -312,7 +312,7 @@ fromSetting=true                    fromSetting=false
                                   [GameEngine 游戏主引擎]
                                   ├─ RecordManager.safeStartRecord()
                                   ├─ postFrameCallback → DateTime.now() 记录 onset
-                                  ├─ EPStudioSdkFlutter.sendEvent(markerCode)
+                                  ├─ 导出 JSON：startTime/triggerTime（+帧补偿）← Trial 级 EEG 对齐
                                   └─ [ReportView 结果报告页]
                                        ├─ Controller.saveToLocal()
                                        ├─ Controller.saveToRecordingFolder()
@@ -416,9 +416,8 @@ SSTPage
                                                                     └─ SSTTutorialView(config)
                                                                          └─ SSTGameEngine
                                                                               ├─ RecordManager.safeStartRecord()
-                                                                              ├─ postFrameCallback → _stimulusOnsetTime
-                                                                              ├─ postFrameCallback → _stopSignalOnsetTime
-                                                                              ├─ EPStudioSdkFlutter.sendEvent(markerCode)
+                                                                              ├─ postFrameCallback → _stimulusOnsetTime / _stopSignalOnsetTime
+                                                                              ├─ _calculateReportData() → JSON startTime/triggerTime/rt（帧补偿）
                                                                               └─ SSTReportView
                                                                                    └─ SSTBehaviorController
                                                                                         ├─ saveToLocal()
@@ -428,7 +427,7 @@ SSTPage
 
 **关键参数**（SharedPrefs key: `sst_params`）：刺激持续时间、SSD 初始值、Go/Stop Trial 比例、最大 Trial 数等。
 
-**EEG 标记事件码**（`lib/Pages/sst_game.dart`）：Go Onset、Stop Signal Onset、按键响应。
+**Trial 级 EEG 对齐**（详见 `docs/SST_TRIAL_README.md` §8）：不使用 SDK `event.edf` trial 码；以 JSON `startTime`/`triggerTime`/`rt` 与 CSV `timestamp_ms` 对齐。
 
 **时间戳精度处理**（详见 `docs/SST_TRIAL_README.md`）：
 - 使用 `WidgetsBinding.instance.addPostFrameCallback` 内的 `DateTime.now()` 记录 onset
@@ -527,7 +526,7 @@ FearImagePage
                                                               ├─ 逐 Trial 循环：
                                                               │    ├─ 显示注视点 → postFrameCallback → fixationOnsetRaw
                                                               │    └─ 显示图片  → postFrameCallback → stimulusOnsetRaw
-                                                              ├─ _sendMarker(code) → EPStudioSdkFlutter.sendEvent()
+                                                              ├─ postFrameCallback → fixationOnset/stimulusOnset（JSON，帧补偿）
                                                               └─ FearImageReportView
                                                                    └─ FearImageController
                                                                         ├─ saveToLocal()
@@ -547,7 +546,7 @@ assets/images/踝膝恐惧/一般照片/        ← 中性图片 (20张，两套
 - 踝关节套：`ankle sprain(N张)` → `一般恐惧(N张)` → `一般照片(N张)`
 - 膝关节套：`knee sprain(N张)` → `一般恐惧(N张)` → `一般照片(N张)`
 
-**EEG 标记事件码**：注视点出现、图片出现（各类别使用不同 code）
+**Trial 级 EEG 对齐**：`fixationOnset` / `stimulusOnset`（epoch ms，帧补偿）；与 SST 相同，**不依赖** `event.edf`（`_sendMarker` 为注释占位，勿参考）。
 
 **功能耦合点**
 | 功能 | 代码位置 |
@@ -556,7 +555,6 @@ assets/images/踝膝恐惧/一般照片/        ← 中性图片 (20张，两套
 | Fixation Onset 记录 | `addPostFrameCallback` `fear_image_task.dart` |
 | Stimulus Onset 记录 | `addPostFrameCallback` `fear_image_task.dart` |
 | 帧补偿应用 | `_buildTrialData()` `fear_image_task.dart` |
-| EEG 打标 | `_sendMarker()` `fear_image_task.dart` |
 | 数据持久化 | `FearImageController` `lib/Controller/fear_image_controller.dart` |
 
 ---

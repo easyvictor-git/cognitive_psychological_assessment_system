@@ -147,15 +147,17 @@ StroopPage (StatelessWidget 入口)
 | **数据流监听** | `States/global_state.dart` | 订阅`EPStudioSdkFlutter.instance.dataStream`接收脑电数据包，订阅`msgStream`接收设备状态消息 |
 | **Mock模式** | `States/global_state.dart` | `MockDataEvent`/`MockMsgEvent`模拟脑电信号（250Hz正弦波+噪声），用于无硬件调试 |
 
-**数据同步打标（Trigger）**：
+**EEG 录制与 Trial 级对齐**：
 
 ```dart
-// 实验开始打标 - 各范式统一在开始游戏时调用
-await EPStudioSdkFlutter.instance.startRecord();
-
-// 实验结束打标 - 在_finishGame()中调用
-await EPStudioSdkFlutter.instance.stopRecord();
+// 会话级录制（SDK 写 EDF/CSV，并在 event.edf 记 START_RECORD/STOP_RECORD）
+await RecordManager.instance.safeStartRecord();
+// … 游戏循环：postFrameCallback 记 onset → 导出行为学 JSON（startTime/triggerTime/rt + 帧补偿）
+await RecordManager.instance.safeStopRecord();
 ```
+
+- **Trial 级 ERP 锁时**：行为学 JSON 的 Unix ms 时间戳 + EEG CSV 的 `timestamp_ms` 后处理对齐（见 `docs/SST_TRIAL_README.md` §8、`docs/DATA_STORAGE_README.md` §12）。
+- **不使用** 范式内 `eventAdd` / 已废弃的 `sendEvent`；`event.edf` 由 SDK 维护，不作为本 App 范式 trial 主索引。
 
 **关键数据类型**：
 - `EPData`：脑电数据包（包含5通道采样点、时间戳、包序号）
@@ -204,22 +206,23 @@ await EPStudioSdkFlutter.instance.stopRecord();
 2. 【实验准备阶段】
    InstructionPage加载全局设置（是否显示说明）
    → 用户点击"开始"
-   → 调用 EPStudioSdkFlutter.instance.startRecord() 【打标：实验开始】
+   → RecordManager.safeStartRecord() 【会话级 EEG 录制开始】
    → 跳转GameEngine
 
 3. 【刺激呈现-响应阶段】（循环）
    GameEngine._nextTrial()
    → 生成刺激参数（随机/自适应算法）
-   → UI渲染刺激（setState更新界面）
+   → UI渲染刺激（setState + addPostFrameCallback 记录 onset）
    → 启动计时器（AnimationController）
    → 用户响应（点击按钮/超时）
-   → 记录TrialLog（反应时、正确性、难度权重）
+   → 记录TrialLog（反应时、正确性、epoch 时间戳；导出时帧补偿）
    → 难度管理器评估是否升级（GameDifficultyManager.adjustDifficulty）
    → 进入下一轮
 
 4. 【实验结束阶段】
    达到总题数/时间限制 → _finishGame()
-   → 调用 EPStudioSdkFlutter.instance.stopRecord() 【打标：实验结束】
+   → RecordManager.safeStopRecord() 【会话级录制结束】
+   → 行为学 JSON 落盘/上传（trial 级时间戳供 EEG 对齐）
    → 统计数据（正确率、平均RT、信号检测指标）
    → 跳转ResultPage显示报告
    → 可选：调用AI分析生成临床解读
@@ -332,16 +335,14 @@ _difficultyManager.adjustDifficulty(1, 0.05); // 方向1=升级，调整幅度5%
 _currentLevels = _difficultyManager.currentLevels; // 获取新等级
 ```
 
-**步骤5：集成脑电打标**
-在游戏引擎的合适位置插入：
-
+**步骤5：集成 EEG 录制与 Trial 时间戳**
 ```dart
-// 实验开始
-await EPStudioSdkFlutter.instance.startRecord();
-
-// 实验结束
-await EPStudioSdkFlutter.instance.stopRecord();
+// 会话级录制
+await RecordManager.instance.safeStartRecord();
+// 每个 trial：addPostFrameCallback 记录 onset，结束导出 JSON（含帧补偿字段）
+await RecordManager.instance.safeStopRecord();
 ```
+详见 `docs/SST_TRIAL_README.md` §8；勿在范式内依赖 `event.edf` trial 码。
 
 **步骤6：添加AI分析支持（可选）**
 在 `lib/Common/Algorithms/paradigm_analyzer.dart` 的 `_initCognitiveParadigms()` 中注册新范式：

@@ -15,6 +15,7 @@ import 'package:cognitive_psychological_assessment_system/Pages/tmt.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/wcst.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/sst_game.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/fear_image_task.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/mot_game.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -265,6 +266,22 @@ final GoRouter router = GoRouter(
     GoRoute(
       path: '/fear_image',
       builder: (BuildContext context, GoRouterState state) => const FearImagePage(),
+    ),
+    // MOT 多目标追踪
+    GoRoute(
+      path: '/mot',
+      builder: (BuildContext context, GoRouterState state) => const MOTPage(),
+    ),
+    GoRoute(
+      path: '/mot_configuration_view',
+      builder: (BuildContext context, GoRouterState state) => const MOTPage(),
+    ),
+    GoRoute(
+      path: '/mot_tutorial_view',
+      builder: (BuildContext context, GoRouterState state) {
+        final config = state.extra as MOTTaskConfig?;
+        return MOTTutorialView(config: config ?? MOTTaskConfig());
+      },
     ),
     // 拾光相册
     GoRoute(

@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../Colors/app_style.dart';
+import '../Common/Utils/paradigm_eeg_session_tracker.dart';
 import '../Common/Utils/record_manager.dart';
 import '../Controller/sst_behavior_controller.dart';
 import '../Controller/sst_staircase_controller.dart';
@@ -751,6 +752,13 @@ class _SSTGameEngineState extends State<SSTGameEngine> {
   void initState() {
     super.initState();
     _gameStartTime = DateTime.now();
+    final guineaPigId = GuineaPigCtl.instance.getCurrentGuineaPig().data?.id;
+    ParadigmEegSessionTracker.instance.startSession(
+      paradigmName: 'SST',
+      sessionId: _gameStartTime!.millisecondsSinceEpoch.toString(),
+      totalBlocks: widget.config.totalBlocks,
+      guineaPigId: guineaPigId,
+    );
     _detectRefreshRate();
     _ssdController = SSTStaircaseController(
       mode: widget.config.ssdMode,
@@ -842,6 +850,10 @@ class _SSTGameEngineState extends State<SSTGameEngine> {
   Future<void> _showBlockRest() async {
     if (!mounted) return;
 
+    final completedBlockIndex = _currentBlock - 1;
+    await ParadigmEegSessionTracker.instance.recordBlockEndAndWriteManifest(
+      blockIndex: completedBlockIndex,
+    );
     await RecordManager.instance.safeStopRecord();
 
     await showDialog(
@@ -849,7 +861,7 @@ class _SSTGameEngineState extends State<SSTGameEngine> {
       barrierDismissible: false,
       builder: (context) => AlertDialog(
         title: const Text("休息片刻"),
-        content: Text("第 ${_currentBlock - 1} 个Block已完成，准备进入第 $_currentBlock 个Block。"),
+        content: Text("第 $completedBlockIndex 个Block已完成，准备进入第 $_currentBlock 个Block。"),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -1081,6 +1093,11 @@ class _SSTGameEngineState extends State<SSTGameEngine> {
     final currentPatientName = GuineaPigCtl.instance.getCurrentGuineaPig().data?.name;
     print('📁 [SST] 录制文件夹: ${recordingFolderPath ?? "未录制"}');
 
+    // 最后一个 Block：写入清单后再 stop（与中间 Block 一致）
+    await ParadigmEegSessionTracker.instance.recordBlockEndAndWriteManifest(
+      blockIndex: widget.config.totalBlocks,
+    );
+
     // 1. 停止脑电记录（SDK会自动上传脑电数据）
     print('🛑 [SST] 停止脑电记录...');
     await RecordManager.instance.safeStopRecord();
@@ -1090,6 +1107,7 @@ class _SSTGameEngineState extends State<SSTGameEngine> {
     
     // 2. 计算行为学指标
     final reportData = _calculateReportData();
+    ParadigmEegSessionTracker.instance.setBehavioralRecordId(reportData.recordId);
     
     // 3. 仅在已选择被试者时保存行为学数据
     if (reportData.guineaPigId != null && reportData.guineaPigId!.isNotEmpty) {
@@ -1098,8 +1116,14 @@ class _SSTGameEngineState extends State<SSTGameEngine> {
 
       // 4. 将行为学JSON同步写入脑电录制文件夹（与 info.txt 同目录）
       if (recordingFolderPath != null && currentPatientName != null) {
+        await ParadigmEegSessionTracker.instance.writeSessionManifestTo(
+          recordingFolderPath,
+        );
         final savedPath = await _behaviorController.saveToRecordingFolder(
-          reportData, recordingFolderPath, currentPatientName,
+          reportData,
+          recordingFolderPath,
+          currentPatientName,
+          eegSessionMeta: ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension(),
         );
         if (savedPath != null) {
           print('📁 [SST] 行为学JSON路径: $savedPath');
@@ -1108,7 +1132,10 @@ class _SSTGameEngineState extends State<SSTGameEngine> {
       
       // 5. 尝试上传到云端
       print('☁️ [SST] 尝试上传行为学数据到云端...');
-      final uploadSuccess = await _behaviorController.uploadToCloud(localId);
+      final uploadSuccess = await _behaviorController.uploadToCloud(
+        localId,
+        eegSessionMeta: ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension(),
+      );
       if (uploadSuccess) {
         print('✅ [SST] 行为学数据上传成功');
       } else {
@@ -1117,6 +1144,8 @@ class _SSTGameEngineState extends State<SSTGameEngine> {
     } else {
       print('⚠️ [SST] 未选择被试者，跳过行为学数据保存');
     }
+
+    ParadigmEegSessionTracker.instance.clear();
     
     // 5. 跳转到报告页面
     if (mounted) {
