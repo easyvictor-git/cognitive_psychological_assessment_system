@@ -1,31 +1,70 @@
 # 项目文档索引
 
-本目录收录所有技术说明文档，按主题分类如下。
+按用途分区；**Trial 级 EEG 对齐的通用说明**以 [EEG_TRIAL_ALIGNMENT_README.md](EEG_TRIAL_ALIGNMENT_README.md) 为准，单范式文档只写本任务字段与流程。
 
 ---
 
-## 文档列表
+## 入门
 
-| 文件 | 内容简介 |
-|---|---|
-| **[PARADIGM_COPY_CHECKLIST.md](PARADIGM_COPY_CHECKLIST.md)** | **新范式复制一页清单（优先读）** |
-| [UI_STRUCTURE_README.md](UI_STRUCTURE_README.md) | UI 界面层级全览：五大主页面、所有范式子流程树形图、每个 UI 节点对应的功能代码耦合点、路由速查表 |
-| [DATA_STORAGE_README.md](DATA_STORAGE_README.md) | 数据存储架构全览：本地文件、云端上传、EEG CSV 格式、行为学 JSON 格式、EEG-行为学时间戳对齐（996Hz）|
-| [EEG_TRIAL_ALIGNMENT_README.md](EEG_TRIAL_ALIGNMENT_README.md) | Trial 级对齐：JSON+CSV 方案、**为何不依赖 event.edf**、误差补偿边界 |
-| [SST_TRIAL_README.md](SST_TRIAL_README.md) | Stop-Signal Task (SST)：Trial 数据、帧补偿、**JSON+CSV Trial 对齐**（非 event.edf）|
-| [MOT_TRIAL_README.md](MOT_TRIAL_README.md) | Multiple Object Tracking (MOT)：试次时序、**阶段打标时间戳**、录制/上传规范 |
-| [MOT_CLINICIAN_GUIDE.md](MOT_CLINICIAN_GUIDE.md) | **MOT 临床/研究操作指南**：ERP vs 行为学预设、流程、参数说明 |
-| [MOT_PRESETS.csv](MOT_PRESETS.csv) | MOT 推荐预设参数表（Excel 可打开） |
-| [architecture_overview.md](architecture_overview.md) | 系统整体架构：页面路由、状态管理、蓝牙 / EEG SDK 集成、各范式入口 |
+| 文件 | 何时读 |
+|------|--------|
+| [architecture_overview.md](architecture_overview.md) | 刚接手：技术栈、目录结构、模块关系 |
+| [UI_STRUCTURE_README.md](UI_STRUCTURE_README.md) | 改页面/路由：界面树、功能耦合点、路由速查 |
+
+---
+
+## 新范式
+
+| 文件 | 何时读 |
+|------|--------|
+| **[PARADIGMS_MASTER_README.md](PARADIGMS_MASTER_README.md)** | **19 范式总手册**（医生指南索引 + 前额 ERP 对比 + 路由） |
+| **[PARADIGM_BUILD_GUIDE.md](PARADIGM_BUILD_GUIDE.md)** | 规划 → 脚手架 → 实现（主文档） |
+| [PARADIGM_COPY_CHECKLIST.md](PARADIGM_COPY_CHECKLIST.md) | 实现时逐项勾选 |
+| [tool/README.md](../tool/README.md) | `dart run tool/new_paradigm.dart` 参数与生成物 |
+
+---
+
+## 数据与对齐
+
+| 文件 | 何时读 |
+|------|--------|
+| **[EEG_TRIAL_ALIGNMENT_README.md](EEG_TRIAL_ALIGNMENT_README.md)** | **JSON + CSV 对齐、不用 event.edf、帧补偿、多 Block 索引（权威）** |
+| [DATA_STORAGE_README.md](DATA_STORAGE_README.md) | 本地/云端/录制目录、文件格式、上传路径；§11–§12 与对齐文档交叉引用 |
+
+---
+
+## 单范式（实现契约）
+
+| 文件 | 范式 |
+|------|------|
+| [SST_TRIAL_README.md](SST_TRIAL_README.md) | Stop-Signal Task |
+| [STROOP_TRIAL_README.md](STROOP_TRIAL_README.md) | Stroop 色词干扰 |
+| [RVP_TRIAL_README.md](RVP_TRIAL_README.md) | RVP 数字哨兵（持续注意） |
+| [MOT_TRIAL_README.md](MOT_TRIAL_README.md) | 多目标追踪 (MOT) |
+| [MOT_PRESETS.csv](MOT_PRESETS.csv) | MOT 预设参数表（Excel 可打开） |
+| [MOT_CLINICIAN_GUIDE.md](MOT_CLINICIAN_GUIDE.md) | MOT 临床操作（可选，后期统一维护） |
+
+新范式脚手架会生成 `docs/{ID}_TRIAL_README.md` 模板。
+
+---
+
+## 硬件
+
+| 文件 | 何时读 |
+|------|--------|
+| [OSCILLOSCOPE_README.md](OSCILLOSCOPE_README.md) | 蓝牙页示波器、实时波形、Mock、信号缓冲 |
+
+---
 
 ---
 
 ## 快速导航
 
-- **新建认知范式？** 读 [PARADIGM_COPY_CHECKLIST.md](PARADIGM_COPY_CHECKLIST.md)，并运行 `dart run tool/new_paradigm.dart`（见 [tool/README.md](../tool/README.md)）。
-- **刚接手项目？** 先读 `architecture_overview.md` 了解整体结构，再读 `UI_STRUCTURE_README.md` 了解界面层级。
-- **要修改某个界面的 UI？** 读 `UI_STRUCTURE_README.md` 找到对应节的"功能耦合点"，确保功能代码同步修改。
-- **关注数据如何存储/上传？** 读 `DATA_STORAGE_README.md`。
-- **关注 SST / MOT 范式的 Trial 时序与打标？** 读 `SST_TRIAL_README.md` 或 `MOT_TRIAL_README.md`。
-- **医生做 MOT 该怎么配参数、走什么流程？** 读 [MOT_CLINICIAN_GUIDE.md](MOT_CLINICIAN_GUIDE.md)，预设表见 [MOT_PRESETS.csv](MOT_PRESETS.csv)。
-- **EEG CSV 如何与行为数据对齐？** 见 `DATA_STORAGE_README.md` §12；为何不用 `event.edf` 见 `SST_TRIAL_README.md` §8。
+| 我想… | 读 |
+|--------|-----|
+| 新建认知范式 | [PARADIGM_BUILD_GUIDE](PARADIGM_BUILD_GUIDE.md) → 脚手架 → [CHECKLIST](PARADIGM_COPY_CHECKLIST.md) |
+| 改 SST / MOT / Stroop / RVP 试次或时间戳 | 对应 `*_TRIAL_README.md` |
+| 数据存哪、怎么上传 | [DATA_STORAGE_README](DATA_STORAGE_README.md) |
+| EEG 与行为 trial 怎么对齐 | **[EEG_TRIAL_ALIGNMENT_README](EEG_TRIAL_ALIGNMENT_README.md)**（勿从 SST §8 复制长文） |
+| 改 UI | [UI_STRUCTURE_README](UI_STRUCTURE_README.md) |
+| 看实时脑电波形 | [OSCILLOSCOPE_README](OSCILLOSCOPE_README.md) |

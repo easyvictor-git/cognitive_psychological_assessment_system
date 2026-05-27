@@ -156,7 +156,7 @@ await RecordManager.instance.safeStartRecord();
 await RecordManager.instance.safeStopRecord();
 ```
 
-- **Trial 级 ERP 锁时**：行为学 JSON 的 Unix ms 时间戳 + EEG CSV 的 `timestamp_ms` 后处理对齐（见 `docs/SST_TRIAL_README.md` §8、`docs/DATA_STORAGE_README.md` §12）。
+- **Trial 级 ERP 锁时**：行为学 JSON 的 Unix ms 时间戳 + EEG CSV 的 `timestamp_ms` 后处理对齐（见 `docs/EEG_TRIAL_ALIGNMENT_README.md`、`docs/DATA_STORAGE_README.md` §12）。
 - **不使用** 范式内 `eventAdd` / 已废弃的 `sendEvent`；`event.edf` 由 SDK 维护，不作为本 App 范式 trial 主索引。
 
 **关键数据类型**：
@@ -342,7 +342,7 @@ await RecordManager.instance.safeStartRecord();
 // 每个 trial：addPostFrameCallback 记录 onset，结束导出 JSON（含帧补偿字段）
 await RecordManager.instance.safeStopRecord();
 ```
-详见 `docs/SST_TRIAL_README.md` §8；勿在范式内依赖 `event.edf` trial 码。
+详见 `docs/EEG_TRIAL_ALIGNMENT_README.md`；勿在范式内依赖 `event.edf` trial 码。
 
 **步骤6：添加AI分析支持（可选）**
 在 `lib/Common/Algorithms/paradigm_analyzer.dart` 的 `_initCognitiveParadigms()` 中注册新范式：

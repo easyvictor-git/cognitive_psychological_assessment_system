@@ -1,0 +1,61 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_easyloading/flutter_easyloading.dart';
+
+import 'paradigm_eeg_session_tracker.dart';
+import 'record_manager.dart';
+
+/// Shared EEG block boundary + epoch helpers for paradigm GameEngines.
+class ParadigmGameHelpers {
+  ParadigmGameHelpers._();
+
+  static double detectFrameCompensationMs() {
+    try {
+      final displays = WidgetsBinding.instance.platformDispatcher.displays;
+      if (displays.isNotEmpty && displays.first.refreshRate > 0) {
+        return 1000.0 / displays.first.refreshRate;
+      }
+    } catch (_) {}
+    return 16.67;
+  }
+
+  static int compensatedEpoch(DateTime? t, double frameMs) {
+    if (t == null) return DateTime.now().millisecondsSinceEpoch;
+    return t.millisecondsSinceEpoch + frameMs.round();
+  }
+
+  static void stampOnset(void Function(DateTime) setter) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      setter(DateTime.now());
+    });
+  }
+
+  static Future<void> onFormalBlockBoundary({
+    required BuildContext context,
+    required int completedBlockIndex,
+    required bool Function() isActive,
+  }) async {
+    await ParadigmEegSessionTracker.instance.recordBlockEndAndWriteManifest(
+      blockIndex: completedBlockIndex,
+    );
+    await RecordManager.instance.safeStopRecord();
+    if (!context.mounted || !isActive()) return;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: const Text('休息片刻'),
+        content: Text('第 $completedBlockIndex 段已完成，准备好后进入第 ${completedBlockIndex + 1} 段。'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('继续')),
+        ],
+      ),
+    );
+
+    if (!context.mounted || !isActive()) return;
+    final ok = await RecordManager.instance.safeStartRecord();
+    if (!ok) EasyLoading.showToast('录制启动失败');
+  }
+}

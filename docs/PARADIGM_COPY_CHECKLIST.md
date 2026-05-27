@@ -1,99 +1,90 @@
-# 认知范式复制 Checklist（一页纸）
+# 认知范式复制 Checklist
 
-> 新建带脑电的认知范式时，按顺序勾选。金标准代码：**SST**（离散试次 + 可选多 Block）、**FearImage**（连续刺激、单次录制）。  
-> 详细说明见各专项 README，本文只列**必做步骤**。
-
----
-
-## 0. 开始前
-
-- [ ] 确认范式 ID（英文 snake_case，如 `mot`）、中文名、评估中心路由（如 `/mot_configuration_view`）
-- [ ] 确认录制策略：**单次录制贯穿**（默认，学 FearImage）或 **多 Block 分段录制**（学 SST，需接 `ParadigmEegSessionTracker`）
-- [ ] 运行脚手架（推荐）：`dart run tool/new_paradigm.dart --id mot --title "多目标追踪"`（见 [tool/README.md](../tool/README.md)）
+> **完整流程与规划表** → [PARADIGM_BUILD_GUIDE.md](PARADIGM_BUILD_GUIDE.md)  
+> **生成骨架**：`dart run tool/new_paradigm.dart --id <id> --title "<中文名>"`
 
 ---
 
-## 1. 代码文件
+## 0. 规划（5 分钟）
 
-| 步骤 | 文件 | 说明 |
-|------|------|------|
-| [ ] | `lib/Pages/{id}_game.dart` | Config → Tutorial → GameEngine → Report；参考 `sst_game.dart` |
-| [ ] | `lib/Controller/{id}_behavior_controller.dart` | `saveToLocal` / `saveToRecordingFolder` / `uploadToCloud`；参考 `sst_behavior_controller.dart` |
-| [ ] | `lib/Routers/router.dart` | 注册 `/id`、`/id_configuration_view`、`/id_tutorial_view` |
-| [ ] | `lib/main.dart` | `taskItems` 增加一项；`AssessmentPage` 的 `loadGameParams` switch（若有独立 params key）|
-| [ ] | `pubspec.yaml` | 若有图片/音频资源，注册 `assets/` |
+- [ ] 填 BUILD_GUIDE §1.1 范式名片（ID、类型、Block 数、参考谁）
+- [ ] 填 §1.3 **时间戳字段表**（先列表再写 GameEngine）
+- [ ] 运行脚手架，生成 `task_config` / `game` / `controller` / `TRIAL_README` 模板
 
 ---
 
-## 2. 产品流程（必须打通）
+## 1. 注册与入口
 
-| 步骤 | 要点 | 参考 |
-|------|------|------|
-| [ ] | 评估中心入口 | `GlobalState.updateFromSetting(false)` + `context.push(route, extra: params)` |
-| [ ] | 选患者 | `MainDashboard` 胶囊 → `GuineaPigCtl.setCurrentGuineaPigCache`；游戏前 `_ensurePatientSelected` |
-| [ ] | 设备连接 | 开始前检查 `GlobalState.isDeviceConnected`；`common_params_deviceId` |
-| [ ] | 参数持久化 | `SharedPreferences` key：`{id}_params`；设置页 `fromSetting=true` |
-| [ ] | 开始录制 | `RecordManager.safeStartRecord()`（Tutorial/Game 开始前一次，或多 Block 见 §4）|
-| [ ] | 结束录制 | `_finishGame` 里 `safeStopRecord()`；先捕获 `currentRecord?.storagePath` |
+- [ ] `lib/Routers/router.dart`：粘贴脚手架输出的 3 条路由 + import
+- [ ] `lib/main.dart`：`taskItems` 增加一项
+- [ ] `pubspec.yaml`：若有素材，注册 `assets/`
 
 ---
 
-## 3. Trial 时间戳与 EEG 对齐（必做）
+## 2. 配置与试次（Block × 难度阶梯）
 
-| 步骤 | 要点 | 文档 |
-|------|------|------|
-| [ ] | 刺激 onset | `setState` 后 `addPostFrameCallback` → `DateTime.now()` |
-| [ ] | 帧补偿 | `_detectRefreshRate()`；写 JSON 时 `startTime + compMs`，`rt - compMs` |
-| [ ] | **不要**用 `sendEvent` / 范式层 `eventAdd` | Trial 对齐用 **行为学 JSON + CSV `timestamp_ms`** |
-| [ ] | Trial 字段 | 每个试次至少 1 个 epoch ms 字段（如 `startTime` / `stimulusOnset`）|
-| [ ] | 云端行为学 | `EPStudioCtl.supabaseCtl.dbInsert('t_behavioral_records', ...)` |
-| [ ] | 录制目录副本 | `saveToRecordingFolder` 写入 `{Paradigm}_<姓名>.json` |
-
-详见：`docs/EEG_TRIAL_ALIGNMENT_README.md`、`docs/SST_TRIAL_README.md` §4–§8。
+- [ ] `{id}_task_config.dart`：`DifficultyScheduleMode`（gradient / single / customList）
+- [ ] `resolveDifficultyLevels()` + `trialsPerBlockLadder`（连续范式用 `segmentDurationSec`）
+- [ ] **`buildFullSchedule()`**：练习独立 → **每个 Block 内重复完整阶梯**（见 BUILD_GUIDE §1.2）
+- [ ] Config 页：预设 Chip + 阶梯/Block 滑条（参考 `mot_game.dart` / `stroop_game.dart`）
+- [ ] 读写 `{id}_params`；**勿**仅用 `totalTrials/totalBlocks` 平分试次
 
 ---
 
-## 4. 多 Block 分段录制（仅 SST 类）
+## 3. Block 外壳（所有范式同一套）
 
-- [ ] Block 间：`recordBlockEndAndWriteManifest(blockIndex)` → `safeStopRecord` → 休息 → `safeStartRecord`
-- [ ] 游戏开始：`ParadigmEegSessionTracker.instance.startSession(...)`
-- [ ] 游戏结束：`writeSessionManifestTo` + `uploadToCloud(..., eegSessionMeta: ...)`
-- [ ] 说明：云端仍为 N 个 `record/<folder>/`，靠 `info.txt` 中 `PARADIGM_EEG_BLOCK_JSON` 分辨 Block
+- [ ] `ParadigmEegSessionTracker.startSession`（GameEngine `initState`）
+- [ ] Tutorial 或 Block1 开始前：`safeStartRecord()`
+- [ ] 每个 Block 结束：`recordBlockEndAndWriteManifest` → `safeStopRecord`
+- [ ] `totalBlocks > 1`：休息 UI → 下一 Block `safeStartRecord()`
+- [ ] 全任务结束：`writeSessionManifestTo` + `uploadToCloud(..., eegSessionMeta: ...)`
+- [ ] `totalBlocks == 1`：仅一次停录，无中间休息（行为同单次录制）
 
-详见：`docs/EEG_TRIAL_ALIGNMENT_README.md` §4。
+详见 BUILD_GUIDE §3、`SST` `_showBlockRest`。
 
 ---
 
-## 5. 数据与文档
+## 4. 试次引擎与时间戳
 
-| 步骤 | 内容 |
+- [ ] 试次状态机写在 `{id}_game.dart` GameEngine
+- [ ] 每个关键阶段：`setState` + `addPostFrameCallback` 记 onset
+- [ ] JSON 导出：`+frameCompensationMs`；RT 减补偿
+- [ ] 每 trial 含 `blockIndex`、`trialIndex`
+- [ ] **不用**范式层 `eventAdd` 做 trial ERP
+
+---
+
+## 5. 数据落盘
+
+- [ ] `{id}_behavior_controller.dart`：`saveToLocal` / `saveToRecordingFolder` / `uploadToCloud`
+- [ ] 补全 `docs/{ID}_TRIAL_README.md`（状态机、字段表、路径）
+- [ ] `sessionMeta` 写入当时配置摘要（可选）
+
+---
+
+## 6. 自测
+
+- [ ] Mock 跑通 Config → Tutorial → Game → 结束
+- [ ] 真机：每 Block 一个录制文件夹（或 1 个）、含 CSV + `paradigm_eeg_block.json`
+- [ ] 抽样 3 trial：JSON onset 与 CSV `timestamp_ms` 偏差可接受
+- [ ] 云端 `t_behavioral_records` 可查（若环境可用）
+
+---
+
+## 7. 后置（全项目统一再做）
+
+- [ ] 报告页 UI
+- [ ] 设置页 / 评估中心 UI 统一
+- [ ] `{ID}_CLINICIAN_GUIDE.md`（需要给医生时）
+
+---
+
+## 金标准速查
+
+| 需求 | 打开 |
 |------|------|
-| [ ] | 本地目录 `Documents/{id}_behavioral_records/<epochMs>.json` |
-| [ ] | `trials_data.meta` 含 `eegSessionId`、`eegBlockManifests`（若多 Block）|
-| [ ] | 新增或更新范式 Trial README：`docs/{ID}_TRIAL_README.md`（MOT 见 `MOT_TRIAL_README.md`；其他可复制 `SST_TRIAL_README.md`）|
-| [ ] | `docs/UI_STRUCTURE_README.md` §5.x 增加一节子流程（可选）|
-
-存储总览：`docs/DATA_STORAGE_README.md`。
-
----
-
-## 6. 自测清单
-
-- [ ] Mock 模式跑通全流程（无硬件）
-- [ ] 真实设备：录制目录含 EDF + CSV + `info.txt`
-- [ ] 行为学 JSON 中 `startTime` 与 CSV 最近点偏差 &lt; 5ms（抽样 3 个 trial）
-- [ ] 云端 `t_behavioral_records` 能查到记录；Storage 能下载对应 EEG 文件夹
-- [ ] 多 Block（若有）：每个文件夹 `info.txt` 含正确 `blockIndex`
-
----
-
-## 7. 文档索引（不必全读，按需跳转）
-
-| 文档 | 何时读 |
-|------|--------|
-| **本文** | 复制新范式全程 |
-| `architecture_overview.md` | 不熟项目结构 |
-| `UI_STRUCTURE_README.md` | 改 UI / 路由 |
-| `DATA_STORAGE_README.md` | 存什么、传哪里 |
-| `EEG_TRIAL_ALIGNMENT_README.md` | 打标、对齐、多 Block 文件夹 |
-| `SST_TRIAL_README.md` | 离散试次、时间戳细节 |
+| 多 Block 停录 | `sst_game.dart` |
+| Block×阶梯 + 配置 | `mot_task_config.dart`, `stroop_task_config.dart` |
+| 配置 UI | `mot_game.dart`, `stroop_game.dart` |
+| 连续刺激 | `fear_image_task.dart` |
+| 对齐原理 | `EEG_TRIAL_ALIGNMENT_README.md` |

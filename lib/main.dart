@@ -22,6 +22,7 @@ import 'States/global_state.dart';
 import 'Pages/match.dart';
 import 'Pages/mole.dart';
 import 'Pages/mot_game.dart';
+import 'Pages/stroop_game.dart';
 import 'Pages/puzzle.dart';
 import 'Pages/schulte.dart';
 import 'Pages/sudou.dart';
@@ -89,18 +90,25 @@ final List<Map<String, dynamic>> scaleItems = [
 
 // 2. 任务数据
 final List<Map<String, dynamic>> taskItems = [
-  {'title': '颜色密码', 'route': '/stroop_instruction_page', 'sub': '色词干扰', 'time': 5, 'icon': Icons.palette, 'color': Colors.red[400]},
-  {'title': '闪电定位器', 'route': '/dot_probe_instruction_page', 'sub': '注意偏向', 'time': 5, 'icon': Icons.center_focus_strong, 'color': Colors.blue[600]},
-  {'title': '记忆寻宝图', 'route': '/card_instruction_page', 'sub': '视觉显像', 'time': 5, 'icon': Icons.grid_view, 'color': Colors.green[600]},
-  {'title': '幸运挑战', 'route': '/igt_instruction_page', 'sub': '风险博弈', 'time': 5, 'icon': Icons.casino, 'color': Colors.amber[700]},
-  {'title': '信号守卫', 'route': '/gonogo_tutorial_view', 'sub': '抑制控制', 'time': 5, 'icon': Icons.traffic, 'color': Colors.deepOrange},
-  {'title': '停止信号任务 (SST)', 'route': '/sst_configuration_view', 'sub': '评估反应抑制与冲动控制能力', 'time': 5, 'icon': Icons.stop_circle, 'color': Colors.red},
-  {'title': '时空回响', 'route': '/tutorial_view', 'sub': '工作记忆', 'time': 5, 'icon': Icons.layers, 'color': Colors.indigo},
-  {'title': '数字字母迷宫', 'route': '/tmt_instruction_page', 'sub': 'TMT执行功能', 'time': 5, 'icon': Icons.gesture, 'color': Colors.blueGrey},
-  {'title': '情绪识别', 'route': '/fert_instruction_page', 'sub': 'Ekman脸谱', 'time': 5, 'icon': Icons.face, 'color': Colors.purple[300]},
-  {'title': '秘密规则', 'route': '/wcst_instruction_page', 'sub': 'WCST卡片分类', 'time': 5, 'icon': Icons.category, 'color': Colors.teal},
-  {'title': '恐惧图片', 'route': '/fear_image', 'sub': '关节恐惧评估', 'time': 5, 'icon': Icons.image_outlined, 'color': Colors.teal},
-  {'title': '多目标追踪 (MOT)', 'route': '/mot_configuration_view', 'sub': '动态视觉注意容量', 'time': 12, 'icon': Icons.blur_circular, 'color': Colors.indigo},
+  {'title': 'Stroop 色词干扰', 'route': '/stroop_configuration_view', 'sub': '抑制控制 · 前额ERP', 'time': 8, 'icon': Icons.palette, 'color': Colors.red[400]},
+  {'title': 'Go/No-Go 快速刹车', 'route': '/gonogo_configuration_view', 'sub': '反应抑制', 'time': 6, 'icon': Icons.traffic, 'color': Colors.deepOrange},
+  {'title': '停止信号 (SST)', 'route': '/sst_configuration_view', 'sub': '冲动控制 · SSRT', 'time': 8, 'icon': Icons.stop_circle, 'color': Colors.red},
+  {'title': 'Flanker 干扰排除', 'route': '/flanker_configuration_view', 'sub': '冲突监控 · 前额ERP', 'time': 8, 'icon': Icons.compare_arrows, 'color': Colors.blue[800]},
+  {'title': 'WCST 规则解码', 'route': '/wcst_configuration_view', 'sub': '认知灵活性', 'time': 10, 'icon': Icons.category, 'color': Colors.teal},
+  {'title': 'N-back 工作记忆', 'route': '/nback_configuration_view', 'sub': '负荷梯度 · 前额ERP', 'time': 10, 'icon': Icons.layers, 'color': Colors.indigo},
+  {'title': 'SWM 空间寻宝', 'route': '/swm_configuration_view', 'sub': '空间工作记忆', 'time': 8, 'icon': Icons.grid_on, 'color': Colors.lightGreen[800]},
+  {'title': 'PAL 记忆翻牌', 'route': '/pal_configuration_view', 'sub': '联结学习', 'time': 12, 'icon': Icons.grid_view, 'color': Colors.green[700]},
+  {'title': 'DMS 图形记忆', 'route': '/dms_configuration_view', 'sub': '延迟匹配', 'time': 8, 'icon': Icons.photo_size_select_large, 'color': Colors.purple[400]},
+  {'title': 'RVP 数字哨兵', 'route': '/rvp_configuration_view', 'sub': '持续注意 · 前额ERP', 'time': 8, 'icon': Icons.speed, 'color': Colors.cyan[700]},
+  {'title': 'MOT 多目标追踪', 'route': '/mot_configuration_view', 'sub': '动态注意容量', 'time': 12, 'icon': Icons.blur_circular, 'color': Colors.indigo[400]},
+  {'title': '点探测 Dot-Probe', 'route': '/dot_probe_configuration_view', 'sub': '注意偏向', 'time': 6, 'icon': Icons.center_focus_strong, 'color': Colors.blue[600]},
+  {'title': 'TMT 连线任务', 'route': '/tmt_configuration_view', 'sub': '执行功能 / 切换', 'time': 6, 'icon': Icons.gesture, 'color': Colors.blueGrey},
+  {'title': 'IGT 爱荷华赌博', 'route': '/igt_configuration_view', 'sub': '风险决策', 'time': 8, 'icon': Icons.casino, 'color': Colors.amber[700]},
+  {'title': 'CGT 剑桥赌博', 'route': '/cgt_configuration_view', 'sub': '奖赏决策', 'time': 6, 'icon': Icons.attach_money, 'color': Colors.orange[800]},
+  {'title': 'RT 反应时间', 'route': '/rt_configuration_view', 'sub': '警觉 / 基线校准', 'time': 4, 'icon': Icons.timer, 'color': Colors.grey[700]},
+  {'title': 'Motor 运动控制', 'route': '/motor_configuration_view', 'sub': '运动精度校准', 'time': 4, 'icon': Icons.touch_app, 'color': Colors.brown},
+  {'title': 'SOC 剑桥袜袋', 'route': '/soc_configuration_view', 'sub': '计划能力', 'time': 8, 'icon': Icons.extension, 'color': Colors.pink[400]},
+  {'title': 'Raven 瑞文矩阵', 'route': '/raven_configuration_view', 'sub': '流体推理', 'time': 10, 'icon': Icons.apps, 'color': Colors.deepPurple},
 ];
 
 /// 临时绕过 SSL 证书验证（仅供测试，正式版须续签服务器证书后删除）
@@ -722,41 +730,6 @@ class AssessmentPage extends StatelessWidget {
             children: taskItems.map((item) => _buildItemTile(item, globalState, context: context)).toList(),
           ),
 
-          // ── DEBUG ONLY: 仅 debug 构建可见，release 包自动剔除 ──
-          if (kDebugMode) ...[
-            const SizedBox(height: 40),
-            _buildSectionHeader("DEBUG 调试入口", CupertinoIcons.wrench_fill),
-            Wrap(
-              spacing: 16,
-              runSpacing: 16,
-              children: [
-                _buildDebugTile(
-                  context,
-                  title: 'Stroop理想EEG',
-                  sub: '低噪·固定种子',
-                  icon: Icons.biotech,
-                  color: Colors.indigo,
-                  route: '/stroop_rpt_debug',
-                ),
-                _buildDebugTile(
-                  context,
-                  title: 'Stroop高噪演示',
-                  sub: '高噪+模板注入',
-                  icon: Icons.electric_bolt,
-                  color: Colors.deepPurple,
-                  route: '/stroop_rpt_debug_noise',
-                ),
-                _buildDebugTile(
-                  context,
-                  title: 'Stroop真实EDF',
-                  sub: '真实数据·补偿×2',
-                  icon: Icons.sensors,
-                  color: Colors.teal,
-                  route: '/stroop_rpt_debug_real',
-                ),
-              ],
-            ),
-          ],
         ],
       ),
     );
@@ -988,13 +961,8 @@ class AssessmentPage extends StatelessWidget {
           };
           final globalParams = await globalState.loadGameParams('common_params', globalDefaultParams);
           switch(title){
-            case "颜色密码":
-              final defaultParams = {
-                'startLevel': 1,
-                "colorCount": 2,
-                "conflictRate": 0.25
-              };
-              params = await globalState.loadGameParams('stroop', defaultParams);
+            case "Stroop 色词干扰":
+              params = await globalState.loadGameParams('stroop_params', StroopTaskConfig().toJson());
               break;
             case "闪电定位器":
               final defaultParams = {

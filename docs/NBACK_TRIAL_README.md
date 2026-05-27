@@ -1,0 +1,80 @@
+# N-back 工作记忆 — Trial 技术文档
+
+> **实现**：`lib/Pages/nback_game.dart`、`lib/Pages/nback_task_config.dart`、`lib/Controller/nback_behavior_controller.dart`  
+> **对齐**：[EEG_TRIAL_ALIGNMENT_README.md](EEG_TRIAL_ALIGNMENT_README.md)  
+> **状态**：v1.0 — 与 Stroop/MOT/RVP 同套 Block×阶梯 + 多 Block EEG
+
+---
+
+## 1. 任务规则（Excel C 组）
+
+- 中央大写字母（池：`BCDFGHJKLMNPQRSTVWXYZ`，无元音减少语音循环）。
+- **0-back**：字母为 `X`（可配置）时按「匹配」。
+- **N-back（N≥1）**：当前字母与 **N 个位置之前** 相同时按「匹配」；否则不按键。
+- 目标试次比例默认 **30%**；正式 **无反馈**（练习可有）。
+
+| C 组默认 | 值 |
+|----------|-----|
+| N 阶梯 | **0-back → 2-back**（每级 30 试） |
+| 字母呈现 | 500 ms |
+| ISI | 1500 ms（SOA ≈ 2000 ms） |
+| 反应窗 | 2000 ms（自字母 onset，含空屏期） |
+| 注视 | 500 ms |
+| Block | 2（每 Block 重复完整阶梯） |
+| 练习 | 10 试，1-back，有反馈 |
+
+---
+
+## 2. 试次状态机
+
+```
+[FIXATION] → [字母可见 ~500ms] → [空屏仍可反应至反应窗结束] → [ITI] → 下一试
+```
+
+- 漏报：目标未在反应窗内按键。  
+- 虚报：非目标按键。  
+- 正确抑制：非目标且未按键。
+
+**Block 边界**：正式 Block 结束 → `recordBlockEnd` → `safeStopRecord` → 休息对话框 → `safeStartRecord`。
+
+---
+
+## 3. 时间戳字段
+
+| 阶段 | JSON 字段 | 补偿 |
+|------|-----------|------|
+| 注视 | `fixationOnset` | +compMs |
+| 字母出现 | **`stimulusOnset`** | +compMs（ERP 主锁） |
+| 字母消失 | `stimulusOffset` | +compMs |
+| 按键 | `responseOnset` | 不补偿 |
+| 试次结束 | `trialEnd` | +compMs |
+| RT | `rt` | stimulus→response，导出 −compMs |
+
+另有：`nLevel`、`condition`（target/non_target）、`letter`、`isTarget`、`isPractice`、`blockIndex`、`trialSeed`。
+
+---
+
+## 4. 预设
+
+| 预设 | N 阶梯 | 每级试次 | Block | 目标率 | 备注 |
+|------|--------|----------|-------|--------|------|
+| 行为学标准(C组) | 0→2 | 30 | 2 | 30% | 文献 C 组 |
+| ERP前额探索 | 0→1→2 | 45 | 2 | 33% | ISI 2000，试次更密 |
+| 快速调试 | 固定 1 | 12 | 1 | 30% | 联调 |
+
+---
+
+## 5. ERP（前额 5 导）
+
+- **对齐**：`stimulusOnset`（目标/非目标分列叠加）；负荷效应比较 0/1/2-back 分段。  
+- **勿**按后部 P3 单电极范式直接解释；宜结合 frontal theta / 负荷相关成分（离线）。  
+- 预设 ERP 较行为学 **每级 +15 试、含 1-back**，便于分负荷叠加。
+
+---
+
+## 6. 自测清单
+
+- [ ] Config 预设 → Tutorial → 完整跑通 0/2-back  
+- [ ] 2 Block 各生成独立录制/manifest  
+- [ ] JSON 中 `stimulusOnset` 与 CSV 抽检  
+- [ ] 报告页分 condition 准确率/RT

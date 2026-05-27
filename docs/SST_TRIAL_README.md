@@ -1,6 +1,7 @@
 # SST 范式 Trial-by-Trial 技术文档
 
-> **面向 Agent 的阅读指引**：本文档描述停止信号任务（Stop Signal Task）的单试次数据格式、时间戳采集机制、渲染补偿策略、数据保存/上传流程，以及 **Trial 级 EEG 对齐（行为学 JSON + CSV，非 event.edf）**。阅读本文档后应能独立理解 `sst_game.dart` + `sst_behavior_controller.dart` 的完整工作流。
+> **面向 Agent 的阅读指引**：本文档描述停止信号任务（Stop Signal Task）的单试次数据格式、时间戳采集、数据保存/上传流程。  
+> **Trial 级 EEG 对齐通用规则**（JSON + CSV、不用 `event.edf`、帧补偿）见 [EEG_TRIAL_ALIGNMENT_README.md](EEG_TRIAL_ALIGNMENT_README.md)。
 
 ---
 
@@ -243,54 +244,21 @@ SST 每个试次写入 `trial_data[]` 的字段即对齐用的 ground truth：
 | `triggerTime` | Stop 信号变红 onset；Go 试次 = `startTime` | `addPostFrameCallback` → `_stopSignalOnsetTime` |
 | `rt` | 相对刺激的 RT（已帧补偿，与 `startTime` 自洽）| `_responseTime - _stimulusOnsetTime`，导出时 `-compMs` |
 
-ERP / epoch 提取：用 `startTime` 或 `triggerTime` 在 `*_eeg_EP_*-ch*.csv` 中找最近 `timestamp_ms`（详见 `DATA_STORAGE_README.md` §12、`EEG_TRIAL_ALIGNMENT_README.md`，实测综合误差通常 1–3ms，<5ms）。
+ERP / epoch 提取：用 `startTime` 或 `triggerTime` 在 `*_eeg_EP_*-ch*.csv` 中找最近 `timestamp_ms`（流程见 [EEG_TRIAL_ALIGNMENT_README.md](EEG_TRIAL_ALIGNMENT_README.md)；存储路径见 [DATA_STORAGE_README.md](DATA_STORAGE_README.md) §12）。
 
 录制边界：`RecordManager.safeStartRecord()` / `safeStopRecord()` 仅控制 **会话级** EEG 文件落盘与上传，不替代上述 trial 时间戳。
 
-### 8.2 为何不采用 SDK `event.edf` / `eventAdd` 路径
+### 8.2 通用对齐与 `event.edf`
 
-录制目录中的 **`event.edf` 由 SDK（`epstudio_sdk_flutter`）维护**，范式应用层 **不写入** trial 级事件。原因如下（与实测对齐方案对比）：
+**为何不采用 SDK `event.edf` / `eventAdd`、帧补偿边界、残余误差说明** → 见 [EEG_TRIAL_ALIGNMENT_README.md](EEG_TRIAL_ALIGNMENT_README.md)（全文以此为准，本文不再重复）。
 
-| 维度 | 行为学 JSON + EEG CSV（本项目）| SDK `event.edf`（`eventAdd` → `writeAnnotation`）|
-|---|---|---|
-| 维护方 | 本 App 范式 + `SSTBehaviorController` | SDK / 其他模块，本仓库范式不依赖 |
-| Trial 事件 | 每条 trial 有 `startTime`/`triggerTime` | 默认仅 `START_RECORD`/`STOP_RECORD` 等系统事件 |
-| 时间基准 | 与 CSV 同为 Unix ms（平板壁钟域）| Annotation 相对 **录制起点** 的 0.1ms 单位偏移 |
-| 与 UI onset 对齐 | `postFrameCallback` 与导出补偿一致 | 若 `eventAdd` 传入时刻与帧渲染不同步，易额外漂移 |
-| ERP 锁时 | 直接 `align(JSON, CSV)` | 需二次换算，且与 CSV 硬件时钟链不同 |
+### 8.3 SST 特有实现要点
 
-说明：
-
-- SDK **不存在** `sendEvent()`；历史文档中的名称已废弃。若其他模块打标，实际 API 为 `EPStudioSdkFlutter.instance.eventAdd(...)`（见 SDK `event_service.dart`）。
-- `event.edf` 中 annotation 写入逻辑为：`10 * (timestamp - recordStartTimestamp)`（相对录制开始的 0.1ms），与 CSV 每行独立的 `timestamp_ms`（ADC→Unix ms）**不是同一条时间链**。
-- 本仓库 `lib/` 内 **未调用** `eventAdd`；`FearImage` 等处的 `_sendMarker` 仅为注释占位，**不应**作为 SST/MOT 的参考实现。
-
-**结论**：做 SST（及后续 MOT）的 EEG-行为学对齐时，**以行为学 JSON + CSV 为准**；`event.edf` 仅作录制会话/设备状态的辅助，不作为 trial ERP 主索引。
-
-### 8.3 误差补偿是否已做足（SST 当前实现）
-
-已在应用层补偿或规避的误差：
-
-| 误差源 | 处理方式 |
-|---|---|
-| `setState` 到首帧显示的随机等待（0–16ms）| 刺激/Stop onset 均在 `addPostFrameCallback` 内记时 |
-| GPU 扫描 + 像素点亮晚于 callback 约 1 帧 | 导出 JSON 时 `startTime`/`triggerTime` **+compMs**，`rt` **-compMs**（`compMs = round(1000/refreshRate)`）|
-| Stop 信号标称 SSD（Timer）与真实 onset 不一致 | **记录真实** `_stopSignalOnsetTime`，不用 Timer 调度值作为 `triggerTime` |
-| EEG BLE 传输延迟 | CSV `timestamp_ms` 来自设备硬件时钟，不含 BLE 延迟（见 `DATA_STORAGE_README`）|
-
-**故意保留、不再二次补偿的残余**（跨试次一致，不影响组内 ERP 叠加）：
-
-| 残余 | 量级 | 说明 |
-|---|---|---|
-| 触摸反应延迟 | ~10–30ms 系统性 | 含在 `rt` 中；SST 组内比较可接受 |
-| `postFrameCallback` 后 build/paint 抖动 | ~1ms 随机 | 无法从软件侧完全消除 |
-| 平板与头带时钟一次性同步 + 长时漂移 | ~1ms / 连接；<3ms/30min | 见数据文档实测 |
-| `compMs` 取整 | <1ms | 随刷新率自动适配 |
-| 注视点（fixation）onset | 未写入 JSON | SST 锁时用 `startTime`/`triggerTime`，不需 fixation 字段 |
-
-**未实现、且当前方案不需要的**：trial 级 `eventAdd` 数字码、`sendEvent`、将 `responseTime` 单独导出为 epoch 字段（可由 `startTime + rt` 还原）。
-
-综合判断：**在「JSON + CSV 对齐」架构下，应用层已做到当前设计下的合理上限**；进一步压误差需硬件（触发线、眼动）或改分析窗，而非再叠一层 SDK event 标。
+| 要点 | 说明 |
+|------|------|
+| Stop onset | **记录真实** `_stopSignalOnsetTime`，不用 Timer 标称 SSD 作为 `triggerTime` |
+| 导出字段 | `startTime` / `triggerTime` 已 +compMs；`rt` 已 −compMs |
+| 未写入 JSON | fixation onset（锁时用 `startTime` / `triggerTime` 即可） |
 
 ---
 
@@ -331,11 +299,10 @@ STOP_SIGNAL_FORCED_DISPLAY_MS = 300  // Stop信号最短显示时长
 
 ## 11. 时间精度总结
 
-| 时间量 | 精度 | 说明 |
-|---|---|---|
-| `startTime` / `triggerTime`（JSON）| ~1–2ms 随机 + <1ms 取整 | postFrameCallback + `compMs` 后，与 CSV 对齐典型 1–3ms |
-| rawRT（内存）| 含触摸延迟 | ~10–30ms 系统性，trial 间一致，导出时减 `compMs` |
-| rt（JSON）| 与上同 | `rawRT - compMs`，保证 `startTime + rt` ≈ 点击壁钟时刻 |
-| SSD 标称值 | ±2–5ms | 仅用于调度 Stop Timer；`triggerTime` 记真实 onset |
-| 补偿量 `compMs` | 依屏幕精确 | `round(1000 / refreshRate)`，120Hz→8ms，60Hz→17ms |
-| EEG–行为学综合 | **<5ms**（典型 1–3ms）| 见 `DATA_STORAGE_README.md` §12.3 实测 |
+通用对齐精度与补偿原则见 [EEG_TRIAL_ALIGNMENT_README.md](EEG_TRIAL_ALIGNMENT_README.md)。
+
+| 时间量 | 说明（SST 特有） |
+|---|---|
+| `startTime` / `triggerTime`（JSON）| postFrameCallback + `compMs` |
+| rawRT / `rt` | 导出时 `rt = rawRT - compMs`；`startTime + rt` ≈ 点击壁钟时刻 |
+| SSD 标称值 | 仅调度 Stop Timer；`triggerTime` 记真实 onset |

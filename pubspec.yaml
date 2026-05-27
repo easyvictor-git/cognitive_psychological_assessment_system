@@ -90,9 +90,6 @@ flutter:
     - assets/images/踝膝恐惧/一般恐惧/
     - assets/images/踝膝恐惧/一般照片/
     - assets/resource/server.json
-    - assets/debug/stroop_real.edf
-    - assets/debug/stroop_trails.json
-
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

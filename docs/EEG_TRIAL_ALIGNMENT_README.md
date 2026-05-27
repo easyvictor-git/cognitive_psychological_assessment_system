@@ -22,7 +22,7 @@
 | EEG CSV | `timestamp_ms` | 设备 ADC → Unix ms（不含 BLE 延迟）|
 | 会话边界 | `safeStartRecord` / `safeStopRecord` | 控制录制文件夹起止 |
 
-详见：`SST_TRIAL_README.md` §4–§8、`DATA_STORAGE_README.md` §12。
+范式实现细节：`SST_TRIAL_README.md` §4、§8.1；`MOT_TRIAL_README.md` §5–§6。存储路径：`DATA_STORAGE_README.md` §12。
 
 ---
 
@@ -100,6 +100,7 @@ SST 等范式每个 Block 会 `stopRecord` → `startRecord`，云端出现 **N 
 
 | 文档 | 内容 |
 |------|------|
-| `SST_TRIAL_README.md` §8 | SST 字段与补偿清单 |
+| `SST_TRIAL_README.md` §8.1、§8.3 | SST 对齐字段与特有实现 |
+| `MOT_TRIAL_README.md` §5–§6 | MOT 阶段字段与补偿字段列表 |
 | `DATA_STORAGE_README.md` §12 | CSV 格式与 Python 对齐示例 |
 | `UI_STRUCTURE_README.md` §5.1 | 通用四阶段流程 |

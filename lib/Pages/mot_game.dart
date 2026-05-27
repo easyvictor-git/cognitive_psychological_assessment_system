@@ -9,7 +9,10 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../Colors/app_style.dart';
+import '../Common/Utils/paradigm_tutorial_copy.dart';
+import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
+import '../Widget/paradigm_tutorial_page.dart';
 import '../Controller/mot_behavior_controller.dart';
 import '../States/global_state.dart';
 import 'mot_task_config.dart';
@@ -497,73 +500,25 @@ class MOTTutorialView extends StatelessWidget {
 
   const MOTTutorialView({super.key, required this.config});
 
+  Future<void> _start(BuildContext context) async {
+    await startParadigmFromTutorial(context, gamePage: MOTGameEngine(config: config));
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('MOT 说明')),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('任务说明', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
-            const Text(
-              '1. 注视中央十字。\n'
-              '2. 部分球会闪烁标记为目标（约 2 秒）。\n'
-              '3. 所有球同色并开始运动，请用注意力盯住目标（不要点击）。\n'
-              '4. 运动停止后，点选你认为是目标的球，再按「完成选择」。\n'
-              '5. 练习 5 试可看到反馈；正式试次无逐试反馈。',
-              style: TextStyle(height: 1.6, fontSize: 15),
-            ),
-            const Spacer(),
-            SizedBox(
-              width: double.infinity,
-              height: 56,
-              child: ElevatedButton(
-                onPressed: () => _startGame(context),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppStyle.primaryBlue,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                child: const Text('开始测评', style: TextStyle(fontSize: 18)),
-              ),
-            ),
-          ],
-        ),
-      ),
+    return ParadigmTutorialPage(
+      title: '多目标追踪',
+      subtitle: '好几个球在动，只要盯住一开始标记过的那几个，最后点出来。',
+      steps: [
+        '先看屏幕中央的十字。',
+        '有几个球会闪一下，表示「这是要记住的目标」（可能有多个）。',
+        '然后所有球变成同色并开始移动——用眼睛跟着目标走，这时不要点屏幕。',
+        '球停住后，点你认为是目标的所有球（可以点多颗），再按【完成选择】。',
+        '练习几轮会告诉你点对没有；正式测试一般不再每轮提示。',
+      ],
+      tip: '追踪时眼睛跟着球走，不要靠猜最后停在哪。',
+      onStart: _start,
     );
-  }
-
-  Future<void> _startGame(BuildContext context) async {
-    final deviceId = await _getDeviceId();
-    if (deviceId.isEmpty) {
-      EasyLoading.showToast('请添加设备');
-      return;
-    }
-    if (!GlobalState.getInstance().isDeviceConnected(deviceId)) {
-      EasyLoading.showToast('请连接设备');
-      return;
-    }
-
-    final success = await RecordManager.instance.safeStartRecord();
-    if (!success) {
-      EasyLoading.showToast('录制启动失败');
-      return;
-    }
-
-    if (context.mounted) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => MOTGameEngine(config: config)),
-      );
-    }
-  }
-
-  Future<String> _getDeviceId() async {
-    final params = await GlobalState.getInstance().loadGameParams('common_params_deviceId', {'deviceId': ''});
-    return params['deviceId'] as String? ?? '';
   }
 }
 
@@ -648,7 +603,15 @@ class _MOTGameEngineState extends State<MOTGameEngine> with SingleTickerProvider
     final mq = MediaQuery.of(context);
     final size = mq.size;
     const margin = 48.0;
-    _playArea = Rect.fromLTWH(margin, margin, size.width - margin * 2, size.height - margin * 2 - 80);
+    const bottomChrome = 80.0;
+    final top = mq.padding.top + kToolbarHeight + margin;
+    final bottomReserve = bottomChrome + mq.padding.bottom + margin;
+    _playArea = Rect.fromLTWH(
+      margin,
+      top,
+      size.width - margin * 2,
+      (size.height - top - bottomReserve).clamp(120.0, size.height),
+    );
 
   // 假设水平可视约 30°，用于 °→px 换算（写入 meta 供离线分析）
     final pxPerDeg = _playArea.width / 30.0;
@@ -1094,7 +1057,7 @@ class _MOTGameEngineState extends State<MOTGameEngine> with SingleTickerProvider
         ),
         body: Stack(
           children: [
-            if (_phase == _MotPhase.fixation || _phase == _MotPhase.iti) _buildFixation(),
+            if (_phase == _MotPhase.fixation || _phase == _MotPhase.iti) _buildFixationInPlayArea(),
             if (_phase == _MotPhase.cue || _phase == _MotPhase.tracking || _phase == _MotPhase.response)
               ..._balls.map((b) => _buildBall(b)),
             if (_phase == _MotPhase.response) _buildConfirmBar(),
@@ -1113,11 +1076,26 @@ class _MOTGameEngineState extends State<MOTGameEngine> with SingleTickerProvider
     );
   }
 
-  Widget _buildFixation() {
-    return Center(
-      child: Text(
-        '+',
-        style: TextStyle(color: Colors.white.withOpacity(0.9), fontSize: 48, fontWeight: FontWeight.w300),
+  /// 注视点落在运动场内（已扣除底部确认条），与追踪阶段区域一致。
+  Widget _buildFixationInPlayArea() {
+    if (_playArea.width <= 0 || _playArea.height <= 0) {
+      return Center(
+        child: Text(
+          '+',
+          style: TextStyle(color: Colors.white.withOpacity(0.9), fontSize: 48, fontWeight: FontWeight.w300),
+        ),
+      );
+    }
+    return Positioned(
+      left: _playArea.left,
+      top: _playArea.top,
+      width: _playArea.width,
+      height: _playArea.height,
+      child: Center(
+        child: Text(
+          '+',
+          style: TextStyle(color: Colors.white.withOpacity(0.9), fontSize: 48, fontWeight: FontWeight.w300),
+        ),
       ),
     );
   }

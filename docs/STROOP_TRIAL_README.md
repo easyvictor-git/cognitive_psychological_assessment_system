@@ -1,0 +1,65 @@
+# Stroop 色词干扰 — Trial 技术文档
+
+> **实现**：`lib/Pages/stroop_game.dart`、`lib/Pages/stroop_task_config.dart`、`lib/Controller/stroop_behavior_controller.dart`  
+> **对齐**： [EEG_TRIAL_ALIGNMENT_README.md](EEG_TRIAL_ALIGNMENT_README.md)（JSON epoch ms + CSV，不用 `event.edf` trial 码）
+
+---
+
+## 1. 任务规则（Excel C 组）
+
+- 中央呈现颜色词；被试按 **字体颜色** 反应（4 个色块按钮，选项数可配置 2–6）。
+- **一致**：词义与字色相同；**不一致**：词义与字色不同。
+- 默认：正式 72 试（50% 不一致）+ 练习 16 试（额外，不计入正式数）。
+
+---
+
+## 2. 试次状态机
+
+```
+[FIXATION] → [色词可见 + 按钮] (~450ms) → [色词消失，按钮仍可见] → (反应或反应窗超时) → [ISI]
+```
+
+- **色词呈现** `stimulusDisplayMs`（默认 450，ERP 预设 400）：中央字消失，减少「盯着字思考」。
+- **反应窗** `responseWindowMs`（默认 1500）：自 `stimulusOnset` 起计时，按钮全程可点。
+
+正式多 Block：Block 边界 → `recordBlockEnd` → `safeStopRecord` → 休息 → `safeStartRecord`。
+
+---
+
+## 3. 时间戳字段
+
+| 阶段 | JSON 字段 | 补偿 |
+|------|-----------|------|
+| 注视 | `fixationOnset` | +compMs |
+| 色词出现 | **`stimulusOnset`** | +compMs（ERP 主锁） |
+| 色词消失 | `stimulusOffset` | +compMs |
+| 按键 | `responseOnset` | 不补偿 |
+| 试次结束 | `trialEnd` | +compMs |
+| RT | `rt` | stimulus→response，导出时 −compMs |
+
+另有：`condition`（congruent/incongruent）、`word`、`inkColorId`、`responseColorId`、`isPractice`、`blockIndex`。
+
+---
+
+## 4. 预设
+
+| 预设 | 正式 | Block | ISI | 练习 |
+|------|------|-------|-----|------|
+| 行为学标准(C组) | 72 | 1 | 500ms | 16 |
+| ERP前额探索 | 96 | 2 | 1200ms | 12 |
+| 快速调试 | 40 | 1 | 500ms | 8 |
+
+---
+
+## 5. 存储
+
+- 本地：`Documents/stroop_behavioral_records/`
+- 录制目录：`STROOP_<姓名>.json`
+- 云端：`t_behavioral_records`，`trialsData.meta.eegBlockManifests`（多 Block 时）
+
+---
+
+## 6. 指标（离线/报告）
+
+- 干扰效应 RT = mean(RT_incongruent) − mean(RT_congruent)（正式、非 Miss）
+- 准确率干扰、分条件 RT/准确率

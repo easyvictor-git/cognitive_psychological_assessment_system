@@ -1,26 +1,34 @@
 import 'package:cognitive_psychological_assessment_system/Pages/Setings/task_settings.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/config.dart';
-import 'package:cognitive_psychological_assessment_system/Pages/card.dart';
-import 'package:cognitive_psychological_assessment_system/Pages/dotprobe.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/dotprobe_game.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/fert.dart';
-import 'package:cognitive_psychological_assessment_system/Pages/gonogo.dart';
-import 'package:cognitive_psychological_assessment_system/Pages/igt.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/gonogo_game.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/pal_game.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/swm_game.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/cgt_game.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/rt_game.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/motor_game.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/soc_game.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/raven_game.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/igt_game.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/match.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/mole.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/puzzle.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/schulte.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/sudou.dart';
-import 'package:cognitive_psychological_assessment_system/Pages/nback.dart';
-import 'package:cognitive_psychological_assessment_system/Pages/tmt.dart';
-import 'package:cognitive_psychological_assessment_system/Pages/wcst.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/nback_game.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/tmt_game.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/wcst_game.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/sst_game.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/fear_image_task.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/mot_game.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../Pages/stroop.dart';
-import '../Pages/stroop_rpt.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/stroop_game.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/rvp_game.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/dms_game.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/flanker_game.dart';
 import '../Pages/ClinicalScale/scale_mchatr.dart';
 import '../Pages/ClinicalScale/scale_mmse.dart';
 import '../Pages/ClinicalScale/scale_moca.dart';
@@ -54,35 +62,97 @@ final GoRouter router = GoRouter(
       path: '/admin_dashboard',
       builder: (BuildContext context, GoRouterState state) => const AdminDashboardApp(),
     ),
-    // 色词干扰
+    // Stroop 色词干扰
     GoRoute(
       path: '/stroop',
       builder: (BuildContext context, GoRouterState state) => const StroopPage(),
     ),
     GoRoute(
-      path: '/stroop_game_page',
-      builder: (BuildContext context, GoRouterState state) {
-        final parameter = state.extra as Map;
-        return StroopGamePage(timeDifficultyLevel: parameter["startLevel"] as int? ?? 1, colorCount: parameter["colorCount"] as int? ?? 2, conflictRate: parameter["conflictRate"] as double? ?? 0.25);
-      },
+      path: '/stroop_configuration_view',
+      builder: (BuildContext context, GoRouterState state) => const StroopPage(),
     ),
     GoRoute(
-      path: '/stroop_instruction_page',
+      path: '/stroop_tutorial_view',
       builder: (BuildContext context, GoRouterState state) {
-        final parameter = state.extra as Map;
-        return StroopInstructionPage(timeDifficultyLevel: parameter["startLevel"] as int? ?? 1, colorCount: parameter["colorCount"] as int? ?? 2, conflictRate: parameter["conflictRate"] as double? ?? 0.25);
+        final config = state.extra as StroopTaskConfig?;
+        return StroopTutorialView(config: config ?? StroopTaskConfig());
       },
     ),
-    // 记忆翻牌
+    // RVP 数字哨兵
+    GoRoute(
+      path: '/rvp',
+      builder: (BuildContext context, GoRouterState state) => const RvpPage(),
+    ),
+    GoRoute(
+      path: '/rvp_configuration_view',
+      builder: (BuildContext context, GoRouterState state) => const RvpPage(),
+    ),
+    GoRoute(
+      path: '/rvp_tutorial_view',
+      builder: (BuildContext context, GoRouterState state) {
+        final config = state.extra as RvpTaskConfig?;
+        return RvpTutorialView(config: config ?? RvpTaskConfig());
+      },
+    ),
+    // Flanker 箭头冲突
+    GoRoute(
+      path: '/flanker',
+      builder: (BuildContext context, GoRouterState state) => const FlankerPage(),
+    ),
+    GoRoute(
+      path: '/flanker_configuration_view',
+      builder: (BuildContext context, GoRouterState state) => const FlankerPage(),
+    ),
+    GoRoute(
+      path: '/flanker_tutorial_view',
+      builder: (BuildContext context, GoRouterState state) {
+        final config = state.extra as FlankerTaskConfig?;
+        return FlankerTutorialView(config: config ?? FlankerTaskConfig());
+      },
+    ),
+    // DMS 延迟匹配样本
+    GoRoute(
+      path: '/dms',
+      builder: (BuildContext context, GoRouterState state) => const DmsPage(),
+    ),
+    GoRoute(
+      path: '/dms_configuration_view',
+      builder: (BuildContext context, GoRouterState state) => const DmsPage(),
+    ),
+    GoRoute(
+      path: '/dms_tutorial_view',
+      builder: (BuildContext context, GoRouterState state) {
+        final config = state.extra as DmsTaskConfig?;
+        return DmsTutorialView(config: config ?? DmsTaskConfig());
+      },
+    ),
+    // PAL 配对联结学习（替代旧 card）
+    GoRoute(
+      path: '/pal',
+      builder: (BuildContext context, GoRouterState state) => const PalPage(),
+    ),
+    GoRoute(
+      path: '/pal_configuration_view',
+      builder: (BuildContext context, GoRouterState state) => const PalPage(),
+    ),
+    GoRoute(
+      path: '/pal_tutorial_view',
+      builder: (BuildContext context, GoRouterState state) {
+        final config = state.extra as PalTaskConfig?;
+        return PalTutorialView(config: config ?? PalTaskConfig());
+      },
+    ),
     GoRoute(
       path: '/card',
-      builder: (BuildContext context, GoRouterState state) => const CardPage(),
+      redirect: (_, __) => '/pal_configuration_view',
     ),
     GoRoute(
       path: '/card_instruction_page',
       builder: (BuildContext context, GoRouterState state) {
-        final parameter = state.extra as Map<String, dynamic>;
-        return CardInstructionPage(params: parameter);
+        final config = state.extra is PalTaskConfig
+            ? state.extra as PalTaskConfig
+            : PalTaskConfig();
+        return PalTutorialView(config: config);
       },
     ),
     // Dot-Probe
@@ -91,121 +161,99 @@ final GoRouter router = GoRouter(
       builder: (BuildContext context, GoRouterState state) => const DotProbePage(),
     ),
     GoRoute(
+      path: '/dot_probe_configuration_view',
+      builder: (BuildContext context, GoRouterState state) => const DotProbePage(),
+    ),
+    GoRoute(
+      path: '/dotprobe_tutorial_view',
+      builder: (BuildContext context, GoRouterState state) {
+        final config = state.extra as DotProbeTaskConfig?;
+        return DotProbeTutorialView(config: config ?? DotProbeTaskConfig());
+      },
+    ),
+    GoRoute(
       path: '/dot_probe_instruction_page',
       builder: (BuildContext context, GoRouterState state) {
-        final parameter = state.extra as Map;
-        DotProbeDifficultyParams params = DotProbeDifficultyParams(
-          level: parameter['selectedLevel'] as int? ?? 3,
-          stimDuration: parameter['stimDuration'] as int? ?? 500,
-          responseWindow: parameter['responseWindow'] as int? ?? 1500,
-          probeOpacity: (parameter['opacityVal'] as num?)?.toDouble() ?? 0.6,
-          isDiscrimination: parameter['isDiscrTask'] as bool? ?? false,
-        );
-
-        DotProbeGameConfig config = DotProbeGameConfig(
-          maxDurationSeconds: (parameter['maxDuration'] as num?)?.toInt() ?? 300,
-          maxTrials: (parameter['maxTrials'] as num?)?.toInt() ?? 40,
-          adaptiveEnabled: parameter['adaptiveEnabled'] as bool? ?? true,
-          startParams: params,
-        );
-
-        return DotProbeInstructionPage(config: config);
+        final config = state.extra as DotProbeTaskConfig?;
+        return DotProbeTutorialView(config: config ?? DotProbeTaskConfig());
       },
     ),
     // TMT
     GoRoute(
       path: '/tmt',
-      builder: (BuildContext context, GoRouterState state) => const TMTPage(),
+      builder: (BuildContext context, GoRouterState state) => const TmtPage(),
+    ),
+    GoRoute(
+      path: '/tmt_configuration_view',
+      builder: (BuildContext context, GoRouterState state) => const TmtPage(),
+    ),
+    GoRoute(
+      path: '/tmt_tutorial_view',
+      builder: (BuildContext context, GoRouterState state) {
+        final config = state.extra as TmtTaskConfig?;
+        return TmtTutorialView(config: config ?? TmtTaskConfig());
+      },
     ),
     GoRoute(
       path: '/tmt_instruction_page',
       builder: (BuildContext context, GoRouterState state) {
-        final parameter = state.extra as Map;
-        TMTGameConfig config = TMTGameConfig(
-          maxDurationSeconds: (parameter['maxDuration'] as num?)?.toInt() ?? 120,
-          maxTrials: (parameter['maxTrials'] as num?)?.toInt() ?? 20,
-          adaptiveEnabled: parameter['adaptiveEnabled'] as bool? ?? true,
-          startLevel: parameter['selectedLevel'] as int? ?? 1,
-        );
-
-        return TMTInstructionPage(config: config);
+        final config = state.extra as TmtTaskConfig?;
+        return TmtTutorialView(config: config ?? TmtTaskConfig());
       },
     ),
-    // Igt
+    // IGT
     GoRoute(
       path: '/igt',
       builder: (BuildContext context, GoRouterState state) => const IgtPage(),
     ),
     GoRoute(
-      path: '/igt_instruction_page',
+      path: '/igt_configuration_view',
+      builder: (BuildContext context, GoRouterState state) => const IgtPage(),
+    ),
+    GoRoute(
+      path: '/igt_tutorial_view',
       builder: (BuildContext context, GoRouterState state) {
-
-        final parameter = state.extra as Map;
-
-        // 处理预设索引：-1 表示自定义
-        int? savedIdx = parameter['selectedPresetIndex'] as int?;
-        int? _selectedPresetIndex = (savedIdx == -1) ? null : (savedIdx ?? 2);
-
-        double _customClarity = (parameter['customClarity'] as num?)?.toDouble() ?? 2.0;
-
-        final List<DifficultyPreset> kPresets = [
-          const DifficultyPreset(1, "Level 1: 入门 (黑白分明)", 4.0), // 坏牌惩罚极大，容易识别
-          const DifficultyPreset(2, "Level 2: 简单 (明显陷阱)", 3.0),
-          const DifficultyPreset(3, "Level 3: 普通 (标准IGT)", 2.0),
-          const DifficultyPreset(4, "Level 4: 困难 (模糊边界)", 1.5),
-          const DifficultyPreset(5, "Level 5: 专家 (极难分辨)", 1.1), // 坏牌只比好牌稍微差一点点
-        ];
-
-        // 如果有预设索引，按预设覆盖自定义值
-        if (_selectedPresetIndex != null &&
-            _selectedPresetIndex! >= 0 &&
-            _selectedPresetIndex! < kPresets.length) {
-          _customClarity = kPresets[_selectedPresetIndex!].penaltyClarity;
-        }
-
-        final config = IgtGameConfig(
-          maxDuration: 0, // 取消时间限制
-          maxTrials: 100, // 固定100题
-          isAdaptive: parameter['useAdaptive'] as bool? ?? true,
-          startPenaltyClarity: _customClarity,
-          startLevelDisplay: _selectedPresetIndex != null ? kPresets[_selectedPresetIndex!].level : -1,
-        );
-        return InstructionPage(config: config,);
+        final config = state.extra as IgtTaskConfig?;
+        return IgtTutorialView(config: config ?? IgtTaskConfig());
       },
     ),
-    // Gonogo
+    GoRoute(
+      path: '/igt_instruction_page',
+      builder: (BuildContext context, GoRouterState state) {
+        final config = state.extra as IgtTaskConfig?;
+        return IgtTutorialView(config: config ?? IgtTaskConfig());
+      },
+    ),
+    // Go/No-Go
     GoRoute(
       path: '/gonogo',
       builder: (BuildContext context, GoRouterState state) => const GonogoPage(),
     ),
-    // Gonogo
+    GoRoute(
+      path: '/gonogo_configuration_view',
+      builder: (BuildContext context, GoRouterState state) => const GonogoPage(),
+    ),
     GoRoute(
       path: '/gonogo_tutorial_view',
       builder: (BuildContext context, GoRouterState state) {
-        return const GonogoTutorialView();
+        final config = state.extra as GonogoTaskConfig?;
+        return GonogoTutorialView(config: config ?? GonogoTaskConfig());
       },
     ),
-    // Nback
+    // N-back 工作记忆
     GoRoute(
       path: '/nback',
-      builder: (BuildContext context, GoRouterState state) => const NBackPage(),
+      builder: (BuildContext context, GoRouterState state) => const NbackPage(),
     ),
     GoRoute(
-      path: '/tutorial_view',
+      path: '/nback_configuration_view',
+      builder: (BuildContext context, GoRouterState state) => const NbackPage(),
+    ),
+    GoRoute(
+      path: '/nback_tutorial_view',
       builder: (BuildContext context, GoRouterState state) {
-        final parameter = state.extra as Map;
-        NBackParams startParams;
-        StimulusType type = StimulusType.values[parameter['stimulusTypeIdx'] as int? ?? 0];
-        startParams = NBackParams(
-          nValue: ((parameter['customNValue'] as num?)?.toDouble() ?? 1.0).toInt(),
-          interStimulusIntervalMs: ((parameter['customISI'] as num?)?.toDouble() ?? 2000.0).toInt(),
-          type: type,
-        );
-        return TutorialView(
-            maxDuration: (parameter['maxDuration'] as num?)?.toInt() ?? 120,
-            maxTrials: (parameter['maxTrials'] as num?)?.toInt() ?? 40,
-            isAdaptive: parameter['isAdaptive'] as bool? ?? true,
-            startParams: startParams);
+        final config = state.extra as NbackTaskConfig?;
+        return NbackTutorialView(config: config ?? NbackTaskConfig());
       },
     ),
     // Fert
@@ -236,13 +284,24 @@ final GoRouter router = GoRouter(
     // WCST
     GoRoute(
       path: '/wcst',
-      builder: (BuildContext context, GoRouterState state) => const WCSTMainController(),
+      builder: (BuildContext context, GoRouterState state) => const WcstPage(),
+    ),
+    GoRoute(
+      path: '/wcst_configuration_view',
+      builder: (BuildContext context, GoRouterState state) => const WcstPage(),
+    ),
+    GoRoute(
+      path: '/wcst_tutorial_view',
+      builder: (BuildContext context, GoRouterState state) {
+        final config = state.extra as WcstTaskConfig?;
+        return WcstTutorialView(config: config ?? WcstTaskConfig());
+      },
     ),
     GoRoute(
       path: '/wcst_instruction_page',
       builder: (BuildContext context, GoRouterState state) {
-        final parameter = state.extra as Map;
-        return  const WCSTMainController(fromSetting: false);
+        final config = state.extra as WcstTaskConfig?;
+        return WcstTutorialView(config: config ?? WcstTaskConfig());
       },
     ),
     // SST (Stop Signal Task)
@@ -266,6 +325,106 @@ final GoRouter router = GoRouter(
     GoRoute(
       path: '/fear_image',
       builder: (BuildContext context, GoRouterState state) => const FearImagePage(),
+    ),
+    // SWM 空间工作记忆
+    GoRoute(
+      path: '/swm',
+      builder: (BuildContext context, GoRouterState state) => const SwmPage(),
+    ),
+    GoRoute(
+      path: '/swm_configuration_view',
+      builder: (BuildContext context, GoRouterState state) => const SwmPage(),
+    ),
+    GoRoute(
+      path: '/swm_tutorial_view',
+      builder: (BuildContext context, GoRouterState state) {
+        final config = state.extra as SwmTaskConfig?;
+        return SwmTutorialView(config: config ?? SwmTaskConfig());
+      },
+    ),
+    // CGT 剑桥赌博
+    GoRoute(
+      path: '/cgt',
+      builder: (BuildContext context, GoRouterState state) => const CgtPage(),
+    ),
+    GoRoute(
+      path: '/cgt_configuration_view',
+      builder: (BuildContext context, GoRouterState state) => const CgtPage(),
+    ),
+    GoRoute(
+      path: '/cgt_tutorial_view',
+      builder: (BuildContext context, GoRouterState state) {
+        final config = state.extra as CgtTaskConfig?;
+        return CgtTutorialView(config: config ?? CgtTaskConfig());
+      },
+    ),
+    // RT 反应时间
+    GoRoute(
+      path: '/rt',
+      builder: (BuildContext context, GoRouterState state) => const RtPage(),
+    ),
+    GoRoute(
+      path: '/rt_configuration_view',
+      builder: (BuildContext context, GoRouterState state) => const RtPage(),
+    ),
+    GoRoute(
+      path: '/rt_tutorial_view',
+      builder: (BuildContext context, GoRouterState state) {
+        final config = state.extra as RtTaskConfig?;
+        return RtTutorialView(config: config ?? RtTaskConfig());
+      },
+    ),
+    // Motor 运动控制
+    GoRoute(
+      path: '/motor',
+      builder: (BuildContext context, GoRouterState state) => const MotorPage(),
+    ),
+    GoRoute(
+      path: '/motor_configuration_view',
+      builder: (BuildContext context, GoRouterState state) => const MotorPage(),
+    ),
+    GoRoute(
+      path: '/motor_tutorial_view',
+      builder: (BuildContext context, GoRouterState state) {
+        final config = state.extra as MotorTaskConfig?;
+        return MotorTutorialView(config: config ?? MotorTaskConfig());
+      },
+    ),
+    // SOC 剑桥袜袋
+    GoRoute(
+      path: '/soc',
+      builder: (BuildContext context, GoRouterState state) => const SocPage(),
+    ),
+    GoRoute(
+      path: '/soc_configuration_view',
+      builder: (BuildContext context, GoRouterState state) => const SocPage(),
+    ),
+    GoRoute(
+      path: '/soc_tutorial_view',
+      builder: (BuildContext context, GoRouterState state) {
+        final config = state.extra as SocTaskConfig?;
+        return SocTutorialView(config: config ?? SocTaskConfig());
+      },
+    ),
+    // Raven 瑞文矩阵
+    GoRoute(
+      path: '/raven',
+      builder: (BuildContext context, GoRouterState state) => const RavenPage(),
+    ),
+    GoRoute(
+      path: '/raven_configuration_view',
+      builder: (BuildContext context, GoRouterState state) => const RavenPage(),
+    ),
+    GoRoute(
+      path: '/raven_tutorial_view',
+      builder: (BuildContext context, GoRouterState state) {
+        final config = state.extra as RavenTaskConfig?;
+        return RavenTutorialView(config: config ?? RavenTaskConfig());
+      },
+    ),
+    GoRoute(
+      path: '/tutorial_view',
+      redirect: (_, __) => '/nback_configuration_view',
     ),
     // MOT 多目标追踪
     GoRoute(
@@ -307,30 +466,6 @@ final GoRouter router = GoRouter(
     GoRoute(
       path: '/sudou',
       builder: (BuildContext context, GoRouterState state) => const SudokuGamePage(),
-    ),
-
-    // [DEBUG] Stroop EEG 报告 — 理想数据模式（固定低噪声，验证算法）
-    GoRoute(
-      path: '/stroop_rpt_debug',
-      builder: (BuildContext context, GoRouterState state) =>
-          const iPadStroopUltraDashboard(
-              debugMode: StroopDebugMode.ideal),
-    ),
-
-    // [DEBUG] Stroop EEG 报告 — 高噪演示模式（高噪声 + 软模板注入保底）
-    GoRoute(
-      path: '/stroop_rpt_debug_noise',
-      builder: (BuildContext context, GoRouterState state) =>
-          const iPadStroopUltraDashboard(
-              debugMode: StroopDebugMode.highNoise),
-    ),
-
-    // [DEBUG] Stroop EEG 报告 — 真实 EDF 数据模式（N450 注入 ×2 幅值）
-    GoRoute(
-      path: '/stroop_rpt_debug_real',
-      builder: (BuildContext context, GoRouterState state) =>
-          const iPadStroopUltraDashboard(
-              debugMode: StroopDebugMode.realData),
     ),
 
     // M-CHAT

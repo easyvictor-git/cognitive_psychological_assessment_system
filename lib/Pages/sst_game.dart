@@ -8,7 +8,10 @@ import 'package:provider/provider.dart';
 
 import '../Colors/app_style.dart';
 import '../Common/Utils/paradigm_eeg_session_tracker.dart';
+import '../Common/Utils/paradigm_tutorial_copy.dart';
+import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
+import '../Widget/paradigm_tutorial_page.dart';
 import '../Controller/sst_behavior_controller.dart';
 import '../Controller/sst_staircase_controller.dart';
 import '../States/global_state.dart';
@@ -485,216 +488,77 @@ class SSTTutorialView extends StatefulWidget {
 }
 
 class _SSTTutorialViewState extends State<SSTTutorialView> {
+  Future<void> _start(BuildContext context) async {
+    await startParadigmFromTutorial(
+      context,
+      gamePage: SSTGameEngine(config: widget.config),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(32.0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 120, 
-                height: 120,
-                decoration: BoxDecoration(
-                  color: Colors.blue[50], 
-                  borderRadius: BorderRadius.circular(60)
-                ),
-                child: const Icon(Icons.stop_circle, size: 60, color: Colors.red),
-              ),
-              const SizedBox(height: 20),
-              const Text(
-                "停止信号任务说明", 
-                style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)
-              ),
-              const SizedBox(height: 40),
-
-              // Go试次说明
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.grey.withOpacity(0.2)),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.05), 
-                      blurRadius: 8, 
-                      offset: const Offset(0, 2)
-                    )
-                  ],
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        const SizedBox(
-                          width: 60,
-                          height: 60,
-                          child: Icon(Icons.arrow_back, color: Colors.black, size: 54),
-                        ),
-                        const SizedBox(width: 16),
-                        const Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                "Go 信号", 
-                                style: TextStyle(
-                                  fontSize: 16, 
-                                  fontWeight: FontWeight.bold, 
-                                  color: Colors.green
-                                )
-                              ),
-                              SizedBox(height: 4),
-                              Text(
-                                "看到黑色箭头后，立即点击对应的左右半屏区域！",
-                                style: TextStyle(fontSize: 14),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              
-              const SizedBox(height: 20),
-              
-              // Stop试次说明
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.grey.withOpacity(0.2)),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.05), 
-                      blurRadius: 8, 
-                      offset: const Offset(0, 2)
-                    )
-                  ],
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        const SizedBox(
-                          width: 60,
-                          height: 60,
-                          child: Icon(Icons.arrow_back, color: Colors.red, size: 54),
-                        ),
-                        const SizedBox(width: 16),
-                        const Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                "Stop 信号", 
-                                style: TextStyle(
-                                  fontSize: 16, 
-                                  fontWeight: FontWeight.bold, 
-                                  color: Colors.red
-                                )
-                              ),
-                              SizedBox(height: 4),
-                              Text(
-                                "箭头变为红色时，立即抑制反应，不要点击左右半屏区域！",
-                                style: TextStyle(fontSize: 14),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 30),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9), 
-                  borderRadius: BorderRadius.circular(12)
-                ),
-                child: Text(
-                  "⚠ 注意：任务共 ${widget.config.totalTrials} 个试次，分为 ${widget.config.totalBlocks} 个Block。\n"
-                  "请根据箭头方向点击对应的左右半屏区域；若箭头变红，请立即停止点击。",
-                  style: const TextStyle(color: Color(0xFF475569), height: 1.5, fontSize: 13),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-              
-              const Spacer(),
-              SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: ElevatedButton(
-                  onPressed: () async {
-                    // 检查设备和启动录制
-                    await _startGame();
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppStyle.primaryBlue,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)
-                    ),
-                    elevation: 2,
-                  ),
-                  child: const Text("开始测评", style: TextStyle(fontSize: 18)),
-                ),
-              )
-            ],
+    return ParadigmTutorialPage(
+      title: '停止信号',
+      subtitle: '多数时候要快点按箭头方向；偶尔箭头变红，必须忍住不点。',
+      steps: [
+        '屏幕中央会出现左箭头或右箭头。',
+        '黑色箭头：箭头朝左就点屏幕左半区，朝右就点右半区，越快越好。',
+        '红色箭头：什么都不要点，手指停在原地（即使你已经想点了也要忍住）。',
+        '红色出现前如果已经点了，算冲动错误。',
+        '全程约 ${widget.config.totalTrials} 次，${ParadigmTutorialCopy.sessionSegments(widget.config.totalBlocks)}',
+      ],
+      extra: Column(
+        children: [
+          _sstSignalCard(
+            icon: Icons.arrow_back,
+            iconColor: Colors.black,
+            title: '黑色箭头 · 要点击',
+            body: '朝左点左边，朝右点右边。',
           ),
-        ),
+          const SizedBox(height: 12),
+          _sstSignalCard(
+            icon: Icons.arrow_back,
+            iconColor: Colors.red,
+            title: '红色箭头 · 不要点',
+            body: '看到红色就立刻停手，等进入下一次。',
+          ),
+        ],
+      ),
+      tip: '黑色箭头反应要快；红色箭头克制更重要。',
+      onStart: _start,
+    );
+  }
+
+  Widget _sstSignalCard({
+    required IconData icon,
+    required Color iconColor,
+    required String title,
+    required String body,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey.withOpacity(0.2)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: iconColor, size: 48),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                const SizedBox(height: 4),
+                Text(body, style: const TextStyle(fontSize: 14, height: 1.4)),
+              ],
+            ),
+          ),
+        ],
       ),
     );
-  }
-
-  Future<void> _startGame() async {
-    // 获取设备ID
-    final deviceId = await _getDeviceId();
-    
-    if (deviceId.isEmpty) {
-      EasyLoading.showToast("请添加设备");
-      return;
-    }
-    
-    if (!GlobalState.getInstance().isDeviceConnected(deviceId)) {
-      EasyLoading.showToast("请连接设备");
-      return;
-    }
-    
-    // 启动脑电记录
-    bool success = await RecordManager.instance.safeStartRecord();
-    if (!success) {
-      EasyLoading.showToast("录制启动失败");
-      return;
-    }
-    
-    // 跳转到游戏页面
-    if (mounted) {
-      Navigator.push(
-        context, 
-        MaterialPageRoute(
-          builder: (context) => SSTGameEngine(config: widget.config)
-        )
-      );
-    }
-  }
-
-  Future<String> _getDeviceId() async {
-    final defaultParams = {'deviceId': ""};
-    final params = await GlobalState.getInstance().loadGameParams(
-      'common_params_deviceId', 
-      defaultParams
-    );
-    return params['deviceId'] as String? ?? "";
   }
 }
 

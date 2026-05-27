@@ -427,7 +427,7 @@ SSTPage
 
 **关键参数**（SharedPrefs key: `sst_params`）：刺激持续时间、SSD 初始值、Go/Stop Trial 比例、最大 Trial 数等。
 
-**Trial 级 EEG 对齐**（详见 `docs/SST_TRIAL_README.md` §8）：不使用 SDK `event.edf` trial 码；以 JSON `startTime`/`triggerTime`/`rt` 与 CSV `timestamp_ms` 对齐。
+**Trial 级 EEG 对齐**（详见 `docs/EEG_TRIAL_ALIGNMENT_README.md`）：不使用 SDK `event.edf` trial 码；以 JSON epoch ms 与 CSV `timestamp_ms` 对齐。
 
 **时间戳精度处理**（详见 `docs/SST_TRIAL_README.md`）：
 - 使用 `WidgetsBinding.instance.addPostFrameCallback` 内的 `DateTime.now()` 记录 onset

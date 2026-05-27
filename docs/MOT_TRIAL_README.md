@@ -2,7 +2,7 @@
 
 > **面向 Agent / 实现者**：本文档定义多目标追踪（Multiple Object Tracking, MOT）在本 App 内的**试次时序、行为学 JSON、Trial 级 EEG 对齐时间戳、录制与上传流程**。  
 > **范围**：实验呈现与数据记录；**滤波、伪迹剔除、ERP/频谱指标计算** 由离线分析软件完成，不在本系统内实现。  
-> **对齐方式**：与 SST 相同——**行为学 JSON epoch ms + EEG CSV `timestamp_ms`**，不用范式层 `eventAdd` / `event.edf` trial 码（见 `EEG_TRIAL_ALIGNMENT_README.md`）。
+> **Trial 级 EEG 对齐**（JSON + CSV、不用 `event.edf` trial 码、帧补偿）→ [EEG_TRIAL_ALIGNMENT_README.md](EEG_TRIAL_ALIGNMENT_README.md)。
 
 **实现状态**：`lib/Pages/mot_game.dart`、`lib/Controller/mot_behavior_controller.dart` 已实现；路由见 `router.dart`。
 
@@ -169,20 +169,13 @@
 
 ### 5.4 与 `event.edf` 的关系
 
-- **本范式不向 `eventAdd` 写 trial 码**（理由同 `SST_TRIAL_README.md` §8）。  
-- 分析软件用 **`cueOnset` / `motionOnset` / …** 对齐 CSV `timestamp_ms` 即可。  
-- `event.edf` 中 `START_RECORD` / `STOP_RECORD` 仅标记 **整段录制** 边界。
+不向范式层 `eventAdd` 写 trial 码；分析用下文 phase 字段对齐 CSV `timestamp_ms`。通用说明见 [EEG_TRIAL_ALIGNMENT_README.md](EEG_TRIAL_ALIGNMENT_README.md)。
 
 ---
 
 ## 6. 时间戳采集与帧补偿
 
-与 SST 相同（详见 `SST_TRIAL_README.md` §4、`EEG_TRIAL_ALIGNMENT_README.md`）：
-
-1. **视觉 phase 切换**：`setState` → `WidgetsBinding.instance.addPostFrameCallback` → `DateTime.now()`（内存，未补偿）。  
-2. **用户点击**：`DateTime.now()`（`firstClickOnset` / `confirmOnset`）。  
-3. **写 JSON 时** 对 phase onset 字段 **+compMs**；对 **RT 类** 字段 **−compMs**（保持 `motionOnset + rt ≈ confirmOnset`）。  
-4. **`_detectRefreshRate()`**：`compMs = 1000 / refreshRate`，默认 16.67 ms。
+通用规则（`postFrameCallback`、±compMs、为何不用 `event.edf`）见 [EEG_TRIAL_ALIGNMENT_README.md](EEG_TRIAL_ALIGNMENT_README.md)。MOT 实现要点：
 
 **须补偿的字段**：`cueOnset`, `cueOffset`, `motionOnset`, `motionOffset`, `fixationOnset`, `fixationOffset`, `rt`（若基于 phase 起算）。  
 **通常不补偿**：`firstClickOnset`, `confirmOnset`（已是用户动作时刻；若分析要相对 `motionOffset` 的 RT，用导出后统一公式）。

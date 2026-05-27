@@ -2,16 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 
 // 导入各个游戏页面组件
-import 'stroop.dart';
-import 'dotprobe.dart';
-import 'card.dart';
-import 'igt.dart';
-import 'gonogo.dart';
-import 'nback.dart';
+import 'dotprobe_game.dart';
+import 'stroop_game.dart';
+import 'pal_game.dart';
+import 'igt_game.dart';
+import 'gonogo_game.dart';
+import 'nback_game.dart';
 import 'fert.dart';
-import 'tmt.dart';
-import 'wcst.dart';
-import 'puzzle.dart';
+import 'tmt_game.dart';
+import 'wcst_game.dart';import 'puzzle.dart';
 import 'match.dart';
 import 'mole_config.dart';
 
@@ -1046,21 +1045,21 @@ class _GameConfigPanelState extends State<GameConfigPanel> {
       case 0: // Stroop
         return StroopConfigWrapper();
       case 1: // Dot-Probe
-        return const _DotProbeConfigWrapper();
+        return const DotProbePage();
       case 2: // 记忆翻牌
         return const _CardConfigWrapper();
       case 3: // IGT 决策
-        return const _IgtConfigWrapper();
+        return const IgtPage();
       case 4: // Go/No-Go
         return const _GonogoConfigWrapper();
       case 5: // N-Back
         return const _NbackConfigWrapper();
       case 6: // 连线测试
-        return const _TmtConfigWrapper();
+        return const TmtPage();
       case 7: // 情绪识别
         return const _FertConfigWrapper();
       case 8: // 秘密规则
-        return const WcstConfigWrapper();
+        return const WcstPage();
       case 9: // 拾光拼图
         return const _PuzzleConfigWrapper();
       case 10: // 打地鼠
@@ -1111,7 +1110,7 @@ class _CardConfigWrapper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const CardPage();
+    return const PalPage();
   }
 }
 
@@ -1141,7 +1140,7 @@ class _NbackConfigWrapper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const NBackPage();
+    return const NbackPage();
   }
 }
 
@@ -1161,7 +1160,7 @@ class _TmtConfigWrapper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const TMTPage(fromSetting: true,);
+    return const TmtPage();
   }
 }
 
@@ -1171,7 +1170,7 @@ class WcstConfigWrapper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const WCSTMainController(fromSetting: true);
+    return const WcstPage();
   }
 }
 

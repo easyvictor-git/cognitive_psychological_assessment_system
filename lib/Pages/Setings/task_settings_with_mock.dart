@@ -15,7 +15,7 @@ class TaskSettings extends StatefulWidget {
 class _TaskSettingsState extends State<TaskSettings> {
 
   final List<Map<String, dynamic>> taskItems = [
-    {'title': 'Stroop', 'route': '/stroop', 'sub': '色词干扰', 'icon': Icons.palette, 'color': Colors.red[400]},
+    {'title': 'Stroop', 'route': '/stroop_configuration_view', 'sub': '色词干扰', 'icon': Icons.palette, 'color': Colors.red[400]},
     {'title': 'Dot-Probe', 'route': '/dot_probe', 'sub': '注意偏向', 'icon': Icons.center_focus_strong, 'color': Colors.blue[600]},
     {'title': '记忆翻牌', 'route': '/card', 'sub': '视觉显像', 'icon': Icons.grid_view, 'color': Colors.green[600]},
     {'title': 'IGT 决策', 'route': '/igt', 'sub': '风险博弈', 'icon': Icons.casino, 'color': Colors.amber[700]},

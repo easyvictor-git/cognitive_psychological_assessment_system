@@ -1,0 +1,918 @@
+import 'dart:async';
+
+import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_easyloading/flutter_easyloading.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+
+import '../Colors/app_style.dart';
+import '../Common/Utils/paradigm_eeg_session_tracker.dart';
+import '../Common/Utils/paradigm_tutorial_copy.dart';
+import '../Common/Utils/paradigm_tutorial_start.dart';
+import '../Common/Utils/record_manager.dart';
+import '../Widget/paradigm_tutorial_page.dart';
+import '../Controller/rvp_behavior_controller.dart';
+import '../States/global_state.dart';
+import 'rvp_task_config.dart';
+
+export 'rvp_task_config.dart'
+    show
+        RvpTaskConfig,
+        RvpPresets,
+        RvpSoaScheduleMode,
+        kRvpDefaultTargetSequences,
+        kRvpCantabDigitsPerTarget,
+        kRvpErpDigitsPerTarget;
+
+// =============================================================================
+// 入口 / 配置
+// =============================================================================
+
+class RvpPage extends StatelessWidget {
+  const RvpPage({super.key});
+
+  @override
+  Widget build(BuildContext context) => const RvpConfigView();
+}
+
+class RvpConfigView extends StatefulWidget {
+  const RvpConfigView({super.key});
+
+  @override
+  State<RvpConfigView> createState() => _RvpConfigViewState();
+}
+
+class _RvpConfigViewState extends State<RvpConfigView> {
+  static const _paramsKey = 'rvp_params';
+  final RvpTaskConfig _config = RvpTaskConfig();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadParams();
+  }
+
+  Future<void> _loadParams() async {
+    final m = await GlobalState.getInstance().loadGameParams(_paramsKey, _config.toJson());
+    if (!mounted) return;
+    setState(() => _config.applyPreset(RvpTaskConfig.fromJson(m)));
+  }
+
+  void _applyPreset(RvpTaskConfig p) => setState(() => _config.applyPreset(p));
+
+  void _syncSoaFromParts() {
+    _config.singleSoaMs = _config.digitDisplayMs + _config.isiDurationMs;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fromSetting = context.watch<GlobalState>().fromSetting;
+    final streamLen = _config.buildFullDigitStream().length;
+    final anchors = _config.buildFullDigitStream().where((e) => e.isResponseAnchor).length;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('数字哨兵 (RVP) 配置')),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: AppStyle.cardDecoration,
+              width: double.infinity,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _config.presetLabel.isEmpty ? '自定义' : _config.presetLabel,
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(_config.scheduleSummary, style: const TextStyle(color: AppStyle.textSub, height: 1.45)),
+                  Text(
+                    '数字流 $streamLen · 目标锚点 $anchors',
+                    style: const TextStyle(fontSize: 12, color: AppStyle.textSub),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            const Text('推荐预设', style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: RvpPresets.all()
+                  .map((p) => FilterChip(
+                        label: Text(p.presetLabel),
+                        selected: _config.presetLabel == p.presetLabel,
+                        onSelected: (_) => setState(() => _config.applyPreset(p)),
+                      ))
+                  .toList(),
+            ),
+            ExpansionTile(
+              title: const Text('时间与 SOA', style: TextStyle(fontWeight: FontWeight.bold)),
+              initiallyExpanded: true,
+              children: [
+                _intSlider('数字显示 (ms)', _config.digitDisplayMs, 50, 400, (v) {
+                  setState(() {
+                    _config.digitDisplayMs = (v ~/ 10) * 10;
+                    _syncSoaFromParts();
+                    _config.presetLabel = '';
+                  });
+                }),
+                _intSlider('ISI 空屏 (ms)', _config.isiDurationMs, 200, 2000, (v) {
+                  setState(() {
+                    _config.isiDurationMs = (v ~/ 50) * 50;
+                    _syncSoaFromParts();
+                    _config.presetLabel = '';
+                  });
+                }),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Text(
+                    'SOA = 显示 + ISI = ${_config.digitDisplayMs + _config.isiDurationMs} ms',
+                    style: const TextStyle(fontSize: 12, color: AppStyle.textSub),
+                  ),
+                ),
+                _intSlider('反应窗 (ms)', _config.responseWindowMs, 800, 2500, (v) {
+                  setState(() => _config.responseWindowMs = (v ~/ 100) * 100);
+                }),
+              ],
+            ),
+            ExpansionTile(
+              title: const Text('目标序列', style: TextStyle(fontWeight: FontWeight.bold)),
+              children: [
+                _intSlider('并行序列数', _config.targetSequenceCount, 1, 3, (v) {
+                  setState(() {
+                    _config.targetSequenceCount = v;
+                    _config.presetLabel = '';
+                  });
+                }),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Text(
+                    '标准文献/CANTAB 多为 1 条；3 条为 CANTAB 进阶。当前：'
+                    '${_config.activeTargetSequences().map((s) => s.join("-")).join(" · ")}',
+                    style: const TextStyle(fontSize: 12, color: AppStyle.textSub),
+                  ),
+                ),
+                _intervalSlider(
+                  '正式：每 N 个数字嵌入 1 次目标',
+                  _config.digitsPerTarget,
+                  12,
+                  60,
+                  hintScope: '正式流',
+                  estimatedTargets: _config.estimatedFormalTargetCount,
+                  onChanged: (v) {
+                    setState(() {
+                      _config.digitsPerTarget = v;
+                      _config.presetLabel = '';
+                    });
+                  },
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                  child: Text(
+                    '文献/CANTAB（Wesnes 1983）约每 30 个数字 1 次完整三连序（≈3.3%）。'
+                    '7 分钟、SOA 1000 ms、420 个数字 → 约 ${kRvpCantabFormalDigits7min ~/ kRvpCantabDigitsPerTarget} 次目标，'
+                    '属正常偏低频率；练习可单独调密（下方）。',
+                    style: const TextStyle(fontSize: 12, color: AppStyle.textSub, height: 1.45),
+                  ),
+                ),
+                _intervalSlider(
+                  '练习：每 N 个数字嵌入 1 次目标',
+                  _config.practiceDigitsPerTarget,
+                  6,
+                  25,
+                  hintScope: '练习段',
+                  estimatedTargets: _config.estimatedPracticeTargetCount,
+                  onChanged: (v) {
+                    setState(() {
+                      _config.practiceDigitsPerTarget = v;
+                      _config.presetLabel = '';
+                    });
+                  },
+                ),
+              ],
+            ),
+            ExpansionTile(
+              title: const Text('Block 与数字总量', style: TextStyle(fontWeight: FontWeight.bold)),
+              initiallyExpanded: true,
+              children: [
+                _intSlider('正式 Block 数', _config.totalBlocks, 1, 4, (v) {
+                  setState(() {
+                    _config.totalBlocks = v;
+                    _config.presetLabel = '';
+                  });
+                }),
+                if (_config.soaScheduleMode == RvpSoaScheduleMode.single) ...[
+                  _digitCountSlider(
+                    '每 Block 数字个数',
+                    _config.formalDigitsPerBlock,
+                    120,
+                    900,
+                    _config.effectiveSoaMs,
+                    (v) {
+                      setState(() {
+                        _config.formalDigitsPerBlock = v;
+                        _config.presetLabel = '';
+                      });
+                    },
+                  ),
+                ] else ...[
+                  _digitCountSlider(
+                    '每个 SOA 等级数字个数',
+                    _config.digitsPerSoaLevel,
+                    60,
+                    450,
+                    _config.resolveSoaLevels().isNotEmpty
+                        ? _config.resolveSoaLevels().first
+                        : _config.effectiveSoaMs,
+                    (v) {
+                      setState(() {
+                        _config.digitsPerSoaLevel = v;
+                        _config.presetLabel = '';
+                      });
+                    },
+                  ),
+                ],
+                SwitchListTile(
+                  title: const Text('启用练习', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                  value: _config.enablePractice,
+                  onChanged: (v) => setState(() {
+                    _config.enablePractice = v;
+                    _config.presetLabel = '';
+                  }),
+                ),
+                if (_config.enablePractice)
+                  _digitCountSlider(
+                    '练习数字个数',
+                    _config.practiceDigitCount,
+                    30,
+                    120,
+                    _config.effectiveSoaMs,
+                    (v) {
+                      setState(() {
+                        _config.practiceDigitCount = v;
+                        _config.presetLabel = '';
+                      });
+                    },
+                  ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  child: Text(
+                    '正式合计 ${_config.formalDigitCountTotal} 个数字 · '
+                    '≈ ${RvpTaskConfig.formatDurationZh(_config.formalDurationSec)} · '
+                    '预期目标 ≈${_config.estimatedFormalTargetCount} 次\n'
+                    '${_config.soaScheduleSummary}',
+                    style: const TextStyle(fontSize: 12, color: AppStyle.textSub, height: 1.45),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: ElevatedButton(
+                onPressed: () async {
+                  await GlobalState.getInstance().saveGameParams(_paramsKey, _config.toJson());
+                  if (!context.mounted) return;
+                  if (fromSetting) {
+                    context.pop();
+                  } else {
+                    context.push('/rvp_tutorial_view', extra: _config);
+                  }
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppStyle.primaryBlue,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                child: Text(fromSetting ? '保存配置' : '下一步：说明'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _intSlider(String label, int value, int min, int max, ValueChanged<int> onChanged) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 8),
+            child: Text('$label：$value', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+          ),
+          Slider(
+            value: value.clamp(min, max).toDouble(),
+            min: min.toDouble(),
+            max: max.toDouble(),
+            divisions: (max - min).clamp(1, 200),
+            onChanged: (v) => onChanged(v.round()),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _digitCountSlider(
+    String label,
+    int digitCount,
+    int min,
+    int max,
+    int soaMs,
+    ValueChanged<int> onChanged,
+  ) {
+    final sec = RvpTaskConfig.secondsFromDigitCount(digitCount, soaMs);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 8),
+            child: Text(
+              '$label：$digitCount 个（≈ ${RvpTaskConfig.formatDurationZh(sec)}）',
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+            ),
+          ),
+          Slider(
+            value: digitCount.clamp(min, max).toDouble(),
+            min: min.toDouble(),
+            max: max.toDouble(),
+            divisions: ((max - min) / 10).clamp(5, 80).round(),
+            onChanged: (v) => onChanged(((v / 10).round() * 10).clamp(min, max)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _intervalSlider(
+    String label,
+    int interval,
+    int min,
+    int max, {
+    required String hintScope,
+    required int estimatedTargets,
+    required ValueChanged<int> onChanged,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 8),
+            child: Text(
+              '$label：N = $interval（$hintScope约 $estimatedTargets 次目标）',
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+            ),
+          ),
+          Slider(
+            value: interval.clamp(min, max).toDouble(),
+            min: min.toDouble(),
+            max: max.toDouble(),
+            divisions: max - min,
+            onChanged: (v) => onChanged(v.round()),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// =============================================================================
+// 说明
+// =============================================================================
+
+class RvpTutorialView extends StatelessWidget {
+  final RvpTaskConfig config;
+  const RvpTutorialView({super.key, required this.config});
+
+  Future<void> _start(BuildContext context) async {
+    await startParadigmFromTutorial(context, gamePage: RvpGameEngine(config: config));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final seqLines = config.activeTargetSequences().map((s) {
+      final a = s[0];
+      final b = s[1];
+      final c = s[2];
+      return '连续看到 $a、$b，再出现 $c 时立刻按键（三个数字必须紧挨着出现）。';
+    }).join('\n');
+    return ParadigmTutorialPage(
+      title: '数字哨兵',
+      subtitle: '数字会一个接一个快闪，发现特定「三连」的第三个数字时马上按按钮。',
+      steps: [
+        '盯住屏幕中央。',
+        '每次出现一个数字（2～9），大约 ${ParadigmTutorialCopy.durationMs(config.digitDisplayMs)} 后消失，再出现下一个。',
+        '你要记住最近两个数字，对照下面的目标：',
+        seqLines,
+        '不是目标时不要乱按；漏按目标会算错误。',
+        '练习约 ${config.practiceDigitCount} 个数字（${RvpTaskConfig.formatDurationZh(config.practiceDurationSec)}），会有提示。',
+        '正式约 ${config.formalDigitCountTotal} 个数字（${RvpTaskConfig.formatDurationZh(config.formalDurationSec)}），'
+        '大约会遇到 ${config.estimatedFormalTargetCount} 次需要按键的情况，一般不再提示对错。',
+      ],
+      tip: '节奏较快，提前把手指放在按钮附近，但别抢按。',
+      onStart: _start,
+    );
+  }
+}
+
+// =============================================================================
+// 游戏引擎
+// =============================================================================
+
+enum _RvpUiPhase { digit, isi, blockRest }
+
+class RvpGameEngine extends StatefulWidget {
+  final RvpTaskConfig config;
+  const RvpGameEngine({super.key, required this.config});
+
+  @override
+  State<RvpGameEngine> createState() => _RvpGameEngineState();
+}
+
+class _RvpGameEngineState extends State<RvpGameEngine> with SingleTickerProviderStateMixin {
+  static const _bg = Color(0xFF0F1419);
+  static const _panel = Color(0xFF1A2332);
+  static const _accent = Color(0xFF29B6F6);
+
+  late final List<RvpDigitEvent> _stream;
+  final _controller = RvpBehaviorController();
+  final _trials = <RvpTrialData>[];
+
+  int _index = 0;
+  bool _running = true;
+  _RvpUiPhase _phase = _RvpUiPhase.isi;
+  int? _shownDigit;
+  int _lastBlock = 0;
+
+  DateTime? _sessionStart;
+  DateTime? _digitOnset;
+  double _frameCompMs = 16.67;
+
+  RvpDigitEvent? _openAnchor;
+  bool _anchorResponded = false;
+  Timer? _digitTimer;
+  Timer? _isiTimer;
+  Timer? _anchorTimer;
+
+  late AnimationController _pulseCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _stream = widget.config.buildFullDigitStream();
+    _sessionStart = DateTime.now();
+    _pulseCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 700))
+      ..repeat(reverse: true);
+    _detectRefreshRate();
+    ParadigmEegSessionTracker.instance.startSession(
+      paradigmName: 'RVP',
+      sessionId: _sessionStart!.millisecondsSinceEpoch.toString(),
+      totalBlocks: widget.config.totalBlocks,
+      guineaPigId: GuineaPigCtl.instance.getCurrentGuineaPig().data?.id,
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) => _advanceStream());
+  }
+
+  @override
+  void dispose() {
+    _running = false;
+    _digitTimer?.cancel();
+    _isiTimer?.cancel();
+    _anchorTimer?.cancel();
+    _pulseCtrl.dispose();
+    super.dispose();
+  }
+
+  void _detectRefreshRate() {
+    try {
+      final d = WidgetsBinding.instance.platformDispatcher.displays;
+      if (d.isNotEmpty && d.first.refreshRate > 0) {
+        _frameCompMs = 1000.0 / d.first.refreshRate;
+      }
+    } catch (_) {}
+  }
+
+  int _epoch(DateTime? t, {bool compensate = false}) {
+    if (t == null) return DateTime.now().millisecondsSinceEpoch;
+    final ms = t.millisecondsSinceEpoch;
+    return compensate ? ms + _frameCompMs.round() : ms;
+  }
+
+  void _closeAnchorAsMiss() {
+    final a = _openAnchor;
+    if (a == null || _anchorResponded) return;
+    _trials.add(RvpTrialData(
+      trialIndex: _trials.length,
+      blockIndex: a.blockIndex,
+      isPractice: a.isPractice,
+      trialType: 'miss',
+      targetSequenceKey: a.targetSequenceKey,
+      anchorDigit: a.digit,
+      digitOnset: _epoch(_digitOnset, compensate: true),
+      trialEnd: DateTime.now().millisecondsSinceEpoch,
+      globalDigitIndex: a.globalIndex,
+    ));
+    _openAnchor = null;
+    _anchorResponded = false;
+    _anchorTimer?.cancel();
+  }
+
+  void _onResponse() {
+    if (!_running) return;
+    HapticFeedback.lightImpact();
+    final now = DateTime.now();
+
+    if (_openAnchor != null && !_anchorResponded) {
+      final a = _openAnchor!;
+      _anchorResponded = true;
+      _anchorTimer?.cancel();
+      final rt = _digitOnset != null ? now.difference(_digitOnset!).inMilliseconds - _frameCompMs.round() : null;
+      _trials.add(RvpTrialData(
+        trialIndex: _trials.length,
+        blockIndex: a.blockIndex,
+        isPractice: a.isPractice,
+        trialType: 'hit',
+        targetSequenceKey: a.targetSequenceKey,
+        anchorDigit: a.digit,
+        digitOnset: _epoch(_digitOnset, compensate: true),
+        responseOnset: now.millisecondsSinceEpoch,
+        trialEnd: now.millisecondsSinceEpoch,
+        rt: rt?.clamp(0, 999999),
+        globalDigitIndex: a.globalIndex,
+      ));
+      if (a.isPractice && widget.config.practiceShowFeedback) {
+        EasyLoading.showToast('正确', duration: const Duration(milliseconds: 400));
+      }
+      _openAnchor = null;
+      return;
+    }
+
+    if (!(_openAnchor != null && !_anchorResponded)) {
+      final block = _index < _stream.length ? _stream[_index].blockIndex : _lastBlock;
+      final practice = _index < _stream.length && _stream[_index].isPractice;
+      _trials.add(RvpTrialData(
+        trialIndex: _trials.length,
+        blockIndex: block,
+        isPractice: practice,
+        trialType: 'false_alarm',
+        anchorDigit: _shownDigit ?? 0,
+        responseOnset: now.millisecondsSinceEpoch,
+        trialEnd: now.millisecondsSinceEpoch,
+        globalDigitIndex: _index,
+      ));
+      if (practice && widget.config.practiceShowFeedback) {
+        EasyLoading.showToast('非目标', duration: const Duration(milliseconds: 400));
+      }
+    }
+  }
+
+  Future<void> _advanceStream() async {
+    if (!_running || !mounted) return;
+
+    if (_index >= _stream.length) {
+      await _finishGame();
+      return;
+    }
+
+    final e = _stream[_index];
+    if (_index > 0) {
+      final prev = _stream[_index - 1];
+      if (!prev.isPractice && !e.isPractice && e.blockIndex > prev.blockIndex) {
+        await _onBlockEnd(prev.blockIndex);
+        if (!_running || !mounted) return;
+      }
+    }
+    _lastBlock = e.blockIndex;
+
+    _closeAnchorAsMiss();
+
+    setState(() {
+      _phase = _RvpUiPhase.digit;
+      _shownDigit = e.digit;
+    });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _digitOnset = DateTime.now();
+    });
+
+    if (e.isResponseAnchor) {
+      _openAnchor = e;
+      _anchorResponded = false;
+      _anchorTimer?.cancel();
+      _anchorTimer = Timer(Duration(milliseconds: widget.config.responseWindowMs), () {
+        if (_openAnchor?.globalIndex == e.globalIndex) {
+          _closeAnchorAsMiss();
+          if (e.isPractice && widget.config.practiceShowFeedback) {
+            EasyLoading.showToast('漏报', duration: const Duration(milliseconds: 400));
+          }
+        }
+      });
+    }
+
+    _digitTimer?.cancel();
+    _digitTimer = Timer(Duration(milliseconds: e.digitDisplayMs), () {
+      if (!_running || !mounted) return;
+      setState(() => _phase = _RvpUiPhase.isi);
+      _isiTimer?.cancel();
+      _isiTimer = Timer(Duration(milliseconds: e.isiDurationMs), () {
+        if (!_running || !mounted) return;
+        _index++;
+        _advanceStream();
+      });
+    });
+  }
+
+  Future<void> _onBlockEnd(int completedBlock) async {
+    _closeAnchorAsMiss();
+    setState(() => _phase = _RvpUiPhase.blockRest);
+
+    await ParadigmEegSessionTracker.instance.recordBlockEndAndWriteManifest(blockIndex: completedBlock);
+    await RecordManager.instance.safeStopRecord();
+    if (!mounted || !_running) return;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('休息片刻'),
+        content: Text('Block $completedBlock 已完成，准备进入 Block ${completedBlock + 1}。'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('继续')),
+        ],
+      ),
+    );
+
+    if (!mounted || !_running) return;
+    final ok = await RecordManager.instance.safeStartRecord();
+    if (!ok) EasyLoading.showToast('录制启动失败');
+  }
+
+  Future<void> _finishGame() async {
+    if (!_running) return;
+    _running = false;
+    _digitTimer?.cancel();
+    _isiTimer?.cancel();
+    _anchorTimer?.cancel();
+    _closeAnchorAsMiss();
+
+    final lastBlock = widget.config.totalBlocks.clamp(1, 20);
+    if (_lastBlock > 0) {
+      await ParadigmEegSessionTracker.instance.recordBlockEndAndWriteManifest(blockIndex: _lastBlock);
+    }
+
+    final recordingPath = GlobalStates.instance.currentRecord?.storagePath;
+    await RecordManager.instance.safeStopRecord();
+    await Future.delayed(const Duration(milliseconds: 400));
+
+    final sessionMeta = {
+      'paradigmName': 'RVP',
+      'paradigmVersion': '1.0',
+      'presetLabel': widget.config.presetLabel,
+      'scheduleSummary': widget.config.scheduleSummary,
+      'targetSequenceCount': widget.config.targetSequenceCount,
+      'digitDisplayMs': widget.config.digitDisplayMs,
+      'isiDurationMs': widget.config.isiDurationMs,
+      'startTime': _sessionStart!.millisecondsSinceEpoch,
+      'frameCompensationMs': _frameCompMs.round(),
+    };
+
+    final report = _controller.buildReport(
+      sessionId: _sessionStart!.millisecondsSinceEpoch.toString(),
+      totalBlocks: widget.config.totalBlocks,
+      trials: _trials,
+      sessionMeta: sessionMeta,
+      totalDigits: _stream.length,
+    );
+
+    final patientName = GuineaPigCtl.instance.getCurrentGuineaPig().data?.name;
+    final patientId = report.guineaPigId;
+    final eegMeta = ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
+
+    if (patientId != null && patientId.isNotEmpty) {
+      ParadigmEegSessionTracker.instance.setBehavioralRecordId(report.recordId);
+      final localId = await _controller.saveToLocal(report);
+      if (recordingPath != null && patientName != null) {
+        await ParadigmEegSessionTracker.instance.writeSessionManifestTo(recordingPath);
+        await _controller.saveToRecordingFolder(report, recordingPath, patientName, eegSessionMeta: eegMeta);
+      }
+      await _controller.uploadToCloud(localId, eegSessionMeta: eegMeta);
+    }
+    ParadigmEegSessionTracker.instance.clear();
+
+    if (mounted) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => RvpReportView(report: report)),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_phase == _RvpUiPhase.blockRest) {
+      return const Scaffold(
+        backgroundColor: _bg,
+        body: Center(child: Text('Block 休息…', style: TextStyle(color: Colors.white70, fontSize: 18))),
+      );
+    }
+
+    final progress = _stream.isEmpty ? 0.0 : _index / _stream.length;
+    final e = _index < _stream.length ? _stream[_index] : null;
+    final label = e == null
+        ? 'RVP'
+        : e.isPractice
+            ? '练习'
+            : 'Block ${e.blockIndex} · SOA ${e.soaMs}ms';
+    final anchorActive = _openAnchor != null && !_anchorResponded;
+
+    return PopScope(
+      canPop: false,
+      child: Scaffold(
+        backgroundColor: _bg,
+        appBar: AppBar(
+          backgroundColor: _panel,
+          foregroundColor: Colors.white,
+          title: Text(label, style: const TextStyle(fontSize: 14)),
+          leading: IconButton(
+            icon: const Icon(Icons.close),
+            onPressed: () => _finishGame(),
+          ),
+        ),
+        body: Column(
+          children: [
+            LinearProgressIndicator(
+              value: progress,
+              backgroundColor: Colors.white12,
+              color: _accent,
+              minHeight: 4,
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: Row(
+                children: widget.config.activeTargetSequences().map((seq) {
+                  return Container(
+                    margin: const EdgeInsets.only(right: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.08),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: _accent.withOpacity(0.5)),
+                    ),
+                    child: Text(
+                      seq.join(' '),
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, letterSpacing: 2),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+            Expanded(
+              child: Center(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 80),
+                  child: _phase == _RvpUiPhase.digit && _shownDigit != null
+                      ? Container(
+                          key: ValueKey<int>(_shownDigit!),
+                          width: 200,
+                          height: 200,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(24),
+                            boxShadow: [
+                              BoxShadow(
+                                color: _accent.withOpacity(0.35),
+                                blurRadius: 32,
+                                spreadRadius: 4,
+                              ),
+                            ],
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            '$_shownDigit',
+                            style: const TextStyle(
+                              fontSize: 96,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF1565C0),
+                              height: 1,
+                            ),
+                          ),
+                        )
+                      : const SizedBox(
+                          key: ValueKey<String>('blank'),
+                          width: 200,
+                          height: 200,
+                        ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
+              child: ScaleTransition(
+                scale: Tween(begin: 1.0, end: anchorActive ? 1.06 : 1.0).animate(
+                  CurvedAnimation(parent: _pulseCtrl, curve: Curves.easeInOut),
+                ),
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: _onResponse,
+                    customBorder: const CircleBorder(),
+                    child: Ink(
+                      width: double.infinity,
+                      height: 72,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(36),
+                        gradient: LinearGradient(
+                          colors: anchorActive
+                              ? [const Color(0xFF00E5FF), const Color(0xFF0288D1)]
+                              : [const Color(0xFF37474F), const Color(0xFF263238)],
+                        ),
+                        boxShadow: [
+                          if (anchorActive)
+                            BoxShadow(color: _accent.withOpacity(0.45), blurRadius: 20, offset: const Offset(0, 6)),
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            anchorActive ? Icons.bolt : Icons.touch_app_outlined,
+                            color: Colors.white,
+                            size: 28,
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            anchorActive ? '检测到序列 · 立即按键' : '按住反应（见完整三连序）',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class RvpReportView extends StatelessWidget {
+  final RvpReportData report;
+  const RvpReportView({super.key, required this.report});
+
+  @override
+  Widget build(BuildContext context) {
+    final aPrime = RvpBehaviorController.computeAPrime(
+      report.hitCount,
+      report.missCount,
+      report.falseAlarmCount,
+      report.totalDigits - report.hitCount - report.missCount - report.falseAlarmCount,
+    );
+    return Scaffold(
+      appBar: AppBar(title: const Text('RVP 完成')),
+      body: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('数字呈现：${report.totalDigits}', style: const TextStyle(fontSize: 16)),
+            Text('命中 ${report.hitCount} · 漏报 ${report.missCount} · 虚报 ${report.falseAlarmCount}',
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            if (aPrime != null)
+              Text('A-prime ≈ ${aPrime.toStringAsFixed(2)}', style: const TextStyle(fontSize: 20)),
+            const Spacer(),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('返回'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

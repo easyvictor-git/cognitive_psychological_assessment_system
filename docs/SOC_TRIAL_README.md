@@ -1,0 +1,31 @@
+# SOC 球塔规划 Trial 技术文档
+
+**代码**：`lib/Pages/soc_game.dart`、`lib/Pages/soc_task_config.dart`、`lib/Pages/soc_ball_stacks.dart`、`lib/Controller/soc_behavior_controller.dart`
+
+## 1. 任务定义
+
+- 三根柱、彩色球（球号 1=最小），每次只移顶球。
+- **汉诺塔规则**（默认开启）：不能把小球放在大球上；非法落子拒绝且记入 `illegalMoveAttempts`。
+- **CANTAB C 组**：最少步数 2–5 的 8 题 × 每题 6 次；`responseWindowMs=0` 为不限时。
+
+## 2. 试次状态机
+
+```
+[FIXATION] → [PROBLEM] → (合法 move / illegal_move) → 达成目标 → [ISI] → 下一题
+```
+
+## 3. 时间戳与 phaseMarkers
+
+| 阶段 | phase / 字段 |
+|------|----------------|
+| 注视 | `fixation_onset` |
+| 题面呈现 | `problem_onset` |
+| 首次合法动 | `firstMoveOnset` |
+| 落子 | `move` / `illegal_move` |
+| 完成 | `problem_solved` / `problem_end` |
+
+行为 JSON v1.1，`paradigmFamily: CANTAB_SOC`。
+
+## 4. 配置 UI
+
+配置页可改：CANTAB 排期、每题重复、Block、练习、时限、汉诺塔规则、EEG 打标点说明。
