@@ -13,6 +13,8 @@ import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
 import '../Widget/paradigm_stimulus_stage.dart';
 import '../Widget/paradigm_tutorial_page.dart';
+import '../Widget/paradigm_participant_report.dart';
+import '../Common/Utils/paradigm_report_builders.dart';
 import '../Controller/gonogo_behavior_controller.dart';
 import '../States/global_state.dart';
 import 'gonogo_task_config.dart';
@@ -895,35 +897,42 @@ class GonogoReportView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Go/No-Go 完成')),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(endReason, style: const TextStyle(fontSize: 16)),
-            const SizedBox(height: 12),
-            Text('总试次：${report.totalTrials}（正式 ${report.formalTrials} / 练习 ${report.practiceTrials}）'),
-            const SizedBox(height: 16),
-            ...report.summaryByCondition.map((s) {
-              return Text(
-                '${s.condition == 'go' ? 'Go' : 'NoGo'}: n=${s.trialCount} '
-                '准确率 ${(s.accuracyMean * 100).toStringAsFixed(1)}%'
-                '${s.rtMean != null ? " RT ${s.rtMean!.toStringAsFixed(0)}ms" : ""}',
-              );
-            }),
-            const Spacer(),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('返回'),
-              ),
-            ),
-          ],
+    final goRows = report.summaryByCondition.where((s) => s.condition == 'go').toList();
+    final goRt = goRows.isEmpty ? null : goRows.first.rtMean;
+    return ParadigmParticipantReportPage(
+      taskTitle: 'Go / No-Go',
+      domainLine: '评估冲动抑制与反应执行，常用于 ADHD 与前额叶功能研究',
+      endReason: endReason,
+      accentStart: const Color(0xFF0891B2),
+      accentEnd: const Color(0xFF0E7490),
+      heroLabel: goRt != null ? 'Go 试次平均反应时' : null,
+      heroValue: goRt != null ? '${goRt.toStringAsFixed(0)} ms' : null,
+      heroHint: goRt != null ? ParadigmParticipantReportPage.rtEncouragement(goRt) : null,
+      summaryMetrics: [
+        ParadigmReportMetric(
+          label: '完成试次',
+          value: '${report.totalTrials}',
+          hint: '正式 ${report.formalTrials} · 练习 ${report.practiceTrials}',
+          icon: Icons.traffic_outlined,
         ),
-      ),
+      ],
+      sections: [
+        buildConditionSummarySection(
+          title: 'Go 与 No-Go',
+          subtitle: '抑制错误与 Go RT 为文献关注的核心指标',
+          rows: report.summaryByCondition.map((s) => (
+                condition: s.condition,
+                trialCount: s.trialCount,
+                accuracyMean: s.accuracyMean,
+                rtMean: s.rtMean,
+              )),
+        ),
+      ],
+      insightLines: const [
+        '能在 No-Go 信号前克制按键，反映良好的反应抑制能力。',
+        '该范式与 CANTAB、ABCD 等大型队列研究中的冲动性测量一致。',
+      ],
+      onDone: () => Navigator.pop(context),
     );
   }
 }

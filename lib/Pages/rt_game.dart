@@ -13,6 +13,7 @@ import '../Common/Utils/paradigm_tutorial_copy.dart';
 import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
 import '../Widget/paradigm_tutorial_page.dart';
+import '../Widget/paradigm_participant_report.dart';
 import '../Controller/rt_behavior_controller.dart';
 import '../States/global_state.dart';
 import 'rt_task_config.dart';
@@ -398,21 +399,30 @@ class _RtGameEngineState extends State<RtGameEngine> {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (_) => Scaffold(
-            appBar: AppBar(title: const Text('RT 完成')),
-            body: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(reason),
-                  Text('试次 ${report.totalTrials}'),
-                  if (report.rtMeanMs != null) Text('平均 RT ${report.rtMeanMs!.toStringAsFixed(0)} ms'),
-                  const Spacer(),
-                  ElevatedButton(onPressed: () => Navigator.pop(context), child: const Text('返回')),
-                ],
+          builder: (_) => ParadigmParticipantReportPage(
+            taskTitle: '反应时间 RT',
+            domainLine: '包含简单反应 (SRT) 与选择反应 (CRT)，是认知加工速度的基础测量',
+            endReason: reason,
+            accentStart: const Color(0xFFEAB308),
+            accentEnd: const Color(0xFFCA8A04),
+            heroLabel: report.rtMeanMs != null ? '平均反应时' : null,
+            heroValue: report.rtMeanMs != null ? '${report.rtMeanMs!.toStringAsFixed(0)} ms' : null,
+            heroHint: report.rtMeanMs != null
+                ? ParadigmParticipantReportPage.rtEncouragement(report.rtMeanMs!)
+                : null,
+            summaryMetrics: [
+              ParadigmReportMetric(
+                label: '完成试次',
+                value: '${report.totalTrials}',
+                hint: '正式 ${report.formalTrials}',
+                icon: Icons.touch_app_outlined,
               ),
-            ),
+            ],
+            insightLines: const [
+              '反应时是认知神经科学最常用行为指标之一。',
+              '您的 SRT / CRT 数据将用于刻画加工速度与注意选择效率。',
+            ],
+            onDone: () => Navigator.pop(context),
           ),
         ),
       );

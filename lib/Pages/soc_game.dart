@@ -14,6 +14,7 @@ import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
 import '../Widget/paradigm_config_widgets.dart';
 import '../Widget/paradigm_tutorial_page.dart';
+import '../Widget/paradigm_participant_report.dart';
 import '../Controller/soc_behavior_controller.dart';
 import '../States/global_state.dart';
 import 'soc_ball_stacks.dart';
@@ -324,6 +325,7 @@ class _SocGameEngineState extends State<SocGameEngine> {
   @override
   void initState() {
     super.initState();
+    socValidateProblemBank();
     _sessionStart = DateTime.now();
     _frameMs = ParadigmGameHelpers.detectFrameCompensationMs();
     _schedule = widget.config.buildFullSchedule();
@@ -537,22 +539,29 @@ class _SocGameEngineState extends State<SocGameEngine> {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (_) => Scaffold(
-            appBar: AppBar(title: const Text('SOC 完成')),
-            body: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(reason),
-                  Text('试次 ${report.totalTrials}'),
-                  if (report.meanExcessMoves != null)
-                    Text('平均多余步数 ${report.meanExcessMoves!.toStringAsFixed(1)}'),
-                  const Spacer(),
-                  ElevatedButton(onPressed: () => Navigator.pop(context), child: const Text('返回')),
-                ],
+          builder: (_) => ParadigmParticipantReportPage(
+            taskTitle: '剑桥袜带 SOC',
+            domainLine: '测量计划与问题解决（伦敦塔变式），是执行功能前沿评估工具',
+            endReason: reason,
+            accentStart: const Color(0xFF92400E),
+            accentEnd: const Color(0xFF78350F),
+            heroLabel: report.meanExcessMoves != null ? '平均规划效率' : null,
+            heroValue: report.meanExcessMoves != null
+                ? '+${report.meanExcessMoves!.toStringAsFixed(1)} 步'
+                : null,
+            heroHint: report.meanExcessMoves != null ? '相对最少步数的额外步数，越小越好' : null,
+            summaryMetrics: [
+              ParadigmReportMetric(
+                label: '完成题目',
+                value: '${report.totalTrials}',
+                icon: Icons.account_tree_outlined,
               ),
-            ),
+            ],
+            insightLines: const [
+              '在容量限制下规划移动顺序，需要工作记忆与前瞻性思维。',
+              'SOC 与 CANTAB、脑损伤康复评估中的执行功能维度直接对应。',
+            ],
+            onDone: () => Navigator.pop(context),
           ),
         ),
       );

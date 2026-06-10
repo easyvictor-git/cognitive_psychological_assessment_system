@@ -15,11 +15,13 @@ import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
 import '../Widget/paradigm_config_widgets.dart';
 import '../Widget/paradigm_tutorial_page.dart';
+import '../Widget/paradigm_participant_report.dart';
 import '../Controller/motor_behavior_controller.dart';
 import '../States/global_state.dart';
 import 'motor_task_config.dart';
 
-export 'motor_task_config.dart' show MotorTaskConfig, MotorPresets, MotorDifficultyScheduleMode;
+export 'motor_task_config.dart'
+    show MotorTaskConfig, MotorPresets, MotorParadigmMode, MotorDifficultyScheduleMode;
 
 class MotorPage extends StatelessWidget {
   const MotorPage({super.key});
@@ -53,7 +55,7 @@ class _MotorConfigViewState extends State<MotorConfigView> {
   Widget build(BuildContext context) {
     final fromSetting = context.watch<GlobalState>().fromSetting;
     return Scaffold(
-      appBar: AppBar(title: const Text('运动控制 Motor 配置')),
+      appBar: AppBar(title: const Text('运动筛查 Motor 配置')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -81,23 +83,58 @@ class _MotorConfigViewState extends State<MotorConfigView> {
                   )).toList(),
             ),
             ExpansionTile(
-              title: const Text('Fitts / 难度阶梯', style: TextStyle(fontWeight: FontWeight.bold)),
+              title: const Text('筛查流程', style: TextStyle(fontWeight: FontWeight.bold)),
               initiallyExpanded: true,
               children: [
-                SwitchListTile(
-                  title: const Text('CANTAB C 组 Fitts 网格'),
-                  subtitle: Text(
-                    _config.useCantabFittsGrid
-                        ? '目标 ${kMotorCantabTargetSizesDp.map((e) => e.toInt()).join("/")} dp × 距离 ${kMotorCantabDistancesDp.map((e) => e.toInt()).join("/")} dp'
-                        : '自定义难度阶梯',
-                  ),
-                  value: _config.useCantabFittsGrid,
+                RadioListTile<MotorParadigmMode>(
+                  title: const Text('CANTAB 运动筛查（默认）'),
+                  subtitle: const Text('随机位置十字目标，测反应时与触控误差，无认知负荷'),
+                  value: MotorParadigmMode.screening,
+                  groupValue: _config.paradigmMode,
                   onChanged: (v) => setState(() {
-                    _config.useCantabFittsGrid = v;
-                    _config.presetLabel = '';
+                    if (v != null) {
+                      _config.paradigmMode = v;
+                      _config.useCantabFittsGrid = false;
+                      _config.presetLabel = '';
+                    }
                   }),
                 ),
-                if (_config.useCantabFittsGrid)
+                if (_config.isScreening) ...[
+                  paradigmConfigIntSlider(
+                    label: '正式试次 / Block',
+                    value: _config.formalTrialsPerBlock,
+                    min: 8,
+                    max: 20,
+                    onChanged: (v) => setState(() {
+                      _config.formalTrialsPerBlock = v;
+                      _config.presetLabel = '';
+                    }),
+                  ),
+                  paradigmConfigIntSlider(
+                    label: '十字目标大小 (dp)',
+                    value: _config.targetDiameterDp.round(),
+                    min: 40,
+                    max: 80,
+                    onChanged: (v) => setState(() {
+                      _config.targetDiameterDp = v.toDouble();
+                      _config.presetLabel = '';
+                    }),
+                  ),
+                ],
+                RadioListTile<MotorParadigmMode>(
+                  title: const Text('Fitts 进阶（研究用）'),
+                  subtitle: const Text('起点→远端目标，大小×距离组合；非标准筛查'),
+                  value: MotorParadigmMode.fitts,
+                  groupValue: _config.paradigmMode,
+                  onChanged: (v) => setState(() {
+                    if (v != null) {
+                      _config.paradigmMode = v;
+                      _config.useCantabFittsGrid = true;
+                      _config.presetLabel = '';
+                    }
+                  }),
+                ),
+                if (_config.paradigmMode == MotorParadigmMode.fitts && _config.useCantabFittsGrid)
                   paradigmConfigIntSlider(
                     label: '每组合重复',
                     value: _config.repsPerCombo,
@@ -107,29 +144,7 @@ class _MotorConfigViewState extends State<MotorConfigView> {
                       _config.repsPerCombo = v;
                       _config.presetLabel = '';
                     }),
-                  )
-                else ...[
-                  paradigmConfigIntSlider(
-                    label: '固定难度级',
-                    value: _config.singleDifficultyLevel,
-                    min: 1,
-                    max: 5,
-                    onChanged: (v) => setState(() {
-                      _config.singleDifficultyLevel = v;
-                      _config.presetLabel = '';
-                    }),
                   ),
-                  paradigmConfigIntSlider(
-                    label: '每 Block 试次',
-                    value: _config.singleTrialsPerBlock,
-                    min: 4,
-                    max: 60,
-                    onChanged: (v) => setState(() {
-                      _config.singleTrialsPerBlock = v;
-                      _config.presetLabel = '';
-                    }),
-                  ),
-                ],
                 paradigmConfigIntSlider(
                   label: 'Block 数',
                   value: _config.totalBlocks,
@@ -230,26 +245,30 @@ class MotorTutorialView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fitts = config.useCantabFittsGrid;
+    final screening = config.isScreening;
     return ParadigmTutorialPage(
-      title: '运动点击',
-      subtitle: fitts ? '从下方起点快速、准确地戳中远处的目标圆。' : '目标圆出现后，尽快用手指点中它。',
+      title: '运动筛查',
+      subtitle: screening
+          ? '纯刺激-反应：看到十字就点中心，用于感觉运动基线校准。'
+          : '进阶 Fitts：从下方起点快速戳中远处目标圆。',
       steps: [
-        '先看「+」。',
-        if (fitts) ...[
-          '下方会出现黄色小圆（起点），远处会出现青色目标圆（大小和距离会变化）。',
-          '请尽快点击青色圆的圆心；点偏了会记为未命中。',
+        if (screening) ...[
+          '屏幕上会随机出现彩色「+」十字（可能轻微闪烁）。',
+          '请用优势手（食指）尽快、尽量准确地点击十字正中心。',
+          '点完后十字消失，稍后在另一随机位置再次出现。',
+          '共约 ${config.formalTrialsPerBlock} 次正式试次，无记忆或判断要求。',
         ] else ...[
-          '青色目标圆会出现，请尽快点击圆心；每轮位置、大小可能不同。',
+          '先看「+」。',
+          '下方黄色圆为起点，远处青色圆为目标；请尽快点击目标圆心。',
         ],
-        ParadigmTutorialCopy.respondWithin(config.responseWindowMs),
+        if (!screening) ParadigmTutorialCopy.respondWithin(config.responseWindowMs),
         ParadigmTutorialCopy.practiceThenFormal(
           enablePractice: config.enablePractice,
           practiceCount: config.practiceTrials,
           formalCount: config.formalTrialCount,
         ),
       ],
-      tip: '用食指或拇指点击即可，尽量一次点准，不要连点多次。',
+      tip: screening ? '这是后续认知任务前的操作校准，请放松、自然点击。' : '尽量一次点准圆心。',
       onStart: _start,
     );
   }
@@ -264,7 +283,7 @@ class MotorGameEngine extends StatefulWidget {
   State<MotorGameEngine> createState() => _MotorGameEngineState();
 }
 
-class _MotorGameEngineState extends State<MotorGameEngine> {
+class _MotorGameEngineState extends State<MotorGameEngine> with SingleTickerProviderStateMixin {
   late final List<MotorTrialSpec> _schedule;
   int _idx = 0;
   bool _active = true;
@@ -279,6 +298,7 @@ class _MotorGameEngineState extends State<MotorGameEngine> {
   late final DateTime _sessionStart;
   late final Map<String, dynamic> _sessionMeta;
   final _playAreaKey = GlobalKey();
+  late final AnimationController _blinkCtrl;
 
   @override
   void initState() {
@@ -294,10 +314,13 @@ class _MotorGameEngineState extends State<MotorGameEngine> {
     );
     _sessionMeta = {
       'paradigmName': 'MOTOR',
+      'paradigmMode': widget.config.paradigmMode.name,
       'presetLabel': widget.config.presetLabel,
       'scheduleSummary': widget.config.scheduleSummary,
       'formalTrialCount': widget.config.formalTrialCount,
     };
+    _blinkCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 500))
+      ..repeat(reverse: true);
     WidgetsBinding.instance.addPostFrameCallback((_) => _nextTrial());
   }
 
@@ -305,8 +328,11 @@ class _MotorGameEngineState extends State<MotorGameEngine> {
   void dispose() {
     _active = false;
     _timer?.cancel();
+    _blinkCtrl.dispose();
     super.dispose();
   }
+
+  bool get _isScreening => widget.config.isScreening;
 
   int _epoch(DateTime? t) => ParadigmGameHelpers.compensatedEpoch(t, _frameMs);
 
@@ -364,7 +390,7 @@ class _MotorGameEngineState extends State<MotorGameEngine> {
       final cy = _spec!.targetNormY * h;
       final r = _spec!.targetDiameterDp / 2;
       distancePx = sqrt(pow(local.dx - cx, 2) + pow(local.dy - cy, 2));
-      isHit = distancePx <= r;
+      isHit = _isScreening ? true : distancePx <= r;
     }
 
     _finalize(miss: false, touchNormX: touchNormX, touchNormY: touchNormY, distancePx: distancePx, isHit: isHit);
@@ -412,14 +438,17 @@ class _MotorGameEngineState extends State<MotorGameEngine> {
       rt: rt,
       trialSeed: spec.trialSeed,
       phaseMarkers: markers,
+      paradigmFamily: _isScreening ? 'CANTAB_MOTOR_SCREENING' : 'CANTAB_MOTOR_FITTS',
     ));
     if (!spec.isPractice) _lastBlock = spec.blockIndex;
     final fb = spec.isPractice ? widget.config.practiceShowFeedback : widget.config.formalShowFeedback;
     if (fb) {
       if (miss) {
         EasyLoading.showToast('超时');
+      } else if (_isScreening) {
+        EasyLoading.showToast('${rt ?? 0} ms · 偏差 ${distancePx?.toStringAsFixed(0) ?? "?"} px');
       } else if (isHit) {
-        EasyLoading.showToast('命中 ${rt ?? 0}ms');
+        EasyLoading.showToast('命中 ${rt ?? 0} ms');
       } else {
         EasyLoading.showToast('未命中');
       }
@@ -453,6 +482,7 @@ class _MotorGameEngineState extends State<MotorGameEngine> {
       trials: _trials,
       hitRate: MotorBehaviorController.hitRate(_trials),
       rtMeanMs: MotorBehaviorController.rtMean(_trials),
+      meanSpatialErrorPx: MotorBehaviorController.meanSpatialErrorPx(_trials),
     );
     final pid = report.guineaPigId;
     final eegMeta = ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
@@ -471,22 +501,44 @@ class _MotorGameEngineState extends State<MotorGameEngine> {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (_) => Scaffold(
-            appBar: AppBar(title: const Text('Motor 完成')),
-            body: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(reason),
-                  Text('试次 ${report.totalTrials}'),
-                  if (report.hitRate != null) Text('命中率 ${(report.hitRate! * 100).toStringAsFixed(0)}%'),
-                  if (report.rtMeanMs != null) Text('平均 RT ${report.rtMeanMs!.toStringAsFixed(0)} ms'),
-                  const Spacer(),
-                  ElevatedButton(onPressed: () => Navigator.pop(context), child: const Text('返回')),
-                ],
-              ),
-            ),
+          builder: (_) => ParadigmParticipantReportPage(
+            taskTitle: widget.config.isScreening ? '运动筛查 Motor' : '运动控制 Motor',
+            domainLine: widget.config.isScreening
+                ? 'CANTAB 感觉运动基线：确认看清屏幕、理解点击指令，供后续认知任务对照'
+                : 'Fitts 式指向精度（进阶模式，非标准筛查）',
+            endReason: reason,
+            accentStart: const Color(0xFF14B8A6),
+            accentEnd: const Color(0xFF0F766E),
+            heroLabel: report.rtMeanMs != null ? '平均反应时' : null,
+            heroValue: report.rtMeanMs != null ? '${report.rtMeanMs!.toStringAsFixed(0)} ms' : null,
+            heroHint: report.rtMeanMs != null
+                ? ParadigmParticipantReportPage.rtEncouragement(report.rtMeanMs!)
+                : null,
+            summaryMetrics: [
+              ParadigmReportMetric(label: '完成试次', value: '${report.totalTrials}', icon: Icons.gps_fixed),
+              if (report.meanSpatialErrorPx != null)
+                ParadigmReportMetric(
+                  label: '平均空间误差',
+                  value: '${report.meanSpatialErrorPx!.toStringAsFixed(1)} px',
+                  hint: '触控点与目标中心的距离，越小越准',
+                  icon: Icons.center_focus_strong,
+                ),
+              if (!widget.config.isScreening && report.hitRate != null)
+                ParadigmReportMetric(
+                  label: '圆内命中率',
+                  value: '${(report.hitRate! * 100).toStringAsFixed(0)}%',
+                  icon: Icons.my_location,
+                ),
+            ],
+            insightLines: widget.config.isScreening
+                ? const [
+                    '本任务无认知负荷，仅测量视觉-运动速度与手眼协调。',
+                    '数据用于排除后续测验中因视力、震颤等造成的纯操作困难。',
+                  ]
+                : const [
+                    '快速准确指向目标反映手眼协调与运动执行效率。',
+                  ],
+            onDone: () => Navigator.pop(context),
           ),
         ),
       );
@@ -504,7 +556,9 @@ class _MotorGameEngineState extends State<MotorGameEngine> {
         child: Scaffold(
           backgroundColor: Colors.black87,
           appBar: AppBar(
-            title: Text('Motor · ${_trials.length}/${_schedule.length}'),
+            title: Text(
+              '${_isScreening ? "运动筛查" : "Motor"} · ${_trials.length}/${_schedule.length}',
+            ),
             leading: IconButton(icon: const Icon(Icons.close), onPressed: () => _finish('退出')),
           ),
           body: LayoutBuilder(
@@ -515,27 +569,40 @@ class _MotorGameEngineState extends State<MotorGameEngine> {
                   if (_phase == _MotorPhase.fixation)
                     const Center(child: Text('+', style: TextStyle(color: Colors.white54, fontSize: 56))),
                   if (_phase == _MotorPhase.stimulus && spec != null) ...[
-                    Positioned(
-                      left: spec.homeNormX * constraints.maxWidth - 12,
-                      top: spec.homeNormY * constraints.maxHeight - 12,
-                      child: Container(
-                        width: 24,
-                        height: 24,
-                        decoration: BoxDecoration(
-                          color: Colors.amber.shade700,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white54),
+                    if (!_isScreening)
+                      Positioned(
+                        left: spec.homeNormX * constraints.maxWidth - 12,
+                        top: spec.homeNormY * constraints.maxHeight - 12,
+                        child: Container(
+                          width: 24,
+                          height: 24,
+                          decoration: BoxDecoration(
+                            color: Colors.amber.shade700,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white54),
+                          ),
                         ),
                       ),
-                    ),
                     Positioned(
                       left: spec.targetNormX * constraints.maxWidth - spec.targetDiameterDp / 2,
                       top: spec.targetNormY * constraints.maxHeight - spec.targetDiameterDp / 2,
-                      child: Container(
-                        width: spec.targetDiameterDp,
-                        height: spec.targetDiameterDp,
-                        decoration: const BoxDecoration(color: Colors.cyan, shape: BoxShape.circle),
-                      ),
+                      width: spec.targetDiameterDp,
+                      height: spec.targetDiameterDp,
+                      child: _isScreening
+                          ? FadeTransition(
+                              opacity: Tween(begin: 0.55, end: 1.0).animate(_blinkCtrl),
+                              child: Center(
+                                child: Icon(
+                                  Icons.add,
+                                  size: spec.targetDiameterDp * 0.72,
+                                  color: Colors.amber.shade400,
+                                  weight: 700,
+                                ),
+                              ),
+                            )
+                          : Container(
+                              decoration: const BoxDecoration(color: Colors.cyan, shape: BoxShape.circle),
+                            ),
                     ),
                   ],
                 ],

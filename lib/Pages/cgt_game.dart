@@ -13,6 +13,7 @@ import '../Common/Utils/paradigm_tutorial_copy.dart';
 import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
 import '../Widget/paradigm_tutorial_page.dart';
+import '../Widget/paradigm_participant_report.dart';
 import '../Controller/cgt_behavior_controller.dart';
 import '../States/global_state.dart';
 import 'cgt_task_config.dart';
@@ -382,20 +383,23 @@ class _CgtGameEngineState extends State<CgtGameEngine> {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (_) => Scaffold(
-            appBar: AppBar(title: const Text('CGT 完成')),
-            body: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(reason),
-                  Text('试次 ${report.totalTrials} · 最终 ${report.finalPoints} 分'),
-                  const Spacer(),
-                  ElevatedButton(onPressed: () => Navigator.pop(context), child: const Text('返回')),
-                ],
-              ),
-            ),
+          builder: (_) => ParadigmParticipantReportPage(
+            taskTitle: '剑桥赌博 CGT',
+            domainLine: '在风险与收益间做选择，评估冲动性与冒险决策倾向',
+            endReason: reason,
+            accentStart: const Color(0xFFF59E0B),
+            accentEnd: const Color(0xFFD97706),
+            heroLabel: '最终得分',
+            heroValue: '${report.finalPoints}',
+            heroHint: '综合下注与开奖结果',
+            summaryMetrics: [
+              ParadigmReportMetric(label: '决策轮次', value: '${report.totalTrials}', icon: Icons.casino_outlined),
+            ],
+            insightLines: const [
+              '在不确定情境下权衡风险，与 IGT 同属决策神经科学范式家族。',
+              'CGT 常用于成瘾、双相障碍等冒险行为研究。',
+            ],
+            onDone: () => Navigator.pop(context),
           ),
         ),
       );

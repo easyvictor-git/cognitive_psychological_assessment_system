@@ -13,6 +13,7 @@ import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
 import '../Widget/paradigm_config_widgets.dart';
 import '../Widget/paradigm_tutorial_page.dart';
+import '../Widget/paradigm_participant_report.dart';
 import '../Controller/wcst_behavior_controller.dart';
 import '../States/global_state.dart';
 import 'wcst_task_config.dart';
@@ -521,24 +522,36 @@ class WcstReportView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('WCST 完成')),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(endReason),
-            Text('试次 ${report.totalTrials} · 类别 ${report.categoriesCompleted} · 固着错误 ${report.perseverativeErrors}'),
-            Text('准确率 ${(report.accuracy * 100).toStringAsFixed(1)}%'),
-            const Spacer(),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(onPressed: () => Navigator.pop(context), child: const Text('返回')),
-            ),
-          ],
+    final acc = report.accuracy * 100;
+    return ParadigmParticipantReportPage(
+      taskTitle: '威斯康星卡片 WCST',
+      domainLine: '测量认知灵活性与规则转换，是执行功能临床评估经典工具',
+      endReason: endReason,
+      accentStart: const Color(0xFF6366F1),
+      accentEnd: const Color(0xFF4338CA),
+      heroLabel: '总体正确率',
+      heroValue: '${acc.toStringAsFixed(1)}%',
+      heroHint: ParadigmParticipantReportPage.accuracyEncouragement(acc),
+      summaryMetrics: [
+        ParadigmReportMetric(label: '完成试次', value: '${report.totalTrials}', icon: Icons.layers_outlined),
+        ParadigmReportMetric(
+          label: '达成类别数',
+          value: '${report.categoriesCompleted}',
+          hint: '反映规则学习与转换能力',
+          icon: Icons.category_outlined,
         ),
-      ),
+        ParadigmReportMetric(
+          label: '固着错误',
+          value: '${report.perseverativeErrors}',
+          hint: '文献核心指标：规则改变后仍沿用旧策略的次数',
+          icon: Icons.repeat,
+        ),
+      ],
+      insightLines: const [
+        '在反馈提示下调整分类规则，需要前额叶执行控制参与。',
+        'WCST 广泛用于精神分裂症、额叶损伤等认知灵活性评估。',
+      ],
+      onDone: () => Navigator.pop(context),
     );
   }
 }

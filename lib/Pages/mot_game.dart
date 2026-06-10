@@ -13,6 +13,7 @@ import '../Common/Utils/paradigm_tutorial_copy.dart';
 import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
 import '../Widget/paradigm_tutorial_page.dart';
+import '../Widget/paradigm_participant_report.dart';
 import '../Controller/mot_behavior_controller.dart';
 import '../States/global_state.dart';
 import 'mot_task_config.dart';
@@ -1164,55 +1165,48 @@ class MOTReportView extends StatelessWidget {
   Widget build(BuildContext context) {
     final durationSec = ((reportData.endTime - reportData.startTime) / 1000).round();
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('MOT · 完成报告')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(colors: [Colors.indigo.shade400, Colors.indigo.shade700]),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Column(
-                children: [
-                  const Icon(Icons.check_circle_outline, color: Colors.white, size: 48),
-                  const SizedBox(height: 8),
-                  const Text('任务完成', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
-                  Text(endReason, style: const TextStyle(color: Colors.white70, fontSize: 12)),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text('完成试次：${reportData.totalTrials}（正式 ${reportData.formalTrials} + 练习 ${reportData.practiceTrials}）'),
-            Text('时长：约 $durationSec 秒'),
-            const SizedBox(height: 16),
-            const Text('各负荷准确率', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-            ...reportData.summaryByLoad.map(
-              (s) => Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Text(
-                  '${s.targetLoad} 目标：${(s.accuracyMean * 100).toStringAsFixed(1)}%'
-                  '${s.rtMean != null ? ' · RT ${s.rtMean!.round()} ms' : ''}',
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton(
-                onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst),
-                child: const Text('返回'),
-              ),
-            ),
-          ],
+    final loadMetrics = reportData.summaryByLoad
+        .map((s) {
+          final pct = s.accuracyMean * 100;
+          return ParadigmReportMetric(
+            label: '${s.targetLoad} 个目标追踪',
+            value: '${pct.toStringAsFixed(1)}%',
+            hint: s.rtMean != null
+                ? '${ParadigmParticipantReportPage.accuracyEncouragement(pct)} · RT ${s.rtMean!.round()} ms'
+                : ParadigmParticipantReportPage.accuracyEncouragement(pct),
+            icon: Icons.blur_on,
+          );
+        })
+        .toList();
+
+    return ParadigmParticipantReportPage(
+      taskTitle: '多目标追踪 MOT',
+      domainLine: '评估动态视觉注意与并行追踪能力，是注意广度研究代表性范式',
+      endReason: endReason,
+      accentStart: const Color(0xFF4F46E5),
+      accentEnd: const Color(0xFF312E81),
+      summaryMetrics: [
+        ParadigmReportMetric(
+          label: '完成试次',
+          value: '${reportData.totalTrials}',
+          hint: '正式 ${reportData.formalTrials} · 练习 ${reportData.practiceTrials} · 约 $durationSec 秒',
+          icon: Icons.sports_esports_outlined,
         ),
-      ),
+      ],
+      sections: loadMetrics.isEmpty
+          ? []
+          : [
+              ParadigmReportSection(
+                title: '不同目标负荷',
+                subtitle: '目标数越多，对注意分配要求越高',
+                metrics: loadMetrics,
+              ),
+            ],
+      insightLines: const [
+        '在球体运动过程中锁定多个目标，体现优秀的动态注意能力。',
+        'MOT 与驾驶安全、运动员注意分配等应用研究密切相关。',
+      ],
+      onDone: () => Navigator.of(context).popUntil((r) => r.isFirst),
     );
   }
 }

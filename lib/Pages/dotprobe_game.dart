@@ -13,6 +13,8 @@ import '../Common/Utils/paradigm_tutorial_copy.dart';
 import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
 import '../Widget/paradigm_stimulus_stage.dart';
+import '../Widget/paradigm_participant_report.dart';
+import '../Common/Utils/paradigm_report_builders.dart';
 import '../Widget/paradigm_tutorial_page.dart';
 import '../Controller/dotprobe_behavior_controller.dart';
 import '../States/global_state.dart';
@@ -541,30 +543,39 @@ class DotProbeReportView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bias = report.attentionBiasRtMs;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Dot-Probe 完成')),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(endReason),
-            Text('总试次：${report.totalTrials}（正式 ${report.formalTrials}）'),
-            if (bias != null) Text('注意偏向 RT：${bias.toStringAsFixed(0)} ms',
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
-            ...report.summaryByCondition.map((s) => Text(
-                  '${s.condition}: n=${s.trialCount} 准确率 ${(s.accuracyMean * 100).toStringAsFixed(1)}%'
-                  '${s.rtMean != null ? " RT ${s.rtMean!.toStringAsFixed(0)}ms" : ""}',
-                )),
-            const Spacer(),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(onPressed: () => Navigator.pop(context), child: const Text('返回')),
-            ),
-          ],
+    return ParadigmParticipantReportPage(
+      taskTitle: '点探测 Dot-Probe',
+      domainLine: '用于评估情绪注意偏向，是焦虑与威胁加工研究的常用范式',
+      endReason: endReason,
+      accentStart: const Color(0xFFDB2777),
+      accentEnd: const Color(0xFF9D174D),
+      heroLabel: bias != null ? '注意偏向指数（RT）' : null,
+      heroValue: bias != null ? '${bias.toStringAsFixed(0)} ms' : null,
+      heroHint: bias != null ? '威胁 vs 中性刺激侧探测反应时差' : null,
+      summaryMetrics: [
+        ParadigmReportMetric(
+          label: '完成试次',
+          value: '${report.totalTrials}',
+          hint: '正式 ${report.formalTrials}',
+          icon: Icons.center_focus_strong_outlined,
         ),
-      ),
+      ],
+      sections: [
+        buildConditionSummarySection(
+          title: '探测位置与条件',
+          rows: report.summaryByCondition.map((s) => (
+                condition: s.condition,
+                trialCount: s.trialCount,
+                accuracyMean: s.accuracyMean,
+                rtMean: s.rtMean,
+              )),
+        ),
+      ],
+      insightLines: const [
+        '快速定位探测点反映注意分配模式，是情绪注意研究的关键行为指标。',
+        '您的数据将用于理解威胁相关信息如何影响注意资源。',
+      ],
+      onDone: () => Navigator.pop(context),
     );
   }
 }

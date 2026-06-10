@@ -1,7 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math';
-
 import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -38,6 +36,7 @@ class MotorTrialData {
   final int? rt;
   final int trialSeed;
   final List<MotorPhaseMarker> phaseMarkers;
+  final String paradigmFamily;
 
   MotorTrialData({
     required this.trialIndex,
@@ -58,6 +57,7 @@ class MotorTrialData {
     this.rt,
     required this.trialSeed,
     this.phaseMarkers = const [],
+    this.paradigmFamily = 'CANTAB_MOTOR_SCREENING',
   });
 
   Map<String, dynamic> toJson() => {
@@ -79,7 +79,7 @@ class MotorTrialData {
         if (rt != null) 'rt': rt,
         'trialSeed': trialSeed,
         'phaseMarkers': phaseMarkers.map((m) => m.toJson()).toList(),
-        'paradigmFamily': 'CANTAB_MOTOR',
+        'paradigmFamily': paradigmFamily,
       };
 }
 
@@ -95,6 +95,7 @@ class MotorReportData {
   final List<MotorTrialData> trials;
   final double? hitRate;
   final double? rtMeanMs;
+  final double? meanSpatialErrorPx;
 
   MotorReportData({
     required this.recordId,
@@ -108,6 +109,7 @@ class MotorReportData {
     required this.trials,
     this.hitRate,
     this.rtMeanMs,
+    this.meanSpatialErrorPx,
   });
 }
 
@@ -125,9 +127,21 @@ class MotorBehaviorController {
   }
 
   static double? rtMean(List<MotorTrialData> trials) {
-    final rts = trials.where((t) => !t.isPractice && t.isHit && t.rt != null).map((t) => t.rt!).toList();
+    final rts = trials
+        .where((t) => !t.isPractice && t.rt != null && t.stimulusOnset != null)
+        .map((t) => t.rt!)
+        .toList();
     if (rts.isEmpty) return null;
     return rts.reduce((a, b) => a + b) / rts.length;
+  }
+
+  static double? meanSpatialErrorPx(List<MotorTrialData> trials) {
+    final errs = trials
+        .where((t) => !t.isPractice && t.distancePx != null)
+        .map((t) => t.distancePx!)
+        .toList();
+    if (errs.isEmpty) return null;
+    return errs.reduce((a, b) => a + b) / errs.length;
   }
 
   Future<String> _dir() async {

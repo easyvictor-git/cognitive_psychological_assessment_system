@@ -14,6 +14,7 @@ import '../Common/Utils/paradigm_tutorial_copy.dart';
 import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
 import '../Widget/paradigm_tutorial_page.dart';
+import '../Widget/paradigm_participant_report.dart';
 import '../Controller/pal_behavior_controller.dart';
 import '../States/global_state.dart';
 import 'pal_task_config.dart';
@@ -726,22 +727,27 @@ class _PalGameEngineState extends State<PalGameEngine> {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (_) => Scaffold(
-            appBar: AppBar(title: const Text('PAL 完成')),
-            body: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(reason),
-                  Text('试次 ${report.totalTrials}'),
-                  if (report.accuracy != null) Text('准确率 ${(report.accuracy! * 100).toStringAsFixed(1)}%'),
-                  const Spacer(),
-                  ElevatedButton(onPressed: () => Navigator.pop(context), child: const Text('返回')),
-                ],
-              ),
-            ),
-          ),
+          builder: (_) {
+            final acc = report.accuracy != null ? report.accuracy! * 100 : null;
+            return ParadigmParticipantReportPage(
+              taskTitle: '配对联想学习 PAL',
+              domainLine: '评估情景学习与记忆巩固，是 CANTAB 记忆障碍筛查核心任务',
+              endReason: reason,
+              accentStart: const Color(0xFF0EA5E9),
+              accentEnd: const Color(0xFF0369A1),
+              heroLabel: acc != null ? '回忆正确率' : null,
+              heroValue: acc != null ? '${acc.toStringAsFixed(1)}%' : null,
+              heroHint: acc != null ? ParadigmParticipantReportPage.accuracyEncouragement(acc) : null,
+              summaryMetrics: [
+                ParadigmReportMetric(label: '完成试次', value: '${report.totalTrials}', icon: Icons.grid_on_outlined),
+              ],
+              insightLines: const [
+                '在位置与图案配对后延迟回忆，反映学习与提取能力。',
+                'PAL 常用于阿尔茨海默病早期筛查与记忆干预疗效评估。',
+              ],
+              onDone: () => Navigator.pop(context),
+            );
+          },
         ),
       );
     }

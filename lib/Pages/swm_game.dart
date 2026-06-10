@@ -15,6 +15,7 @@ import '../Common/Utils/paradigm_tutorial_copy.dart';
 import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
 import '../Widget/paradigm_tutorial_page.dart';
+import '../Widget/paradigm_participant_report.dart';
 import '../Controller/swm_behavior_controller.dart';
 import '../States/global_state.dart';
 import 'swm_box_layout.dart';
@@ -838,29 +839,48 @@ class _SwmGameEngineState extends State<SwmGameEngine> {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (_) => Scaffold(
-            appBar: AppBar(title: const Text('SWM 完成')),
-            body: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(reason),
-                  Text('题数 ${report.totalTrials}'),
-                  if (report.completionRate != null)
-                    Text('完成率 ${(report.completionRate! * 100).toStringAsFixed(0)}%'),
-                  if (report.meanWithinErrors != null)
-                    Text('平均 within 错 ${report.meanWithinErrors!.toStringAsFixed(1)}'),
-                  if (report.meanBetweenErrors != null)
-                    Text('平均 between 错 ${report.meanBetweenErrors!.toStringAsFixed(1)}'),
-                  if (report.meanStrategy != null)
-                    Text('平均策略分 ${report.meanStrategy!.toStringAsFixed(1)}（越低越好）'),
-                  const Spacer(),
-                  ElevatedButton(onPressed: () => Navigator.pop(context), child: const Text('返回')),
-                ],
-              ),
-            ),
-          ),
+          builder: (_) {
+            final comp = report.completionRate != null ? report.completionRate! * 100 : null;
+            return ParadigmParticipantReportPage(
+              taskTitle: '空间工作记忆 SWM',
+              domainLine: '在盒子中搜索奖励，评估空间记忆与策略性探索',
+              endReason: reason,
+              accentStart: const Color(0xFF8B5CF6),
+              accentEnd: const Color(0xFF6D28D9),
+              heroLabel: comp != null ? '任务完成率' : null,
+              heroValue: comp != null ? '${comp.toStringAsFixed(0)}%' : null,
+              heroHint: comp != null ? ParadigmParticipantReportPage.accuracyEncouragement(comp) : null,
+              summaryMetrics: [
+                ParadigmReportMetric(label: '完成题数', value: '${report.totalTrials}', icon: Icons.view_module_outlined),
+                if (report.meanWithinErrors != null)
+                  ParadigmReportMetric(
+                    label: 'Within 错误',
+                    value: report.meanWithinErrors!.toStringAsFixed(1),
+                    hint: '重复检查已找过的盒子',
+                    icon: Icons.replay,
+                  ),
+                if (report.meanBetweenErrors != null)
+                  ParadigmReportMetric(
+                    label: 'Between 错误',
+                    value: report.meanBetweenErrors!.toStringAsFixed(1),
+                    hint: '忘记已找到的位置',
+                    icon: Icons.swap_horiz,
+                  ),
+                if (report.meanStrategy != null)
+                  ParadigmReportMetric(
+                    label: '策略分',
+                    value: report.meanStrategy!.toStringAsFixed(1),
+                    hint: '越低表示搜索更有条理',
+                    icon: Icons.insights,
+                  ),
+              ],
+              insightLines: const [
+                '需要记住哪些盒子已经搜过、奖励藏在哪，是经典空间 WM 范式。',
+                'SWM 与 CANTAB、精神分裂症认知缺陷研究高度相关。',
+              ],
+              onDone: () => Navigator.pop(context),
+            );
+          },
         ),
       );
     }

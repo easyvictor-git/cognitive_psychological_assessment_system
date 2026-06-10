@@ -7,6 +7,7 @@
 - 三根柱、彩色球（球号 1=最小），每次只移顶球。
 - **汉诺塔规则**（默认开启）：不能把小球放在大球上；非法落子拒绝且记入 `illegalMoveAttempts`。
 - **CANTAB C 组**：最少步数 2–5 的 8 题 × 每题 6 次；`responseWindowMs=0` 为不限时。
+- **题表**：12 题起始/目标由 BFS 校验最少步数（`socComputeMinMoves`）；分布 2×2 步、2×3 步、4×4 步、4×5 步。重生成：`dart run tool/soc_generate_problems.dart`
 
 ## 2. 试次状态机
 

@@ -1,40 +1,36 @@
-# Motor (MOTOR) Trial 技术文档
+# Motor 运动筛查 — Trial 技术文档
 
-> **状态**：脚手架生成模板，请补全后作为实现契约。  
-> **流程**：docs/PARADIGM_BUILD_GUIDE.md
+**代码**：`lib/Pages/motor_game.dart`、`motor_task_config.dart`、`lib/Controller/motor_behavior_controller.dart`
 
-**代码**：`lib/Pages/motor_game.dart`、`lib/Pages/motor_task_config.dart`、`lib/Controller/motor_behavior_controller.dart`
+## 范式定位（CANTAB）
 
----
+| 本应用条目 | CANTAB 对应 | 说明 |
+|-----------|-------------|------|
+| **Motor 运动筛查** | Motor Screening Task | 随机位置十字「+」，点击中心；RT + 空间误差；默认 12 试 |
+| **MOT 多目标追踪** | *非* Motor Screening | 动态球追踪，见 `mot_game.dart` |
 
-## 1. 任务定义
+## 筛查流程（默认 `MotorParadigmMode.screening`）
 
-- TODO：刺激、反应规则、练习/正式
-- **基础模板**：`buildFullSchedule()` = 练习 + 每 Block **重复**难度阶梯（BUILD_GUIDE §1.2）
-- 占位：`totalBlocks=1`，`formalTrialCount` 由阶梯 × Block 推导
+1. 注视「+」（可选，约 400 ms）
+2. 屏幕随机位置出现**彩色闪烁十字**目标
+3. 被试尽快点击十字中心
+4. 记录反应时、触控点与目标中心距离（px）
+5. ISI 后下一随机位置，重复 10–15 次（默认 12）
 
-## 2. 试次状态机
+## 进阶模式（`MotorParadigmMode.fitts`）
 
-```
-TODO: 例如
-[FIXATION] → [STIMULUS] → [ISI] → 下一试
-```
+Fitts 大小×距离网格，含起点黄点与远端青圆；供研究用，**非**标准筛查。
 
-## 3. 时间戳字段表（必填）
+## 指标
 
-| 阶段 | JSON 字段 | 说明 |
-|------|-----------|------|
-| TODO | `startTime` / `stimulusOnset` | postFrameCallback + 帧补偿 |
-| | | |
+| 字段 | 含义 |
+|------|------|
+| `rt` | 刺激呈现 → 触控（ms） |
+| `distancePx` | 触控点与目标中心距离 |
+| `paradigmFamily` | `CANTAB_MOTOR_SCREENING` / `CANTAB_MOTOR_FITTS` |
 
-## 4. Block 与录制
+## 预设
 
-- `ParadigmEegSessionTracker` + 每 Block `safeStop` / `safeStart`
-- 见 PARADIGM_BUILD_GUIDE §3
-
-## 5. 存储路径
-
-- 本地：`Documents/motor_behavioral_records/`
-- 录制目录：`Motor_<姓名>.json`
-- 对齐：JSON epoch ms + CSV `timestamp_ms`（见 EEG_TRIAL_ALIGNMENT_README.md）
-
+- **CANTAB 运动筛查**：12 正式 + 3 练习
+- **Fitts 进阶**：16×4 组合（非筛查）
+- **快速调试**：6 试

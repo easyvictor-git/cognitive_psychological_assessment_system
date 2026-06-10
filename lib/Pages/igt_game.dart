@@ -13,6 +13,7 @@ import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
 import '../Widget/paradigm_config_widgets.dart';
 import '../Widget/paradigm_tutorial_page.dart';
+import '../Widget/paradigm_participant_report.dart';
 import '../Controller/igt_behavior_controller.dart';
 import '../States/global_state.dart';
 import 'igt_task_config.dart';
@@ -420,24 +421,44 @@ class IgtReportView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('IGT 完成')),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(endReason),
-            Text('总选择 ${report.totalChoices} · 最终 \$${report.finalBalance}'),
-            Text('坏牌 ${report.badDeckChoices} · 好牌 ${report.goodDeckChoices}'),
-            const Spacer(),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(onPressed: () => Navigator.pop(context), child: const Text('返回')),
-            ),
-          ],
+    final prudent = report.goodDeckChoices;
+    final risky = report.badDeckChoices;
+    final prudentPct = report.totalChoices > 0 ? prudent / report.totalChoices * 100 : 0.0;
+    return ParadigmParticipantReportPage(
+      taskTitle: '爱荷华赌博 IGT',
+      domainLine: '评估在不确定奖惩下的决策学习与风险权衡，是决策神经科学标志任务',
+      endReason: endReason,
+      accentStart: const Color(0xFF059669),
+      accentEnd: const Color(0xFF047857),
+      heroLabel: '最终资金',
+      heroValue: '\$${report.finalBalance}',
+      heroHint: '长期收益取决于能否逐渐偏向稳健牌组',
+      summaryMetrics: [
+        ParadigmReportMetric(
+          label: '总选择次数',
+          value: '${report.totalChoices}',
+          icon: Icons.style_outlined,
         ),
-      ),
+        ParadigmReportMetric(
+          label: '稳健牌组选择',
+          value: '$prudent 次',
+          hint: '约占 ${prudentPct.toStringAsFixed(0)}%',
+          icon: Icons.trending_up,
+          accent: const Color(0xFF059669),
+        ),
+        ParadigmReportMetric(
+          label: '高风险牌组选择',
+          value: '$risky 次',
+          hint: '文献中用于刻画冲动与学习曲线',
+          icon: Icons.warning_amber_outlined,
+          accent: const Color(0xFFD97706),
+        ),
+      ],
+      insightLines: const [
+        '任务模拟真实生活中的「高收益伴随高损失」决策情境。',
+        'IGT 被广泛用于成瘾、前额叶损伤与情绪决策研究，您的选择序列具有重要科学价值。',
+      ],
+      onDone: () => Navigator.pop(context),
     );
   }
 }

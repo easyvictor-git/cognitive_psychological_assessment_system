@@ -14,6 +14,7 @@ import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
 import '../Widget/paradigm_config_widgets.dart';
 import '../Widget/paradigm_tutorial_page.dart';
+import '../Widget/paradigm_participant_report.dart';
 import '../Controller/raven_behavior_controller.dart';
 import '../States/global_state.dart';
 import 'raven_task_config.dart';
@@ -108,6 +109,36 @@ class _RavenConfigViewState extends State<RavenConfigView> {
                   .toList(),
             ),
             ExpansionTile(
+              title: const Text('版本', style: TextStyle(fontWeight: FontWeight.bold)),
+              initiallyExpanded: true,
+              children: [
+                RadioListTile<RavenForm>(
+                  title: const Text('标准瑞文（SPM 风格）'),
+                  subtitle: const Text('以单规则推演为主（恒定/渐进/叠加/分布），难度较平滑'),
+                  value: RavenForm.standard,
+                  groupValue: _config.ravenForm,
+                  onChanged: (v) => setState(() {
+                    if (v != null) {
+                      _config.ravenForm = v;
+                      _config.presetLabel = '';
+                    }
+                  }),
+                ),
+                RadioListTile<RavenForm>(
+                  title: const Text('高级瑞文（APM 风格）'),
+                  subtitle: const Text('多规则叠加（更依赖工作记忆与抽象推演），更难'),
+                  value: RavenForm.advanced,
+                  groupValue: _config.ravenForm,
+                  onChanged: (v) => setState(() {
+                    if (v != null) {
+                      _config.ravenForm = v;
+                      _config.presetLabel = '';
+                    }
+                  }),
+                ),
+              ],
+            ),
+            ExpansionTile(
               title: const Text('题量与 Block', style: TextStyle(fontWeight: FontWeight.bold)),
               initiallyExpanded: true,
               children: [
@@ -174,13 +205,14 @@ class RavenTutorialView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final formLabel = config.ravenForm == RavenForm.advanced ? '高级（多规则叠加）' : '标准（单规则为主）';
     return ParadigmTutorialPage(
       title: '图形推理',
-      subtitle: '像做智力题：根据上面图形的规律，选出右下角应该填什么。',
+      subtitle: '像做智力题：根据矩阵规律选出缺失项（当前版本：$formLabel）。',
       steps: [
         '先看「+」。',
         '会出现一个由小图形组成的方阵（3 行 3 列），右下角是空的。',
-        '观察行列之间的变化规律（形状、颜色、数量等）。',
+        '观察行列之间的变化规律（恒定、渐进、叠加、特征分布等）。',
         '在下方 6 个备选中，点你认为应该填进右下角的那一个。',
         '题目会由易到难；没有标准「秒答」，想清楚再选。',
         if (config.responseWindowMs <= 0) '每题不限时。' else '每题请在${ParadigmTutorialCopy.durationMs(config.responseWindowMs)}内作答。',
@@ -222,14 +254,7 @@ class _RavenGameEngineState extends State<RavenGameEngine> {
   late final DateTime _sessionStart;
   late final Map<String, dynamic> _sessionMeta;
 
-  static const _cellColors = [
-    Colors.red,
-    Colors.green,
-    Colors.blue,
-    Colors.orange,
-    Colors.purple,
-    Colors.teal,
-  ];
+  static const _cellBorder = Color(0xFFCBD5E1);
 
   @override
   void initState() {
@@ -395,22 +420,27 @@ class _RavenGameEngineState extends State<RavenGameEngine> {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (_) => Scaffold(
-            appBar: AppBar(title: const Text('Raven 完成')),
-            body: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(reason),
-                  Text('试次 ${report.totalTrials}'),
-                  if (report.accuracy != null) Text('准确率 ${(report.accuracy! * 100).toStringAsFixed(1)}%'),
-                  const Spacer(),
-                  ElevatedButton(onPressed: () => Navigator.pop(context), child: const Text('返回')),
-                ],
-              ),
-            ),
-          ),
+          builder: (_) {
+            final acc = report.accuracy != null ? report.accuracy! * 100 : null;
+            return ParadigmParticipantReportPage(
+              taskTitle: '瑞文推理 Raven',
+              domainLine: '测量流体智力与抽象推理，是国际通用的非言语智力测验',
+              endReason: reason,
+              accentStart: const Color(0xFF64748B),
+              accentEnd: const Color(0xFF475569),
+              heroLabel: acc != null ? '推理正确率' : null,
+              heroValue: acc != null ? '${acc.toStringAsFixed(1)}%' : null,
+              heroHint: acc != null ? ParadigmParticipantReportPage.accuracyEncouragement(acc) : null,
+              summaryMetrics: [
+                ParadigmReportMetric(label: '完成题目', value: '${report.totalTrials}', icon: Icons.extension_outlined),
+              ],
+              insightLines: const [
+                '在图案规律中发现关系，体现归纳推理与问题解决能力。',
+                '瑞文测验广泛应用于发展心理学与认知能力基线评估。',
+              ],
+              onDone: () => Navigator.pop(context),
+            );
+          },
         ),
       );
     }
@@ -427,7 +457,14 @@ class _RavenGameEngineState extends State<RavenGameEngine> {
         mainAxisSpacing: 2,
         crossAxisSpacing: 2,
         children: cells.map((c) {
-          return Container(color: _cellColors[c % _cellColors.length]);
+          final on = c == 1;
+          return Container(
+            decoration: BoxDecoration(
+              color: on ? Colors.black87 : Colors.white,
+              border: Border.all(color: Colors.black12, width: 0.6),
+              borderRadius: BorderRadius.circular(2),
+            ),
+          );
         }).toList(),
       ),
     );
@@ -437,18 +474,35 @@ class _RavenGameEngineState extends State<RavenGameEngine> {
     return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 4, mainAxisSpacing: 4),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 3,
+        crossAxisSpacing: 6,
+        mainAxisSpacing: 6,
+        childAspectRatio: 1,
+      ),
       itemCount: 9,
       itemBuilder: (_, i) {
         if (i == 8) {
           return Container(
             alignment: Alignment.center,
-            decoration: BoxDecoration(border: Border.all(color: Colors.black), color: Colors.grey.shade200),
-            child: const Text('?', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+            decoration: BoxDecoration(
+              border: Border.all(color: _cellBorder, width: 1.4),
+              color: Colors.grey.shade100,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Text('?', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.black54)),
           );
         }
-        final c = item.matrixCells[i];
-        return Container(color: _cellColors[c % _cellColors.length]);
+        final pattern = item.matrixCells[i];
+        return Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            border: Border.all(color: _cellBorder, width: 1.4),
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Center(child: _miniPattern(pattern, size: 28)),
+        );
       },
     );
   }
@@ -467,32 +521,53 @@ class _RavenGameEngineState extends State<RavenGameEngine> {
         ),
         body: spec == null
             ? const Center(child: CircularProgressIndicator())
-            : SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
+            : Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                 child: Column(
                   children: [
                     if (_phase == _RavenPhase.fixation)
-                      SizedBox(height: 200, child: Center(child: Text('+', style: TextStyle(fontSize: 56)))),
+                      const Expanded(
+                        child: Center(child: Text('+', style: TextStyle(fontSize: 56))),
+                      ),
                     if (_phase == _RavenPhase.stimulus) ...[
                       Text('第 ${spec.item.itemIndex} 题 · 难度 ${spec.item.difficulty}',
                           style: const TextStyle(fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 12),
-                      SizedBox(height: 220, child: _matrix(spec.item)),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 10),
+                      Expanded(
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 420),
+                            child: AspectRatio(
+                              aspectRatio: 1,
+                              child: _matrix(spec.item),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
                       const Text('请选择缺失项'),
                       const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: List.generate(6, (c) {
-                          return OutlinedButton(
-                            onPressed: _awaitingResponse ? () => _pickChoice(c) : null,
-                            child: Padding(
-                              padding: const EdgeInsets.all(8),
-                              child: _miniPattern(spec.item.choices[c], size: 14),
+                      SafeArea(
+                        top: false,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 84),
+                          child: Center(
+                            child: Wrap(
+                              alignment: WrapAlignment.center,
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: List.generate(6, (c) {
+                                return OutlinedButton(
+                                  onPressed: _awaitingResponse ? () => _pickChoice(c) : null,
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(8),
+                                    child: _miniPattern(spec.item.choices[c], size: 14),
+                                  ),
+                                );
+                              }),
                             ),
-                          );
-                        }),
+                          ),
+                        ),
                       ),
                     ],
                     if (_phase == _RavenPhase.iti) const SizedBox(height: 120),

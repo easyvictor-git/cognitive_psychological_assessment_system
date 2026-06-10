@@ -12,6 +12,8 @@ import '../Common/Utils/paradigm_tutorial_copy.dart';
 import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
 import '../Widget/paradigm_stimulus_stage.dart';
+import '../Widget/paradigm_participant_report.dart';
+import '../Common/Utils/paradigm_report_builders.dart';
 import '../Widget/paradigm_tutorial_page.dart';
 import '../Controller/dms_behavior_controller.dart';
 import '../States/global_state.dart';
@@ -1001,35 +1003,37 @@ class DmsReportView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('DMS 完成')),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(endReason, style: const TextStyle(fontSize: 16)),
-            const SizedBox(height: 12),
-            Text('总试次：${report.totalTrials}（正式 ${report.formalTrials} / 练习 ${report.practiceTrials}）'),
-            const SizedBox(height: 16),
-            ...report.summaryByCondition.map((s) {
-              final label = s.condition == 'match' ? '匹配' : '不匹配';
-              return Text(
-                '$label: n=${s.trialCount} 准确率 ${(s.accuracyMean * 100).toStringAsFixed(1)}%'
-                '${s.rtMean != null ? " RT ${s.rtMean!.toStringAsFixed(0)}ms" : ""}',
-              );
-            }),
-            const Spacer(),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('返回'),
-              ),
-            ),
-          ],
+    return ParadigmParticipantReportPage(
+      taskTitle: '延迟匹配样本 DMS',
+      domainLine: '测量视觉工作记忆与延迟回忆，是 CANTAB 记忆任务代表范式',
+      endReason: endReason,
+      accentStart: const Color(0xFF7C3AED),
+      accentEnd: const Color(0xFF5B21B6),
+      summaryMetrics: [
+        ParadigmReportMetric(
+          label: '完成试次',
+          value: '${report.totalTrials}',
+          hint: '正式 ${report.formalTrials} · 练习 ${report.practiceTrials}',
+          icon: Icons.grid_view_rounded,
         ),
-      ),
+      ],
+      sections: [
+        buildConditionSummarySection(
+          title: '匹配 vs 非匹配',
+          subtitle: '不同延迟水平下的正确率与 RT 用于记忆负荷分析',
+          rows: report.summaryByCondition.map((s) => (
+                condition: s.condition,
+                trialCount: s.trialCount,
+                accuracyMean: s.accuracyMean,
+                rtMean: s.rtMean,
+              )),
+        ),
+      ],
+      insightLines: const [
+        '在图案消失后仍能判断异同，体现短时视觉记忆的保持能力。',
+        '延迟越长难度越高，您的全程参与为个体差异研究提供宝贵数据。',
+      ],
+      onDone: () => Navigator.pop(context),
     );
   }
 }

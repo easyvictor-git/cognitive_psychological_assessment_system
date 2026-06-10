@@ -14,6 +14,8 @@ import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
 import '../Widget/paradigm_stimulus_stage.dart';
 import '../Widget/paradigm_tutorial_page.dart';
+import '../Widget/paradigm_participant_report.dart';
+import '../Common/Utils/paradigm_report_builders.dart';
 import '../Controller/nback_behavior_controller.dart';
 import '../States/global_state.dart';
 import 'nback_task_config.dart';
@@ -944,40 +946,50 @@ class NbackReportView extends StatelessWidget {
   Widget build(BuildContext context) {
     final targetSummary = report.summaryByCondition.where((s) => s.condition == 'target').toList();
     final targetRt = targetSummary.isEmpty ? null : targetSummary.first.rtMean;
+    final targetAcc = targetSummary.isEmpty ? null : targetSummary.first.accuracyMean * 100;
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('N-back 完成')),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(endReason, style: const TextStyle(fontSize: 16)),
-            const SizedBox(height: 12),
-            Text('总试次：${report.totalTrials}（正式 ${report.formalTrials} / 练习 ${report.practiceTrials}）'),
-            if (targetRt != null)
-              Text(
-                '目标 RT：${targetRt.toStringAsFixed(0)} ms',
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-            const SizedBox(height: 16),
-            ...report.summaryByCondition.map((s) {
-              return Text(
-                '${s.condition}: n=${s.trialCount} 准确率 ${(s.accuracyMean * 100).toStringAsFixed(1)}%'
-                '${s.rtMean != null ? " RT ${s.rtMean!.toStringAsFixed(0)}ms" : ""}',
-              );
-            }),
-            const Spacer(),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('返回'),
-              ),
-            ),
-          ],
+    return ParadigmParticipantReportPage(
+      taskTitle: 'N-back 工作记忆',
+      domainLine: '评估持续注意与工作记忆更新，是认知神经科学经典范式',
+      endReason: endReason,
+      accentStart: const Color(0xFF4F46E5),
+      accentEnd: const Color(0xFF3730A3),
+      heroLabel: targetRt != null ? '目标试次平均反应时' : null,
+      heroValue: targetRt != null ? '${targetRt.toStringAsFixed(0)} ms' : null,
+      heroHint: targetRt != null ? ParadigmParticipantReportPage.rtEncouragement(targetRt) : null,
+      summaryMetrics: [
+        ParadigmReportMetric(
+          label: '完成试次',
+          value: '${report.totalTrials}',
+          hint: '正式 ${report.formalTrials} · 练习 ${report.practiceTrials}',
+          icon: Icons.checklist_rtl,
         ),
-      ),
+        if (targetAcc != null)
+          ParadigmReportMetric(
+            label: '目标判断正确率',
+            value: '${targetAcc.toStringAsFixed(1)}%',
+            hint: ParadigmParticipantReportPage.accuracyEncouragement(targetAcc),
+            icon: Icons.memory_outlined,
+            accent: const Color(0xFF4F46E5),
+          ),
+      ],
+      sections: [
+        buildConditionSummarySection(
+          title: '分项表现',
+          subtitle: '文献常用指标：各条件下正确率与反应时（RT）',
+          rows: report.summaryByCondition.map((s) => (
+                condition: s.condition,
+                trialCount: s.trialCount,
+                accuracyMean: s.accuracyMean,
+                rtMean: s.rtMean,
+              )),
+        ),
+      ],
+      insightLines: const [
+        '工作记忆负荷越高，对信息保持与更新要求越强，您的数据反映了个体差异。',
+        '本任务与 fMRI / EEG 研究中常用的 N-back 设计一致，具有良好生态效度。',
+      ],
+      onDone: () => Navigator.pop(context),
     );
   }
 }

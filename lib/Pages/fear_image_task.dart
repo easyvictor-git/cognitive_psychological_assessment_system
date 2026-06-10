@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 
 import '../Colors/app_style.dart';
 import '../Common/Utils/record_manager.dart';
+import '../Widget/paradigm_participant_report.dart';
 import '../Controller/fear_image_controller.dart';
 import '../States/global_state.dart';
 
@@ -979,98 +980,26 @@ class FearImageReportView extends StatelessWidget {
     final durationSec  = ((reportData.endTime - reportData.startTime) / 1000).round();
     final jointLabel   = reportData.jointMode == 'ankle' ? '踝关节' : '膝关节';
 
-    return Scaffold(
-      appBar: AppBar(title: const Text("恐惧图片任务 · 完成报告")),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          children: [
-            // 完成横幅
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(30),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(colors: [Colors.teal.shade400, Colors.teal.shade700]),
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: [
-                  BoxShadow(color: Colors.teal.withOpacity(0.3), blurRadius: 20, offset: const Offset(0, 10)),
-                ],
-              ),
-              child: Column(
-                children: [
-                  const Icon(Icons.check_circle_outline, color: Colors.white, size: 52),
-                  const SizedBox(height: 12),
-                  const Text("任务完成", style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.2),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(endReason, style: const TextStyle(color: Colors.white, fontSize: 12)),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // 统计卡片
-            Row(
-              children: [
-                _statCard("关节类型",   jointLabel,                      Icons.accessibility,    Colors.teal),
-                const SizedBox(width: 16),
-                _statCard("已展示",     "${reportData.totalTrials} 张", Icons.image_outlined,   Colors.blue),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                _statCard("图片时长",   "${reportData.stimulusDurationMs} ms", Icons.timer_outlined,   Colors.orange),
-                const SizedBox(width: 16),
-                _statCard("总用时",     "$durationSec 秒",                     Icons.hourglass_bottom, Colors.purple),
-              ],
-            ),
-            const SizedBox(height: 24),
-
-            // 分类明细
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.grey.withOpacity(0.2)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text("展示明细", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                  const SizedBox(height: 12),
-                  _detailRow("关节恐惧图", "${reportData.countJointFear} 张",   Colors.red.shade400),
-                  _detailRow("一般恐惧图", "${reportData.countGeneralFear} 张", Colors.orange.shade400),
-                  _detailRow("一般照片",   "${reportData.countNeutral} 张",     Colors.green.shade400),
-                ],
-              ),
-            ),
-            const SizedBox(height: 30),
-
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.teal,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
-                ),
-                onPressed: () => context.go('/'),
-                child: const Text("返回主页"),
-              ),
-            ),
-          ],
-        ),
-      ),
+    return ParadigmParticipantReportPage(
+      taskTitle: '恐惧图片任务',
+      domainLine: '用于情绪与威胁加工研究，您的配合有助于理解焦虑相关脑机制',
+      endReason: endReason,
+      accentStart: const Color(0xFF14B8A6),
+      accentEnd: const Color(0xFF0F766E),
+      heroLabel: '完成浏览',
+      heroValue: '${reportData.totalTrials} 张',
+      heroHint: '约 $durationSec 秒 · $jointLabel 情境',
+      summaryMetrics: [
+        ParadigmReportMetric(label: '单张呈现', value: '${reportData.stimulusDurationMs} ms', icon: Icons.timer_outlined),
+        ParadigmReportMetric(label: '关节恐惧图', value: '${reportData.countJointFear} 张', icon: Icons.warning_amber_outlined),
+        ParadigmReportMetric(label: '一般恐惧图', value: '${reportData.countGeneralFear} 张', icon: Icons.image_outlined),
+        ParadigmReportMetric(label: '中性图片', value: '${reportData.countNeutral} 张', icon: Icons.photo_outlined),
+      ],
+      insightLines: const [
+        '在可控环境中接触情绪相关图片，是临床与脑电研究的规范流程。',
+        '您的生理与行为数据将严格保密，仅用于科学研究。',
+      ],
+      onDone: () => context.go('/'),
     );
   }
 

@@ -13,6 +13,7 @@ import '../Common/Utils/paradigm_tutorial_copy.dart';
 import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
 import '../Widget/paradigm_tutorial_page.dart';
+import '../Widget/paradigm_participant_report.dart';
 import '../Controller/rvp_behavior_controller.dart';
 import '../States/global_state.dart';
 import 'rvp_task_config.dart';
@@ -890,29 +891,26 @@ class RvpReportView extends StatelessWidget {
       report.falseAlarmCount,
       report.totalDigits - report.hitCount - report.missCount - report.falseAlarmCount,
     );
-    return Scaffold(
-      appBar: AppBar(title: const Text('RVP 完成')),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('数字呈现：${report.totalDigits}', style: const TextStyle(fontSize: 16)),
-            Text('命中 ${report.hitCount} · 漏报 ${report.missCount} · 虚报 ${report.falseAlarmCount}',
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            if (aPrime != null)
-              Text('A-prime ≈ ${aPrime.toStringAsFixed(2)}', style: const TextStyle(fontSize: 20)),
-            const Spacer(),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('返回'),
-              ),
-            ),
-          ],
-        ),
-      ),
+    return ParadigmParticipantReportPage(
+      taskTitle: '快速视觉加工 RVP',
+      domainLine: '测量持续注意与靶子检测，类似 CPT 的临床与药研应用广泛',
+      endReason: '任务完成',
+      accentStart: const Color(0xFF2563EB),
+      accentEnd: const Color(0xFF1D4ED8),
+      heroLabel: aPrime != null ? '辨别力 A′' : null,
+      heroValue: aPrime != null ? aPrime.toStringAsFixed(2) : null,
+      heroHint: aPrime != null ? '综合命中与虚报的信号检测指标' : null,
+      summaryMetrics: [
+        ParadigmReportMetric(label: '呈现数字', value: '${report.totalDigits}', icon: Icons.pin_outlined),
+        ParadigmReportMetric(label: '正确命中', value: '${report.hitCount}', icon: Icons.check_circle_outline, accent: const Color(0xFF059669)),
+        ParadigmReportMetric(label: '漏报', value: '${report.missCount}', icon: Icons.remove_circle_outline),
+        ParadigmReportMetric(label: '虚报', value: '${report.falseAlarmCount}', icon: Icons.error_outline),
+      ],
+      insightLines: const [
+        '在快速流水数字中捕捉目标，考验警觉维持与反应决断。',
+        'RVP / CPT 类指标常用于 ADHD、精神分裂症注意缺陷研究。',
+      ],
+      onDone: () => Navigator.pop(context),
     );
   }
 }

@@ -12,6 +12,8 @@ import '../Common/Utils/paradigm_tutorial_copy.dart';
 import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
 import '../Widget/paradigm_stimulus_stage.dart';
+import '../Widget/paradigm_participant_report.dart';
+import '../Common/Utils/paradigm_report_builders.dart';
 import '../Widget/paradigm_tutorial_page.dart';
 import '../Controller/flanker_behavior_controller.dart';
 import '../States/global_state.dart';
@@ -879,39 +881,39 @@ class FlankerReportView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final interference = report.interferenceRtMs;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Flanker 完成')),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(endReason, style: const TextStyle(fontSize: 16)),
-            const SizedBox(height: 12),
-            Text('总试次：${report.totalTrials}（正式 ${report.formalTrials} / 练习 ${report.practiceTrials}）'),
-            if (interference != null)
-              Text(
-                '干扰效应 RT：${interference.toStringAsFixed(0)} ms',
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-            const SizedBox(height: 16),
-            ...report.summaryByCondition.map((s) {
-              return Text(
-                '${s.condition}: n=${s.trialCount} 准确率 ${(s.accuracyMean * 100).toStringAsFixed(1)}%'
-                '${s.rtMean != null ? " RT ${s.rtMean!.toStringAsFixed(0)}ms" : ""}',
-              );
-            }),
-            const Spacer(),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('返回'),
-              ),
-            ),
-          ],
+    return ParadigmParticipantReportPage(
+      taskTitle: 'Flanker 侧抑制',
+      domainLine: '考察选择性注意与干扰抑制，与 Stroop 同属冲突加工经典范式',
+      endReason: endReason,
+      accentStart: const Color(0xFFEA580C),
+      accentEnd: const Color(0xFFC2410C),
+      heroLabel: interference != null ? '侧抑制效应（RT）' : null,
+      heroValue: interference != null ? '${interference.toStringAsFixed(0)} ms' : null,
+      heroHint: interference != null ? '不一致相对一致条件的反应时差' : null,
+      summaryMetrics: [
+        ParadigmReportMetric(
+          label: '完成试次',
+          value: '${report.totalTrials}',
+          hint: '正式 ${report.formalTrials} · 练习 ${report.practiceTrials}',
+          icon: Icons.compare_arrows,
         ),
-      ),
+      ],
+      sections: [
+        buildConditionSummarySection(
+          title: '一致 / 不一致箭头',
+          rows: report.summaryByCondition.map((s) => (
+                condition: s.condition,
+                trialCount: s.trialCount,
+                accuracyMean: s.accuracyMean,
+                rtMean: s.rtMean,
+              )),
+        ),
+      ],
+      insightLines: const [
+        '在两侧干扰箭头存在时仍指向中央，体现注意聚焦能力。',
+        'Flanker 效应广泛用于儿童发展、焦虑与脑电 ERP 研究。',
+      ],
+      onDone: () => Navigator.pop(context),
     );
   }
 }

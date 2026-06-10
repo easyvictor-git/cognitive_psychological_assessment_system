@@ -100,15 +100,19 @@ final List<Map<String, dynamic>> taskItems = [
   {'title': 'PAL 记忆翻牌', 'route': '/pal_configuration_view', 'sub': '联结学习', 'time': 12, 'icon': Icons.grid_view, 'color': Colors.green[700]},
   {'title': 'DMS 图形记忆', 'route': '/dms_configuration_view', 'sub': '延迟匹配', 'time': 8, 'icon': Icons.photo_size_select_large, 'color': Colors.purple[400]},
   {'title': 'RVP 数字哨兵', 'route': '/rvp_configuration_view', 'sub': '持续注意 · 前额ERP', 'time': 8, 'icon': Icons.speed, 'color': Colors.cyan[700]},
-  {'title': 'MOT 多目标追踪', 'route': '/mot_configuration_view', 'sub': '动态注意容量', 'time': 12, 'icon': Icons.blur_circular, 'color': Colors.indigo[400]},
+  {'title': 'MOT 多目标追踪', 'route': '/mot_configuration_view', 'sub': '动态注意·非运动筛查', 'time': 12, 'icon': Icons.blur_circular, 'color': Colors.indigo[400]},
   {'title': '点探测 Dot-Probe', 'route': '/dot_probe_configuration_view', 'sub': '注意偏向', 'time': 6, 'icon': Icons.center_focus_strong, 'color': Colors.blue[600]},
   {'title': 'TMT 连线任务', 'route': '/tmt_configuration_view', 'sub': '执行功能 / 切换', 'time': 6, 'icon': Icons.gesture, 'color': Colors.blueGrey},
   {'title': 'IGT 爱荷华赌博', 'route': '/igt_configuration_view', 'sub': '风险决策', 'time': 8, 'icon': Icons.casino, 'color': Colors.amber[700]},
   {'title': 'CGT 剑桥赌博', 'route': '/cgt_configuration_view', 'sub': '奖赏决策', 'time': 6, 'icon': Icons.attach_money, 'color': Colors.orange[800]},
   {'title': 'RT 反应时间', 'route': '/rt_configuration_view', 'sub': '警觉 / 基线校准', 'time': 4, 'icon': Icons.timer, 'color': Colors.grey[700]},
-  {'title': 'Motor 运动控制', 'route': '/motor_configuration_view', 'sub': '运动精度校准', 'time': 4, 'icon': Icons.touch_app, 'color': Colors.brown},
+  {'title': 'Motor 运动筛查', 'route': '/motor_configuration_view', 'sub': 'CANTAB 感觉运动基线', 'time': 4, 'icon': Icons.touch_app, 'color': Colors.brown},
   {'title': 'SOC 剑桥袜袋', 'route': '/soc_configuration_view', 'sub': '计划能力', 'time': 8, 'icon': Icons.extension, 'color': Colors.pink[400]},
   {'title': 'Raven 瑞文矩阵', 'route': '/raven_configuration_view', 'sub': '流体推理', 'time': 10, 'icon': Icons.apps, 'color': Colors.deepPurple},
+  {'title': '恐惧图片', 'route': '/fear_image', 'sub': '踝/膝关节恐惧 · 被动浏览', 'time': 5, 'icon': Icons.image_outlined, 'color': Colors.teal},
+  {'title': '闭眼静息', 'route': '/eeg_eyes_closed_view', 'sub': '闭眼 10s · 静息基线', 'time': 1, 'icon': Icons.visibility_off, 'color': Colors.blueGrey},
+  {'title': '睁眼静息', 'route': '/eeg_eyes_open_view', 'sub': '中央注视 · 眨眼', 'time': 1, 'icon': Icons.remove_red_eye, 'color': Colors.lightBlue},
+  {'title': '四角眼动', 'route': '/eeg_corner_saccade_view', 'sub': '顺时针注视 · 眼电', 'time': 1, 'icon': Icons.open_in_full, 'color': Colors.indigo},
 ];
 
 /// 临时绕过 SSL 证书验证（仅供测试，正式版须续签服务器证书后删除）

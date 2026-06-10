@@ -12,6 +12,7 @@ import '../Common/Utils/paradigm_tutorial_copy.dart';
 import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
 import '../Widget/paradigm_tutorial_page.dart';
+import '../Widget/paradigm_participant_report.dart';
 import '../Controller/sst_behavior_controller.dart';
 import '../Controller/sst_staircase_controller.dart';
 import '../States/global_state.dart';
@@ -1166,180 +1167,50 @@ class SSTReportView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text("SST 测评报告")),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          children: [
-            // 得分卡片
-            Container(
-              padding: const EdgeInsets.all(30),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF3B82F6), Color(0xFF2563EB)]
-                ),
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.blue.withOpacity(0.3), 
-                    blurRadius: 20, 
-                    offset: const Offset(0, 10)
-                  )
-                ],
-              ),
-              child: Column(
-                children: [
-                  const Text(
-                    "SSRT 估计值", 
-                    style: TextStyle(color: Colors.white70, fontSize: 16)
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    "${reportData.ssrtEstimated.toStringAsFixed(0)} ms",
-                    style: const TextStyle(
-                      color: Colors.white, 
-                      fontSize: 48, 
-                      fontWeight: FontWeight.bold
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12, 
-                      vertical: 6
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.2), 
-                      borderRadius: BorderRadius.circular(20)
-                    ),
-                    child: Text(
-                      endReason, 
-                      style: const TextStyle(color: Colors.white, fontSize: 12)
-                    ),
-                  )
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // 统计卡片
-            Row(
-              children: [
-                _buildStatCard(
-                  "Go正确率", 
-                  "${(reportData.goAccuracy * 100).toStringAsFixed(1)}%", 
-                  Icons.check_circle_outline, 
-                  Colors.green
-                ),
-                const SizedBox(width: 16),
-                _buildStatCard(
-                  "停止成功率", 
-                  "${(reportData.stopSuccessRate * 100).toStringAsFixed(1)}%", 
-                  Icons.stop_circle_outlined, 
-                  Colors.orange
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            
-            Row(
-              children: [
-                _buildStatCard(
-                  "Go平均RT", 
-                  "${reportData.meanGoRt.toStringAsFixed(0)} ms", 
-                  Icons.timer_outlined, 
-                  Colors.blue
-                ),
-                const SizedBox(width: 16),
-                _buildStatCard(
-                  "最终SSD", 
-                  "${reportData.ssdFinal.toStringAsFixed(0)} ms", 
-                  Icons.trending_up, 
-                  Colors.purple
-                ),
-              ],
-            ),
-            const SizedBox(height: 24),
-
-            // 详细统计
-            _buildDetailSection(),
-            const SizedBox(height: 24),
-
-            if (reportData.meanGoRt > 700 || reportData.hasOutlierRt || reportData.isDriftWarning) ...[
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.red.shade50,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.red, width: 1.5),
-                ),
-                child: const Text(
-                  "警告：检测到被试反应时间存在过长趋势，请提醒其在下一次测试中尽可能快速按键，不要等待停止信号。",
-                  style: TextStyle(
-                    color: Colors.red,
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    height: 1.5,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-            ],
-
-            // 指标解读
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.grey[100], 
-                borderRadius: BorderRadius.circular(16)
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
-                  Text(
-                    "指标解读", 
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)
-                  ),
-                  SizedBox(height: 10),
-                  Text(
-                    "• SSRT (停止信号反应时): 反映反应抑制能力的核心指标，值越小表示抑制能力越强。",
-                    style: TextStyle(fontSize: 13, height: 1.4)
-                  ),
-                  Text(
-                    "• Go正确率: 反映注意力和反应执行能力。",
-                    style: TextStyle(fontSize: 13, height: 1.4)
-                  ),
-                  Text(
-                    "• 停止成功率: 目标约为50%，通过阶梯法动态调整SSD实现。",
-                    style: TextStyle(fontSize: 13, height: 1.4)
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 30),
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: OutlinedButton(
-                style: ButtonStyle(
-                  backgroundColor: MaterialStateProperty.all(AppStyle.primaryBlue),
-                  foregroundColor: MaterialStateProperty.all(Colors.white),
-                  shape: MaterialStateProperty.all(
-                    RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
-                  ),
-                ),
-                onPressed: () async {
-                  context.go('/');
-                },
-                child: const Text("返回主页"),
-              ),
-            )
-          ],
+    final goAcc = reportData.goAccuracy * 100;
+    return ParadigmParticipantReportPage(
+      taskTitle: '停止信号任务 SST',
+      domainLine: '测量冲动抑制与停止信号反应时 (SSRT)，是认知控制研究金标准之一',
+      endReason: endReason,
+      accentStart: const Color(0xFF3B82F6),
+      accentEnd: const Color(0xFF2563EB),
+      heroLabel: 'SSRT 估计值',
+      heroValue: '${reportData.ssrtEstimated.toStringAsFixed(0)} ms',
+      heroHint: '停止信号反应时：文献核心指标，反映抑制冲动所需时间',
+      summaryMetrics: [
+        ParadigmReportMetric(
+          label: 'Go 正确率',
+          value: '${goAcc.toStringAsFixed(1)}%',
+          hint: ParadigmParticipantReportPage.accuracyEncouragement(goAcc),
+          icon: Icons.check_circle_outline,
+          accent: const Color(0xFF059669),
         ),
-      ),
+        ParadigmReportMetric(
+          label: '停止成功率',
+          value: '${(reportData.stopSuccessRate * 100).toStringAsFixed(1)}%',
+          hint: '阶梯法动态调整停止信号延迟',
+          icon: Icons.stop_circle_outlined,
+          accent: const Color(0xFFEA580C),
+        ),
+        ParadigmReportMetric(
+          label: 'Go 平均 RT',
+          value: '${reportData.meanGoRt.toStringAsFixed(0)} ms',
+          hint: ParadigmParticipantReportPage.rtEncouragement(reportData.meanGoRt),
+          icon: Icons.timer_outlined,
+        ),
+        ParadigmReportMetric(
+          label: '最终 SSD',
+          value: '${reportData.ssdFinal.toStringAsFixed(0)} ms',
+          hint: '停止信号延迟参数',
+          icon: Icons.tune,
+        ),
+      ],
+      extraChildren: [_buildDetailSection()],
+      insightLines: const [
+        '在听到「停」的信号后仍能克制按键，体现良好的反应抑制能力。',
+        'SST / SSRT 广泛用于 ADHD、强迫症与前额叶功能研究，您的数据已完整记录。',
+      ],
+      onDone: () => context.go('/'),
     );
   }
 

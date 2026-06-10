@@ -13,6 +13,8 @@ import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
 import '../Widget/paradigm_stimulus_stage.dart';
 import '../Widget/paradigm_tutorial_page.dart';
+import '../Widget/paradigm_participant_report.dart';
+import '../Common/Utils/paradigm_report_builders.dart';
 import '../Controller/stroop_behavior_controller.dart';
 import '../States/global_state.dart';
 import 'stroop_task_config.dart';
@@ -939,37 +941,40 @@ class StroopReportView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final interference = report.interferenceRtMs;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Stroop 完成')),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(endReason, style: const TextStyle(fontSize: 16)),
-            const SizedBox(height: 12),
-            Text('总试次：${report.totalTrials}（正式 ${report.formalTrials} / 练习 ${report.practiceTrials}）'),
-            if (interference != null)
-              Text('干扰效应 RT：${interference.toStringAsFixed(0)} ms',
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 16),
-            ...report.summaryByCondition.map((s) {
-              return Text(
-                '${s.condition}: n=${s.trialCount} 准确率 ${(s.accuracyMean * 100).toStringAsFixed(1)}%'
-                '${s.rtMean != null ? " RT ${s.rtMean!.toStringAsFixed(0)}ms" : ""}',
-              );
-            }),
-            const Spacer(),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('返回'),
-              ),
-            ),
-          ],
+    return ParadigmParticipantReportPage(
+      taskTitle: 'Stroop 颜色词',
+      domainLine: '测量认知控制与冲突加工，是注意与执行功能研究的核心工具',
+      endReason: endReason,
+      accentStart: const Color(0xFFDC2626),
+      accentEnd: const Color(0xFFB91C1C),
+      heroLabel: interference != null ? 'Stroop 干扰效应（RT）' : null,
+      heroValue: interference != null ? '${interference.toStringAsFixed(0)} ms' : null,
+      heroHint: interference != null ? '不一致相对一致条件的反应时差，文献核心指标' : null,
+      summaryMetrics: [
+        ParadigmReportMetric(
+          label: '完成试次',
+          value: '${report.totalTrials}',
+          hint: '正式 ${report.formalTrials} · 练习 ${report.practiceTrials}',
+          icon: Icons.palette_outlined,
         ),
-      ),
+      ],
+      sections: [
+        buildConditionSummarySection(
+          title: '一致 / 不一致条件',
+          subtitle: '正确率与 RT 为 Stroop 效应分析的基础',
+          rows: report.summaryByCondition.map((s) => (
+                condition: s.condition,
+                trialCount: s.trialCount,
+                accuracyMean: s.accuracyMean,
+                rtMean: s.rtMean,
+              )),
+        ),
+      ],
+      insightLines: const [
+        '当字义与颜色冲突时仍能正确反应，体现良好的认知控制能力。',
+        '该范式自 1935 年沿用至今，是心理测评与脑电研究的金标准之一。',
+      ],
+      onDone: () => Navigator.pop(context),
     );
   }
 }

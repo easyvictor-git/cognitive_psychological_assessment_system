@@ -48,21 +48,29 @@ List<SocProblemSpec> socCantabCProblems() => kSocProblems
     .where((p) => p.minMoves >= kSocCantabMinMovesMin && p.minMoves <= kSocCantabMinMovesMax)
     .toList();
 
-/// 伦敦塔式 3 球题（柱容量 1-2-3），红绿蓝。
+/// 伦敦塔式 3 球题（柱容量 1-2-3），红绿蓝；最少步数经 BFS 校验（见 tool/soc_generate_problems.dart）。
+/// CANTAB 分布：2 题×2 步、2 题×3 步、4 题×4 步、4 题×5 步。
 const List<SocProblemSpec> kSocProblems = [
-  SocProblemSpec(problemIndex: 1, minMoves: 2, startStacks: [[2], [3], [1]], targetStacks: [[1], [2], [3]]),
-  SocProblemSpec(problemIndex: 2, minMoves: 3, startStacks: [[1], [2], [3]], targetStacks: [[3], [2], [1]]),
-  SocProblemSpec(problemIndex: 3, minMoves: 3, startStacks: [[], [1], [2, 3]], targetStacks: [[1], [2], [3]]),
-  SocProblemSpec(problemIndex: 4, minMoves: 4, startStacks: [[3], [2], [1]], targetStacks: [[1], [2], [3]]),
-  SocProblemSpec(problemIndex: 5, minMoves: 4, startStacks: [[1, 2], [], [3]], targetStacks: [[], [1, 2], [3]]),
-  SocProblemSpec(problemIndex: 6, minMoves: 5, startStacks: [[2, 3], [1], []], targetStacks: [[1], [2], [3]]),
-  SocProblemSpec(problemIndex: 7, minMoves: 5, startStacks: [[], [1, 2], [3]], targetStacks: [[1], [2], [3]]),
-  SocProblemSpec(problemIndex: 8, minMoves: 5, startStacks: [[1], [3], [2]], targetStacks: [[2], [3], [1]]),
-  SocProblemSpec(problemIndex: 9, minMoves: 4, startStacks: [[3], [], [1, 2]], targetStacks: [[1], [2], [3]]),
-  SocProblemSpec(problemIndex: 10, minMoves: 5, startStacks: [[2], [1, 3], []], targetStacks: [[1], [2], [3]]),
-  SocProblemSpec(problemIndex: 11, minMoves: 4, startStacks: [[], [3], [1, 2]], targetStacks: [[1], [2], [3]]),
-  SocProblemSpec(problemIndex: 12, minMoves: 5, startStacks: [[1, 3], [2], []], targetStacks: [[1], [2], [3]]),
+  SocProblemSpec(problemIndex: 1, minMoves: 2, startStacks: [[], [1], [3, 2]], targetStacks: kSocStandardTarget),
+  SocProblemSpec(problemIndex: 2, minMoves: 3, startStacks: [[], [1, 2], [3]], targetStacks: kSocStandardTarget),
+  SocProblemSpec(problemIndex: 3, minMoves: 3, startStacks: [[3], [2], [1]], targetStacks: kSocStandardTarget),
+  SocProblemSpec(problemIndex: 4, minMoves: 2, startStacks: [[], [], [3, 2, 1]], targetStacks: kSocStandardTarget),
+  SocProblemSpec(problemIndex: 5, minMoves: 5, startStacks: [[3], [1], [2]], targetStacks: kSocStandardTarget),
+  SocProblemSpec(problemIndex: 6, minMoves: 5, startStacks: [[], [3], [1, 2]], targetStacks: kSocStandardTarget),
+  SocProblemSpec(problemIndex: 7, minMoves: 4, startStacks: [[2], [], [1, 3]], targetStacks: kSocStandardTarget),
+  SocProblemSpec(problemIndex: 8, minMoves: 4, startStacks: [[3], [], [1, 2]], targetStacks: kSocStandardTarget),
+  SocProblemSpec(problemIndex: 9, minMoves: 4, startStacks: [[], [], [1, 3, 2]], targetStacks: kSocStandardTarget),
+  SocProblemSpec(problemIndex: 10, minMoves: 4, startStacks: [[2], [1, 3], []], targetStacks: kSocStandardTarget),
+  SocProblemSpec(problemIndex: 11, minMoves: 5, startStacks: [[], [], [1, 2, 3]], targetStacks: kSocStandardTarget),
+  SocProblemSpec(problemIndex: 12, minMoves: 5, startStacks: [[2], [3], [1]], targetStacks: kSocStandardTarget),
 ];
+
+/// 启动时（debug）校验题表最少步数。
+void socValidateProblemBank() {
+  for (final p in kSocProblems) {
+    socAssertProblemMinMoves(p.startStacks, p.targetStacks, p.minMoves);
+  }
+}
 
 class SocTaskConfig {
   SocDifficultyScheduleMode difficultyScheduleMode;

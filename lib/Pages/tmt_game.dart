@@ -12,6 +12,7 @@ import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
 import '../Widget/paradigm_config_widgets.dart';
 import '../Widget/paradigm_tutorial_page.dart';
+import '../Widget/paradigm_participant_report.dart';
 import '../Controller/tmt_behavior_controller.dart';
 import '../States/global_state.dart';
 import 'tmt_task_config.dart';
@@ -500,27 +501,35 @@ class TmtReportView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('TMT 完成')),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(endReason),
-            Text('完成 ${report.totalTrials} 次连线'),
-            const SizedBox(height: 12),
-            ...report.trials.map((t) => Text(
-                  'Part ${t.part}: ${t.totalDurationMs}ms · 错误 ${t.errorCount} · 点击 ${t.clicks.length}',
-                )),
-            const Spacer(),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(onPressed: () => Navigator.pop(context), child: const Text('返回')),
-            ),
-          ],
+    final metrics = report.trials
+        .map((t) => ParadigmReportMetric(
+              label: 'Part ${t.part} 总用时',
+              value: '${(t.totalDurationMs / 1000).toStringAsFixed(1)} 秒',
+              hint: '错误 ${t.errorCount} 次 · ${t.clicks.length} 次点击',
+              icon: Icons.route_outlined,
+            ))
+        .toList();
+    return ParadigmParticipantReportPage(
+      taskTitle: '连线测验 TMT',
+      domainLine: '评估视觉搜索、注意转移与处理速度，常用于神经心理筛查',
+      endReason: endReason,
+      accentStart: const Color(0xFF0D9488),
+      accentEnd: const Color(0xFF0F766E),
+      summaryMetrics: [
+        ParadigmReportMetric(
+          label: '完成部分',
+          value: '${report.totalTrials}',
+          icon: Icons.timeline_outlined,
         ),
-      ),
+      ],
+      sections: metrics.isEmpty
+          ? []
+          : [ParadigmReportSection(title: 'A / B 部分用时', subtitle: '完成时间与错误数为文献标准指标', metrics: metrics)],
+      insightLines: const [
+        'Part B 在数字与字母间切换，对认知灵活性要求更高。',
+        'TMT 与 CANTAB、Halstead-Reitan 等成套测验中的处理速度维度一致。',
+      ],
+      onDone: () => Navigator.pop(context),
     );
   }
 }
