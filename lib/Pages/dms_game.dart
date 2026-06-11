@@ -487,8 +487,7 @@ class DmsTutorialView extends StatelessWidget {
         '图案呈现约 ${ParadigmTutorialCopy.durationMs(config.sampleDisplayMs)}，然后短暂空白（延迟）。',
         '再出现第二幅图案：若与第一幅「内容相同」（图形种类与数量一致，位置可不同）点「相同」，否则点「不同」。',
         '非匹配时通常有 1～2 格图形被换掉，其余相同；配置里可调四宫格/九宫格与非匹配难度。',
-        '图形消失后，只有「+」，等待一小段时间（每次长短可能不同）。',
-        '第二个图形出现：若形状和颜色都与第一个完全一样 → 按【相同】；否则按【不同】。',
+        '每答完一题，屏幕会提示「准备好后点击继续」，点一下再开始下一题的第一幅图案，避免漏看样本。',
         '只比较形状+颜色，不要猜「差不多就行」。',
         ParadigmTutorialCopy.respondWithin(config.responseWindowMs),
         ParadigmTutorialCopy.practiceThenFormal(
@@ -515,7 +514,7 @@ class DmsTutorialView extends StatelessWidget {
 // 游戏引擎
 // =============================================================================
 
-enum _DmsPhase { fixation, sample, delay, test, iti, blockRest }
+enum _DmsPhase { fixation, sample, delay, test, awaitContinue, blockRest }
 
 class DmsGameEngine extends StatefulWidget {
   final DmsTaskConfig config;
@@ -747,14 +746,17 @@ class _DmsGameEngineState extends State<DmsGameEngine> {
     }
 
     _scheduleIndex++;
-    _enterIti();
+    _enterAwaitContinue();
   }
 
-  void _enterIti() {
-    setState(() => _phase = _DmsPhase.iti);
-    _phaseTimer = Timer(Duration(milliseconds: widget.config.isiDurationMs), () {
-      if (_isRunning) _beginTrial();
-    });
+  void _enterAwaitContinue() {
+    _phaseTimer?.cancel();
+    setState(() => _phase = _DmsPhase.awaitContinue);
+  }
+
+  void _onAwaitContinueTap() {
+    if (!_isRunning || _phase != _DmsPhase.awaitContinue) return;
+    _beginTrial();
   }
 
   Future<void> _onFormalBlockBoundary(int completedBlockIndex) async {
@@ -871,14 +873,31 @@ class _DmsGameEngineState extends State<DmsGameEngine> {
     );
   }
 
+  Widget _buildAwaitContinuePrompt() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 32),
+      child: Text(
+        '准备好后，点击任意位置继续',
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          fontSize: 20,
+          color: AppStyle.textSub,
+          height: 1.5,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+    );
+  }
+
   Widget _buildStimulusArea(DmsTrialSpec? spec) {
     if (spec == null) return _buildFixation();
 
     switch (_phase) {
       case _DmsPhase.fixation:
       case _DmsPhase.delay:
-      case _DmsPhase.iti:
         return _buildFixation();
+      case _DmsPhase.awaitContinue:
+        return _buildAwaitContinuePrompt();
       case _DmsPhase.sample:
         return DmsPatternGrid(
           cells: spec.sampleCells,
@@ -976,13 +995,17 @@ class _DmsGameEngineState extends State<DmsGameEngine> {
             onPressed: () => _finishGame('用户退出'),
           ),
         ),
-        body: ParadigmCenteredStimulusStage(
-          stimulus: _buildStimulusArea(spec),
-          bottomChrome: IgnorePointer(
-            ignoring: !_canRespond,
-            child: Opacity(
-              opacity: _canRespond ? 1 : 0,
-              child: _buildResponseButtons(),
+        body: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _phase == _DmsPhase.awaitContinue ? _onAwaitContinueTap : null,
+          child: ParadigmCenteredStimulusStage(
+            stimulus: _buildStimulusArea(spec),
+            bottomChrome: IgnorePointer(
+              ignoring: !_canRespond,
+              child: Opacity(
+                opacity: _canRespond ? 1 : 0,
+                child: _buildResponseButtons(),
+              ),
             ),
           ),
         ),

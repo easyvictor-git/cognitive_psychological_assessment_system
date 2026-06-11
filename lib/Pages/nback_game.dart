@@ -12,7 +12,6 @@ import '../Common/Utils/paradigm_eeg_session_tracker.dart';
 import '../Common/Utils/paradigm_tutorial_copy.dart';
 import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
-import '../Widget/paradigm_stimulus_stage.dart';
 import '../Widget/paradigm_tutorial_page.dart';
 import '../Widget/paradigm_participant_report.dart';
 import '../Common/Utils/paradigm_report_builders.dart';
@@ -854,77 +853,110 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
     return 'Block ${spec.blockIndex} · ${spec.nLevel}-back · $progress';
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final spec = _currentSpec;
-    const bg = Colors.white;
-    const fg = Colors.black87;
-    const fixationColor = Colors.black54;
+  static const Color _stageBg = AppStyle.bg;
 
-    if (_phase == _NbackPhase.blockRest) {
-      return Scaffold(
-        backgroundColor: bg,
-        body: Center(child: Text('Block 休息…', style: TextStyle(fontSize: 20, color: fg))),
+  PreferredSizeWidget _buildStageAppBar(NbackTrialSpec? spec) {
+    return AppBar(
+      backgroundColor: _stageBg,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      title: Text(_blockLabel(spec), style: const TextStyle(fontSize: 14, color: AppStyle.textMain)),
+      iconTheme: const IconThemeData(color: AppStyle.textMain),
+      leading: IconButton(
+        icon: const Icon(Icons.close),
+        onPressed: () => _finishGame('用户退出'),
+      ),
+    );
+  }
+
+  /// 固定尺寸锚点：注视「+」与字母共用同一几何中心，避免阶段切换时布局跳动。
+  Widget _buildAnchoredStimulus(BuildContext context, NbackTrialSpec? spec) {
+    const fixationColor = Colors.black54;
+    const fg = AppStyle.textMain;
+    final letterSize = _stimulusFontSize(context);
+    final slotSize = letterSize * 1.15;
+
+    Widget? content;
+    if (_phase == _NbackPhase.fixation || _phase == _NbackPhase.iti) {
+      content = const Text(
+        '+',
+        style: TextStyle(
+          color: fixationColor,
+          fontSize: 56,
+          fontWeight: FontWeight.w300,
+          height: 1,
+        ),
+      );
+    } else if (_phase == _NbackPhase.stimulus && spec != null) {
+      content = Text(
+        spec.letter,
+        style: TextStyle(
+          fontSize: letterSize,
+          fontWeight: FontWeight.bold,
+          color: fg,
+          height: 1,
+        ),
       );
     }
 
-    final showLetter = _phase == _NbackPhase.stimulus && spec != null;
+    return Center(
+      child: SizedBox(
+        width: slotSize,
+        height: slotSize,
+        child: Center(child: content ?? const SizedBox.shrink()),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final spec = _currentSpec;
+
+    if (_phase == _NbackPhase.blockRest) {
+      return Scaffold(
+        backgroundColor: _stageBg,
+        appBar: _buildStageAppBar(spec),
+        body: const Center(
+          child: Text('Block 休息…', style: TextStyle(fontSize: 20, color: AppStyle.textMain)),
+        ),
+      );
+    }
 
     return PopScope(
       canPop: false,
       child: Scaffold(
-        backgroundColor: bg,
-        appBar: AppBar(
-          title: Text(_blockLabel(spec), style: const TextStyle(fontSize: 14)),
-          leading: IconButton(
-            icon: const Icon(Icons.close),
-            onPressed: () => _finishGame('用户退出'),
-          ),
-        ),
-        body: ParadigmCenteredStimulusStage(
-          stimulus: _phase == _NbackPhase.fixation || _phase == _NbackPhase.iti
-              ? Text(
-                  '+',
-                  style: TextStyle(
-                    color: fixationColor,
-                    fontSize: 56,
-                    fontWeight: FontWeight.w300,
-                    height: 1,
-                  ),
-                )
-              : showLetter
-                  ? Text(
-                      spec.letter,
-                      style: TextStyle(
-                        fontSize: _stimulusFontSize(context),
-                        fontWeight: FontWeight.bold,
-                        color: fg,
-                        height: 1,
+        backgroundColor: _stageBg,
+        appBar: _buildStageAppBar(spec),
+        body: ColoredBox(
+          color: _stageBg,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              _buildAnchoredStimulus(context, spec),
+              if (_canRespond)
+                Positioned(
+                  left: 24,
+                  right: 24,
+                  bottom: 16,
+                  child: SafeArea(
+                    top: false,
+                    child: SizedBox(
+                      height: 52,
+                      child: ElevatedButton.icon(
+                        onPressed: _onMatchPress,
+                        icon: const Icon(Icons.check_circle_outline),
+                        label: const Text('匹配', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppStyle.primaryBlue,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
                       ),
-                    )
-                  : const SizedBox.shrink(),
-          bottomChrome: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-            child: IgnorePointer(
-              ignoring: !_canRespond,
-              child: Opacity(
-                opacity: _canRespond ? 1 : 0,
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 64,
-                  child: ElevatedButton.icon(
-                    onPressed: _onMatchPress,
-                    icon: const Icon(Icons.check_circle_outline),
-                    label: const Text('匹配', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppStyle.primaryBlue,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
                   ),
                 ),
-              ),
-            ),
+            ],
           ),
         ),
       ),
