@@ -436,8 +436,8 @@ class StroopTutorialView extends StatelessWidget {
       steps: [
         '中间先出现「+」，请盯住它。',
         '随后出现一个字（可能是 $colorWords 等），字会显示约 ${ParadigmTutorialCopy.durationMs(config.effectiveStimulusDisplayMs)}。',
-        '字消失后，下方彩色按钮仍可使用。',
-        '只按与「字体颜色」相同的按钮：例如红色的「绿」字 → 按「红色」。',
+        '字消失后，下方色名按钮仍可使用（按钮为白底黑字，颜色请根据中央字的字色判断）。',
+        '只按与「字体颜色」对应的色名：例如字是红色、内容是「绿」→ 按「红」，不要按「绿」。',
         '不要按字读出来的含义（「绿」字不要按绿色，除非字本身是绿色）。',
         ParadigmTutorialCopy.respondWithin(config.responseWindowMs),
         ParadigmTutorialCopy.practiceThenFormal(
@@ -446,7 +446,7 @@ class StroopTutorialView extends StatelessWidget {
           formalCount: config.formalTrialCount,
         ),
       ],
-      tip: '越快越好，但宁可稍慢也不要按错颜色。',
+      tip: '按钮本身不着色；先看清中央字的字色，再点对应色名。越快越好，但宁可稍慢也不要按错。',
       onStart: _start,
     );
   }
@@ -798,20 +798,29 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
         child: Material(
-          color: Color(c.colorValue),
-          borderRadius: BorderRadius.circular(12),
+          color: Colors.transparent,
           child: InkWell(
             onTap: () => _onColorResponse(c.id),
             borderRadius: BorderRadius.circular(12),
-            child: Container(
-              height: 64,
-              alignment: Alignment.center,
-              child: Text(
-                c.word,
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: _buttonTextColor(c.colorValue),
+            child: Ink(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.grey.shade300, width: 1.5),
+                boxShadow: const [
+                  BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2)),
+                ],
+              ),
+              child: Container(
+                height: 64,
+                alignment: Alignment.center,
+                child: Text(
+                  c.word,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: AppStyle.textMain,
+                  ),
                 ),
               ),
             ),
@@ -919,12 +928,6 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
         ),
       ),
     );
-  }
-
-  Color _buttonTextColor(int colorValue) {
-    final c = Color(colorValue);
-    final lum = c.computeLuminance();
-    return lum > 0.55 ? Colors.black87 : Colors.white;
   }
 }
 

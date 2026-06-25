@@ -362,49 +362,48 @@ class _IgtGameEngineState extends State<IgtGameEngine> {
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final aspect = (constraints.maxWidth - 12) / ((constraints.maxHeight - 12) / 2);
-                        return GridView.count(
-                          crossAxisCount: 2,
-                          mainAxisSpacing: 12,
-                          crossAxisSpacing: 12,
-                          physics: const NeverScrollableScrollPhysics(),
-                          childAspectRatio: aspect.clamp(1.15, 2.4),
-                          children: ['A', 'B', 'C', 'D'].map((id) {
-                        final isBad = id == 'A' || id == 'B';
-                        final showHint = spec?.isPractice ?? false;
-                        return Material(
-                          color: isBad ? Colors.red.shade50 : Colors.green.shade50,
-                          borderRadius: BorderRadius.circular(12),
-                          child: InkWell(
+                  if (_lastFeedback != null)
+                    Text(
+                      _lastFeedback!,
+                      style: TextStyle(fontSize: 48, fontWeight: FontWeight.bold, color: _feedbackColor),
+                    )
+                  else
+                    const Text(
+                      '请从下方选择一副牌',
+                      style: TextStyle(fontSize: 16, color: AppStyle.textSub),
+                    ),
+                ],
+              ),
+            ),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    const gap = 10.0;
+                    final cardW = (constraints.maxWidth - gap * 3) / 4;
+                    final cardH = cardW * 1.42;
+                    final showHint = spec?.isPractice ?? false;
+                    return Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: ['A', 'B', 'C', 'D'].map((id) {
+                        final isLast = id == 'D';
+                        return Padding(
+                          padding: EdgeInsets.only(right: isLast ? 0 : gap),
+                          child: _IgtDeckCard(
+                            deckId: id,
+                            width: cardW,
+                            height: cardH,
+                            isRisky: id == 'A' || id == 'B',
+                            showHint: showHint,
                             onTap: () => _onDeckTap(id),
-                            borderRadius: BorderRadius.circular(12),
-                            child: Center(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text('牌组 $id',
-                                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-                                  if (showHint)
-                                    Text(isBad ? '高奖高罚' : '低奖低罚',
-                                        style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                                ],
-                              ),
-                            ),
                           ),
                         );
                       }).toList(),
-                        );
-                      },
-                    ),
-                  ),
-                  if (_lastFeedback != null)
-                    Text(_lastFeedback!,
-                        style: TextStyle(fontSize: 48, fontWeight: FontWeight.bold, color: _feedbackColor)),
-                ],
+                    );
+                  },
+                ),
               ),
             ),
           ],
@@ -412,6 +411,141 @@ class _IgtGameEngineState extends State<IgtGameEngine> {
       ),
     );
   }
+}
+
+/// 扑克牌风格的 IGT 牌堆选项（底栏四选一，与 WCST 分类键布局一致）。
+class _IgtDeckCard extends StatelessWidget {
+  final String deckId;
+  final double width;
+  final double height;
+  final bool isRisky;
+  final bool showHint;
+  final VoidCallback onTap;
+
+  const _IgtDeckCard({
+    required this.deckId,
+    required this.width,
+    required this.height,
+    required this.isRisky,
+    required this.showHint,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = isRisky ? const Color(0xFFB71C1C) : const Color(0xFF1B5E20);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Ink(
+          width: width,
+          height: height,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: accent.withOpacity(0.35), width: 1.5),
+            boxShadow: const [
+              BoxShadow(color: Colors.black12, blurRadius: 8, offset: Offset(0, 3)),
+            ],
+          ),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(9),
+                  child: CustomPaint(painter: _IgtCardBackPainter(accent: accent)),
+                ),
+              ),
+              Positioned(
+                left: 6,
+                top: 4,
+                child: Text(
+                  deckId,
+                  style: TextStyle(
+                    fontSize: width * 0.28,
+                    fontWeight: FontWeight.w800,
+                    color: accent,
+                    height: 1,
+                  ),
+                ),
+              ),
+              Positioned(
+                right: 6,
+                bottom: 4,
+                child: Transform.rotate(
+                  angle: pi,
+                  child: Text(
+                    deckId,
+                    style: TextStyle(
+                      fontSize: width * 0.28,
+                      fontWeight: FontWeight.w800,
+                      color: accent,
+                      height: 1,
+                    ),
+                  ),
+                ),
+              ),
+              if (showHint)
+                Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.88),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      isRisky ? '高奖高罚' : '低奖低罚',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: width * 0.11, color: accent, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _IgtCardBackPainter extends CustomPainter {
+  final Color accent;
+
+  _IgtCardBackPainter({required this.accent});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bg = Paint()..color = accent.withOpacity(0.06);
+    canvas.drawRect(Offset.zero & size, bg);
+
+    final line = Paint()
+      ..color = accent.withOpacity(0.14)
+      ..strokeWidth = 1.2;
+    const step = 10.0;
+    for (var x = -size.height; x < size.width + size.height; x += step) {
+      canvas.drawLine(Offset(x, 0), Offset(x + size.height, size.height), line);
+      canvas.drawLine(Offset(x, size.height), Offset(x + size.height, 0), line);
+    }
+
+    final center = Offset(size.width / 2, size.height / 2);
+    final diamond = Paint()
+      ..color = accent.withOpacity(0.22)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    final r = size.shortestSide * 0.18;
+    final path = Path()
+      ..moveTo(center.dx, center.dy - r)
+      ..lineTo(center.dx + r, center.dy)
+      ..lineTo(center.dx, center.dy + r)
+      ..lineTo(center.dx - r, center.dy)
+      ..close();
+    canvas.drawPath(path, diamond);
+  }
+
+  @override
+  bool shouldRepaint(covariant _IgtCardBackPainter old) => old.accent != accent;
 }
 
 class IgtReportView extends StatelessWidget {

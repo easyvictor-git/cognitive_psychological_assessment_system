@@ -107,7 +107,7 @@ final List<Map<String, dynamic>> taskItems = [
   {'title': 'CGT 剑桥赌博', 'route': '/cgt_configuration_view', 'sub': '奖赏决策', 'time': 6, 'icon': Icons.attach_money, 'color': Colors.orange[800]},
   {'title': 'RT 反应时间', 'route': '/rt_configuration_view', 'sub': '警觉 / 基线校准', 'time': 4, 'icon': Icons.timer, 'color': Colors.grey[700]},
   {'title': 'Motor 运动筛查', 'route': '/motor_configuration_view', 'sub': 'CANTAB 感觉运动基线', 'time': 4, 'icon': Icons.touch_app, 'color': Colors.brown},
-  {'title': 'SOC 剑桥袜袋', 'route': '/soc_configuration_view', 'sub': '计划能力', 'time': 8, 'icon': Icons.extension, 'color': Colors.pink[400]},
+  {'title': 'SOC 计划任务', 'route': '/soc_configuration_view', 'sub': '汉诺塔式 · 计划能力', 'time': 8, 'icon': Icons.extension, 'color': Colors.pink[400]},
   {'title': 'Raven 瑞文矩阵', 'route': '/raven_configuration_view', 'sub': '流体推理', 'time': 10, 'icon': Icons.apps, 'color': Colors.deepPurple},
   {'title': '恐惧图片', 'route': '/fear_image', 'sub': '踝/膝关节恐惧 · 被动浏览', 'time': 5, 'icon': Icons.image_outlined, 'color': Colors.teal},
   {'title': '闭眼静息', 'route': '/eeg_eyes_closed_view', 'sub': '闭眼 10s · 静息基线', 'time': 1, 'icon': Icons.visibility_off, 'color': Colors.blueGrey},

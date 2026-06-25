@@ -18,6 +18,7 @@ import '../Widget/paradigm_participant_report.dart';
 import '../Controller/soc_behavior_controller.dart';
 import '../States/global_state.dart';
 import 'soc_ball_stacks.dart';
+import 'soc_hanoi_ui.dart';
 import 'soc_task_config.dart';
 
 export 'soc_task_config.dart' show SocTaskConfig, SocPresets, kSocProblems;
@@ -55,7 +56,7 @@ class _SocConfigViewState extends State<SocConfigView> {
     final fromSetting = context.watch<GlobalState>().fromSetting;
     final totalTrials = _config.buildFullSchedule().length;
     return Scaffold(
-      appBar: AppBar(title: const Text('剑桥袜带 SOC 配置')),
+      appBar: AppBar(title: const Text('计划任务 SOC（汉诺塔）')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -184,8 +185,8 @@ class _SocConfigViewState extends State<SocConfigView> {
                   onChanged: (v) => setState(() => _config.formalShowFeedback = v),
                 ),
                 SwitchListTile(
-                  title: const Text('袜袋容量限制（伦敦塔规则）'),
-                  subtitle: const Text('较大球不能压在较小球上；非法落子不计步'),
+                  title: const Text('汉诺塔叠放规则'),
+                  subtitle: const Text('较大圆盘不能压在较小圆盘上；非法移动不计步'),
                   value: _config.enforceHanoiRules,
                   onChanged: (v) => setState(() {
                     _config.enforceHanoiRules = v;
@@ -231,7 +232,7 @@ class _SocConfigViewState extends State<SocConfigView> {
               'problem_onset — 三根柱与目标呈现',
               'peg_select — 选中源柱',
               'move — 合法落子',
-              'illegal_move — 袜袋已满或叠放非法',
+              'illegal_move — 柱已满或叠放非法',
               'problem_solved — 摆成目标',
               'problem_end — 本题结束（含超时/跳过）',
             ]),
@@ -271,13 +272,17 @@ class SocTutorialView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ParadigmTutorialPage(
-      title: '剑桥袜带',
-      subtitle: '上半部是目标排列，下半部拖动红绿蓝彩球，摆成与目标相同。',
+      title: '彩球汉诺塔',
+      subtitle: '像汉诺塔一样：把下方三根柱子摆成和上方目标一模一样。球越大（数字越大）圆盘越宽。',
       steps: [
-        '上方三根袜袋深度不同（左 1 球、中 2 球、右 3 球），显示目标彩球排列。',
-        '下方操作区：先点有球的袜袋选中，再点目标袜袋，移动最上面那颗球。',
-        '每次只能移动最上层一球，且不能超过该袜袋容量（默认按伦敦塔规则，不叠大小）。',
-        '下半部摆成与上半部完全一致即完成；步数越少越好。',
+        '上方是目标排列：三根柱子高度不同——左柱最多 1 层、中柱 2 层、右柱 3 层。',
+        '下方是您的操作区：先点一根柱子，选中顶上的彩球；再点另一根柱子，把球放过去。',
+        '每次只能移动最顶上那一个，且不能超过该柱的层数上限。',
+        if (config.enforceHanoiRules)
+          '叠放规则同经典汉诺塔：大圆盘（数字大）不能压在小圆盘（数字小）上。'
+        else
+          '本题仅限制每柱最多放几层，不限制大小叠放顺序。',
+        '摆成与上方完全一致即完成；步数越少越好。',
         if (config.responseWindowMs <= 0) '每题不限时，可以慢慢想。' else '每题请在${ParadigmTutorialCopy.durationMs(config.responseWindowMs)}内完成。',
         ParadigmTutorialCopy.practiceThenFormal(
           enablePractice: config.enablePractice,
@@ -286,7 +291,8 @@ class SocTutorialView extends StatelessWidget {
           unit: '题',
         ),
       ],
-      tip: '想好了再动，避免反复来回搬同一颗球。',
+      extra: SocHanoiTutorialDemo(enforceHanoiRules: config.enforceHanoiRules),
+      tip: '先想清楚路线再动手，避免同一颗球来回搬。',
       onStart: _start,
     );
   }
@@ -435,7 +441,7 @@ class _SocGameEngineState extends State<SocGameEngine> {
       _stampPhase('illegal_move', meta: {'from': from, 'to': pegIndex});
       final cap = kSocPegCapacities[pegIndex];
       EasyLoading.showToast(
-        widget.config.enforceHanoiRules ? '该袜袋已满或不能叠放' : '该袜袋已满（最多 $cap 个球）',
+        widget.config.enforceHanoiRules ? '该柱已满或不能叠放（汉诺塔规则）' : '该柱已满（最多 $cap 层）',
       );
       setState(() => _selectedPeg = null);
       return;
@@ -540,7 +546,7 @@ class _SocGameEngineState extends State<SocGameEngine> {
         context,
         MaterialPageRoute(
           builder: (_) => ParadigmParticipantReportPage(
-            taskTitle: '剑桥袜带 SOC',
+            taskTitle: '计划任务 SOC（汉诺塔）',
             domainLine: '测量计划与问题解决（伦敦塔变式），是执行功能前沿评估工具',
             endReason: reason,
             accentStart: const Color(0xFF92400E),
@@ -558,8 +564,8 @@ class _SocGameEngineState extends State<SocGameEngine> {
               ),
             ],
             insightLines: const [
-              '在容量限制下规划移动顺序，需要工作记忆与前瞻性思维。',
-              'SOC 与 CANTAB、脑损伤康复评估中的执行功能维度直接对应。',
+              '在柱高与叠放限制下规划移动顺序，需要工作记忆与前瞻性思维。',
+              '本任务即 CANTAB 剑桥袜袋（SOC），以汉诺塔式界面呈现，评估计划与执行功能。',
             ],
             onDone: () => Navigator.pop(context),
           ),
@@ -568,91 +574,24 @@ class _SocGameEngineState extends State<SocGameEngine> {
     }
   }
 
-  Widget _coloredBall(int ballId, {bool ghost = false}) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 5),
-      width: 34,
-      height: 34,
-      decoration: BoxDecoration(
-        color: socBallColor(ballId).withOpacity(ghost ? 0.35 : 1),
-        shape: BoxShape.circle,
-        border: Border.all(color: ghost ? Colors.grey : Colors.black26, width: ghost ? 1.5 : 1),
-        boxShadow: ghost
-            ? null
-            : [BoxShadow(color: Colors.black.withOpacity(0.12), blurRadius: 2, offset: const Offset(0, 1))],
-      ),
-    );
-  }
-
-  Widget _sockPeg({
-    required int pegIndex,
-    required List<int> balls,
+  Widget _hanoiRow({
+    required List<List<int>> stacks,
     required bool interactive,
     bool ghost = false,
   }) {
-    final cap = kSocPegCapacities[pegIndex];
-    final slotH = 38.0;
-    final sockH = cap * slotH + 12;
-    final selected = interactive && _selectedPeg == pegIndex;
-
-    Widget slotColumn() {
-      return Column(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          for (var slot = 0; slot < cap; slot++)
-            SizedBox(
-              height: slotH,
-              child: Center(
-                child: slot < balls.length ? _coloredBall(balls[slot], ghost: ghost) : null,
-              ),
-            ),
-        ],
-      );
-    }
-
-    final pegBody = Container(
-      margin: const EdgeInsets.symmetric(horizontal: 8),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          Container(
-            width: double.infinity,
-            height: 6,
-            decoration: BoxDecoration(
-              color: Colors.brown.shade600,
-              borderRadius: BorderRadius.circular(3),
-            ),
-          ),
-          Container(
-            width: double.infinity,
-            height: sockH,
-            decoration: BoxDecoration(
-              color: ghost ? Colors.grey.shade100 : Colors.white,
-              border: Border.all(
-                color: selected ? Colors.orange : Colors.grey.shade500,
-                width: selected ? 3 : 1.5,
-              ),
-              borderRadius: const BorderRadius.only(
-                bottomLeft: Radius.circular(14),
-                bottomRight: Radius.circular(14),
-              ),
-            ),
-            child: slotColumn(),
-          ),
-          const SizedBox(height: 4),
-          Text('$cap球', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
-        ],
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: List.generate(
+        3,
+        (i) => SocHanoiPegColumn(
+          pegIndex: i,
+          balls: stacks[i],
+          ghost: ghost,
+          interactive: interactive,
+          selected: interactive && _selectedPeg == i,
+          onTap: interactive ? () => _onPegTap(i) : null,
+        ),
       ),
-    );
-
-    return Expanded(
-      child: interactive
-          ? GestureDetector(
-              onTap: () => _onPegTap(pegIndex),
-              behavior: HitTestBehavior.opaque,
-              child: pegBody,
-            )
-          : pegBody,
     );
   }
 
@@ -662,21 +601,11 @@ class _SocGameEngineState extends State<SocGameEngine> {
         const Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text('照此摆放', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-            SizedBox(width: 8),
-            Text('COPY THIS', style: TextStyle(color: Colors.grey, fontSize: 12)),
+            Text('目标排列（照此摆放）', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
           ],
         ),
         const SizedBox(height: 8),
-        Expanded(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: List.generate(
-              3,
-              (i) => _sockPeg(pegIndex: i, balls: _targetStacks[i], interactive: false, ghost: true),
-            ),
-          ),
-        ),
+        Expanded(child: _hanoiRow(stacks: _targetStacks, interactive: false, ghost: true)),
       ],
     );
   }
@@ -684,15 +613,12 @@ class _SocGameEngineState extends State<SocGameEngine> {
   Widget _workspaceRow() {
     return Column(
       children: [
-        const Text('拖动彩球到目标排列', style: TextStyle(fontSize: 13, color: Colors.grey)),
+        const Text('点选柱子移动圆盘，摆成与上方一致', style: TextStyle(fontSize: 13, color: Colors.grey)),
         const SizedBox(height: 8),
         Expanded(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: List.generate(
-              3,
-              (i) => _sockPeg(pegIndex: i, balls: _stacks[i], interactive: _phase == _SocPhase.problem),
-            ),
+          child: _hanoiRow(
+            stacks: _stacks,
+            interactive: _phase == _SocPhase.problem,
           ),
         ),
       ],

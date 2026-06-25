@@ -400,19 +400,45 @@ class _WcstGameEngineState extends State<WcstGameEngine> {
             ? const Center(child: Text('完成'))
             : Column(
                 children: [
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: List.generate(4, (i) => GestureDetector(
-                          onTap: () => _onKeySelect(i),
-                          child: _WcstCardWidget(card: WcstTaskConfig.keyCards[i], size: 66),
-                        )),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (_feedback.trim().isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 24),
+                            child: Text(
+                              _feedback,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: _feedbackColor),
+                            ),
+                          ),
+                        const SizedBox(height: 24),
+                        _WcstCardWidget(card: spec.responseCard, size: 104, active: true),
+                        const SizedBox(height: 16),
+                        const Text(
+                          '请对照上方反应牌，在下方选择分类',
+                          style: TextStyle(fontSize: 14, color: AppStyle.textSub),
+                        ),
+                      ],
+                    ),
                   ),
-                  const Spacer(),
-                  Text(_feedback, style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: _feedbackColor)),
-                  const Spacer(),
-                  _WcstCardWidget(card: spec.responseCard, size: 104, active: true),
-                  const Spacer(flex: 2),
+                  SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: List.generate(
+                          4,
+                          (i) => GestureDetector(
+                            onTap: () => _onKeySelect(i),
+                            child: _WcstCardWidget(card: WcstTaskConfig.keyCards[i], size: 66),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 ],
               ),
       ),
