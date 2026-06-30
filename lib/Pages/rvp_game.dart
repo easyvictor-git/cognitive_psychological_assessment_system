@@ -531,6 +531,9 @@ class _RvpGameEngineState extends State<RvpGameEngine> with SingleTickerProvider
     _openAnchor = null;
     _anchorResponded = false;
     _anchorTimer?.cancel();
+    if (a.isPractice && widget.config.practiceShowFeedback) {
+      EasyLoading.showToast('漏报', duration: const Duration(milliseconds: 400));
+    }
   }
 
   void _onResponse() {
@@ -618,9 +621,6 @@ class _RvpGameEngineState extends State<RvpGameEngine> with SingleTickerProvider
       _anchorTimer = Timer(Duration(milliseconds: widget.config.responseWindowMs), () {
         if (_openAnchor?.globalIndex == e.globalIndex) {
           _closeAnchorAsMiss();
-          if (e.isPractice && widget.config.practiceShowFeedback) {
-            EasyLoading.showToast('漏报', duration: const Duration(milliseconds: 400));
-          }
         }
       });
     }
@@ -825,7 +825,7 @@ class _RvpGameEngineState extends State<RvpGameEngine> with SingleTickerProvider
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
               child: ScaleTransition(
-                scale: Tween(begin: 1.0, end: anchorActive ? 1.06 : 1.0).animate(
+                scale: Tween(begin: 1.0, end: 1.0).animate(
                   CurvedAnimation(parent: _pulseCtrl, curve: Curves.easeInOut),
                 ),
                 child: Material(
@@ -838,27 +838,21 @@ class _RvpGameEngineState extends State<RvpGameEngine> with SingleTickerProvider
                       height: 72,
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(36),
-                        gradient: LinearGradient(
-                          colors: anchorActive
-                              ? [const Color(0xFF00E5FF), const Color(0xFF0288D1)]
-                              : [const Color(0xFF37474F), const Color(0xFF263238)],
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF37474F), Color(0xFF263238)],
                         ),
-                        boxShadow: [
-                          if (anchorActive)
-                            BoxShadow(color: _accent.withOpacity(0.45), blurRadius: 20, offset: const Offset(0, 6)),
-                        ],
+                        boxShadow: [],
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(
-                            anchorActive ? Icons.bolt : Icons.touch_app_outlined,
+                          const Icon(Icons.touch_app_outlined,
                             color: Colors.white,
                             size: 28,
                           ),
                           const SizedBox(width: 10),
-                          Text(
-                            anchorActive ? '检测到序列 · 立即按键' : '按住反应（见完整三连序）',
+                          const Text(
+                            '按住反应（见完整三连序）',
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 17,

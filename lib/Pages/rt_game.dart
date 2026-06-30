@@ -396,6 +396,7 @@ class _RtGameEngineState extends State<RtGameEngine> {
     }
     ParadigmEegSessionTracker.instance.clear();
     if (mounted) {
+      final nav = Navigator.of(context);
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
@@ -422,7 +423,7 @@ class _RtGameEngineState extends State<RtGameEngine> {
               '反应时是认知神经科学最常用行为指标之一。',
               '您的 SRT / CRT 数据将用于刻画加工速度与注意选择效率。',
             ],
-            onDone: () => Navigator.pop(context),
+            onDone: () => nav.pop(),
           ),
         ),
       );
@@ -490,12 +491,19 @@ class _RtGameEngineState extends State<RtGameEngine> {
                   ),
           ),
         ),
-        if (_phase == _RtPhase.waiting || _phase == _RtPhase.stimulus) _homeButton(),
-        if (_phase == _RtPhase.waiting)
-          const Padding(
-            padding: EdgeInsets.only(bottom: 12),
-            child: Text('请按住起始键等待图案', style: TextStyle(color: Colors.white54, fontSize: 14)),
-          ),
+        SizedBox(
+          height: 88,
+          child: (_phase == _RtPhase.waiting || _phase == _RtPhase.stimulus) ? _homeButton() : null,
+        ),
+        SizedBox(
+          height: 30,
+          child: _phase == _RtPhase.waiting
+              ? const Padding(
+                  padding: EdgeInsets.only(bottom: 12),
+                  child: Text('请按住起始键等待图案', style: TextStyle(color: Colors.white54, fontSize: 14)),
+                )
+              : null,
+        ),
       ],
     );
   }

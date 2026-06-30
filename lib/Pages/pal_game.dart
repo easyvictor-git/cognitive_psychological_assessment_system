@@ -724,6 +724,7 @@ class _PalGameEngineState extends State<PalGameEngine> {
     }
     ParadigmEegSessionTracker.instance.clear();
     if (mounted) {
+      final nav = Navigator.of(context);
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
@@ -745,7 +746,7 @@ class _PalGameEngineState extends State<PalGameEngine> {
                 '在位置与图案配对后延迟回忆，反映学习与提取能力。',
                 'PAL 常用于阿尔茨海默病早期筛查与记忆干预疗效评估。',
               ],
-              onDone: () => Navigator.pop(context),
+              onDone: () => nav.pop(),
             );
           },
         ),

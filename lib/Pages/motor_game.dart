@@ -498,6 +498,7 @@ class _MotorGameEngineState extends State<MotorGameEngine> with SingleTickerProv
     }
     ParadigmEegSessionTracker.instance.clear();
     if (mounted) {
+      final nav = Navigator.of(context);
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
@@ -538,7 +539,7 @@ class _MotorGameEngineState extends State<MotorGameEngine> with SingleTickerProv
                 : const [
                     '快速准确指向目标反映手眼协调与运动执行效率。',
                   ],
-            onDone: () => Navigator.pop(context),
+            onDone: () => nav.pop(),
           ),
         ),
       );

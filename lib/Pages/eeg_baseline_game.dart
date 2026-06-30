@@ -439,6 +439,7 @@ class _EegBaselineGameEngineState extends State<EegBaselineGameEngine> {
     }
 
     if (!mounted) return;
+    final nav = Navigator.of(context);
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
@@ -466,7 +467,7 @@ class _EegBaselineGameEngineState extends State<EegBaselineGameEngine> {
             ),
           ],
           onDone: () {
-            if (context.canPop()) context.pop();
+            nav.popUntil((route) => route.isFirst);
           },
         ),
       ),

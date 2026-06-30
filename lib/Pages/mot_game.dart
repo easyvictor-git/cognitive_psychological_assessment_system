@@ -904,6 +904,11 @@ class _MOTGameEngineState extends State<MOTGameEngine> with SingleTickerProvider
     final targets = _balls.where((b) => b.isTarget).map((b) => b.id).toList()..sort();
     final selected = _balls.where((b) => b.selected).map((b) => b.id).toList()..sort();
     final correct = selected.where(targets.contains).length;
+    final miss = targets.where((t) => !selected.contains(t)).length;
+    final falsePos = selected.where((s) => !targets.contains(s)).length;
+    final recall = spec.targetLoad == 0 ? 0.0 : correct / spec.targetLoad;
+    final precision = selected.isEmpty ? 0.0 : correct / selected.length;
+    final f1 = (precision + recall == 0) ? 0.0 : 2 * precision * recall / (precision + recall);
 
     final result = _MotTrialResult(
       trialIndex: _scheduleIndex + 1,
@@ -928,11 +933,9 @@ class _MOTGameEngineState extends State<MOTGameEngine> with SingleTickerProvider
     _completedTrials.add(result);
 
     if (spec.isPractice && widget.config.practiceShowFeedback) {
-      final acc = spec.targetLoad == 0 ? 0.0 : correct / spec.targetLoad;
-      EasyLoading.showToast('练习：$correct/${spec.targetLoad} 正确 (${(acc * 100).toStringAsFixed(0)}%)');
+      EasyLoading.showToast('练习：$correct/${spec.targetLoad} 正确 · F1 ${(f1 * 100).toStringAsFixed(0)}%');
     } else if (!spec.isPractice && widget.config.formalShowFeedback) {
-      final acc = spec.targetLoad == 0 ? 0.0 : correct / spec.targetLoad;
-      EasyLoading.showToast('${(acc * 100).toStringAsFixed(0)}% 正确');
+      EasyLoading.showToast('F1 ${(f1 * 100).toStringAsFixed(0)}%');
     }
 
     _enterIti();
@@ -950,7 +953,10 @@ class _MOTGameEngineState extends State<MOTGameEngine> with SingleTickerProvider
     }
 
     final load = r.targetLoad;
-    final accuracy = load == 0 ? 0.0 : r.correctCount / load;
+    final recall = load == 0 ? 0.0 : r.correctCount / load;
+    final selectN = r.selectedBallIds.length;
+    final precision = selectN == 0 ? 0.0 : r.correctCount / selectN;
+    final accuracy = (precision + recall == 0) ? 0.0 : 2 * precision * recall / (precision + recall);
 
     return MOTTrialData(
       trialIndex: r.trialIndex,

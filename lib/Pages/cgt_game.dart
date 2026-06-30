@@ -380,6 +380,7 @@ class _CgtGameEngineState extends State<CgtGameEngine> {
     }
     ParadigmEegSessionTracker.instance.clear();
     if (mounted) {
+      final nav = Navigator.of(context);
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
@@ -399,7 +400,7 @@ class _CgtGameEngineState extends State<CgtGameEngine> {
               '在不确定情境下权衡风险，与 IGT 同属决策神经科学范式家族。',
               'CGT 常用于成瘾、双相障碍等冒险行为研究。',
             ],
-            onDone: () => Navigator.pop(context),
+            onDone: () => nav.pop(),
           ),
         ),
       );

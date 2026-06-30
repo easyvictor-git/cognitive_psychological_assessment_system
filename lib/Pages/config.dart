@@ -826,7 +826,8 @@ class _GlobalConfigPanelState extends State<GlobalConfigPanel> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return SingleChildScrollView(
+      child: Container(
       constraints: const BoxConstraints(maxWidth: 800),
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
       child: Column(
@@ -877,7 +878,6 @@ class _GlobalConfigPanelState extends State<GlobalConfigPanel> {
               ]),
             ),
             const SizedBox(height: 30),
-            const Spacer(),
             SizedBox(
               width: double.infinity,
               height: 56,
@@ -904,6 +904,7 @@ class _GlobalConfigPanelState extends State<GlobalConfigPanel> {
             ),
             const SizedBox(height: 20),
           ]
+      ),
       ),
     );
   }

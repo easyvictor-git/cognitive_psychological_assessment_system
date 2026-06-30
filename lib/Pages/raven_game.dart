@@ -417,29 +417,30 @@ class _RavenGameEngineState extends State<RavenGameEngine> {
     }
     ParadigmEegSessionTracker.instance.clear();
     if (mounted) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) {
-            final acc = report.accuracy != null ? report.accuracy! * 100 : null;
-            return ParadigmParticipantReportPage(
-              taskTitle: '瑞文推理 Raven',
-              domainLine: '测量流体智力与抽象推理，是国际通用的非言语智力测验',
-              endReason: reason,
-              accentStart: const Color(0xFF64748B),
-              accentEnd: const Color(0xFF475569),
-              heroLabel: acc != null ? '推理正确率' : null,
-              heroValue: acc != null ? '${acc.toStringAsFixed(1)}%' : null,
-              heroHint: acc != null ? ParadigmParticipantReportPage.accuracyEncouragement(acc) : null,
-              summaryMetrics: [
-                ParadigmReportMetric(label: '完成题目', value: '${report.totalTrials}', icon: Icons.extension_outlined),
-              ],
-              insightLines: const [
-                '在图案规律中发现关系，体现归纳推理与问题解决能力。',
-                '瑞文测验广泛应用于发展心理学与认知能力基线评估。',
-              ],
-              onDone: () => Navigator.pop(context),
-            );
+    final nav = Navigator.of(context);
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) {
+          final acc = report.accuracy != null ? report.accuracy! * 100 : null;
+          return ParadigmParticipantReportPage(
+            taskTitle: '瑞文推理 Raven',
+            domainLine: '测量流体智力与抽象推理，是国际通用的非言语智力测验',
+            endReason: reason,
+            accentStart: const Color(0xFF64748B),
+            accentEnd: const Color(0xFF475569),
+            heroLabel: acc != null ? '推理正确率' : null,
+            heroValue: acc != null ? '${acc.toStringAsFixed(1)}%' : null,
+            heroHint: acc != null ? ParadigmParticipantReportPage.accuracyEncouragement(acc) : null,
+            summaryMetrics: [
+              ParadigmReportMetric(label: '完成题目', value: '${report.totalTrials}', icon: Icons.extension_outlined),
+            ],
+            insightLines: const [
+              '在图案规律中发现关系，体现归纳推理与问题解决能力。',
+              '瑞文测验广泛应用于发展心理学与认知能力基线评估。',
+            ],
+            onDone: () => nav.pop(),
+          );
           },
         ),
       );

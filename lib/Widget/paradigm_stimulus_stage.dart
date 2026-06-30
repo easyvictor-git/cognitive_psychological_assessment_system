@@ -6,7 +6,7 @@ class ParadigmCenteredStimulusStage extends StatelessWidget {
   static const double defaultBottomReservedHeight = 108;
 
   /// Stroop 等双行色键。
-  static const double stroopBottomReservedHeight = 156;
+  static const double stroopBottomReservedHeight = 170;
 
   final Widget stimulus;
   final Widget? bottomChrome;

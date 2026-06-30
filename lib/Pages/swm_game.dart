@@ -836,6 +836,7 @@ class _SwmGameEngineState extends State<SwmGameEngine> {
     }
     ParadigmEegSessionTracker.instance.clear();
     if (mounted) {
+      final nav = Navigator.of(context);
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
@@ -878,7 +879,7 @@ class _SwmGameEngineState extends State<SwmGameEngine> {
                 '需要记住哪些盒子已经搜过、奖励藏在哪，是经典空间 WM 范式。',
                 'SWM 与 CANTAB、精神分裂症认知缺陷研究高度相关。',
               ],
-              onDone: () => Navigator.pop(context),
+              onDone: () => nav.pop(),
             );
           },
         ),

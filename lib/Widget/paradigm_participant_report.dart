@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../Colors/app_style.dart';
 
@@ -144,7 +145,15 @@ class ParadigmParticipantReportPage extends StatelessWidget {
             SizedBox(
               height: 52,
               child: ElevatedButton(
-                onPressed: onDone ?? () => Navigator.of(context).popUntil((r) => r.isFirst),
+                onPressed: onDone ?? () {
+                  try {
+                    GoRouter.of(context).go('/');
+                  } catch (_) {
+                    if (context.mounted) {
+                      Navigator.of(context).popUntil((r) => r.isFirst);
+                    }
+                  }
+                },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: accentStart,
                   foregroundColor: Colors.white,

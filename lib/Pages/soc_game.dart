@@ -542,6 +542,7 @@ class _SocGameEngineState extends State<SocGameEngine> {
     }
     ParadigmEegSessionTracker.instance.clear();
     if (mounted) {
+      final nav = Navigator.of(context);
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
@@ -567,7 +568,7 @@ class _SocGameEngineState extends State<SocGameEngine> {
               '在柱高与叠放限制下规划移动顺序，需要工作记忆与前瞻性思维。',
               '本任务即 CANTAB 剑桥袜袋（SOC），以汉诺塔式界面呈现，评估计划与执行功能。',
             ],
-            onDone: () => Navigator.pop(context),
+            onDone: () => nav.pop(),
           ),
         ),
       );
