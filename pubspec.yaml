@@ -72,15 +72,6 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^3.0.0
 
-dependency_overrides:
-  permission_handler: ^12.0.0
-  flutter_plugin_android_lifecycle: ^2.0.35
-  path_provider_android: 2.2.19
-  shared_preferences_android: 2.4.13
-  image_picker_android: 0.8.13
-  url_launcher_android: 6.3.20
-  camera_android_camerax: 0.6.19
-
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
 
