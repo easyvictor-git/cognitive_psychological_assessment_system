@@ -3,8 +3,10 @@ import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:epstudio_base_flutter/epstudio_base_flutter.dart' as base;
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
+import '../../Common/Algorithms/eeg_analyzer.dart';
 import '../../Common/Algorithms/paradigm_analyzer.dart';
 import '../../Model/report_model.dart';
+import 'Components/CommonChartsGroup/common_charts_group.dart';
 
 void main() {
   runApp(const PHQ9App());
@@ -76,11 +78,15 @@ const List<Map<String, dynamic>> optionsData = [
   {"label": "几乎每天", "score": 3},
 ];
 
+const optionMaxScore = 3;
+
 // ----------------------
 // 4. 测评主页面
 // ----------------------
 class PHQ9AssessmentPage extends StatefulWidget {
-  const PHQ9AssessmentPage({super.key});
+  final bool isInComboMode;
+  final Function(Map<String, dynamic>)? onCompleted;
+  const PHQ9AssessmentPage({super.key, this.isInComboMode = false, this.onCompleted});
 
   @override
   State<PHQ9AssessmentPage> createState() => _PHQ9AssessmentPageState();
@@ -88,6 +94,7 @@ class PHQ9AssessmentPage extends StatefulWidget {
 
 class _PHQ9AssessmentPageState extends State<PHQ9AssessmentPage> {
   final Map<int, int> _answers = {};
+  final Map<int, int> _answerTimestamps = {};  // 记录每道题的答题时间戳
   final ScrollController _scrollController = ScrollController();
 
   int get totalScore => _answers.values.fold(0, (sum, score) => sum + score);
@@ -142,7 +149,7 @@ class _PHQ9AssessmentPageState extends State<PHQ9AssessmentPage> {
     }
 
     final resultData = getResultInterpretation(totalScore);
-    
+
     // 提取题目得分数据
     final List<int> questionScores = [];
     for (int i = 0; i < questionsData.length; i++) {
@@ -181,27 +188,122 @@ class _PHQ9AssessmentPageState extends State<PHQ9AssessmentPage> {
         startTime: nowTime,
         endTime: nowTime
     );
+
     addEvaluationRecord(recordsVO);
 
-    final bool? shouldReset = await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => AssessmentResultPage(
-          score: totalScore,
-          maxScore: 27, // PHQ-9 满分是 27
-          resultData: resultData,
-          questionScores: questionScores,
-          id: id,
+    if (widget.isInComboMode) {
+      // 组合模式：显示提交成功弹窗
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (BuildContext context) {
+          return Dialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            child: Container(
+              padding: const EdgeInsets.all(32),
+              width: 400,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 80,
+                    height: 80,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFDFF0D8),
+                      borderRadius: BorderRadius.circular(40),
+                    ),
+                    child: const Icon(
+                      Icons.check_circle,
+                      size: 48,
+                      color: Colors.green,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  const Text(
+                    "提交成功",
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black87,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    "您的测评数据已成功保存",
+                    style: TextStyle(fontSize: 16, color: Colors.black54),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 32),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 56,
+                    child: FilledButton(
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        // 如果有回调函数，传递完整报告数据；否则返回上一级页面
+                        if (widget.onCompleted != null) {
+                          print('=== PHQ9提交 ===');
+                          print('id: $id');
+                          print('totalScore: $totalScore');
+                          print('scaleName: $name');
+                          widget.onCompleted!({
+                            'id': id,
+                            'totalScore': totalScore,
+                            'answers': Map.from(_answers),
+                            'questionScores': questionScores,
+                            'interpretation': reportModel.desc,
+                            'level': reportModel.severityLevel,
+                            'maxScore': 27,
+                            'optionMaxScore': optionMaxScore,
+                            'scaleName': name,
+                            'completedAt': DateTime.now().toIso8601String(),
+                            'answerTimestamps': Map.from(_answerTimestamps),
+                          });
+                        } else {
+                          Navigator.of(context).pop(true);
+                        }
+                      },
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF4338CA),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: const Text(
+                        "下一步",
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+    } else {
+      // 单独模式：跳转到结果页面
+      final bool? shouldReset = await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => AssessmentResultPage(
+            score: totalScore,
+            maxScore: 27,
+            resultData: resultData,
+            questionScores: questionScores,
+            id: id,
+            answerTimestamps: Map.from(_answerTimestamps),
+          ),
         ),
-      ),
-    );
+      );
 
-    if (shouldReset == true) {
-      setState(() {
-        _answers.clear();
-        _scrollController.animateTo(0,
-            duration: const Duration(milliseconds: 10), curve: Curves.easeOut);
-      });
+      if (shouldReset == true) {
+        setState(() {
+          _answers.clear();
+          _scrollController.animateTo(0,
+              duration: const Duration(milliseconds: 10), curve: Curves.easeOut);
+        });
+      }
     }
   }
 
@@ -277,6 +379,7 @@ class _PHQ9AssessmentPageState extends State<PHQ9AssessmentPage> {
                   onSelect: (score) {
                     setState(() {
                       _answers[index] = score;
+                      _answerTimestamps[index] = DateTime.now().millisecondsSinceEpoch;
                     });
                   },
                 );
@@ -336,8 +439,8 @@ class _PHQ9AssessmentPageState extends State<PHQ9AssessmentPage> {
                 ),
                 elevation: 0,
               ),
-              child: const Text("查看结果",
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              child: Text(widget.isInComboMode ? "提交" : "查看结果",
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
             ),
           ],
         ),
@@ -355,6 +458,7 @@ class AssessmentResultPage extends StatefulWidget {
   final Map<String, dynamic> resultData;
   final List<int> questionScores;
   final String id;
+  final Map<int, int>? answerTimestamps;  // 改为可选参数
 
   const AssessmentResultPage({
     super.key,
@@ -362,44 +466,67 @@ class AssessmentResultPage extends StatefulWidget {
     required this.maxScore,
     required this.resultData,
     required this.questionScores,
-    required this.id
+    required this.id,
+    this.answerTimestamps,  // 可选参数
   });
 
   @override
   State<AssessmentResultPage> createState() => _AssessmentResultPageState();
 }
 
-class _AssessmentResultPageState extends State<AssessmentResultPage> {
+// PHQ9报告内容组件（可嵌入其他页面）
+class PHQ9ReportContent extends StatefulWidget {
+  final int score;
+  final int maxScore;
+  final Map<String, dynamic> resultData;
+  final List<int> questionScores;
+  final String id;
+  final Map<int, int>? answerTimestamps;  // 答题时间戳（可选）
+
+  const PHQ9ReportContent({
+    super.key,
+    required this.score,
+    required this.maxScore,
+    required this.resultData,
+    required this.questionScores,
+    required this.id,
+    this.answerTimestamps,  // 可选参数
+  });
+
+  @override
+  State<PHQ9ReportContent> createState() => _PHQ9ReportContentState();
+}
+
+class _PHQ9ReportContentState extends State<PHQ9ReportContent> {
   String? analysisContent;
   bool isLoading = true;
+  StroopEEGResult? _eegResult;
 
   @override
   void initState() {
     super.initState();
-    // 异步获取大模型分析结果
-    _fetchAnalysisResult();
+
+    String AIDesc = widget.resultData['AIDesc'] ?? '';
+    Map<String, dynamic>? eegResult = widget.resultData['eegResult'] as Map<String, dynamic>?;
+    if (AIDesc.isNotEmpty) {
+      analysisContent = AIDesc;
+      isLoading = false;
+    } else {
+      _fetchAnalysisResult();
+    }
+
+    if (eegResult != null) {
+      setState(() {
+        _eegResult = StroopEEGResult.fromJson(eegResult);
+      });
+    } else {
+      _init();
+    }
   }
 
-  updateEvaluationRecord(EvaluationRecordsVO recordsVO) async {
-    var result = await EPStudioCtl.instance.supabaseCtl.updateEvaluationRecord(recordsVO);
-    print("result 更新量表数据: ${result}");
-    // if (result.result) {
-    //   ScaffoldMessenger.of(context).showSnackBar(
-    //     const SnackBar(content: Text('更新成功')),
-    //   );
-    // } else {
-    //   ScaffoldMessenger.of(context).showSnackBar(
-    //     const SnackBar(content: Text('更新失败')),
-    //   );
-    // }
-  }
-
-  // 调用大模型获取分析结果
   Future<void> _fetchAnalysisResult() async {
     try {
-      // 构建scoresDetail字符串
       final String scoresDetail = widget.questionScores.join('、');
-      
       final analyzer = CognitiveParadigmAnalyzer();
       final result1 = await analyzer.analyze(
         paradigmId: 'Scales-PHQ9',
@@ -410,28 +537,87 @@ class _AssessmentResultPageState extends State<AssessmentResultPage> {
         participantInfo: '',
         clinicalContext: '',
       );
-      
-      // 提取analysis.content
+
       final jsonResult = result1.toJson();
       if (jsonResult.containsKey('analysis') && jsonResult['analysis'] is Map) {
         final analysis = jsonResult['analysis'] as Map;
         if (analysis.containsKey('content')) {
           String analysisContent = analysis['content'] as String;
-          setState(() {
-            this.analysisContent = analysisContent;
-          });
+          if (mounted) {
+            setState(() {
+              this.analysisContent = analysisContent;
+            });
+          }
 
           EvaluationRecordsVO recordsVO = EvaluationRecordsVO(
               id: widget.id, reportData: {"AIDesc": analysisContent});
-          await updateEvaluationRecord(recordsVO);
+          var result = await EPStudioCtl.instance.supabaseCtl.updateEvaluationRecord(recordsVO);
+          print("result 更新量表数据: ${result}");
         }
       }
     } catch (e) {
       print('获取分析结果失败: $e');
     } finally {
-      setState(() {
-        isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
+    }
+  }
+
+  void _init() async {
+    // 只有当 answerTimestamps 有值时才调用算法分析
+    if (widget.answerTimestamps == null || widget.answerTimestamps!.isEmpty) {
+      print('=== PHQ9量表报告 answerTimestamps 为空，跳过算法分析 ===');
+      return;
+    }
+
+    print('=== PHQ9量表报告 初始化算法分析 ===');
+
+    try {
+      String recordId = globalState.recordId ?? "";
+      print('=== globalState.recordId: $recordId ===');
+
+      // 构建 EEGTrial 数组（长度等于题目数量）
+      List<EEGTrial> trials = [];
+      for (int i = 0; i < widget.questionScores.length; i++) {
+        trials.add(EEGTrial(
+          timestamp: widget.answerTimestamps![i] ?? DateTime.now().millisecondsSinceEpoch,
+          isCorrect: true,
+          isMatchColor: true,
+        ));
+      }
+
+      List<Map<String, dynamic>> trialsJson = trials.map((t) => {
+        'timestamp': t.timestamp,
+        'isCorrect': t.isCorrect,
+        'isMatchColor': t.isMatchColor,
+      }).toList();
+      SDKLogger.instance.i('转换后的 EEGTrial: $trialsJson');
+
+      SDKLogger.instance.i('=== PHQ9 开始调用 calculateEEG ===');
+      StroopEEGResult result = await EEGAnalyzer().calculateEEG(recordId, trials);
+      SDKLogger.instance.i('=== PHQ9 calculateEEG 调用完成 ===');
+      print("calculateEEG result : $result");
+
+      if (mounted) {
+        setState(() {
+          _eegResult = result;
+        });
+
+        EvaluationRecordsVO recordsVO = EvaluationRecordsVO(
+            id: widget.id, reportData: {"eegResult": result.toJson()});
+        var updateEEGResult = await EPStudioCtl.instance.supabaseCtl.updateEvaluationRecord(recordsVO);
+        print("result 更新量表数据: $updateEEGResult");
+      }
+    } catch (e) {
+      print('PHQ9 EEG分析失败: $e');
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
     }
   }
 
@@ -441,6 +627,100 @@ class _AssessmentResultPageState extends State<AssessmentResultPage> {
     final String level = widget.resultData['level'];
     final String description = analysisContent ?? widget.resultData['desc'];
 
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const SizedBox(height: 20),
+        // 分数展示卡片
+        CommonChartsGroup(
+          score: widget.score,
+          totalMaxScore: widget.maxScore,
+          optionMaxScore: optionMaxScore,
+          resultData: widget.resultData,
+          questionScores: widget.questionScores,
+          id: widget.id,
+          eegResult: _eegResult,
+        ),
+        // 说明文字
+        Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.grey[200]!),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.assignment_ind_rounded,
+                      color: Colors.grey[700]),
+                  const SizedBox(width: 8),
+                  Text("结果解读",
+                      style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.grey[800])),
+                ],
+              ),
+              const SizedBox(height: 12),
+              isLoading ?
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  CircularProgressIndicator(color: themeColor),
+                  const SizedBox(width: 12),
+                  const Text("正在生成专业分析...", style: TextStyle(color: Colors.grey)),
+                ],
+              ) :
+              Text(
+                description,
+                style: TextStyle(
+                  fontSize: 16,
+                  height: 1.6,
+                  color: Colors.grey[800],
+                ),
+              ),
+              const SizedBox(height: 24),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.red.withOpacity(0.05),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.red.withOpacity(0.2)),
+                ),
+                child: const Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.medical_services_outlined,
+                        color: Colors.red, size: 20),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        "医疗免责声明：此结果仅基于 PHQ-9 量表的初步筛查，不替代专业医疗诊断。如果您有自伤或自杀念头，请立即拨打紧急求助电话或前往最近的医院。",
+                        style: TextStyle(
+                            fontSize: 13,
+                            color: Color(0xFFC62828),
+                            height: 1.4),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 32),
+      ],
+    );
+  }
+}
+
+// 原有的AssessmentResultPage保持不变
+class _AssessmentResultPageState extends State<AssessmentResultPage> {
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text("评估报告"),
@@ -452,424 +732,16 @@ class _AssessmentResultPageState extends State<AssessmentResultPage> {
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 20),
-            // 分数展示卡片
-            Container(
-              width: double.infinity,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 左侧分数展示卡片
-                  Expanded(
-                    flex: 1,
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(24),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(24),
-                        boxShadow: [
-                          BoxShadow(
-                            color: themeColor.withOpacity(0.1),
-                            blurRadius: 20,
-                            offset: const Offset(0, 10),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        children: [
-                          Text(
-                            "总得分",
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.grey[800],
-                            ),
-                          ),
-                          const SizedBox(height: 20),
-                          Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              SizedBox(
-                                width: 140,
-                                height: 140,
-                                child: CircularProgressIndicator(
-                                  value: widget.score / widget.maxScore,
-                                  strokeWidth: 12,
-                                  backgroundColor: Colors.grey[100],
-                                  valueColor: AlwaysStoppedAnimation<Color>(themeColor),
-                                  strokeCap: StrokeCap.round,
-                                ),
-                              ),
-                              Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    "${widget.score}",
-                                    style: TextStyle(
-                                      fontSize: 48,
-                                      fontWeight: FontWeight.bold,
-                                      color: themeColor,
-                                      height: 1.0,
-                                    ),
-                                  ),
-                                  Text(
-                                    "/${widget.maxScore}",
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      color: Colors.grey[500],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 20),
-                          Container(
-                            padding:
-                            const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: themeColor,
-                              borderRadius: BorderRadius.circular(50),
-                            ),
-                            child: Text(
-                              level,
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 20),
-                  // 右侧坐标图
-                  Expanded(
-                    flex: 1,
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(24),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(24),
-                        boxShadow: [
-                          BoxShadow(
-                            color: themeColor.withOpacity(0.1),
-                            blurRadius: 20,
-                            offset: const Offset(0, 10),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        children: [
-                          Text(
-                            "题目得分分布",
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.grey[800],
-                            ),
-                          ),
-                          const SizedBox(height: 20),
-                          Container(
-                            width: double.infinity,
-                            height: 200,
-                            child: ScoreLineChart(themeColor: themeColor, questionScores: widget.questionScores),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 32),
-
-            // 说明文字
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.grey[200]!),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.assignment_ind_rounded,
-                          color: Colors.grey[700]),
-                      const SizedBox(width: 8),
-                      Text("结果解读",
-                          style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.grey[800])),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  isLoading ? 
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      CircularProgressIndicator(color: themeColor),
-                      const SizedBox(width: 12),
-                      const Text("正在生成专业分析...", style: TextStyle(color: Colors.grey)),
-                    ],
-                  ) :
-                  Text(
-                    description,
-                    style: TextStyle(
-                      fontSize: 16,
-                      height: 1.6,
-                      color: Colors.grey[800],
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.red.withOpacity(0.05),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.red.withOpacity(0.2)),
-                    ),
-                    child: const Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(Icons.medical_services_outlined,
-                            color: Colors.red, size: 20),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            "医疗免责声明：此结果仅基于 PHQ-9 量表的初步筛查，不替代专业医疗诊断。如果您有自伤或自杀念头，请立即拨打紧急求助电话或前往最近的医院。",
-                            style: TextStyle(
-                                fontSize: 13,
-                                color: Color(0xFFC62828),
-                                height: 1.4),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-      bottomNavigationBar: Container(
-        padding: const EdgeInsets.all(24),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          border: Border(top: BorderSide(color: Color(0xFFEEEEEE))),
-        ),
-        child: SizedBox(
-          width: double.infinity,
-          height: 50,
-          child: ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context, true);
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.indigo,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            child: const Text(
-              "重新评估",
-              style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white),
-            ),
-          ),
+        child: PHQ9ReportContent(
+          score: widget.score,
+          maxScore: widget.maxScore,
+          resultData: widget.resultData,
+          questionScores: widget.questionScores,
+          id: widget.id,
+          answerTimestamps: widget.answerTimestamps,
         ),
       ),
     );
-  }
-}
-
-// ----------------------
-// 6. 分数连线图组件
-// ----------------------
-class ScoreLineChart extends StatelessWidget {
-  final Color themeColor;
-  final List<int> questionScores;
-
-  const ScoreLineChart({super.key, required this.themeColor, required this.questionScores});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      height: double.infinity,
-      child: CustomPaint(
-        painter: LineChartPainter(
-          scores: questionScores,
-          themeColor: themeColor,
-        ),
-      ),
-    );
-  }
-}
-
-class LineChartPainter extends CustomPainter {
-  final List<int> scores;
-  final Color themeColor;
-
-  LineChartPainter({required this.scores, required this.themeColor});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final double width = size.width;
-    final double height = size.height;
-    final double padding = 40;
-    final double chartWidth = width - padding * 2;
-    final double chartHeight = height - padding * 2;
-
-    // 绘制坐标轴
-    final Paint axisPaint = Paint()
-      ..color = Colors.grey[300]!
-      ..strokeWidth = 2;
-
-    // X轴
-    canvas.drawLine(
-      Offset(padding, height - padding),
-      Offset(width - padding, height - padding),
-      axisPaint,
-    );
-
-    // Y轴
-    canvas.drawLine(
-      Offset(padding, padding),
-      Offset(padding, height - padding),
-      axisPaint,
-    );
-
-    // 绘制Y轴刻度和标签
-    final TextPainter textPainter = TextPainter(
-      textAlign: TextAlign.center,
-      textDirection: TextDirection.ltr,
-    );
-
-    for (int i = 0; i <= 3; i++) {
-      final double y = height - padding - (i / 3) * chartHeight;
-      canvas.drawLine(
-        Offset(padding - 5, y),
-        Offset(padding, y),
-        axisPaint,
-      );
-
-      textPainter.text = TextSpan(
-        text: "$i",
-        style: TextStyle(
-          color: Colors.grey[600],
-          fontSize: 12,
-        ),
-      );
-      textPainter.layout();
-      textPainter.paint(
-        canvas,
-        Offset(padding - 25, y - textPainter.height / 2),
-      );
-    }
-
-    // 绘制X轴刻度和标签
-    for (int i = 0; i < scores.length; i++) {
-      final double x = padding + (i / (scores.length - 1)) * chartWidth;
-      canvas.drawLine(
-        Offset(x, height - padding),
-        Offset(x, height - padding + 5),
-        axisPaint,
-      );
-
-      textPainter.text = TextSpan(
-        text: "${i + 1}",
-        style: TextStyle(
-          color: Colors.grey[600],
-          fontSize: 12,
-        ),
-      );
-      textPainter.layout();
-      textPainter.paint(
-        canvas,
-        Offset(x - textPainter.width / 2, height - padding + 10),
-      );
-    }
-
-    // 绘制Y轴单位标签
-    textPainter.text = TextSpan(
-      text: "分数",
-      style: TextStyle(
-        color: Colors.grey[600],
-        fontSize: 12,
-        fontWeight: FontWeight.bold,
-      ),
-    );
-    textPainter.layout();
-    textPainter.paint(
-      canvas,
-      Offset(padding - 30, padding - 30),
-    );
-
-    // 绘制X轴单位标签
-    textPainter.text = TextSpan(
-      text: "题目数量",
-      style: TextStyle(
-        color: Colors.grey[600],
-        fontSize: 12,
-        fontWeight: FontWeight.bold,
-      ),
-    );
-    textPainter.layout();
-    textPainter.paint(
-      canvas,
-      Offset(width - padding - textPainter.width / 2, height - padding + 30),
-    );
-
-    // 绘制数据线
-    final Paint linePaint = Paint()
-      ..color = themeColor
-      ..strokeWidth = 3
-      ..style = PaintingStyle.stroke;
-
-    // 绘制点
-    final Paint pointPaint = Paint()
-      ..color = themeColor
-      ..style = PaintingStyle.fill;
-
-    final double pointRadius = 4;
-
-    // 绘制连线
-    for (int i = 0; i < scores.length - 1; i++) {
-      final double x1 = padding + (i / (scores.length - 1)) * chartWidth;
-      final double y1 = height - padding - (scores[i] / 3) * chartHeight;
-      final double x2 = padding + ((i + 1) / (scores.length - 1)) * chartWidth;
-      final double y2 = height - padding - (scores[i + 1] / 3) * chartHeight;
-
-      canvas.drawLine(Offset(x1, y1), Offset(x2, y2), linePaint);
-    }
-
-    // 绘制数据点
-    for (int i = 0; i < scores.length; i++) {
-      final double x = padding + (i / (scores.length - 1)) * chartWidth;
-      final double y = height - padding - (scores[i] / 3) * chartHeight;
-
-      canvas.drawCircle(Offset(x, y), pointRadius, pointPaint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) {
-    return false;
   }
 }
 

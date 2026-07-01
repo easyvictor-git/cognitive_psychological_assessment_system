@@ -1,4 +1,12 @@
+import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
+import 'package:epstudio_base_flutter/epstudio_base_flutter.dart' as base;
 import 'package:flutter/material.dart';
+
+import '../../Common/Algorithms/eeg_analyzer.dart';
+import '../../Common/Algorithms/paradigm_analyzer.dart';
+import '../../Model/report_model.dart';
+import '../../main.dart';
+import 'Components/CommonChartsGroup/common_charts_group.dart';
 
 void main() {
   runApp(const MChatApp());
@@ -80,39 +88,201 @@ const List<MChatItem> mChatQuestions = [
   MChatItem(text: "您的孩子喜欢动个不停吗？"),
 ];
 
+int optionMaxScore = 1;
+
 // ==========================================
 // 4. 主测评页面
 // ==========================================
 class MChatAssessmentPage extends StatefulWidget {
-  const MChatAssessmentPage({super.key});
+  final bool isInComboMode;
+  final Function(Map<String, dynamic>)? onCompleted;
+  const MChatAssessmentPage({super.key, this.isInComboMode = false, this.onCompleted});
 
   @override
   State<MChatAssessmentPage> createState() => _MChatAssessmentPageState();
 }
 
 class _MChatAssessmentPageState extends State<MChatAssessmentPage> {
-  final Map<int, bool> _answers = {};
+  final Map<int, int> _answers = {};
+  final Map<int, int> _answerTimestamps = {};  // 记录每道题的答题时间戳
   final ScrollController _scrollController = ScrollController();
+
+  int get totalScore => _answers.values.fold(0, (sum, score) => sum + score);
+  bool get isComplete => _answers.length == mChatQuestions.length;
 
   int get riskScore {
     int score = 0;
     _answers.forEach((index, answer) {
       final item = mChatQuestions[index];
-      if (item.isRiskIfYes && answer == true) score++;
-      else if (!item.isRiskIfYes && answer == false) score++;
+      if (item.isRiskIfYes && answer == 1) {
+        score++;
+      } else if (!item.isRiskIfYes && answer == 0) {
+        score++;
+      }
     });
     return score;
   }
 
   double get progress => mChatQuestions.isEmpty ? 0 : _answers.length / mChatQuestions.length;
 
+  Map<String, dynamic> getResultInterpretation(int score) {
+    if (score <= 2) {
+      return {
+        "level": "低风险",
+        "color": Colors.green,
+        "desc": "筛查通过。您的孩子目前未表现出明显的自闭症谱系特征。建议继续保持观察和互动，如有任何疑虑随时咨询专业人士。"
+      };
+    }
+    if (score <= 7) {
+      return {
+        "level": "中等风险",
+        "color": Colors.orange,
+        "desc": "建议进行随访面谈(Follow-up)。您的孩子表现出一些需要关注的行为特征。我们建议在未来1-3个月内进行复查，或咨询发育行为儿科医生进行进一步评估。"
+      };
+    }
+    return {
+      "level": "高风险",
+      "color": Colors.red,
+      "desc": "建议立即转诊进行诊断评估。您的孩子表现出较多的自闭症谱系相关特征。强烈建议尽快联系专业机构进行全面的诊断评估，早期干预对改善预后至关重要。",
+    };
+  }
+
   void _submit() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => MChatReportPage(totalScore: riskScore, answers: _answers),
-      ),
+    final resultData = getResultInterpretation(totalScore);
+
+    // 提取题目得分数据
+    final List<int> questionScores = [];
+    for (int i = 0; i < mChatQuestions.length; i++) {
+      questionScores.add(_answers[i] ?? 0);
+    }
+
+    var nowTime = base.DateUtils.dateToStr();
+    String id = StringUtil.uuid();
+    String name = "M-CHAT 婴幼儿孤独症筛查";
+    Map map = scaleItems.where((element) => element["title"] == "M-CHAT").first;
+    ReportModel reportModel = ReportModel(
+        id: id,
+        name: name,
+        totalScore: totalScore,
+        maxScore: 27,
+        type: map["sub"],
+        severityLevel: resultData['level'],
+        updateTime: nowTime,
+        color: resultData['color'],
+        desc: resultData['desc'],
+        questionScores: questionScores,
+        AIDesc: ''
     );
+    var res = GuineaPigCtl.instance.getCurrentGuineaPig();
+    // print("res getCurrentGuineaPig : ${res}");
+    GuineaPig? guineaPig;
+    if (res.data != null) {
+      guineaPig = res.data;
+    }
+    EvaluationRecordsVO recordsVO = EvaluationRecordsVO(
+        id: id,
+        evaluationName : name,
+        evaluationType: evaluationType,
+        subjects: {guineaPig?.id ?? "" : {}},
+        reportData : reportModel.toJson(),
+        startTime: nowTime,
+        endTime: nowTime
+    );
+    addEvaluationRecord(recordsVO);
+
+    if (widget.isInComboMode) {
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (BuildContext context) {
+          return Dialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            child: Container(
+              padding: const EdgeInsets.all(32),
+              width: 400,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 80, height: 80,
+                    decoration: BoxDecoration(color: const Color(0xFFDFF0D8), borderRadius: BorderRadius.circular(40)),
+                    child: const Icon(Icons.check_circle, size: 48, color: Colors.green),
+                  ),
+                  const SizedBox(height: 24),
+                  const Text("提交成功", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.black87)),
+                  const SizedBox(height: 16),
+                  const Text("您的测评数据已成功保存", style: TextStyle(fontSize: 16, color: Colors.black54), textAlign: TextAlign.center),
+                  const SizedBox(height: 32),
+                  SizedBox(
+                    width: double.infinity, height: 56,
+                    child: FilledButton(
+                      onPressed: () { Navigator.of(context).pop(); if (widget.onCompleted != null) {
+                        print('=== M-CHAT提交 ===');
+                        print('id: $id');
+                        print('totalScore: $totalScore');
+                        print('scaleName: $name');
+                        widget.onCompleted!({
+                          'id': id,
+                          'totalScore': totalScore,
+                          'answers': Map.from(_answers),
+                          'questionScores': questionScores,
+                          'interpretation': reportModel.desc,
+                          'level': reportModel.severityLevel,
+                          'color': reportModel.color,
+                          'maxScore': 27,
+                          'optionMaxScore': optionMaxScore,
+                          'scaleName': name,
+                          'completedAt': DateTime.now().toIso8601String(),
+                          'answerTimestamps': Map.from(_answerTimestamps),
+                        });
+                      } else { Navigator.of(context).pop(true); } },
+                      style: FilledButton.styleFrom(backgroundColor: Colors.pink, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                      child: const Text("下一步", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+    } else {
+      Map<String, dynamic> resultData = {
+        'desc': reportModel.desc,
+        'level': reportModel.severityLevel,
+        'color': reportModel.color,
+      };
+
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => MChatReportPage(
+            totalScore: totalScore,
+            maxScore: 27,
+            resultData: resultData,
+            questionScores: questionScores,
+            id: id,
+            answerTimestamps: Map.from(_answerTimestamps),
+          ),
+        ),
+      );
+    }
+  }
+
+  String evaluationType = "evaluationClinicalScales";
+
+  addEvaluationRecord(EvaluationRecordsVO recordsVO) async {
+    var result = await EPStudioCtl.instance.supabaseCtl.addEvaluationRecord(recordsVO);
+    print("result 添加评估报告: ${result}");
+    if (result.result) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('报告已上传')),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('报告上传失败')),
+      );
+    }
   }
 
   @override
@@ -172,7 +342,10 @@ class _MChatAssessmentPageState extends State<MChatAssessmentPage> {
                   item: mChatQuestions[index],
                   answer: _answers[index],
                   activeColor: primaryColor,
-                  onAnswer: (val) => setState(() => _answers[index] = val),
+                  onAnswer: (val) => setState(() {
+                    _answers[index] = val;
+                    _answerTimestamps[index] = DateTime.now().millisecondsSinceEpoch;
+                  }),
                 );
               },
             ),
@@ -201,7 +374,7 @@ class _MChatAssessmentPageState extends State<MChatAssessmentPage> {
                   "进度: ${_answers.length}/${mChatQuestions.length}",
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
-                    color: _answers.length == mChatQuestions.length ? primaryColor : Colors.grey,
+                    color: isComplete ? primaryColor : Colors.grey,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -230,9 +403,9 @@ class _MChatAssessmentPageState extends State<MChatAssessmentPage> {
                 ),
                 elevation: 0,
               ),
-              child: const Text(
-                "查看结果",
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              child: Text(
+                widget.isInComboMode ? "提交" : "查看结果",
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               ),
             ),
           ],
@@ -248,9 +421,9 @@ class _MChatAssessmentPageState extends State<MChatAssessmentPage> {
 class MChatCompactCard extends StatelessWidget {
   final int index;
   final MChatItem item;
-  final bool? answer; // true=是(Check), false=否(Close)
+  final int? answer; // 1=是(Check), 0=否(Close)
   final Color activeColor;
-  final Function(bool) onAnswer;
+  final Function(int) onAnswer;
 
   const MChatCompactCard({
     super.key,
@@ -313,7 +486,7 @@ class MChatCompactCard extends StatelessWidget {
             children: [
               // "否" 按钮 (False)
               _buildSquareBtn(
-                value: false,
+                value: 0,
                 icon: Icons.close,
                 // 选中时给一点红色提示，未选中灰色
                 activeBgColor: Colors.grey[700]!,
@@ -321,7 +494,7 @@ class MChatCompactCard extends StatelessWidget {
               const SizedBox(width: 12),
               // "是" 按钮 (True)
               _buildSquareBtn(
-                value: true,
+                value: 1,
                 icon: Icons.check,
                 // 选中时使用主题色 (Pink)
                 activeBgColor: activeColor,
@@ -333,7 +506,7 @@ class MChatCompactCard extends StatelessWidget {
     );
   }
 
-  Widget _buildSquareBtn({required bool value, required IconData icon, required Color activeBgColor}) {
+  Widget _buildSquareBtn({required int value, required IconData icon, required Color activeBgColor}) {
     final isSelected = answer == value;
 
     return GestureDetector(
@@ -361,55 +534,294 @@ class MChatCompactCard extends StatelessWidget {
 }
 
 // ==========================================
-// 6. 报告页面 (保持不变，用于展示结果)
+// 6. 报告内容组件（可嵌入其他页面）
 // ==========================================
-class MChatReportPage extends StatelessWidget {
+class MCHATRReportContent extends StatefulWidget {
   final int totalScore;
-  final Map<int, bool> answers;
+  final int maxScore;
+  final Map<String, dynamic> resultData;
+  final List<int> questionScores;
+  final String id;
+  final Map<int, int>? answerTimestamps;  // 答题时间戳（可选）
 
-  const MChatReportPage({super.key, required this.totalScore, required this.answers});
+  const MCHATRReportContent({
+    super.key,
+    required this.totalScore,
+    required this.maxScore,
+    required this.resultData,
+    required this.questionScores,
+    required this.id,
+    this.answerTimestamps,  // 可选参数
+  });
 
-  Map<String, dynamic> getRiskStatus(int score) {
-    if (score <= 2) return {"level": "低风险", "color": Colors.green, "desc": "筛查通过。"};
-    if (score <= 7) return {"level": "中等风险", "color": Colors.orange, "desc": "建议进行随访面谈(Follow-up)。"};
-    return {"level": "高风险", "color": Colors.red, "desc": "建议立即转诊进行诊断评估。"};
+  @override
+  State<MCHATRReportContent> createState() => _MCHATRReportContentState();
+}
+
+class _MCHATRReportContentState extends State<MCHATRReportContent> {
+  String? analysisContent;
+  bool isLoading = true;
+  StroopEEGResult? _eegResult;
+
+  @override
+  void initState() {
+    super.initState();
+
+    String AIDesc = widget.resultData['AIDesc'] ?? '';
+    Map<String, dynamic>? eegResult = widget.resultData['eegResult'] as Map<String, dynamic>?;
+    if (AIDesc.isNotEmpty) {
+      analysisContent = AIDesc;
+      isLoading = false;
+    } else {
+      _fetchAnalysisResult();
+    }
+
+    if (eegResult != null) {
+      setState(() {
+        _eegResult = StroopEEGResult.fromJson(eegResult);
+      });
+    } else {
+      _init();
+    }
+  }
+
+  Future<void> _fetchAnalysisResult() async {
+    try {
+      final String scoresDetail = widget.questionScores.join('、');
+      final analyzer = CognitiveParadigmAnalyzer();
+      final result1 = await analyzer.analyze(
+        paradigmId: 'Scales-MCHATR',
+        indexList: ['scoresDetail'],
+        rawData: {
+          'scoresDetail': scoresDetail
+        },
+        participantInfo: '',
+        clinicalContext: '',
+      );
+
+      final jsonResult = result1.toJson();
+      if (jsonResult.containsKey('analysis') && jsonResult['analysis'] is Map) {
+        final analysis = jsonResult['analysis'] as Map;
+        if (analysis.containsKey('content')) {
+          String analysisContent = analysis['content'] as String;
+          if (mounted) {
+            setState(() {
+              this.analysisContent = analysisContent;
+            });
+          }
+
+          EvaluationRecordsVO recordsVO = EvaluationRecordsVO(
+              id: widget.id, reportData: {"AIDesc": analysisContent});
+          var result = await EPStudioCtl.instance.supabaseCtl.updateEvaluationRecord(recordsVO);
+          print("result 更新量表数据: ${result}");
+        }
+      }
+    } catch (e) {
+      print('获取分析结果失败: $e');
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
+    }
+  }
+
+  void _init() async {
+    // 只有当 answerTimestamps 有值时才调用算法分析
+    if (widget.answerTimestamps == null || widget.answerTimestamps!.isEmpty) {
+      print('=== M-CHAT量表报告 answerTimestamps 为空，跳过算法分析 ===');
+      return;
+    }
+
+    print('=== M-CHAT量表报告 初始化算法分析 ===');
+
+    try {
+      String recordId = globalState.recordId ?? "";
+      print('=== globalState.recordId: $recordId ===');
+
+      // 构建 EEGTrial 数组（长度等于题目数量）
+      List<EEGTrial> trials = [];
+      for (int i = 0; i < widget.questionScores.length; i++) {
+        trials.add(EEGTrial(
+          timestamp: widget.answerTimestamps![i] ?? DateTime.now().millisecondsSinceEpoch,
+          isCorrect: true,
+          isMatchColor: true,
+        ));
+      }
+
+      List<Map<String, dynamic>> trialsJson = trials.map((t) => {
+        'timestamp': t.timestamp,
+        'isCorrect': t.isCorrect,
+        'isMatchColor': t.isMatchColor,
+      }).toList();
+      SDKLogger.instance.i('转换后的 EEGTrial: $trialsJson');
+
+      SDKLogger.instance.i('=== M-CHAT 开始调用 calculateEEG ===');
+      StroopEEGResult result = await EEGAnalyzer().calculateEEG(recordId, trials);
+      SDKLogger.instance.i('=== M-CHAT calculateEEG 调用完成 ===');
+      print("calculateEEG result : $result");
+
+      if (mounted) {
+        setState(() {
+          _eegResult = result;
+        });
+
+        EvaluationRecordsVO recordsVO = EvaluationRecordsVO(
+            id: widget.id, reportData: {"eegResult": result.toJson()});
+        var updateEEGResult = await EPStudioCtl.instance.supabaseCtl.updateEvaluationRecord(recordsVO);
+        print("result 更新量表数据: $updateEEGResult");
+      }
+    } catch (e) {
+      print('M-CHAT EEG分析失败: $e');
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final status = getRiskStatus(totalScore);
-    return Scaffold(
-      appBar: AppBar(title: const Text("筛查报告")),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(30),
-              decoration: BoxDecoration(
-                color: status['color'],
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: [BoxShadow(color: status['color'].withOpacity(0.4), blurRadius: 10, offset: const Offset(0, 5))],
-              ),
-              child: Column(
+    final Color themeColor = widget.resultData['color'];
+    final String level = widget.resultData['level'];
+    final String description = analysisContent ?? widget.resultData['desc'];
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const SizedBox(height: 20),
+
+        CommonChartsGroup(
+          score: widget.totalScore,
+          totalMaxScore: widget.maxScore,
+          optionMaxScore: optionMaxScore,
+          resultData: widget.resultData,
+          questionScores: widget.questionScores,
+          id: widget.id,
+          answerTimestamps: widget.answerTimestamps,
+          eegResult: _eegResult,
+        ),
+        // 说明文字
+        Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.grey[200]!),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 children: [
-                  const Text("筛查得分 (异常项)", style: TextStyle(color: Colors.white70)),
-                  Text("$totalScore / 20", style: const TextStyle(color: Colors.white, fontSize: 48, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                    decoration: BoxDecoration(color: Colors.black12, borderRadius: BorderRadius.circular(20)),
-                    child: Text(status['level'], style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-                  )
+                  Icon(Icons.child_friendly, color: Colors.pink[300]),
+                  const SizedBox(width: 8),
+                  const Text("筛查结果解读", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 ],
               ),
+              const SizedBox(height: 16),
+              isLoading ?
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  CircularProgressIndicator(color: themeColor),
+                  const SizedBox(width: 12),
+                  const Text("正在生成专业分析...", style: TextStyle(color: Colors.grey)),
+                ],
+              ) :
+              Text(description, style: const TextStyle(fontSize: 16, height: 1.5), textAlign: TextAlign.center),
+              const SizedBox(height: 24),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.red.withOpacity(0.05),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.red.withOpacity(0.2)),
+                ),
+                child: const Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.medical_services_outlined, color: Colors.red, size: 20),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        "医疗免责声明：M-CHAT-R 仅为筛查工具，不能作为诊断依据。若筛查结果为高风险或您对孩子的发育有任何担忧，请咨询儿科医生或发育行为专家进行全面评估。",
+                        style: TextStyle(fontSize: 13, color: Color(0xFFC62828), height: 1.4),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ==========================================
+// 7. 报告页面
+// ==========================================
+class MChatReportPage extends StatelessWidget {
+  final int totalScore;
+  final int maxScore;
+  final Map<String, dynamic> resultData;
+  final List<int> questionScores;
+  final String id;
+  final Map<int, int>? answerTimestamps;  // 答题时间戳（可选）
+
+  const MChatReportPage({
+    super.key,
+    required this.totalScore,
+    required this.maxScore,
+    required this.resultData,
+    required this.questionScores,
+    required this.id,
+    this.answerTimestamps,  // 可选参数
+  });
+
+  Map<String, dynamic> getRiskStatus(int score) {
+    if (score <= 2) return {"level": "低风险", "color": Colors.green, "desc": "筛查通过。您的孩子目前未表现出明显的自闭症谱系特征。建议继续保持观察和互动，如有任何疑虑随时咨询专业人士。"};
+    if (score <= 7) return {"level": "中等风险", "color": Colors.orange, "desc": "建议进行随访面谈(Follow-up)。您的孩子表现出一些需要关注的行为特征。我们建议在未来1-3个月内进行复查，或咨询发育行为儿科医生进行进一步评估。"};
+    return {"level": "高风险", "color": Colors.red, "desc": "建议立即转诊进行诊断评估。您的孩子表现出较多的自闭症谱系相关特征。强烈建议尽快联系专业机构进行全面的诊断评估，早期干预对改善预后至关重要。"};
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text("筛查报告")),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: MCHATRReportContent(
+          totalScore: totalScore,
+          maxScore: maxScore,
+          resultData: resultData,
+          questionScores: questionScores,
+          id: id,
+          answerTimestamps: answerTimestamps,
+        ),
+      ),
+      bottomNavigationBar: Container(
+        padding: const EdgeInsets.all(24),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(top: BorderSide(color: Color(0xFFEEEEEE))),
+        ),
+        child: SizedBox(
+          width: double.infinity,
+          height: 50,
+          child: OutlinedButton(
+            onPressed: () => Navigator.pop(context),
+            style: OutlinedButton.styleFrom(
+              side: BorderSide(color: Colors.pink[300]!),
+              foregroundColor: Colors.pink[300],
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
-            const SizedBox(height: 20),
-            Text(status['desc'], style: const TextStyle(fontSize: 16, height: 1.5), textAlign: TextAlign.center),
-            const Spacer(),
-            SizedBox(width: double.infinity, height: 50, child: OutlinedButton(onPressed: ()=>Navigator.pop(context), child: const Text("关闭")))
-          ],
+            child: const Text("关闭"),
+          ),
         ),
       ),
     );

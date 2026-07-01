@@ -160,11 +160,15 @@ final List<Map<String, dynamic>> darsOptions = [
   {"label": "4 - 极其 (Extremely)", "score": 4},
 ];
 
+const int optionMaxScore = 4;
+
 // ----------------------
 // 4. 测评主页面
 // ----------------------
 class DARSAssessmentPage extends StatefulWidget {
-  const DARSAssessmentPage({super.key});
+  final bool isInComboMode;
+  final void Function(Map<String, dynamic>)? onCompleted;
+  const DARSAssessmentPage({super.key, this.isInComboMode = false, this.onCompleted});
 
   @override
   State<DARSAssessmentPage> createState() => _DARSAssessmentPageState();
@@ -282,25 +286,82 @@ class _DARSAssessmentPageState extends State<DARSAssessmentPage> {
     );
     addEvaluationRecord(recordsVO);
 
-    final bool? shouldReset = await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => AssessmentResultPage(
-          score: totalScore,
-          maxScore: maxScore,
-          resultData: resultData,
-          questionScores: questionScores,
-          id: id,
+    if (widget.isInComboMode) {
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (BuildContext dialogContext) {
+          return Dialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            child: Container(
+              padding: const EdgeInsets.all(32),
+              width: 400,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 80, height: 80,
+                    decoration: BoxDecoration(color: const Color(0xFFDFF0D8), borderRadius: BorderRadius.circular(40)),
+                    child: const Icon(Icons.check_circle, size: 48, color: Colors.green),
+                  ),
+                  const SizedBox(height: 24),
+                  const Text("提交成功", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.black87)),
+                  const SizedBox(height: 16),
+                  const Text("您的测评数据已成功保存", style: TextStyle(fontSize: 16, color: Colors.black54), textAlign: TextAlign.center),
+                  const SizedBox(height: 32),
+                  SizedBox(
+                    width: double.infinity, height: 56,
+                    child: FilledButton(
+                      onPressed: () {
+                        // 先关闭对话框
+                        Navigator.of(dialogContext).pop();
+                        // 使用保存的回调引用，确保在正确的上下文中执行
+                        if (widget.onCompleted != null) {
+                          widget.onCompleted!({
+                            'id': id,
+                            'totalScore': totalScore,
+                            'questionScores': questionScores,
+                            'interpretation': resultData['desc'],
+                            'level': resultData['level'],
+                            'maxScore': maxScore,
+                            'optionMaxScore': optionMaxScore,
+                            'scaleName': name,
+                            'completedAt': DateTime.now().toIso8601String(),
+                          });
+                        } else {
+                          Navigator.of(context).pop(true);
+                        }
+                      },
+                      style: FilledButton.styleFrom(backgroundColor: Colors.pink, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                      child: const Text("下一步", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+    } else {
+      final bool? shouldReset = await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => AssessmentResultPage(
+            score: totalScore,
+            maxScore: maxScore,
+            resultData: resultData,
+            questionScores: questionScores,
+            id: id,
+          ),
         ),
-      ),
-    );
+      );
 
-    if (shouldReset == true) {
-      setState(() {
-        _answers.clear();
-        _scrollController.animateTo(0,
-            duration: const Duration(milliseconds: 10), curve: Curves.easeOut);
-      });
+      if (shouldReset == true) {
+        setState(() {
+          _answers.clear();
+          _scrollController.animateTo(0, duration: const Duration(milliseconds: 10), curve: Curves.easeOut);
+        });
+      }
     }
   }
 
@@ -424,8 +485,8 @@ class _DARSAssessmentPageState extends State<DARSAssessmentPage> {
                 ),
                 elevation: 0,
               ),
-              child: const Text("查看结果",
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              child: Text(widget.isInComboMode ? "提交" : "查看结果",
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
             ),
           ],
         ),
@@ -435,9 +496,324 @@ class _DARSAssessmentPageState extends State<DARSAssessmentPage> {
 }
 
 // ----------------------
-// 5. 结果页面
+// 5. 报告内容组件（可嵌入其他页面）
 // ----------------------
-class AssessmentResultPage extends StatefulWidget {
+class DARSReportContent extends StatefulWidget {
+  final int score;
+  final int maxScore;
+  final Map<String, dynamic> resultData;
+  final List<int> questionScores;
+  final String? id;
+
+  const DARSReportContent({
+    super.key,
+    required this.score,
+    required this.maxScore,
+    required this.resultData,
+    required this.questionScores,
+    this.id,
+  });
+
+  @override
+  State<DARSReportContent> createState() => _DARSReportContentState();
+}
+
+class _DARSReportContentState extends State<DARSReportContent> {
+  String? analysisContent;
+  bool isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchAnalysisResult();
+  }
+
+  Future<void> _fetchAnalysisResult() async {
+    if (widget.id == null) {
+      if (mounted) {
+        setState(() {
+          analysisContent = widget.resultData['desc'];
+          isLoading = false;
+        });
+      }
+      return;
+    }
+
+    try {
+      final String scoresDetail = widget.questionScores.join('、');
+      final analyzer = CognitiveParadigmAnalyzer();
+      final result1 = await analyzer.analyze(
+        paradigmId: 'Scales-DARS',
+        indexList: ['scoresDetail'],
+        rawData: {'scoresDetail': scoresDetail},
+        participantInfo: '',
+        clinicalContext: '',
+      );
+      final jsonResult = result1.toJson();
+      if (jsonResult.containsKey('analysis') && jsonResult['analysis'] is Map) {
+        final analysis = jsonResult['analysis'] as Map;
+        if (analysis.containsKey('content')) {
+          String analysisContent = analysis['content'] as String;
+          if (mounted) {
+            setState(() {
+              this.analysisContent = analysisContent;
+            });
+          }
+
+          EvaluationRecordsVO recordsVO = EvaluationRecordsVO(
+              id: widget.id!, reportData: {"AIDesc": analysisContent});
+          var result = await EPStudioCtl.instance.supabaseCtl.updateEvaluationRecord(recordsVO);
+          print("result 更新量表数据: ${result}");
+        }
+      }
+    } catch (e) {
+      print('获取分析结果失败: $e');
+    } finally {
+      if (mounted) {
+        setState(() {
+          if (analysisContent == null) {
+            analysisContent = widget.resultData['desc'];
+          }
+          isLoading = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Color themeColor = widget.resultData['color'];
+    final String level = widget.resultData['level'];
+    final String description = analysisContent ?? widget.resultData['desc'];
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const SizedBox(height: 20),
+        // 分数展示卡片和折线图
+        Row(
+          children: [
+            Expanded(
+              flex: 1,
+              child: Container(
+                padding: const EdgeInsets.all(32),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(24),
+                  boxShadow: [
+                    BoxShadow(
+                      color: themeColor.withOpacity(0.1),
+                      blurRadius: 20,
+                      offset: const Offset(0, 10),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  children: [
+                    Text(
+                      "总得分",
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.grey[800],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        SizedBox(
+                          width: 140,
+                          height: 140,
+                          child: CircularProgressIndicator(
+                            value: widget.score / widget.maxScore,
+                            strokeWidth: 12,
+                            backgroundColor: Colors.grey[100]!,
+                            valueColor: AlwaysStoppedAnimation<Color>(themeColor),
+                            strokeCap: StrokeCap.round,
+                          ),
+                        ),
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              "${widget.score}",
+                              style: TextStyle(
+                                fontSize: 48,
+                                fontWeight: FontWeight.bold,
+                                color: themeColor,
+                                height: 1.0,
+                              ),
+                            ),
+                            Text(
+                              "/${widget.maxScore}",
+                              style: TextStyle(
+                                fontSize: 16,
+                                color: Colors.grey[500]!,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                    Container(
+                      padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: themeColor,
+                        borderRadius: BorderRadius.circular(50),
+                      ),
+                      child: Text(
+                        level,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              flex: 1,
+              child: Container(
+                padding: const EdgeInsets.all(32),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(24),
+                  boxShadow: [
+                    BoxShadow(
+                      color: themeColor.withOpacity(0.1),
+                      blurRadius: 20,
+                      offset: const Offset(0, 10),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  children: [
+                    Text(
+                      "题目得分分布",
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.grey[800],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Container(
+                      width: double.infinity,
+                      height: 200,
+                      child: ScoreLineChart(themeColor: themeColor, questionScores: widget.questionScores),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 32),
+
+        // 说明文字
+        Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.grey[200]!),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.filter_hdr_rounded,
+                      color: Theme.of(context).primaryColor),
+                  const SizedBox(width: 8),
+                  Text("结果解读",
+                      style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.grey[800])),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (isLoading)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    CircularProgressIndicator(color: themeColor),
+                    const SizedBox(width: 12),
+                    const Text("正在生成专业分析...", style: TextStyle(color: Colors.grey)),
+                  ],
+                )
+              else if (analysisContent!.isNotEmpty)
+                Text(
+                  analysisContent!,
+                  style: TextStyle(
+                    fontSize: 16,
+                    height: 1.6,
+                    color: Colors.grey[800],
+                  ),
+                )
+              else
+                Text(
+                  description,
+                  style: TextStyle(
+                    fontSize: 16,
+                    height: 1.6,
+                    color: Colors.grey[800],
+                  ),
+                ),
+              const SizedBox(height: 12),
+              Text(
+                "注：DARS 总分范围为 0-68 分。分数越低，表示快感缺失程度越重（即感受快乐的能力越差）；分数越高表示享乐能力越好。",
+                style: TextStyle(
+                    fontSize: 13,
+                    color: Colors.grey[500],
+                    fontStyle: FontStyle.italic),
+              ),
+              const SizedBox(height: 24),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.red.withOpacity(0.05),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.red.withOpacity(0.2)),
+                ),
+                child: const Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.medical_services_outlined,
+                        color: Colors.red, size: 20),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        "医疗免责声明：此 DARS 量表结果仅供参考，不能作为临床诊断依据。如果您感到持续的情绪低落或兴趣丧失，请务必咨询专业医生。",
+                        style: TextStyle(
+                            fontSize: 13,
+                            color: Color(0xFFC62828),
+                            height: 1.4),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ----------------------
+// 6. 结果页面
+// ----------------------
+class AssessmentResultPage extends StatelessWidget {
   final int score;
   final int maxScore;
   final Map<String, dynamic> resultData;
@@ -454,73 +830,7 @@ class AssessmentResultPage extends StatefulWidget {
   });
 
   @override
-  State<AssessmentResultPage> createState() => _AssessmentResultPageState();
-}
-
-class _AssessmentResultPageState extends State<AssessmentResultPage> {
-  String analysisContent = '';
-  bool isLoading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _fetchAnalysisResult();
-  }
-
-  updateEvaluationRecord(EvaluationRecordsVO recordsVO) async {
-    var result = await EPStudioCtl.instance.supabaseCtl.updateEvaluationRecord(recordsVO);
-    print("result 更新量表数据: ${result}");
-    // if (result.result) {
-    //   ScaffoldMessenger.of(context).showSnackBar(
-    //     const SnackBar(content: Text('更新成功')),
-    //   );
-    // } else {
-    //   ScaffoldMessenger.of(context).showSnackBar(
-    //     const SnackBar(content: Text('更新失败')),
-    //   );
-    // }
-  }
-
-  Future<void> _fetchAnalysisResult() async {
-    try {
-      final String scoresDetail = widget.questionScores.join('、');
-      final analyzer = CognitiveParadigmAnalyzer();
-      final result1 = await analyzer.analyze(
-        paradigmId: 'Scales-DARS',
-        indexList: ['scoresDetail'],
-        rawData: {'scoresDetail': scoresDetail},
-        participantInfo: '',
-        clinicalContext: '',
-      );
-      final jsonResult = result1.toJson();
-      if (jsonResult.containsKey('analysis') && jsonResult['analysis'] is Map) {
-        final analysis = jsonResult['analysis'] as Map;
-        if (analysis.containsKey('content')) {
-          String analysisContent = analysis['content'] as String;
-          setState(() {
-            this.analysisContent = analysisContent;
-          });
-
-          EvaluationRecordsVO recordsVO = EvaluationRecordsVO(
-              id: widget.id, reportData: {"AIDesc": analysisContent});
-          await updateEvaluationRecord(recordsVO);
-        }
-      }
-    } catch (e) {
-      print('获取分析结果失败: $e');
-    } finally {
-      setState(() {
-        isLoading = false;
-      });
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final Color themeColor = widget.resultData['color'];
-    final String level = widget.resultData['level'];
-    final String description = widget.resultData['desc'];
-
     return Scaffold(
       appBar: AppBar(
         title: const Text("DARS 评估报告"),
@@ -532,226 +842,12 @@ class _AssessmentResultPageState extends State<AssessmentResultPage> {
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 20),
-            // 分数展示卡片和折线图
-            Row(
-              children: [
-                Expanded(
-                  flex: 1,
-                  child: Container(
-                    padding: const EdgeInsets.all(32),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(24),
-                      boxShadow: [
-                        BoxShadow(
-                          color: themeColor.withOpacity(0.1),
-                          blurRadius: 20,
-                          offset: const Offset(0, 10),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      children: [
-                        Text(
-                          "总得分",
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.grey[800],
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            SizedBox(
-                              width: 140,
-                              height: 140,
-                              child: CircularProgressIndicator(
-                                value: widget.score / widget.maxScore,
-                                strokeWidth: 12,
-                                backgroundColor: Colors.grey[100],
-                                valueColor: AlwaysStoppedAnimation<Color>(themeColor),
-                                strokeCap: StrokeCap.round,
-                              ),
-                            ),
-                            Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  "${widget.score}",
-                                  style: TextStyle(
-                                    fontSize: 48,
-                                    fontWeight: FontWeight.bold,
-                                    color: themeColor,
-                                    height: 1.0,
-                                  ),
-                                ),
-                                Text(
-                                  "/${widget.maxScore}",
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    color: Colors.grey[500],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 24),
-                        Container(
-                          padding:
-                          const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: themeColor,
-                            borderRadius: BorderRadius.circular(50),
-                          ),
-                          child: Text(
-                            level,
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  flex: 1,
-                  child: Container(
-                    padding: const EdgeInsets.all(32),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(24),
-                      boxShadow: [
-                        BoxShadow(
-                          color: themeColor.withOpacity(0.1),
-                          blurRadius: 20,
-                          offset: const Offset(0, 10),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      children: [
-                        Text(
-                          "题目得分分布",
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.grey[800],
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        Container(
-                          width: double.infinity,
-                          height: 200,
-                          child: ScoreLineChart(themeColor: themeColor, questionScores: widget.questionScores),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 32),
-
-            // 说明文字
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.grey[200]!),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.filter_hdr_rounded,
-                          color: Theme.of(context).primaryColor),
-                      const SizedBox(width: 8),
-                      Text("结果解读",
-                          style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.grey[800])),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  if (isLoading)
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        CircularProgressIndicator(color: themeColor),
-                        const SizedBox(width: 12),
-                        const Text("正在生成专业分析...", style: TextStyle(color: Colors.grey)),
-                      ],
-                    )
-                  else if (analysisContent.isNotEmpty)
-                    Text(
-                      analysisContent,
-                      style: TextStyle(
-                        fontSize: 16,
-                        height: 1.6,
-                        color: Colors.grey[800],
-                      ),
-                    )
-                  else
-                    Text(
-                      description,
-                      style: TextStyle(
-                        fontSize: 16,
-                        height: 1.6,
-                        color: Colors.grey[800],
-                      ),
-                    ),
-                  const SizedBox(height: 12),
-                  Text(
-                    "注：DARS 总分范围为 0-68 分。分数越低，表示快感缺失程度越重（即感受快乐的能力越差）；分数越高表示享乐能力越好。",
-                    style: TextStyle(
-                        fontSize: 13,
-                        color: Colors.grey[500],
-                        fontStyle: FontStyle.italic),
-                  ),
-                  const SizedBox(height: 24),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.red.withOpacity(0.05),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.red.withOpacity(0.2)),
-                    ),
-                    child: const Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(Icons.medical_services_outlined,
-                            color: Colors.red, size: 20),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            "医疗免责声明：此 DARS 量表结果仅供参考，不能作为临床诊断依据。如果您感到持续的情绪低落或兴趣丧失，请务必咨询专业医生。",
-                            style: TextStyle(
-                                fontSize: 13,
-                                color: Color(0xFFC62828),
-                                height: 1.4),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+        child: DARSReportContent(
+          score: score,
+          maxScore: maxScore,
+          resultData: resultData,
+          questionScores: questionScores,
+          id: id,
         ),
       ),
       bottomNavigationBar: Container(

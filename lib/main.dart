@@ -12,6 +12,7 @@ import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'Pages/ClinicalScale/scale_page.dart';
 import 'Pages/patient/patient.dart';
 import 'Pages/bluetooth_page.dart';
 import 'Routers/router.dart'; // 引入iOS风格组件库
@@ -27,29 +28,12 @@ import 'Pages/puzzle.dart';
 import 'Pages/schulte.dart';
 import 'Pages/sudou.dart';
 
-// 导入临床量表相关页面
-import 'Pages/ClinicalScale/scale_phq9.dart';
-import 'Pages/ClinicalScale/scale_gad7.dart';
-import 'Pages/ClinicalScale/scale_ad8.dart';
-import 'Pages/ClinicalScale/scale_hamd.dart';
-import 'Pages/ClinicalScale/scale_hama.dart';
-import 'Pages/ClinicalScale/scale_dars.dart';
-import 'Pages/ClinicalScale/scale_panas.dart';
-import 'Pages/ClinicalScale/scale_qids.dart';
-import 'Pages/ClinicalScale/scale_sai.dart';
-import 'Pages/ClinicalScale/scale_bis.dart';
-import 'Pages/ClinicalScale/scale_aq10.dart';
-import 'Pages/ClinicalScale/scale_aq50.dart';
-import 'Pages/ClinicalScale/scale_mmse.dart';
-import 'Pages/ClinicalScale/scale_moca.dart';
-import 'Pages/ClinicalScale/scale_mchatr.dart';
-
 // ================= Mock 事件类定义 =================
 /// Mock 数据事件类，模拟 SDK 的 EPStudioDataEvent
 class MockDataEvent {
   final DataType dataType;
   final dynamic data;
-  
+
   MockDataEvent({
     required this.dataType,
     required this.data,
@@ -60,7 +44,7 @@ class MockDataEvent {
 class MockMsgEvent {
   final MessageType type;
   final dynamic msg;
-  
+
   MockMsgEvent({
     required this.type,
     required this.msg,
@@ -71,21 +55,21 @@ final GlobalState globalState = GlobalState.getInstance();
 
 // 1. 量表数据
 final List<Map<String, dynamic>> scaleItems = [
-  {'title': 'PHQ-9', 'sub': '抑郁症自评', 'icon': Icons.assignment, 'color': Colors.indigo},
-  {'title': 'GAD-7', 'sub': '焦虑症筛查', 'icon': Icons.waves, 'color': Colors.blueGrey},
-  {'title': 'MMSE', 'sub': '精神状态检查', 'icon': Icons.psychology, 'color': Colors.teal},
-  {'title': 'MoCA', 'sub': '蒙特利尔评估', 'icon': Icons.menu_book, 'color': Colors.deepPurple},
-  {'title': 'M-CHAT', 'sub': '婴幼儿孤独症', 'icon': Icons.child_friendly, 'color': Colors.pink[300]},
-  {'title': 'AQ10', 'sub': '孤独症谱系(简版)', 'icon': Icons.extension, 'color': Colors.orange[800]},
-  {'title': 'AQ50', 'sub': '孤独症谱系(完整版)', 'icon': Icons.extension, 'color': Colors.orange[600]},
-  {'title': 'AD8', 'sub': '早期痴呆', 'icon': Icons.hourglass_empty, 'color': Colors.brown},
-  {'title': 'HAMD', 'sub': '汉密尔顿抑郁', 'icon': Icons.assignment_ind, 'color': const Color(0xFF1976D2)},
-  {'title': 'HAMA', 'sub': '汉密尔顿焦虑', 'icon': Icons.warning_amber_rounded, 'color': const Color(0xFFFF7043)},
-  {'title': 'DARS', 'sub': '快感缺失评定', 'icon': Icons.filter_hdr_rounded, 'color': const Color(0xFF6E665F)},
-  {'title': 'PANAS', 'sub': '情感量表', 'icon': Icons.contrast, 'color': const Color(0xFFAB47BC)},
-  {'title': 'QIDS-SR16', 'sub': '抑郁症状快速', 'icon': Icons.fact_check_outlined, 'color': const Color(0xFF5C6BC0)},
-  {'title': 'S-AI', 'sub': '焦虑敏感问卷', 'icon': Icons.timer_outlined, 'color': const Color(0xFFEF5350)},
-  {'title': 'BIS/BAS', 'sub': '行为抑制/激活', 'icon': Icons.compare_arrows_rounded, 'color': const Color(0xFF26A69A)},
+  {'code': 'phq_9', 'title': 'PHQ-9', 'sub': '抑郁症自评', 'icon': Icons.assignment, 'color': Colors.indigo},
+  {'code': 'gad_7', 'title': 'GAD-7', 'sub': '焦虑症筛查', 'icon': Icons.waves, 'color': Colors.blueGrey},
+  {'code': 'mmse', 'title': 'MMSE', 'sub': '精神状态检查', 'icon': Icons.psychology, 'color': Colors.teal},
+  {'code': 'moca', 'title': 'MoCA', 'sub': '蒙特利尔评估', 'icon': Icons.menu_book, 'color': Colors.deepPurple},
+  {'code': 'm_chat', 'title': 'M-CHAT', 'sub': '婴幼儿孤独症', 'icon': Icons.child_friendly, 'color': Colors.pink[300]},
+  {'code': 'aq10', 'title': 'AQ10', 'sub': '孤独症谱系(简版)', 'icon': Icons.extension, 'color': Colors.orange[800]},
+  {'code': 'aq50', 'title': 'AQ50', 'sub': '孤独症谱系(完整版)', 'icon': Icons.extension, 'color': Colors.orange[600]},
+  {'code': 'ad8', 'title': 'AD8', 'sub': '早期痴呆', 'icon': Icons.hourglass_empty, 'color': Colors.brown},
+  {'code': 'hamd', 'title': 'HAMD', 'sub': '汉密尔顿抑郁', 'icon': Icons.assignment_ind, 'color': const Color(0xFF1976D2)},
+  {'code': 'hama', 'title': 'HAMA', 'sub': '汉密尔顿焦虑', 'icon': Icons.warning_amber_rounded, 'color': const Color(0xFFFF7043)},
+  {'code': 'dars', 'title': 'DARS', 'sub': '快感缺失评定', 'icon': Icons.filter_hdr_rounded, 'color': const Color(0xFF6E665F)},
+  {'code': 'panas', 'title': 'PANAS', 'sub': '情感量表', 'icon': Icons.contrast, 'color': const Color(0xFFAB47BC)},
+  {'code': 'qids_sr16', 'title': 'QIDS-SR16', 'sub': '抑郁症状快速', 'icon': Icons.fact_check_outlined, 'color': const Color(0xFF5C6BC0)},
+  {'code': 's_ai', 'title': 'S-AI', 'sub': '焦虑敏感问卷', 'icon': Icons.timer_outlined, 'color': const Color(0xFFEF5350)},
+  {'code': 'bis_bas', 'title': 'BIS/BAS', 'sub': '行为抑制激活', 'icon': Icons.compare_arrows_rounded, 'color': const Color(0xFF26A69A)},
 ];
 
 // 2. 任务数据
@@ -115,6 +99,11 @@ final List<Map<String, dynamic>> taskItems = [
   {'title': '四角眼动', 'route': '/eeg_corner_saccade_view', 'sub': '顺时针注视 · 眼电', 'time': 1, 'icon': Icons.open_in_full, 'color': Colors.indigo},
 ];
 
+// 获取所有临床量表的显示标签列表
+List<String> getAllScaleLabels() {
+  return scaleItems.map((item) => "${item['title']} (${item['sub']})").toList();
+}
+
 /// 临时绕过 SSL 证书验证（仅供测试，正式版须续签服务器证书后删除）
 class _BypassCertHttpOverrides extends HttpOverrides {
   @override
@@ -131,7 +120,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   print('🔥 [Main] ===== 应用启动 =====');
-  
+
   await EPStudioCtl.instance.initLogger(saveLog: true, color: true, level: Level.verbose);
   await EPStudioCtl.instance.init();
   print('✅ [Main] EPStudioCtl 初始化完成');
@@ -238,7 +227,7 @@ class _DoctorPadAppState extends State<DoctorPadApp> with WidgetsBindingObserver
           globalState.updateDataList(data);
         }
       });
-      
+
       msgStream = globalState.mockMsgStream?.listen((event) {
         if (event is MockMsgEvent) {
           if (event.type == MessageType.DEVICE) {
@@ -258,7 +247,7 @@ class _DoctorPadAppState extends State<DoctorPadApp> with WidgetsBindingObserver
           globalState.updateDataList(data);
         }
       });
-      
+
       msgStream = EPStudioSdkFlutter.instance.msgStream.listen((event) {
         if (event.type == MessageType.DEVICE) {
           var list = event.msg as List<DeviceInfo>;
@@ -403,13 +392,13 @@ class _MainDashboardState extends State<MainDashboard> {
     // 从 GlobalStates 获取患者列表
     var guineaPigMap = GlobalStates.instance.guineaPig;
     List<dynamic> patients = guineaPigMap.values.toList();
-    
+
     // 临时变量存储选中的患者
     Patient? selectedPatient = _currentPatient;
-    
+
     // 保存外部的 setState 引用
     final mainSetState = setState;
-    
+
     showDialog(
       context: context,
       builder: (ctx) {
@@ -445,9 +434,9 @@ class _MainDashboardState extends State<MainDashboard> {
                           } else if (gender.toUpperCase() == 'FEMALE' || gender.toUpperCase() == 'F') {
                             gender = '女';
                           }
-                          
+
                           bool isSelected = selectedPatient?.id == patient.id;
-                          
+
                           return GestureDetector(
                             onTap: () {
                               setState(() {
@@ -828,9 +817,12 @@ class AssessmentPage extends StatelessWidget {
     return GestureDetector(
       onTap: () async {
         // 处理临床量表的特殊导航
+        String code = item['code'];
         String title = item['title'];
+        String sub = item['sub'];
+        Color color = item['color'] as Color;
 
-       var exists = scaleItems.any((map) => map["title"] == title);
+        var exists = scaleItems.any((map) => map["title"] == title);
         if (exists) {
           var res = GuineaPigCtl.instance.getCurrentGuineaPig();
           // print("res getCurrentGuineaPig : ${res}");
@@ -845,112 +837,152 @@ class AssessmentPage extends StatelessWidget {
             return;
           }
         }
-        if (title == 'AD8') {
-          // 跳转到AD8早期痴呆量表
+
+        // 量表
+        ComboSetupData comboData = ComboSetupData(
+          id: code,
+          title: title,
+          subtitle: sub,
+          icon: CupertinoIcons.person_2_square_stack_fill,
+          color: color, // Teal
+          availableScales: getAllScaleLabels(), // 使用所有临床量表
+        );
+
+        if (!item.containsKey('route')) {
+          // 量表
+          comboData.selectedScales.add("$title ($sub)");
+
+          // 导航到组合评估详细页面
           Navigator.push(
             context,
-            MaterialPageRoute(builder: (context) => AD8App()),
-          );
-          return;
-        } else if (title == 'GAD-7') {
-          // 跳转到GAD-7焦虑症筛查量表
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => GAD7App()),
-          );
-          return;
-        } else if (title == 'PHQ-9') {
-          // 跳转到PHQ-9抑郁症自评量表
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => PHQ9App()),
-          );
-          return;
-        } else if (title == 'AQ10') {
-          // 跳转到AQ10孤独症谱系评估(简版)
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => AQ10App()),
-          );
-          return;
-        } else if (title == 'AQ50') {
-          // 跳转到AQ50孤独症谱系评估(完整版)
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => AQ50App()),
-          );
-          return;
-        } else if (title == 'MMSE') {
-          // 跳转到MMSE精神状态检查量表
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => MMSEAssessmentPage()),
-          );
-          return;
-        } else if (title == 'MoCA') {
-          // 跳转到MoCA蒙特利尔评估量表
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => MoCAAssessmentPage()),
-          );
-          return;
-        } else if (title == 'M-CHAT') {
-          // 跳转到M-CHAT婴幼儿孤独症量表
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => MChatAssessmentPage()),
-          );
-          return;
-        } else if (title == 'HAMD') {
-          // 跳转到汉密尔顿抑郁量表
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => HAMDApp()),
-          );
-          return;
-        } else if (title == 'HAMA') {
-          // 跳转到汉密尔顿焦虑量表
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => HAMAApp()),
-          );
-          return;
-        } else if (title == 'DARS') {
-          // 跳转到快感缺失评定量表
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => DARSApp()),
-          );
-          return;
-        } else if (title == 'PANAS') {
-          // 跳转到情感量表
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => PANASApp()),
-          );
-          return;
-        } else if (title == 'QIDS-SR16') {
-          // 跳转到抑郁症状快速量表
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => QIDSSR16App()),
-          );
-          return;
-        } else if (title == 'S-AI') {
-          // 跳转到焦虑敏感问卷
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => SAIApp()),
-          );
-          return;
-        } else if (title == 'BIS/BAS') {
-          // 跳转到行为抑制/激活量表
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => BisBasApp()),
+            MaterialPageRoute(
+              builder: (context) => ScalePage(comboData: comboData),
+            ),
           );
           return;
         }
+
+       // var exists = scaleItems.any((map) => map["title"] == title);
+       //  if (exists) {
+       //    var res = GuineaPigCtl.instance.getCurrentGuineaPig();
+       //    // print("res getCurrentGuineaPig : ${res}");
+       //    GuineaPig? guineaPig;
+       //    if (res.data != null) {
+       //      guineaPig = res.data;
+       //    }
+       //    if (guineaPig == null) {
+       //      ScaffoldMessenger.of(context).showSnackBar(
+       //        const SnackBar(content: Text('请选择当前患者')),
+       //      );
+       //      return;
+       //    }
+       //  }
+       //  if (title == 'AD8') {
+       //    // 跳转到AD8早期痴呆量表
+       //    Navigator.push(
+       //      context,
+       //      MaterialPageRoute(builder: (context) => AD8App()),
+       //    );
+       //    return;
+       //  } else if (title == 'GAD-7') {
+       //    // 跳转到GAD-7焦虑症筛查量表
+       //    Navigator.push(
+       //      context,
+       //      MaterialPageRoute(builder: (context) => GAD7App()),
+       //    );
+       //    return;
+       //  } else if (title == 'PHQ-9') {
+       //    // 跳转到PHQ-9抑郁症自评量表
+       //    Navigator.push(
+       //      context,
+       //      MaterialPageRoute(builder: (context) => PHQ9App()),
+       //    );
+       //    return;
+       //  } else if (title == 'AQ10') {
+       //    // 跳转到AQ10孤独症谱系评估(简版)
+       //    Navigator.push(
+       //      context,
+       //      MaterialPageRoute(builder: (context) => AQ10App()),
+       //    );
+       //    return;
+       //  } else if (title == 'AQ50') {
+       //    // 跳转到AQ50孤独症谱系评估(完整版)
+       //    Navigator.push(
+       //      context,
+       //      MaterialPageRoute(builder: (context) => AQ50App()),
+       //    );
+       //    return;
+       //  } else if (title == 'MMSE') {
+       //    // 跳转到MMSE精神状态检查量表
+       //    Navigator.push(
+       //      context,
+       //      MaterialPageRoute(builder: (context) => MMSEAssessmentPage()),
+       //    );
+       //    return;
+       //  } else if (title == 'MoCA') {
+       //    // 跳转到MoCA蒙特利尔评估量表
+       //    Navigator.push(
+       //      context,
+       //      MaterialPageRoute(builder: (context) => MoCAAssessmentPage()),
+       //    );
+       //    return;
+       //  } else if (title == 'M-CHAT') {
+       //    // 跳转到M-CHAT婴幼儿孤独症量表
+       //    Navigator.push(
+       //      context,
+       //      MaterialPageRoute(builder: (context) => MChatAssessmentPage()),
+       //    );
+       //    return;
+       //  } else if (title == 'HAMD') {
+       //    // 跳转到汉密尔顿抑郁量表
+       //    Navigator.push(
+       //      context,
+       //      MaterialPageRoute(builder: (context) => HAMDApp()),
+       //    );
+       //    return;
+       //  } else if (title == 'HAMA') {
+       //    // 跳转到汉密尔顿焦虑量表
+       //    Navigator.push(
+       //      context,
+       //      MaterialPageRoute(builder: (context) => HAMAApp()),
+       //    );
+       //    return;
+       //  } else if (title == 'DARS') {
+       //    // 跳转到快感缺失评定量表
+       //    Navigator.push(
+       //      context,
+       //      MaterialPageRoute(builder: (context) => DARSApp()),
+       //    );
+       //    return;
+       //  } else if (title == 'PANAS') {
+       //    // 跳转到情感量表
+       //    Navigator.push(
+       //      context,
+       //      MaterialPageRoute(builder: (context) => PANASApp()),
+       //    );
+       //    return;
+       //  } else if (title == 'QIDS-SR16') {
+       //    // 跳转到抑郁症状快速量表
+       //    Navigator.push(
+       //      context,
+       //      MaterialPageRoute(builder: (context) => QIDSSR16App()),
+       //    );
+       //    return;
+       //  } else if (title == 'S-AI') {
+       //    // 跳转到焦虑敏感问卷
+       //    Navigator.push(
+       //      context,
+       //      MaterialPageRoute(builder: (context) => SAIApp()),
+       //    );
+       //    return;
+       //  } else if (title == 'BIS/BAS') {
+       //    // 跳转到行为抑制/激活量表
+       //    Navigator.push(
+       //      context,
+       //      MaterialPageRoute(builder: (context) => BisBasApp()),
+       //    );
+       //    return;
+       //  }
 
         if (item['route'] != null) {
           globalState.updateFromSetting(false);
@@ -1289,10 +1321,10 @@ class TrainingPage extends StatelessWidget {
               return InkWell(
                 onTap: () {
                   // 检查是否是需要直接进入的游戏
-                  if (task['name'] == '拾光相册' || 
-                      task['name'] == '打地鼠' || 
-                      task['name'] == '拾光拼图' || 
-                      task['name'] == '九宫寻序' || 
+                  if (task['name'] == '拾光相册' ||
+                      task['name'] == '打地鼠' ||
+                      task['name'] == '拾光拼图' ||
+                      task['name'] == '九宫寻序' ||
                       task['name'] == '数独') {
                     // 从数字疗法进入，设置为非设置模式
                     globalState.updateFromSetting(false);
@@ -1476,13 +1508,13 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
           // 从 GlobalStates 获取患者列表
           var guineaPigMap = GlobalStates.instance.guineaPig;
           List<dynamic> patients = guineaPigMap.values.toList();
-          
+
           showDialog(
             context: context,
             builder: (ctx) {
               // 在对话框内部创建一个状态变量
               Patient? selectedPatient = widget.currentPlayer;
-              
+
               return StatefulBuilder(
                 builder: (context, setState) {
                   return AlertDialog(
@@ -1515,9 +1547,9 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
                                 } else if (gender.toUpperCase() == 'FEMALE' || gender.toUpperCase() == 'F') {
                                   gender = '女';
                                 }
-                                
+
                                 bool isSelected = selectedPatient?.id == patient.id;
-                                
+
                                 return GestureDetector(
                                   onTap: () {
                                     setState(() {

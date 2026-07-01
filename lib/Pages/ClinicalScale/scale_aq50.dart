@@ -5,6 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:cognitive_psychological_assessment_system/Model/report_model.dart';
 
+import '../../Common/Algorithms/eeg_analyzer.dart';
+import '../../Common/Algorithms/paradigm_analyzer.dart';
+import 'Components/CommonChartsGroup/common_charts_group.dart';
+
 void main() {
   runApp(const AQ50App());
 }
@@ -146,11 +150,15 @@ const List<String> optionsData = [
   "完全不同意", // index 3
 ];
 
+const int optionMaxScore = 1;
+
 // ----------------------
 // 4. 测评主页面
 // ----------------------
 class AQ50AssessmentPage extends StatefulWidget {
-  const AQ50AssessmentPage({super.key});
+  final bool isInComboMode;
+  final void Function(Map<String, dynamic>)? onCompleted;
+  const AQ50AssessmentPage({super.key, this.isInComboMode = false, this.onCompleted});
 
   @override
   State<AQ50AssessmentPage> createState() => _AQ50AssessmentPageState();
@@ -158,6 +166,7 @@ class AQ50AssessmentPage extends StatefulWidget {
 
 class _AQ50AssessmentPageState extends State<AQ50AssessmentPage> {
   final Map<int, int> _answers = {};
+  final Map<int, int> _answerTimestamps = {};  // 记录每道题的答题时间戳
   final ScrollController _scrollController = ScrollController();
 
   String evaluationType = "evaluationClinicalScales";
@@ -290,27 +299,86 @@ class _AQ50AssessmentPageState extends State<AQ50AssessmentPage> {
     );
     addEvaluationRecord(recordsVO);
 
-    final bool? shouldReset = await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => AQ50AssessmentResultPage(
-          score: totalScore,
-          maxScore: 50,
-          resultData: resultData,
-          questionScores: questionScores,
+    if (widget.isInComboMode) {
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (BuildContext dialogContext) {
+          return Dialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            child: Container(
+              padding: const EdgeInsets.all(32),
+              width: 400,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 80, height: 80,
+                    decoration: BoxDecoration(color: const Color(0xFFDFF0D8), borderRadius: BorderRadius.circular(40)),
+                    child: const Icon(Icons.check_circle, size: 48, color: Colors.green),
+                  ),
+                  const SizedBox(height: 24),
+                  const Text("提交成功", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.black87)),
+                  const SizedBox(height: 16),
+                  const Text("您的测评数据已成功保存", style: TextStyle(fontSize: 16, color: Colors.black54), textAlign: TextAlign.center),
+                  const SizedBox(height: 32),
+                  SizedBox(
+                    width: double.infinity, height: 56,
+                    child: FilledButton(
+                      onPressed: () {
+                        // 先关闭对话框
+                        Navigator.of(dialogContext).pop();
+                        // 使用保存的回调引用，确保在正确的上下文中执行
+                        if (widget.onCompleted != null) {
+                          widget.onCompleted!({
+                            'id': id,
+                            'totalScore': totalScore,
+                            'questionScores': questionScores,
+                            'interpretation': resultData['desc'],
+                            'level': resultData['level'],
+                            'color': resultData['color'],
+                            'maxScore': 50,
+                            'optionMaxScore': optionMaxScore,
+                            'scaleName': name,
+                            'completedAt': DateTime.now().toIso8601String(),
+                            'answerTimestamps': _answerTimestamps,
+                          });
+                        } else {
+                          Navigator.of(context).pop(true);
+                        }
+                      },
+                      style: FilledButton.styleFrom(backgroundColor: Colors.deepPurple, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                      child: const Text("下一步", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+    } else {
+      final bool? shouldReset = await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => AQ50AssessmentResultPage(
+            score: totalScore,
+            maxScore: 50,
+            resultData: resultData,
+            questionScores: questionScores,
+            id: id,
+            answerTimestamps: _answerTimestamps,
+          ),
         ),
-      ),
-    );
+      );
 
-    if (shouldReset == true) {
-      setState(() {
-        _answers.clear();
-        _scrollController.animateTo(
-          0,
-          duration: const Duration(milliseconds: 10),
-          curve: Curves.easeOut,
-        );
-      });
+      if (shouldReset == true) {
+        setState(() {
+          _answers.clear();
+          _answerTimestamps.clear();
+          _scrollController.animateTo(0, duration: const Duration(milliseconds: 10), curve: Curves.easeOut);
+        });
+      }
     }
   }
 
@@ -387,6 +455,7 @@ class _AQ50AssessmentPageState extends State<AQ50AssessmentPage> {
                   onSelect: (optIndex) {
                     setState(() {
                       _answers[index] = optIndex;
+                      _answerTimestamps[index] = DateTime.now().millisecondsSinceEpoch;
                     });
                   },
                 );
@@ -450,9 +519,9 @@ class _AQ50AssessmentPageState extends State<AQ50AssessmentPage> {
                 ),
                 elevation: 1,
               ),
-              child: const Text(
-                "查看结果",
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              child: Text(
+                widget.isInComboMode ? "提交" : "查看结果",
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               ),
             ),
           ],
@@ -463,13 +532,287 @@ class _AQ50AssessmentPageState extends State<AQ50AssessmentPage> {
 }
 
 // ----------------------
-// 5. 结果页面
+// 5. 报告内容组件（可嵌入其他页面）
+// ----------------------
+class AQ50ReportContent extends StatefulWidget {
+  final int score;
+  final int maxScore;
+  final Map<String, dynamic> resultData;
+  final List<int> questionScores;
+  final String id;
+  final Map<int, int>? answerTimestamps;
+
+  const AQ50ReportContent({
+    super.key,
+    required this.score,
+    required this.maxScore,
+    required this.resultData,
+    required this.questionScores,
+    required this.id,
+    this.answerTimestamps,
+  });
+
+  @override
+  State<AQ50ReportContent> createState() => _AQ50ReportContentState();
+}
+
+class _AQ50ReportContentState extends State<AQ50ReportContent> {
+  String? analysisContent;
+  bool isLoading = true;
+  StroopEEGResult? _eegResult;
+
+  @override
+  void initState() {
+    super.initState();
+
+    String AIDesc = widget.resultData['AIDesc'] ?? '';
+    Map<String, dynamic>? eegResult = widget.resultData['eegResult'] as Map<String, dynamic>?;
+    if (AIDesc.isNotEmpty) {
+      analysisContent = AIDesc;
+      isLoading = false;
+    } else {
+      _fetchAnalysisResult();
+    }
+
+    if (eegResult != null) {
+      setState(() {
+        _eegResult = StroopEEGResult.fromJson(eegResult);
+      });
+    } else {
+      _init();
+    }
+  }
+
+  void _init() async {
+    // 只有当 answerTimestamps 有值时才调用算法分析
+    if (widget.answerTimestamps == null || widget.answerTimestamps!.isEmpty) {
+      print('=== AQ50量表报告 answerTimestamps 为空，跳过算法分析 ===');
+      return;
+    }
+
+    print('=== AQ50量表报告 初始化算法分析 ===');
+
+    try {
+      String recordId = globalState.recordId ?? "";
+      print('=== globalState.recordId: $recordId ===');
+
+      // 构建 EEGTrial 数组（长度等于题目数量）
+      List<EEGTrial> trials = [];
+      for (int i = 0; i < widget.questionScores.length; i++) {
+        trials.add(EEGTrial(
+          timestamp: widget.answerTimestamps![i] ?? DateTime.now().millisecondsSinceEpoch,
+          isCorrect: true,
+          isMatchColor: true,
+        ));
+      }
+
+      List<Map<String, dynamic>> trialsJson = trials.map((t) => {
+        'timestamp': t.timestamp,
+        'isCorrect': t.isCorrect,
+        'isMatchColor': t.isMatchColor,
+      }).toList();
+      SDKLogger.instance.i('转换后的 EEGTrial: $trialsJson');
+
+      SDKLogger.instance.i('=== AQ50 开始调用 calculateEEG ===');
+      StroopEEGResult result = await EEGAnalyzer().calculateEEG(recordId, trials);
+      SDKLogger.instance.i('=== AQ50 calculateEEG 调用完成 ===');
+      print("calculateEEG result : $result");
+
+      if (mounted) {
+        setState(() {
+          _eegResult = result;
+        });
+
+        EvaluationRecordsVO recordsVO = EvaluationRecordsVO(
+            id: widget.id, reportData: {"eegResult": result.toJson()});
+        var updateEEGResult = await EPStudioCtl.instance.supabaseCtl.updateEvaluationRecord(recordsVO);
+        print("result 更新量表数据: $updateEEGResult");
+      }
+    } catch (e) {
+      print('GAD7 EEG分析失败: $e');
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _fetchAnalysisResult() async {
+    if (widget.id == null) {
+      if (mounted) {
+        setState(() {
+          analysisContent = widget.resultData['desc'];
+          isLoading = false;
+        });
+      }
+      return;
+    }
+
+    try {
+      final String scoresDetail = widget.questionScores.join('、');
+      final analyzer = CognitiveParadigmAnalyzer();
+      final result1 = await analyzer.analyze(
+        paradigmId: 'Scales-AQ50',
+        indexList: ['scoresDetail'],
+        rawData: {'scoresDetail': scoresDetail},
+        participantInfo: '',
+        clinicalContext: '',
+      );
+      final jsonResult = result1.toJson();
+      if (jsonResult.containsKey('analysis') && jsonResult['analysis'] is Map) {
+        final analysis = jsonResult['analysis'] as Map;
+        if (analysis.containsKey('content')) {
+          String analysisContent = analysis['content'] as String;
+          if (mounted) {
+            setState(() {
+              this.analysisContent = analysisContent;
+            });
+          }
+
+          EvaluationRecordsVO recordsVO = EvaluationRecordsVO(
+              id: widget.id!, reportData: {"AIDesc": analysisContent});
+          var result = await EPStudioCtl.instance.supabaseCtl.updateEvaluationRecord(recordsVO);
+          print("result 更新量表数据: ${result}");
+        }
+      }
+    } catch (e) {
+      print('获取分析结果失败: $e');
+    } finally {
+      if (mounted) {
+        setState(() {
+          if (analysisContent == null) {
+            analysisContent = widget.resultData['desc'];
+          }
+          isLoading = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Color themeColor = widget.resultData['color'];
+    final String level = widget.resultData['level'];
+    final String description = analysisContent ?? widget.resultData['desc'];
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const SizedBox(height: 20),
+
+        CommonChartsGroup(
+          score: widget.score,
+          totalMaxScore: widget.maxScore,
+          optionMaxScore: optionMaxScore,
+          resultData: widget.resultData,
+          questionScores: widget.questionScores,
+          id: widget.id,
+          answerTimestamps: widget.answerTimestamps,
+          eegResult: _eegResult,
+        ),
+
+        // 说明文字
+        Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.grey[200]!),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.analytics_outlined, color: Colors.grey[800]),
+                  const SizedBox(width: 8),
+                  Text(
+                    "结果解读",
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.grey[800],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              isLoading ?
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  CircularProgressIndicator(color: themeColor),
+                  const SizedBox(width: 12),
+                  const Text("正在生成专业分析...", style: TextStyle(color: Colors.grey)),
+                ],
+              ) :
+              Text(
+                description,
+                style: TextStyle(
+                  fontSize: 16,
+                  height: 1.6,
+                  color: Colors.grey[800],
+                ),
+              ),
+              const SizedBox(height: 24),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF7ED), // Orange 50
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFFFCC80)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(
+                          Icons.warning_amber_rounded,
+                          color: Color(0xFFEA580C),
+                          size: 20,
+                        ),
+                        SizedBox(width: 8),
+                        Text(
+                          "重要免责声明",
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFFEA580C),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      "AQ50 量表仅用于筛查自闭症特质的倾向性，**不能**作为自闭症谱系障碍（ASD）的正式诊断依据。许多非自闭症人群（如极度内向者）也可能获得高分。如果您因这些特质在社交或工作中感到痛苦，请务必前往精神科或心理专科进行综合评估。",
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Color(0xFF9A3412), // Orange 900
+                        height: 1.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ----------------------
+// 6. 结果页面
 // ----------------------
 class AQ50AssessmentResultPage extends StatelessWidget {
   final int score;
   final int maxScore;
   final Map<String, dynamic> resultData;
   final List<int> questionScores;
+  final String id;
+  final Map<int, int>? answerTimestamps;
 
   const AQ50AssessmentResultPage({
     super.key,
@@ -477,14 +820,12 @@ class AQ50AssessmentResultPage extends StatelessWidget {
     required this.maxScore,
     required this.resultData,
     required this.questionScores,
+    required this.id,
+    this.answerTimestamps,
   });
 
   @override
   Widget build(BuildContext context) {
-    final Color themeColor = resultData['color'];
-    final String level = resultData['level'];
-    final String description = resultData['desc'];
-
     return Scaffold(
       appBar: AppBar(
         title: const Text("自测结果分析"),
@@ -496,220 +837,13 @@ class AQ50AssessmentResultPage extends StatelessWidget {
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
-        child: Column(
-          children: [
-            const SizedBox(height: 10),
-            // 分数展示卡片和折线图
-            Row(
-              children: [
-                // 左侧分数展示卡片
-                Expanded(
-                  flex: 1,
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(24),
-                      boxShadow: [
-                        BoxShadow(
-                          color: themeColor.withOpacity(0.1),
-                          blurRadius: 20,
-                          offset: const Offset(0, 10),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      children: [
-                        Text(
-                          "总得分",
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.grey[800],
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            SizedBox(
-                              width: 140,
-                              height: 140,
-                              child: CircularProgressIndicator(
-                                value: score / maxScore,
-                                strokeWidth: 12,
-                                backgroundColor: Colors.grey[100],
-                                valueColor: AlwaysStoppedAnimation<Color>(themeColor),
-                                strokeCap: StrokeCap.round,
-                              ),
-                            ),
-                            Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  "$score",
-                                  style: TextStyle(
-                                    fontSize: 48,
-                                    fontWeight: FontWeight.bold,
-                                    color: themeColor,
-                                    height: 1.0,
-                                  ),
-                                ),
-                                Text(
-                                  "/$maxScore",
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    color: Colors.grey[500],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 20),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: themeColor,
-                            borderRadius: BorderRadius.circular(50),
-                          ),
-                          child: Text(
-                            level,
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                // 右侧题目得分分布
-                Expanded(
-                  flex: 1,
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(24),
-                      boxShadow: [
-                        BoxShadow(
-                          color: themeColor.withOpacity(0.1),
-                          blurRadius: 20,
-                          offset: const Offset(0, 10),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      children: [
-                        Text(
-                          "题目得分分布",
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.grey[800],
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        Container(
-                          width: double.infinity,
-                          height: 200,
-                          child: ScoreLineChart(questionScores, themeColor: themeColor),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 32),
-
-            // 说明文字
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.grey[200]!),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.analytics_outlined, color: Colors.grey[800]),
-                      const SizedBox(width: 8),
-                      Text(
-                        "结果解读",
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.grey[800],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    description,
-                    style: TextStyle(
-                      fontSize: 16,
-                      height: 1.6,
-                      color: Colors.grey[800],
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFF7ED), // Orange 50
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFFFCC80)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Row(
-                          children: [
-                            Icon(
-                              Icons.warning_amber_rounded,
-                              color: Color(0xFFEA580C),
-                              size: 20,
-                            ),
-                            SizedBox(width: 8),
-                            Text(
-                              "重要免责声明",
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFFEA580C),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          "AQ50 量表仅用于筛查自闭症特质的倾向性，**不能**作为自闭症谱系障碍（ASD）的正式诊断依据。许多非自闭症人群（如极度内向者）也可能获得高分。如果您因这些特质在社交或工作中感到痛苦，请务必前往精神科或心理专科进行综合评估。",
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: Color(0xFF9A3412), // Orange 900
-                            height: 1.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+        child: AQ50ReportContent(
+          score: score,
+          maxScore: maxScore,
+          resultData: resultData,
+          questionScores: questionScores,
+          id: id,
+          answerTimestamps: answerTimestamps,
         ),
       ),
       bottomNavigationBar: Container(

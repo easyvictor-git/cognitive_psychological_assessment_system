@@ -6,6 +6,9 @@ import 'package:flutter/gestures.dart';
 import 'package:cognitive_psychological_assessment_system/Common/Algorithms/paradigm_analyzer.dart';
 import 'package:cognitive_psychological_assessment_system/Model/report_model.dart';
 
+import '../../Common/Algorithms/eeg_analyzer.dart';
+import 'Components/CommonChartsGroup/common_charts_group.dart';
+
 void main() {
   runApp(const AD8App());
 }
@@ -16,10 +19,10 @@ void main() {
 class AppScrollBehavior extends MaterialScrollBehavior {
   @override
   Set<PointerDeviceKind> get dragDevices => {
-        PointerDeviceKind.touch,
-        PointerDeviceKind.mouse,
-        PointerDeviceKind.trackpad,
-      };
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.trackpad,
+  };
 }
 
 // ----------------------
@@ -38,7 +41,7 @@ class AD8App extends StatelessWidget {
         useMaterial3: true,
         scaffoldBackgroundColor: const Color(0xFFF4F6F8),
         // 主色调设置
-        primaryColor: Colors.brown, 
+        primaryColor: Colors.brown,
         colorScheme: ColorScheme.fromSeed(
           seedColor: Colors.brown,
           background: const Color(0xFFF4F6F8),
@@ -73,14 +76,18 @@ const List<String> ad8Questions = [
 const List<Map<String, dynamic>> optionsData = [
   {"label": "是，有改变", "score": 1},
   {"label": "否，无改变", "score": 0},
-  {"label": "不知道 / 不适用", "score": 0}, 
+  {"label": "不知道 / 不适用", "score": 0},
 ];
+
+const int optionMaxScore = 1;
 
 // ----------------------
 // 4. 测评主页面
 // ----------------------
 class AD8AssessmentPage extends StatefulWidget {
-  const AD8AssessmentPage({super.key});
+  final bool isInComboMode;
+  final void Function(Map<String, dynamic>)? onCompleted;
+  const AD8AssessmentPage({super.key, this.isInComboMode = false, this.onCompleted});
 
   @override
   State<AD8AssessmentPage> createState() => _AD8AssessmentPageState();
@@ -92,7 +99,8 @@ class _AD8AssessmentPageState extends State<AD8AssessmentPage> {
   // 注意：选项1(是)和选项2(否/不知道) 暂时分数一致，index又不一定一致，所以不会影响
 
   final Map<int, int> _selectedOptionIndices = {};
-  
+  final Map<int, int> _answerTimestamps = {};  // 记录每道题的答题时间戳
+
   final ScrollController _scrollController = ScrollController();
 
   // 计算总分逻辑说明：遍历存储的选项Index，对应optionsData里对应选项的score
@@ -195,25 +203,81 @@ class _AD8AssessmentPageState extends State<AD8AssessmentPage> {
     );
     addEvaluationRecord(recordsVO);
 
-    final bool? shouldReset = await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => AssessmentResultPage(
-          score: totalScore,
-          maxScore: 8,
-          resultData: resultData,
-          questionScores: questionScores,
-          id: id,
+    if (widget.isInComboMode) {
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (BuildContext dialogContext) {
+          return Dialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            child: Container(
+              padding: const EdgeInsets.all(32),
+              width: 400,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 80, height: 80,
+                    decoration: BoxDecoration(color: const Color(0xFFDFF0D8), borderRadius: BorderRadius.circular(40)),
+                    child: const Icon(Icons.check_circle, size: 48, color: Colors.green),
+                  ),
+                  const SizedBox(height: 24),
+                  const Text("提交成功", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.black87)),
+                  const SizedBox(height: 16),
+                  const Text("您的测评数据已成功保存", style: TextStyle(fontSize: 16, color: Colors.black54), textAlign: TextAlign.center),
+                  const SizedBox(height: 32),
+                  SizedBox(
+                    width: double.infinity, height: 56,
+                    child: FilledButton(
+                      onPressed: () {
+                        Navigator.of(dialogContext).pop();
+                        if (widget.onCompleted != null) {
+                          widget.onCompleted!({
+                            'id': id,
+                            'totalScore': totalScore,
+                            'questionScores': questionScores,
+                            'interpretation': resultData['desc'],
+                            'level': resultData['level'],
+                            'maxScore': 8,
+                            'optionMaxScore': optionMaxScore,
+                            'scaleName': name,
+                            'completedAt': DateTime.now().toIso8601String(),
+                            'answerTimestamps': Map.from(_answerTimestamps),
+                          });
+                        } else {
+                          Navigator.of(context).pop(true);
+                        }
+                      },
+                      style: FilledButton.styleFrom(backgroundColor: Colors.cyan, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                      child: const Text("下一步", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+    } else {
+      final bool? shouldReset = await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => AssessmentResultPage(
+            score: totalScore,
+            maxScore: 8,
+            resultData: resultData,
+            questionScores: questionScores,
+            id: id,
+          ),
         ),
-      ),
-    );
+      );
 
-    if (shouldReset == true) {
-      setState(() {
-        _selectedOptionIndices.clear();
-        _scrollController.animateTo(0,
-            duration: const Duration(milliseconds: 10), curve: Curves.easeOut);
-      });
+      if (shouldReset == true) {
+        setState(() {
+          _selectedOptionIndices.clear();
+          _scrollController.animateTo(0, duration: const Duration(milliseconds: 10), curve: Curves.easeOut);
+        });
+      }
     }
   }
 
@@ -239,7 +303,7 @@ class _AD8AssessmentPageState extends State<AD8AssessmentPage> {
               children: [
                 Text('AD8 早期痴呆筛查',
                     style:
-                        TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 Text('Early Dementia Screening',
                     style: TextStyle(fontSize: 12, color: Colors.grey)),
               ],
@@ -256,17 +320,17 @@ class _AD8AssessmentPageState extends State<AD8AssessmentPage> {
               color: Colors.white,
               border: Border(bottom: BorderSide(color: Color(0xFFEEEEEE))),
             ),
-            child: Row(
+            child: const Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Icon(Icons.help_outline_rounded, color: primaryColor, size: 20),
                 // const SizedBox(width: 12),
-                const Expanded(
+                Expanded(
                   child: Text(
                     "与同龄人相比，被测评者在以下方面是否有改变？",
                     style: TextStyle(
-                        color: Color(0xFF424242), 
-                        height: 1.5, 
+                        color: Color(0xFF424242),
+                        height: 1.5,
                         fontWeight: FontWeight.w500),
                   ),
                 ),
@@ -291,6 +355,7 @@ class _AD8AssessmentPageState extends State<AD8AssessmentPage> {
                   onSelect: (optionIndex) {
                     setState(() {
                       _selectedOptionIndices[index] = optionIndex;
+                      _answerTimestamps[index] = DateTime.now().millisecondsSinceEpoch;
                     });
                   },
                 );
@@ -344,14 +409,14 @@ class _AD8AssessmentPageState extends State<AD8AssessmentPage> {
                 backgroundColor: primaryColor,
                 foregroundColor: Colors.white,
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+                const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
                 elevation: 0,
               ),
-              child: const Text("查看结果",
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              child: Text(widget.isInComboMode ? "提交" : "查看结果",
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
             ),
           ],
         ),
@@ -361,50 +426,60 @@ class _AD8AssessmentPageState extends State<AD8AssessmentPage> {
 }
 
 // ----------------------
-// 5. 结果页面 (包含说明，纯展示分数)
+// 5. 报告内容组件（可嵌入其他页面）
 // ----------------------
-class AssessmentResultPage extends StatefulWidget {
+class AD8ReportContent extends StatefulWidget {
   final int score;
   final int maxScore;
   final Map<String, dynamic> resultData;
   final List<int> questionScores;
   final String id;
+  final Map<int, int>? answerTimestamps;  // 答题时间戳（可选）
 
-  const AssessmentResultPage({
+  const AD8ReportContent({
     super.key,
     required this.score,
     required this.maxScore,
     required this.resultData,
     required this.questionScores,
-    required this.id
+    required this.id,
+    this.answerTimestamps,  // 可选参数
   });
 
   @override
-  State<AssessmentResultPage> createState() => _AssessmentResultPageState();
+  State<AD8ReportContent> createState() => _AD8ReportContentState();
 }
 
-class _AssessmentResultPageState extends State<AssessmentResultPage> {
+class _AD8ReportContentState extends State<AD8ReportContent> {
   String analysisContent = '';
   bool isLoading = true;
+  StroopEEGResult? _eegResult;
 
   @override
   void initState() {
     super.initState();
-    _fetchAnalysisResult();
+
+    String AIDesc = widget.resultData['AIDesc'] ?? '';
+    Map<String, dynamic>? eegResult = widget.resultData['eegResult'] as Map<String, dynamic>?;
+    if (AIDesc.isNotEmpty) {
+      analysisContent = AIDesc;
+      isLoading = false;
+    } else {
+      _fetchAnalysisResult();
+    }
+
+    if (eegResult != null) {
+      setState(() {
+        _eegResult = StroopEEGResult.fromJson(eegResult);
+      });
+    } else {
+      _init();
+    }
   }
 
   updateEvaluationRecord(EvaluationRecordsVO recordsVO) async {
     var result = await EPStudioCtl.instance.supabaseCtl.updateEvaluationRecord(recordsVO);
     print("result 更新量表数据: ${result}");
-    // if (result.result) {
-    //   ScaffoldMessenger.of(context).showSnackBar(
-    //     const SnackBar(content: Text('更新成功')),
-    //   );
-    // } else {
-    //   ScaffoldMessenger.of(context).showSnackBar(
-    //     const SnackBar(content: Text('更新失败')),
-    //   );
-    // }
   }
 
   Future<void> _fetchAnalysisResult() async {
@@ -423,9 +498,11 @@ class _AssessmentResultPageState extends State<AssessmentResultPage> {
         final analysis = jsonResult['analysis'] as Map;
         if (analysis.containsKey('content')) {
           String analysisContent = analysis['content'] as String;
-          setState(() {
-            this.analysisContent = analysisContent;
-          });
+          if (mounted) {
+            setState(() {
+              this.analysisContent = analysisContent;
+            });
+          }
 
           EvaluationRecordsVO recordsVO = EvaluationRecordsVO(
               id: widget.id, reportData: {"AIDesc": analysisContent});
@@ -435,9 +512,66 @@ class _AssessmentResultPageState extends State<AssessmentResultPage> {
     } catch (e) {
       print('获取分析结果失败: $e');
     } finally {
-      setState(() {
-        isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
+    }
+  }
+
+  void _init() async {
+    // 只有当 answerTimestamps 有值时才调用算法分析
+    if (widget.answerTimestamps == null || widget.answerTimestamps!.isEmpty) {
+      print('=== AD8量表报告 answerTimestamps 为空，跳过算法分析 ===');
+      return;
+    }
+
+    print('=== AD8量表报告 初始化算法分析 ===');
+
+    try {
+      String recordId = globalState.recordId ?? "";
+      print('=== globalState.recordId: $recordId ===');
+
+      // 构建 EEGTrial 数组（长度等于题目数量）
+      List<EEGTrial> trials = [];
+      for (int i = 0; i < widget.questionScores.length; i++) {
+        trials.add(EEGTrial(
+          timestamp: widget.answerTimestamps![i] ?? DateTime.now().millisecondsSinceEpoch,
+          isCorrect: true,
+          isMatchColor: true,
+        ));
+      }
+
+      List<Map<String, dynamic>> trialsJson = trials.map((t) => {
+        'timestamp': t.timestamp,
+        'isCorrect': t.isCorrect,
+        'isMatchColor': t.isMatchColor,
+      }).toList();
+      SDKLogger.instance.i('转换后的 EEGTrial: $trialsJson');
+
+      SDKLogger.instance.i('=== AD8 开始调用 calculateEEG ===');
+      StroopEEGResult result = await EEGAnalyzer().calculateEEG(recordId, trials);
+      SDKLogger.instance.i('=== AD8 calculateEEG 调用完成 ===');
+      print("calculateEEG result : $result");
+
+      if (mounted) {
+        setState(() {
+          _eegResult = result;
+        });
+
+        EvaluationRecordsVO recordsVO = EvaluationRecordsVO(
+            id: widget.id, reportData: {"eegResult": result.toJson()});
+        var updateEEGResult = await EPStudioCtl.instance.supabaseCtl.updateEvaluationRecord(recordsVO);
+        print("result 更新量表数据: $updateEEGResult");
+      }
+    } catch (e) {
+      print('AD8 EEG分析失败: $e');
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
     }
   }
 
@@ -448,6 +582,153 @@ class _AssessmentResultPageState extends State<AssessmentResultPage> {
     final String description = widget.resultData['desc'];
     final bool isRisk = widget.score >= 2;
 
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const SizedBox(height: 20),
+        // 分数展示卡片
+        CommonChartsGroup(
+          score: widget.score,
+          totalMaxScore: widget.maxScore,
+          optionMaxScore: optionMaxScore,
+          resultData: widget.resultData,
+          questionScores: widget.questionScores,
+          id: widget.id,
+          eegResult: _eegResult,
+        ),
+        const SizedBox(height: 32),
+        Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.grey[200]!),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.sticky_note_2_outlined,
+                      color: Colors.grey[700]),
+                  const SizedBox(width: 8),
+                  Text("结果说明",
+                      style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.grey[800])),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (isLoading)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    CircularProgressIndicator(color: themeColor),
+                    const SizedBox(width: 12),
+                    const Text("正在生成专业分析...", style: TextStyle(color: Colors.grey)),
+                  ],
+                )
+              else if (analysisContent.isNotEmpty)
+                Text(
+                  analysisContent,
+                  style: TextStyle(
+                    fontSize: 16,
+                    height: 1.6,
+                    color: Colors.grey[800],
+                  ),
+                )
+              else
+                Text(
+                  description,
+                  style: TextStyle(
+                    fontSize: 16,
+                    height: 1.6,
+                    color: Colors.grey[800],
+                  ),
+                ),
+              const SizedBox(height: 24),
+              if (isRisk)
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.orange.withOpacity(0.08),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.orange.withOpacity(0.3)),
+                  ),
+                  child: const Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.medical_services_outlined,
+                          color: Colors.deepOrange, size: 20),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          "AD8 仅仅是筛查工具。建议咨询专业的医疗保健提供者进行进一步的检查。",
+                          style: TextStyle(
+                              fontSize: 13,
+                              color: Color(0xFFBF360C),
+                              height: 1.4),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.green.withOpacity(0.08),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.green.withOpacity(0.3)),
+                  ),
+                  child: const Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.check_circle_outline,
+                          color: Colors.green, size: 20),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          "建议保持健康的生活方式、规律运动和社交，以维持大脑健康。",
+                          style: TextStyle(
+                              fontSize: 13,
+                              color: Color(0xFF2E7D32),
+                              height: 1.4),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ----------------------
+// 6. 结果页面 (包含说明，纯展示分数)
+// ----------------------
+class AssessmentResultPage extends StatelessWidget {
+  final int score;
+  final int maxScore;
+  final Map<String, dynamic> resultData;
+  final List<int> questionScores;
+  final String id;
+
+  const AssessmentResultPage({
+    super.key,
+    required this.score,
+    required this.maxScore,
+    required this.resultData,
+    required this.questionScores,
+    required this.id,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text("测评结果"),
@@ -459,251 +740,12 @@ class _AssessmentResultPageState extends State<AssessmentResultPage> {
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 20),
-            // 分数展示卡片和折线图
-            Container(
-              width: double.infinity,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 左侧分数展示卡片
-                  Expanded(
-                    flex: 1,
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(24),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(24),
-                        boxShadow: [
-                          BoxShadow(
-                            color: themeColor.withOpacity(0.1),
-                            blurRadius: 20,
-                            offset: const Offset(0, 10),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        children: [
-                          Text(
-                            "总得分",
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.grey[800],
-                            ),
-                          ),
-                          const SizedBox(height: 20),
-                          Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              SizedBox(
-                                width: 140,
-                                height: 140,
-                                child: CircularProgressIndicator(
-                                  value: widget.score / widget.maxScore,
-                                  strokeWidth: 12,
-                                  backgroundColor: Colors.grey[100],
-                                  valueColor: AlwaysStoppedAnimation<Color>(themeColor),
-                                  strokeCap: StrokeCap.round,
-                                ),
-                              ),
-                              Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    "${widget.score}",
-                                    style: TextStyle(
-                                      fontSize: 48,
-                                      fontWeight: FontWeight.bold,
-                                      color: themeColor,
-                                      height: 1.0,
-                                    ),
-                                  ),
-                                  Text(
-                                    "/${widget.maxScore}",
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      color: Colors.grey[500],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 24),
-                          Container(
-                            padding:
-                                const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: themeColor,
-                              borderRadius: BorderRadius.circular(50),
-                            ),
-                            child: Text(
-                              level,
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 20),
-                  // 右侧坐标图
-                  Expanded(
-                    flex: 1,
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(24),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(24),
-                        boxShadow: [
-                          BoxShadow(
-                            color: themeColor.withOpacity(0.1),
-                            blurRadius: 20,
-                            offset: const Offset(0, 10),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        children: [
-                          Text(
-                            "题目得分分布",
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.grey[800],
-                            ),
-                          ),
-                          const SizedBox(height: 20),
-                          Container(
-                            width: double.infinity,
-                            height: 200,
-                            child: ScoreLineChart(themeColor: themeColor, questionScores: widget.questionScores),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 32),
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.grey[200]!),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.sticky_note_2_outlined,
-                          color: Colors.grey[700]),
-                      const SizedBox(width: 8),
-                      Text("结果说明",
-                          style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.grey[800])),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  if (isLoading)
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        CircularProgressIndicator(color: themeColor),
-                        const SizedBox(width: 12),
-                        const Text("正在生成专业分析...", style: TextStyle(color: Colors.grey)),
-                      ],
-                    )
-                  else if (analysisContent.isNotEmpty)
-                    Text(
-                      analysisContent,
-                      style: TextStyle(
-                        fontSize: 16,
-                        height: 1.6,
-                        color: Colors.grey[800],
-                      ),
-                    )
-                  else
-                    Text(
-                      description,
-                      style: TextStyle(
-                        fontSize: 16,
-                        height: 1.6,
-                        color: Colors.grey[800],
-                      ),
-                    ),
-                  const SizedBox(height: 24),
-                  if (isRisk)
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.orange.withOpacity(0.08),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.orange.withOpacity(0.3)),
-                    ),
-                    child: const Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(Icons.medical_services_outlined,
-                            color: Colors.deepOrange, size: 20),
-                        SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            "AD8 仅仅是筛查工具。建议咨询专业的医疗保健提供者进行进一步的检查。",
-                            style: TextStyle(
-                                fontSize: 13,
-                                color: Color(0xFFBF360C),
-                                height: 1.4),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ) 
-                  else
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.green.withOpacity(0.08),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.green.withOpacity(0.3)),
-                    ),
-                    child: const Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(Icons.check_circle_outline,
-                            color: Colors.green, size: 20),
-                        SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            "建议保持健康的生活方式、规律运动和社交，以维持大脑健康。",
-                            style: TextStyle(
-                                fontSize: 13,
-                                color: Color(0xFF2E7D32),
-                                height: 1.4),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+        child: AD8ReportContent(
+          score: score,
+          maxScore: maxScore,
+          resultData: resultData,
+          questionScores: questionScores,
+          id: id,
         ),
       ),
       bottomNavigationBar: Container(
@@ -1004,7 +1046,7 @@ class QuestionCard extends StatelessWidget {
               children: optionsData.asMap().entries.map((entry) {
                 final int optIndex = entry.key; // 当前选项的索引 (0,1,2)
                 final Map<String, dynamic> opt = entry.value;
-                
+
                 // 说明：用户选中的是索引，而不是对比分数
 
                 final bool isSelected = selectedOptionIndex == optIndex;
@@ -1017,7 +1059,7 @@ class QuestionCard extends StatelessWidget {
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
                     margin:
-                        const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+                    const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
                     padding: const EdgeInsets.symmetric(
                         vertical: 12, horizontal: 16),
                     decoration: BoxDecoration(

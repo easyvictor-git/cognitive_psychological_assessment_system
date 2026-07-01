@@ -1,6 +1,10 @@
+import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
+import 'package:epstudio_base_flutter/epstudio_base_flutter.dart' as base;
 import 'package:flutter/material.dart';
 import 'dart:async';
 import 'dart:math';
+import 'package:cognitive_psychological_assessment_system/Common/Algorithms/paradigm_analyzer.dart';
+import 'package:cognitive_psychological_assessment_system/Model/report_model.dart';
 
 void main() {
   runApp(const MoCAApp());
@@ -114,7 +118,9 @@ class MoCAQuestion {
 // 3. 主测评页面
 // ==========================================
 class MoCAAssessmentPage extends StatefulWidget {
-  const MoCAAssessmentPage({super.key});
+  final bool isInComboMode;
+  final VoidCallback? onCompleted;
+  const MoCAAssessmentPage({super.key, this.isInComboMode = false, this.onCompleted});
 
   @override
   State<MoCAAssessmentPage> createState() => _MoCAAssessmentPageState();
@@ -306,7 +312,7 @@ class _MoCAAssessmentPageState extends State<MoCAAssessmentPage> {
           isCompleted = q.selectedScore != null;
           break;
         case QType.wordSelection:
-          // 词语组选择题型，这里假设选择了词语组就算完成
+        // 词语组选择题型，这里假设选择了词语组就算完成
           isCompleted = true;
           break;
       }
@@ -315,14 +321,120 @@ class _MoCAAssessmentPageState extends State<MoCAAssessmentPage> {
     return count;
   }
 
+  String evaluationType = "evaluationClinicalScales";
+
+  addEvaluationRecord(EvaluationRecordsVO recordsVO) async {
+    var result = await EPStudioCtl.instance.supabaseCtl.addEvaluationRecord(recordsVO);
+    print("result 添加评估报告: ${result}");
+    if (result.result) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('报告已上传')),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('报告上传失败')),
+      );
+    }
+  }
+
+  Map<String, dynamic> getResultInterpretation(int score) {
+    bool isNormal = score >= 26;
+    return {
+      "text": isNormal ? "认知功能正常" : "存在认知损害风险",
+      "desc": isNormal ? "您的认知功能评估得分正常，表明您的注意力、记忆力、语言能力等认知领域表现良好。" : "您的认知功能评估得分低于正常范围，建议进一步进行专业的认知评估和干预。",
+      "color": isNormal ? const Color(0xFF388E3C) : const Color(0xFFD32F2F),
+    };
+  }
+
   // >>>>>> 修改点：跳转到报告页 <<<<<<
   void _submitAssessment() {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (context) =>
-            MoCAReportPage(totalScore: totalScore, questions: questions),
-      ),
+    final resultInfo = getResultInterpretation(totalScore);
+
+    final List<int> questionScores = [];
+    for (var q in questions) {
+      if (q.id != 5) {
+        questionScores.add(q.getScore());
+      }
+    }
+
+    var nowTime = base.DateUtils.dateToStr();
+    String id = StringUtil.uuid();
+    String name = "MoCA 认知评估";
+    Map map = {"sub": "认知评估"};
+    ReportModel reportModel = ReportModel(
+        id: id,
+        name: name,
+        totalScore: totalScore,
+        maxScore: 30,
+        type: map["sub"],
+        severityLevel: resultInfo['text'],
+        updateTime: nowTime,
+        color: resultInfo['color'],
+        desc: resultInfo['desc'],
+        questionScores: questionScores,
+        AIDesc: ''
     );
+    var res = GuineaPigCtl.instance.getCurrentGuineaPig();
+    GuineaPig? guineaPig;
+    if (res.data != null) {
+      guineaPig = res.data;
+    }
+    EvaluationRecordsVO recordsVO = EvaluationRecordsVO(
+        id: id,
+        evaluationName : name,
+        evaluationType: evaluationType,
+        subjects: {guineaPig?.id ?? "" : {}},
+        reportData : reportModel.toJson(),
+        startTime: nowTime,
+        endTime: nowTime
+    );
+    addEvaluationRecord(recordsVO);
+
+    if (widget.isInComboMode) {
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (BuildContext context) {
+          return Dialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            child: Container(
+              padding: const EdgeInsets.all(32),
+              width: 400,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 80, height: 80,
+                    decoration: BoxDecoration(color: const Color(0xFFDFF0D8), borderRadius: BorderRadius.circular(40)),
+                    child: const Icon(Icons.check_circle, size: 48, color: Colors.green),
+                  ),
+                  const SizedBox(height: 24),
+                  const Text("提交成功", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.black87)),
+                  const SizedBox(height: 16),
+                  const Text("您的测评数据已成功保存", style: TextStyle(fontSize: 16, color: Colors.black54), textAlign: TextAlign.center),
+                  const SizedBox(height: 32),
+                  SizedBox(
+                    width: double.infinity, height: 56,
+                    child: FilledButton(
+                      onPressed: () { Navigator.of(context).pop(); if (widget.onCompleted != null) { widget.onCompleted!(); } else { Navigator.of(context).pop(true); } },
+                      style: FilledButton.styleFrom(backgroundColor: Colors.deepPurple, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                      child: const Text("下一步", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+    } else {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (context) =>
+              MoCAReportPage(totalScore: totalScore, questions: questions, id: id),
+        ),
+      );
+    }
   }
 
   @override
@@ -431,15 +543,15 @@ class _MoCAAssessmentPageState extends State<MoCAAssessmentPage> {
                 backgroundColor: primaryColor,
                 foregroundColor: Colors.white,
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+                const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
                 elevation: 0,
               ),
-              child: const Text(
-                "查看结果",
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              child: Text(
+                widget.isInComboMode ? "提交" : "查看结果",
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               ),
             ),
           ],
@@ -705,24 +817,347 @@ class _MoCAAssessmentPageState extends State<MoCAAssessmentPage> {
 }
 
 // ==========================================
-// 4. 新增：评估报告结果页
+// 4. 报告内容组件（可嵌入其他页面）
+// ==========================================
+class MoCAReportContent extends StatefulWidget {
+  final int totalScore;
+  final int maxScore;
+  final Map<String, dynamic> resultData;
+  final List<int> questionScores;
+  final List<String> categoryLabels;
+  final String? id;
+
+  const MoCAReportContent({
+    super.key,
+    required this.totalScore,
+    required this.maxScore,
+    required this.resultData,
+    required this.questionScores,
+    required this.categoryLabels,
+    this.id,
+  });
+
+  @override
+  State<MoCAReportContent> createState() => _MoCAReportContentState();
+}
+
+class _MoCAReportContentState extends State<MoCAReportContent> {
+  String description = "";
+  bool isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchAnalysisResult();
+  }
+
+  updateEvaluationRecord(EvaluationRecordsVO recordsVO) async {
+    var result = await EPStudioCtl.instance.supabaseCtl.updateEvaluationRecord(recordsVO);
+    print("result 更新量表数据: ${result}");
+  }
+
+  Future<void> _fetchAnalysisResult() async {
+    if (widget.id == null) {
+      if (mounted) {
+        setState(() {
+          description = widget.resultData['desc'];
+          isLoading = false;
+        });
+      }
+      return;
+    }
+
+    try {
+      final String scoresDetail = widget.questionScores.join('、');
+      final analyzer = CognitiveParadigmAnalyzer();
+      final result1 = await analyzer.analyze(
+        paradigmId: 'Scales-MoCA',
+        indexList: ['scoresDetail'],
+        rawData: {'scoresDetail': scoresDetail},
+        participantInfo: '',
+        clinicalContext: '',
+      );
+      final jsonResult = result1.toJson();
+      if (jsonResult.containsKey('analysis') && jsonResult['analysis'] is Map) {
+        final analysis = jsonResult['analysis'] as Map;
+        if (analysis.containsKey('content')) {
+          String analysisContent = analysis['content'] as String;
+          if (mounted) {
+            setState(() {
+              description = analysisContent;
+            });
+          }
+
+          EvaluationRecordsVO recordsVO = EvaluationRecordsVO(
+              id: widget.id!, reportData: {"AIDesc": analysisContent});
+          await updateEvaluationRecord(recordsVO);
+        }
+      }
+    } catch (e) {
+      print('获取分析结果失败: $e');
+      if (mounted) {
+        setState(() {
+          description = widget.resultData['desc'];
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Color themeColor = widget.resultData['color'] ?? Colors.deepPurple;
+    final bool isNormal = widget.totalScore >= 26;
+
+    // 计算各分类得分
+    Map<String, int> categoryScores = {};
+    List<String> categories = ["视空间/执行", "命名", "记忆", "注意", "语言", "抽象", "延迟回忆", "定向"];
+    int qIndex = 0;
+    for (int i = 0; i < categories.length; i++) {
+      String cat = categories[i];
+      categoryScores[cat] = widget.questionScores[qIndex++] ?? 0;
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // 头部总分卡片
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: const BorderRadius.only(
+              bottomLeft: Radius.circular(30),
+              bottomRight: Radius.circular(30),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: themeColor.withOpacity(0.1),
+                blurRadius: 10,
+                offset: const Offset(0, 5),
+              ),
+            ],
+          ),
+          child: Column(
+            children: [
+              const Text(
+                "总评分",
+                style: TextStyle(fontSize: 16, color: Colors.grey),
+              ),
+              const SizedBox(height: 16),
+              Stack(
+                alignment: Alignment.center,
+                children: [
+                  SizedBox(
+                    width: 120,
+                    height: 120,
+                    child: CircularProgressIndicator(
+                      value: widget.totalScore / widget.maxScore,
+                      strokeWidth: 10,
+                      backgroundColor: Colors.grey[200],
+                      valueColor: AlwaysStoppedAnimation<Color>(themeColor),
+                    ),
+                  ),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        "${widget.totalScore}",
+                        style: TextStyle(
+                          fontSize: 36,
+                          fontWeight: FontWeight.bold,
+                          color: themeColor,
+                        ),
+                      ),
+                      Text(
+                        "/ ${widget.maxScore}",
+                        style: const TextStyle(fontSize: 14, color: Colors.grey),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: themeColor.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  widget.resultData['text'],
+                  style: TextStyle(
+                    color: themeColor,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                isNormal ? "得分 ≥ 26 分" : "得分 < 26 分 (提示需进一步检查)",
+                style: TextStyle(color: Colors.grey[500], fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 20),
+
+        // 详细得分列表
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                "  分项详情",
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 12),
+              ...categoryScores.entries.map((entry) {
+                return Card(
+                  elevation: 0,
+                  margin: const EdgeInsets.only(bottom: 8),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide(color: Colors.grey.withOpacity(0.2)),
+                  ),
+                  child: ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: Colors.deepPurple.withOpacity(0.1),
+                      child: Icon(
+                        Icons.analytics,
+                        color: Colors.deepPurple,
+                        size: 20,
+                      ),
+                    ),
+                    title: Text(
+                      entry.key,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    trailing: Text(
+                      "${entry.value} 分",
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.grey[800],
+                      ),
+                    ),
+                  ),
+                );
+              }),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 32),
+
+        // 结果解读
+        Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.grey[200]!),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.info_outline_rounded, color: themeColor),
+                  const SizedBox(width: 8),
+                  Text("结果解读",
+                      style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.grey[800])),
+                ],
+              ),
+              const SizedBox(height: 12),
+              isLoading ?
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  CircularProgressIndicator(color: themeColor),
+                  const SizedBox(width: 12),
+                  const Text("正在生成专业分析...", style: TextStyle(color: Colors.grey)),
+                ],
+              ) :
+              Text(
+                description,
+                style: TextStyle(
+                  fontSize: 16,
+                  height: 1.6,
+                  color: Colors.grey[800],
+                ),
+              ),
+              const SizedBox(height: 24),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.grey[100],
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text("量表说明：", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    SizedBox(height: 4),
+                    Text(
+                      "MoCA（Montreal Cognitive Assessment）是一种用于快速筛查认知功能障碍的工具，涵盖视空间/执行、命名、记忆、注意力、语言、抽象思维和定向等多个认知领域。",
+                      style: TextStyle(fontSize: 12, color: Colors.grey, height: 1.4),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ==========================================
+// 5. 评估报告结果页
 // ==========================================
 class MoCAReportPage extends StatelessWidget {
   final int totalScore;
   final List<MoCAQuestion> questions;
+  final String id;
 
   const MoCAReportPage({
     super.key,
     required this.totalScore,
     required this.questions,
+    required this.id,
   });
 
-  Map<String, int> _calculateCategoryScores() {
-    Map<String, int> scores = {};
+  Map<String, dynamic> getResultInterpretation() {
+    bool isNormal = totalScore >= 26;
+    return {
+      "text": isNormal ? "认知功能正常" : "存在认知损害风险",
+      "desc": isNormal ? "您的认知功能评估得分正常，表明您的注意力、记忆力、语言能力等认知领域表现良好。" : "您的认知功能评估得分低于正常范围，建议进一步进行专业的认知评估和干预。",
+      "color": isNormal ? const Color(0xFF388E3C) : const Color(0xFFD32F2F),
+    };
+  }
+
+  List<int> getQuestionScores() {
+    List<int> scores = [];
     for (var q in questions) {
       if (q.id != 5) {
-        // 跳过 Q5 学习阶段
-        scores[q.category] = (scores[q.category] ?? 0) + q.getScore();
+        scores.add(q.getScore());
       }
     }
     return scores;
@@ -730,172 +1165,48 @@ class MoCAReportPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool isNormal = totalScore >= 26;
-    final Color statusColor = isNormal ? Colors.green : Colors.orange.shade800;
-    final Map<String, int> categoryScores = _calculateCategoryScores();
+    final resultInfo = getResultInterpretation();
+    final questionScores = getQuestionScores();
 
     return Scaffold(
       appBar: AppBar(title: const Text("评估报告"), elevation: 0),
       body: SingleChildScrollView(
-        child: Column(
-          children: [
-            // 头部总分卡片
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: const BorderRadius.only(
-                  bottomLeft: Radius.circular(30),
-                  bottomRight: Radius.circular(30),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.grey.withOpacity(0.1),
-                    blurRadius: 10,
-                    offset: const Offset(0, 5),
-                  ),
-                ],
-              ),
-              child: Column(
-                children: [
-                  const Text(
-                    "总评分",
-                    style: TextStyle(fontSize: 16, color: Colors.grey),
-                  ),
-                  const SizedBox(height: 16),
-                  Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      SizedBox(
-                        width: 120,
-                        height: 120,
-                        child: CircularProgressIndicator(
-                          value: totalScore / 30.0,
-                          strokeWidth: 10,
-                          backgroundColor: Colors.grey[200],
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                            statusColor,
-                          ),
-                        ),
-                      ),
-                      Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            "$totalScore",
-                            style: TextStyle(
-                              fontSize: 36,
-                              fontWeight: FontWeight.bold,
-                              color: statusColor,
-                            ),
-                          ),
-                          const Text(
-                            "/ 30",
-                            style: TextStyle(fontSize: 14, color: Colors.grey),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: statusColor.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      isNormal ? "认知功能正常" : "存在认知损害风险",
-                      style: TextStyle(
-                        color: statusColor,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    isNormal ? "得分 ≥ 26 分" : "得分 < 26 分 (提示需进一步检查)",
-                    style: TextStyle(color: Colors.grey[500], fontSize: 12),
-                  ),
-                ],
+        child: MoCAReportContent(
+          totalScore: totalScore,
+          maxScore: 30,
+          resultData: resultInfo,
+          questionScores: questionScores,
+          categoryLabels: ["视空间/执行", "命名", "记忆", "注意", "语言", "抽象", "延迟回忆", "定向"],
+          id: id,
+        ),
+      ),
+      bottomNavigationBar: Container(
+        padding: const EdgeInsets.all(24),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(top: BorderSide(color: Color(0xFFEEEEEE))),
+        ),
+        child: SizedBox(
+          width: double.infinity,
+          height: 50,
+          child: ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context, true);
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.deepPurple,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
               ),
             ),
-
-            const SizedBox(height: 20),
-
-            // 详细得分列表
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    "  分项详情",
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 12),
-                  ...categoryScores.entries.map((entry) {
-                    return Card(
-                      elevation: 0,
-                      margin: const EdgeInsets.only(bottom: 8),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        side: BorderSide(color: Colors.grey.withOpacity(0.2)),
-                      ),
-                      child: ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: Colors.deepPurple.withOpacity(0.1),
-                          child: Icon(
-                            Icons.analytics,
-                            color: Colors.deepPurple,
-                            size: 20,
-                          ),
-                        ),
-                        title: Text(
-                          entry.key,
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        trailing: Text(
-                          "${entry.value} 分",
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.grey[800],
-                          ),
-                        ),
-                      ),
-                    );
-                  }),
-                ],
-              ),
+            child: const Text(
+              "重新评估",
+              style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white),
             ),
-
-            const SizedBox(height: 30),
-
-            Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: SizedBox(
-                width: double.infinity,
-                child: OutlinedButton(
-                  onPressed: () {
-                    // 返回首页并重置 (此处简单返回上一页，实际可视情况跳转根路由)
-                    Navigator.popUntil(context, (route) => route.isFirst);
-                  },
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    side: BorderSide(color: Colors.deepPurple),
-                  ),
-                  child: const Text("返回主页"),
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-          ],
+          ),
         ),
       ),
     );
@@ -903,7 +1214,7 @@ class MoCAReportPage extends StatelessWidget {
 }
 
 // ==========================================
-// 5. 自定义 UI 组件 (保持不变)
+// 6. 自定义 UI 组件 (保持不变)
 // ==========================================
 
 class InlineTimerWidget extends StatefulWidget {

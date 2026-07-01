@@ -1,6 +1,11 @@
+import 'package:epstudio_ctl_flutter/controller/guinea_pig_controller.dart';
+import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
+import 'package:epstudio_base_flutter/epstudio_base_flutter.dart' as base;
 import 'package:flutter/material.dart';
-import 'dart:math' as math;
 import 'dart:ui' as ui;
+
+import '../../Common/Algorithms/paradigm_analyzer.dart';
+import '../../Model/report_model.dart';
 
 void main() {
   runApp(const MMSEApp());
@@ -176,7 +181,9 @@ const List<MMSEItem> mmseQuestions = [
 // 4. 主测评页面
 // ==========================================
 class MMSEAssessmentPage extends StatefulWidget {
-  const MMSEAssessmentPage({super.key});
+  final bool isInComboMode;
+  final VoidCallback? onCompleted;
+  const MMSEAssessmentPage({super.key, this.isInComboMode = false, this.onCompleted});
 
   @override
   State<MMSEAssessmentPage> createState() => _MMSEAssessmentPageState();
@@ -193,19 +200,126 @@ class _MMSEAssessmentPageState extends State<MMSEAssessmentPage> {
     return sum;
   }
 
-  // 修改这里：提交后跳转到报告页面
-  void _submit() {
-    // 简单校验（可选）：是否所有题目都已评分？
-    // 这里为了演示直接跳转
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => MMSEReportPage(
-          totalScore: totalScore,
-          scores: _scores,
-        ),
-      ),
+  String evaluationType = "evaluationClinicalScales";
+
+  addEvaluationRecord(EvaluationRecordsVO recordsVO) async {
+    var result = await EPStudioCtl.instance.supabaseCtl.addEvaluationRecord(recordsVO);
+    print("result 添加评估报告: ${result}");
+    if (result.result) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('报告已上传')),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('报告上传失败')),
+      );
+    }
+  }
+
+  void _submitAssessment() {
+    final resultInfo = getResultInterpretation(totalScore);
+
+    final List<int> questionScores = [];
+    for (int i = 0; i < mmseQuestions.length; i++) {
+      questionScores.add(_scores[i] ?? 0);
+    }
+
+    var nowTime = base.DateUtils.dateToStr();
+    String id = StringUtil.uuid();
+    String name = "MMSE 认知功能检查";
+    Map map = {"sub": "认知评估"};
+    ReportModel reportModel = ReportModel(
+        id: id,
+        name: name,
+        totalScore: totalScore,
+        maxScore: 30,
+        type: map["sub"],
+        severityLevel: resultInfo['text'],
+        updateTime: nowTime,
+        color: resultInfo['color'],
+        desc: resultInfo['desc'],
+        questionScores: questionScores,
+        AIDesc: ''
     );
+
+    var res = GuineaPigCtl.instance.getCurrentGuineaPig();
+    GuineaPig? guineaPig;
+    if (res.data != null) {
+      guineaPig = res.data;
+    }
+    EvaluationRecordsVO recordsVO = EvaluationRecordsVO(
+        id: id,
+        evaluationName: name,
+        evaluationType: "SCALE",
+        subjects: {guineaPig?.id ?? "" : {}},
+        reportData: reportModel.toJson(),
+        startTime: nowTime,
+        endTime: nowTime
+    );
+    addEvaluationRecord(recordsVO);
+
+    if (widget.isInComboMode) {
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (BuildContext context) {
+          return Dialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            child: Container(
+              padding: const EdgeInsets.all(32),
+              width: 400,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 80, height: 80,
+                    decoration: BoxDecoration(color: const Color(0xFFDFF0D8), borderRadius: BorderRadius.circular(40)),
+                    child: const Icon(Icons.check_circle, size: 48, color: Colors.green),
+                  ),
+                  const SizedBox(height: 24),
+                  const Text("提交成功", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.black87)),
+                  const SizedBox(height: 16),
+                  const Text("您的测评数据已成功保存", style: TextStyle(fontSize: 16, color: Colors.black54), textAlign: TextAlign.center),
+                  const SizedBox(height: 32),
+                  SizedBox(
+                    width: double.infinity, height: 56,
+                    child: FilledButton(
+                      onPressed: () { Navigator.of(context).pop(); if (widget.onCompleted != null) { widget.onCompleted!(); } else { Navigator.of(context).pop(true); } },
+                      style: FilledButton.styleFrom(backgroundColor: Colors.teal, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                      child: const Text("下一步", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+    } else {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (context) => MMSEReportPage(
+            totalScore: totalScore,
+            scores: _scores,
+            id: id,
+          ),
+        ),
+      );
+    }
+  }
+
+  Map<String, dynamic> getResultInterpretation(int score) {
+    if (score >= 27) {
+      return {'text': '认知功能正常', 'color': const Color(0xFF22c55e), 'desc': '受测者认知功能处于最佳状态。'};
+    } else if (score >= 24) {
+      return {'text': '正常范围/可疑', 'color': const Color(0xFF84cc16), 'desc': '分数在正常范围，但处于边缘，建议关注。'};
+    } else if (score >= 21) {
+      return {'text': '轻度认知障碍', 'color': const Color(0xFFf97316), 'desc': '存在轻度认知功能受损，建议定期随访。'};
+    } else if (score >= 10) {
+      return {'text': '中度认知障碍', 'color': const Color(0xFFea580c), 'desc': '存在明显认知功能受损，需要医疗干预。'};
+    } else {
+      return {'text': '重度认知障碍', 'color': const Color(0xFFdc2626), 'desc': '重度受损，需要专人护理。'};
+    }
   }
 
   @override
@@ -323,20 +437,20 @@ class _MMSEAssessmentPageState extends State<MMSEAssessmentPage> {
             ),
             const Spacer(),
             ElevatedButton(
-              onPressed: _submit,
+              onPressed: _submitAssessment,
               style: ElevatedButton.styleFrom(
                 backgroundColor: primaryColor,
                 foregroundColor: Colors.white,
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+                const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
                 elevation: 0,
               ),
-              child: const Text(
-                "查看结果",
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              child: Text(
+                widget.isInComboMode ? "提交" : "查看结果",
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               ),
             ),
           ],
@@ -347,27 +461,101 @@ class _MMSEAssessmentPageState extends State<MMSEAssessmentPage> {
 }
 
 // ==========================================
-// 5. 新增：详细报告页面
+// 5. 报告内容组件（可嵌入其他页面）
 // ==========================================
-class MMSEReportPage extends StatelessWidget {
+class MMSEReportContent extends StatefulWidget {
   final int totalScore;
-  final Map<int, int> scores;
+  final int maxScore;
+  final Map<String, dynamic> resultData;
+  final List<int> questionScores;
+  final List<String> domainLabels;
+  final String? id;
 
-  const MMSEReportPage({super.key, required this.totalScore, required this.scores});
+  const MMSEReportContent({
+    super.key,
+    required this.totalScore,
+    required this.maxScore,
+    required this.resultData,
+    required this.questionScores,
+    required this.domainLabels,
+    this.id,
+  });
 
-  // 获取认知障碍分级
-  Map<String, dynamic> getStatus(int score) {
-    if (score >= 27) return {"status": "认知功能正常", "color": Colors.green, "desc": "受测者认知功能处于最佳状态。"};
-    if (score >= 24) return {"status": "正常范围/可疑", "color": Colors.lightGreen, "desc": "分数在正常范围，但处于边缘，建议关注。"};
-    if (score >= 21) return {"status": "轻度认知障碍", "color": Colors.orange, "desc": "存在轻度认知功能受损，建议定期随访。"};
-    if (score >= 10) return {"status": "中度认知障碍", "color": Colors.deepOrange, "desc": "存在明显认知功能受损，需要医疗干预。"};
-    return {"status": "重度认知障碍", "color": Colors.red, "desc": "重度受损，需要专人护理。"};
+  @override
+  State<MMSEReportContent> createState() => _MMSEReportContentState();
+}
+
+class _MMSEReportContentState extends State<MMSEReportContent> {
+  String description = "";
+  bool isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchAnalysisResult();
   }
 
-  // 聚合各维度得分
-  Map<CognitiveDomain, List<int>> getDomainScores() {
+  updateEvaluationRecord(EvaluationRecordsVO recordsVO) async {
+    var result = await EPStudioCtl.instance.supabaseCtl.updateEvaluationRecord(recordsVO);
+    print("result 更新量表数据: ${result}");
+  }
+
+  Future<void> _fetchAnalysisResult() async {
+    if (widget.id == null) {
+      if (mounted) {
+        setState(() {
+          description = widget.resultData['desc'];
+          isLoading = false;
+        });
+      }
+      return;
+    }
+
+    try {
+      final String scoresDetail = widget.questionScores.join('、');
+      final analyzer = CognitiveParadigmAnalyzer();
+      final result1 = await analyzer.analyze(
+        paradigmId: 'Scales-MMSE',
+        indexList: ['scoresDetail'],
+        rawData: {'scoresDetail': scoresDetail},
+        participantInfo: '',
+        clinicalContext: '',
+      );
+      final jsonResult = result1.toJson();
+      if (jsonResult.containsKey('analysis') && jsonResult['analysis'] is Map) {
+        final analysis = jsonResult['analysis'] as Map;
+        if (analysis.containsKey('content')) {
+          String analysisContent = analysis['content'] as String;
+          if (mounted) {
+            setState(() {
+              description = analysisContent;
+            });
+          }
+
+          EvaluationRecordsVO recordsVO = EvaluationRecordsVO(
+              id: widget.id!, reportData: {"AIDesc": analysisContent});
+          await updateEvaluationRecord(recordsVO);
+        }
+      }
+    } catch (e) {
+      print('获取分析结果失败: $e');
+      if (mounted) {
+        setState(() {
+          description = widget.resultData['desc'];
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
+    }
+  }
+
+  Map<CognitiveDomain, List<int>> _getDomainScores() {
     Map<CognitiveDomain, List<int>> result = {
-      CognitiveDomain.orientation: [0, 0], // [得分, 总分]
+      CognitiveDomain.orientation: [0, 0],
       CognitiveDomain.registration: [0, 0],
       CognitiveDomain.attention: [0, 0],
       CognitiveDomain.recall: [0, 0],
@@ -376,10 +564,10 @@ class MMSEReportPage extends StatelessWidget {
 
     for (int i = 0; i < mmseQuestions.length; i++) {
       final item = mmseQuestions[i];
-      final itemScore = scores[i] ?? 0;
+      final itemScore = widget.questionScores[i] ?? 0;
 
-      result[item.domain]![0] += itemScore; // 累加得分
-      result[item.domain]![1] += item.maxScore; // 累加总分
+      result[item.domain]![0] += itemScore;
+      result[item.domain]![1] += item.maxScore;
     }
     return result;
   }
@@ -396,136 +584,251 @@ class MMSEReportPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final statusInfo = getStatus(totalScore);
-    final domainScores = getDomainScores();
+    final Color themeColor = widget.resultData['color'] ?? Colors.teal;
+    final domainScores = _getDomainScores();
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // 头部总分卡片
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: const BorderRadius.only(
+              bottomLeft: Radius.circular(30),
+              bottomRight: Radius.circular(30),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: themeColor.withOpacity(0.1),
+                blurRadius: 20,
+                offset: const Offset(0, 10),
+              ),
+            ],
+          ),
+          child: Column(
+            children: [
+              const Text(
+                "MMSE 总分",
+                style: TextStyle(fontSize: 16, color: Colors.grey),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                "${widget.totalScore} / ${widget.maxScore}",
+                style: TextStyle(
+                  fontSize: 48,
+                  fontWeight: FontWeight.bold,
+                  color: themeColor,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: themeColor.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  widget.resultData['text'],
+                  style: TextStyle(
+                    color: themeColor,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 20),
+
+        // 详细得分列表
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                "认知维度分析",
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 12),
+              ...domainScores.entries.map((entry) {
+                final domainName = _getDomainName(entry.key);
+                final score = entry.value[0];
+                final max = entry.value[1];
+                final pct = max == 0 ? 0.0 : score / max;
+
+                return Card(
+                  elevation: 0,
+                  margin: const EdgeInsets.only(bottom: 8),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide(color: Colors.grey.withOpacity(0.2)),
+                  ),
+                  child: ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: Colors.teal.withOpacity(0.1),
+                      child: Icon(
+                        Icons.analytics,
+                        color: Colors.teal,
+                        size: 20,
+                      ),
+                    ),
+                    title: Text(
+                      domainName,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    trailing: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          "$score / $max",
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.grey[800],
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: Container(
+                            width: 60,
+                            height: 4,
+                            child: LinearProgressIndicator(
+                              value: pct,
+                              backgroundColor: Colors.grey[200],
+                              color: pct < 0.6 ? Colors.orange : Colors.teal,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }).toList(),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 32),
+
+        // 结果解读
+        Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.grey[200]!),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.info_outline_rounded, color: themeColor),
+                  const SizedBox(width: 8),
+                  Text("结果解读",
+                      style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.grey[800])),
+                ],
+              ),
+              const SizedBox(height: 12),
+              isLoading ?
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  CircularProgressIndicator(color: themeColor),
+                  const SizedBox(width: 12),
+                  const Text("正在生成专业分析...", style: TextStyle(color: Colors.grey)),
+                ],
+              ) :
+              Text(
+                description,
+                style: TextStyle(
+                  fontSize: 16,
+                  height: 1.6,
+                  color: Colors.grey[800],
+                ),
+              ),
+              const SizedBox(height: 24),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.grey[100],
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text("量表说明：", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    SizedBox(height: 4),
+                    Text(
+                      "MMSE（Mini-Mental State Examination）是一种常用的认知功能筛查工具，涵盖定向力、记忆力、注意力、语言能力和视空间能力等多个认知领域，总分30分，得分越高表示认知功能越好。",
+                      style: TextStyle(fontSize: 12, color: Colors.grey, height: 1.4),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ==========================================
+// 6. 评估报告结果页
+// ==========================================
+class MMSEReportPage extends StatelessWidget {
+  final int totalScore;
+  final Map<int, int> scores;
+  final String? id;
+
+  const MMSEReportPage({super.key, required this.totalScore, required this.scores, this.id});
+
+  Map<String, dynamic> _getStatus(int score) {
+    if (score >= 27) return {'text': '认知功能正常', 'color': const Color(0xFF22c55e), 'desc': '受测者认知功能处于最佳状态。'};
+    if (score >= 24) return {'text': '正常范围/可疑', 'color': const Color(0xFF84cc16), 'desc': '分数在正常范围，但处于边缘，建议关注。'};
+    if (score >= 21) return {'text': '轻度认知障碍', 'color': const Color(0xFFf97316), 'desc': '存在轻度认知功能受损，建议定期随访。'};
+    if (score >= 10) return {'text': '中度认知障碍', 'color': const Color(0xFFea580c), 'desc': '存在明显认知功能受损，需要医疗干预。'};
+    return {'text': '重度认知障碍', 'color': const Color(0xFFdc2626), 'desc': '重度受损，需要专人护理。'};
+  }
+
+  List<int> _getQuestionScores() {
+    List<int> questionScores = [];
+    for (int i = 0; i < mmseQuestions.length; i++) {
+      questionScores.add(scores[i] ?? 0);
+    }
+    return questionScores;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final resultInfo = _getStatus(totalScore);
+    final questionScores = _getQuestionScores();
 
     return Scaffold(
       appBar: AppBar(title: const Text("评估结果报告")),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
-        child: Column(
-          children: [
-            // 1. 总分卡片
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 30),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [statusInfo['color'].withOpacity(0.8), statusInfo['color']],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: [BoxShadow(color: statusInfo['color'].withOpacity(0.4), blurRadius: 10, offset: const Offset(0, 5))],
-              ),
-              child: Column(
-                children: [
-                  const Text("MMSE 总分", style: TextStyle(color: Colors.white70, fontSize: 16)),
-                  Text("$totalScore / 30",
-                      style: const TextStyle(color: Colors.white, fontSize: 56, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                    decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(20)),
-                    child: Text(statusInfo['status'], style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600)),
-                  )
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 24),
-
-            // 2. 详细结论
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text("评估结论", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 8),
-                  Text(statusInfo['desc'], style: TextStyle(color: Colors.grey[700], height: 1.5)),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 24),
-
-            // 3. 维度分析图表
-            const Align(
-              alignment: Alignment.centerLeft,
-              child: Text("认知维度分析", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
-              child: Column(
-                children: domainScores.entries.map((entry) {
-                  final domainName = _getDomainName(entry.key);
-                  final score = entry.value[0];
-                  final max = entry.value[1];
-                  final pct = max == 0 ? 0.0 : score / max;
-
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 16),
-                    child: Column(
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(domainName, style: const TextStyle(fontWeight: FontWeight.w500)),
-                            Text("$score / $max", style: TextStyle(color: Colors.grey[600], fontWeight: FontWeight.bold)),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(4),
-                          child: LinearProgressIndicator(
-                            value: pct,
-                            backgroundColor: Colors.grey[100],
-                            color: pct < 0.6 ? Colors.orange : const Color(0xFF009688),
-                            minHeight: 8,
-                          ),
-                        )
-                      ],
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-
-            const SizedBox(height: 30),
-
-            // 底部按钮
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.pop(context),
-                    style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
-                    child: const Text("返回修改"),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: () {
-                      // 这里可以接打印机或保存API
-                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("报告已保存 (模拟)")));
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Theme.of(context).primaryColor,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                    ),
-                    child: const Text("保存/打印报告"),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 30),
-          ],
+        child: MMSEReportContent(
+          totalScore: totalScore,
+          maxScore: 30,
+          resultData: resultInfo,
+          questionScores: questionScores,
+          domainLabels: ["定向力", "记忆力 (即时)", "注意力与计算", "回忆力 (延迟)", "语言与视空间"],
+          id: id,
         ),
       ),
     );
@@ -533,7 +836,7 @@ class MMSEReportPage extends StatelessWidget {
 }
 
 // ==========================================
-// 6. 题目卡片组件
+// 7. 题目卡片组件
 // ==========================================
 class MMSECompactCard extends StatelessWidget {
   final int index;
@@ -647,7 +950,7 @@ class MMSERichCard extends StatelessWidget {
 }
 
 // ==========================================
-// 7. 交互任务页面 (白板、绘图等)
+// 8. 交互任务页面 (白板、绘图等)
 // ==========================================
 class InteractiveTaskPage extends StatelessWidget {
   final MMSEItem item;
@@ -675,28 +978,28 @@ class InteractiveTaskPage extends StatelessWidget {
     }
 
     const primaryColor = Colors.teal;
-    
+
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text("请患者进行操作"),
-        backgroundColor: primaryColor.withOpacity(0.1),
-        titleTextStyle: TextStyle(color: primaryColor, fontSize: 16, fontWeight: FontWeight.bold),
-        automaticallyImplyLeading: false,
-        actions: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: ElevatedButton.icon(
-              onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.check, size: 16),
-              label: const Text("完成/返回"),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: primaryColor,
-                foregroundColor: Colors.white
-              )
+          title: const Text("请患者进行操作"),
+          backgroundColor: primaryColor.withOpacity(0.1),
+          titleTextStyle: TextStyle(color: primaryColor, fontSize: 16, fontWeight: FontWeight.bold),
+          automaticallyImplyLeading: false,
+          actions: [
+            Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: ElevatedButton.icon(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.check, size: 16),
+                    label: const Text("完成/返回"),
+                    style: ElevatedButton.styleFrom(
+                        backgroundColor: primaryColor,
+                        foregroundColor: Colors.white
+                    )
+                )
             )
-          )
-        ]
+          ]
       ),
       body: content,
     );
@@ -711,7 +1014,7 @@ class _MockImg extends StatelessWidget {
 }
 
 // ==========================================
-// 8. 核心绘制工具
+// 9. 核心绘制工具
 // ==========================================
 class HandwritingCanvas extends StatefulWidget {
   final bool isSplitScreen;
