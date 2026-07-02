@@ -29,6 +29,7 @@ class ScaleReportConfig {
 class ScaleReportContent extends StatefulWidget {
   final int score;
   final int maxScore;
+  final int? optionMinScore;
   final int optionMaxScore;
   final Map<String, dynamic> resultData;
   final List<int> questionScores;
@@ -40,6 +41,7 @@ class ScaleReportContent extends StatefulWidget {
     super.key,
     required this.score,
     required this.maxScore,
+    this.optionMinScore,
     required this.optionMaxScore,
     required this.resultData,
     required this.questionScores,
@@ -175,6 +177,7 @@ class _ScaleReportContentState extends State<ScaleReportContent> {
         CommonChartsGroup(
           score: widget.score,
           totalMaxScore: widget.maxScore,
+          optionMinScore: widget.optionMinScore ?? 0,
           optionMaxScore: widget.optionMaxScore,
           resultData: widget.resultData,
           questionScores: widget.questionScores,

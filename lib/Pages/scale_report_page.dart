@@ -397,13 +397,14 @@ class _ScaleReportPageState extends State<ScaleReportPage> {
           resultData: resultData,
           answerTimestamps: answerTimestamps,
         );
-      } else if (scaleName.contains('SAI') && id != null && id.isNotEmpty) {
+      } else if (scaleName.contains('S-AI') && id != null && id.isNotEmpty) {
         return sai.SAIReportContent(
           score: totalScore,
           maxScore: maxScore,
           resultData: resultData,
           questionScores: questionScores.cast<int>(),
           id: id,
+          answerTimestamps: answerTimestamps,
         );
       } else if (scaleName.contains('PANAS') && id != null && id.isNotEmpty) {
         return panas.PANASReportContent(
