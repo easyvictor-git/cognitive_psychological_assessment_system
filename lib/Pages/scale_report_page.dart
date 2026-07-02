@@ -495,6 +495,7 @@ class _ScaleReportPageState extends State<ScaleReportPage> {
           resultData: resultData,
           questionScores: questionScores.cast<int>(),
           id: id,
+          answerTimestamps: answerTimestamps,
         );
       } else if (scaleName.contains('M-CHAT') && id != null && id.isNotEmpty) {
         return mchatr.MCHATRReportContent(
