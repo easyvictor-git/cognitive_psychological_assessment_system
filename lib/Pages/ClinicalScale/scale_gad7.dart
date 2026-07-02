@@ -8,6 +8,7 @@ import 'package:flutter/gestures.dart';
 import '../../Common/Algorithms/eeg_analyzer.dart';
 import '../../Common/Algorithms/paradigm_analyzer.dart';
 import '../../Model/report_model.dart';
+import 'Components/ScaleReportContent/scale_report_content.dart';
 
 void main() {
   runApp(const GAD7App());
@@ -463,13 +464,13 @@ const Map<String, double> _kFallbackIntensity = {
 
 
 // GAD7报告内容组件（可嵌入其他页面）
-class GAD7ReportContent extends StatefulWidget {
+class GAD7ReportContent extends StatelessWidget {
   final int score;
   final int maxScore;
   final Map<String, dynamic> resultData;
   final List<int> questionScores;
   final String id;
-  final Map<int, int>? answerTimestamps;  // 答题时间戳（可选）
+  final Map<int, int>? answerTimestamps;
 
   const GAD7ReportContent({
     super.key,
@@ -482,316 +483,46 @@ class GAD7ReportContent extends StatefulWidget {
   });
 
   @override
-  State<GAD7ReportContent> createState() => _GAD7ReportContentState();
-}
-
-class _GAD7ReportContentState extends State<GAD7ReportContent> {
-  String? analysisContent;
-  bool isLoading = true;
-  StroopEEGResult? _eegResult;  // EEG分析结果
-
-  @override
-  void initState() {
-    super.initState();
-    _fetchAnalysisResult();
-    _init();  // 调用EEG算法分析
-  }
-
-  void _init() async {
-    // 只有当 answerTimestamps 有值时才调用算法分析
-    if (widget.answerTimestamps == null || widget.answerTimestamps!.isEmpty) {
-      print('=== GAD7量表报告 answerTimestamps 为空，跳过算法分析 ===');
-      return;
-    }
-
-    print('=== GAD7量表报告 初始化算法分析 ===');
-
-    try {
-      String recordId = globalState.recordId ?? "";
-      print('=== globalState.recordId: $recordId ===');
-
-      // 构建 EEGTrial 数组（长度等于题目数量）
-      List<EEGTrial> trials = [];
-      for (int i = 0; i < widget.questionScores.length; i++) {
-        trials.add(EEGTrial(
-          timestamp: widget.answerTimestamps![i] ?? DateTime.now().millisecondsSinceEpoch,
-          isCorrect: true,
-          isMatchColor: true,
-        ));
-      }
-
-      List<Map<String, dynamic>> trialsJson = trials.map((t) => {
-        'timestamp': t.timestamp,
-        'isCorrect': t.isCorrect,
-        'isMatchColor': t.isMatchColor,
-      }).toList();
-      SDKLogger.instance.i('转换后的 EEGTrial: $trialsJson');
-
-      SDKLogger.instance.i('=== GAD7 开始调用 calculateEEG ===');
-      StroopEEGResult result = await EEGAnalyzer().calculateEEG(recordId, trials);
-      SDKLogger.instance.i('=== GAD7 calculateEEG 调用完成 ===');
-      print("calculateEEG result : $result");
-
-      if (mounted) {
-        setState(() {
-          _eegResult = result;
-        });
-      }
-    } catch (e) {
-      print('GAD7 EEG分析失败: $e');
-      if (mounted) {
-        setState(() {
-          isLoading = false;
-        });
-      }
-    }
-  }
-
-  Future<void> _fetchAnalysisResult() async {
-    try {
-      final String scoresDetail = widget.questionScores.join('、');
-      final analyzer = CognitiveParadigmAnalyzer();
-      final result1 = await analyzer.analyze(
-        paradigmId: 'Scales-GAD7',
-        indexList: ['scoresDetail', 'totalScore'],
-        rawData: {
-          'scoresDetail': scoresDetail,
-          'totalScore': widget.score.toString()
-        },
-        participantInfo: '',
-        clinicalContext: '',
-      );
-
-      final jsonResult = result1.toJson();
-      if (jsonResult.containsKey('analysis') && jsonResult['analysis'] is Map) {
-        final analysis = jsonResult['analysis'] as Map;
-        if (analysis.containsKey('content')) {
-          String analysisContent = analysis['content'] as String;
-          if (mounted) {
-            setState(() {
-              this.analysisContent = analysisContent;
-            });
-          }
-
-          EvaluationRecordsVO recordsVO = EvaluationRecordsVO(
-              id: widget.id, reportData: {"AIDesc": analysisContent});
-          var result = await EPStudioCtl.instance.supabaseCtl.updateEvaluationRecord(recordsVO);
-          print("result 更新量表数据: ${result}");
-        }
-      }
-    } catch (e) {
-      print('获取分析结果失败: $e');
-    } finally {
-      if (mounted) {
-        setState(() {
-          isLoading = false;
-        });
-      }
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final Color themeColor = widget.resultData['color'];
-    final String level = widget.resultData['level'];
-    final String description = analysisContent ?? widget.resultData['desc'];
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const SizedBox(height: 20),
-        Container(
-          width: double.infinity,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                flex: 1,
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(24),
-                    boxShadow: [
-                      BoxShadow(
-                        color: themeColor.withOpacity(0.1),
-                        blurRadius: 20,
-                        offset: const Offset(0, 10),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    children: [
-                      Text(
-                        "总得分",
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.grey[800],
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          SizedBox(
-                            width: 140,
-                            height: 140,
-                            child: CircularProgressIndicator(
-                              value: widget.score / widget.maxScore,
-                              strokeWidth: 12,
-                              backgroundColor: Colors.grey[100],
-                              valueColor: AlwaysStoppedAnimation<Color>(themeColor),
-                              strokeCap: StrokeCap.round,
-                            ),
-                          ),
-                          Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                "${widget.score}",
-                                style: TextStyle(
-                                  fontSize: 48,
-                                  fontWeight: FontWeight.bold,
-                                  color: themeColor,
-                                  height: 1.0,
-                                ),
-                              ),
-                              Text(
-                                "/${widget.maxScore}",
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  color: Colors.grey[500],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 20),
-                      Container(
-                        padding:
-                        const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: themeColor,
-                          borderRadius: BorderRadius.circular(50),
-                        ),
-                        child: Text(
-                          level,
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 20),
-              Expanded(
-                flex: 1,
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(24),
-                    boxShadow: [
-                      BoxShadow(
-                        color: themeColor.withOpacity(0.1),
-                        blurRadius: 20,
-                        offset: const Offset(0, 10),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    children: [
-                      Text(
-                        "题目得分分布",
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.grey[800],
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      Container(
-                        width: double.infinity,
-                        height: 200,
-                        child: ScoreLineChart(themeColor: themeColor, questionScores: widget.questionScores),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 32),
-        // EEG分析图表区域
-        Container(
-          width: double.infinity,
-          height: 450,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: _BrainTopographyGridCard(eegResult: _eegResult)),
-              SizedBox(width: 16),
-              Expanded(child: ERPOverlayCard(eegResult: _eegResult)),
-              SizedBox(width: 16),
-              Expanded(child: ThetaStackCard(eegResult: _eegResult)),
-            ],
-          ),
-        ),
-        const SizedBox(height: 32),
-        Container(
-          padding: const EdgeInsets.all(24),
+    return ScaleReportContent(
+      score: score,
+      maxScore: maxScore,
+      optionMaxScore: optionMaxScore,
+      resultData: resultData,
+      questionScores: questionScores,
+      id: id,
+      answerTimestamps: answerTimestamps,
+      config: ScaleReportConfig(
+        paradigmId: 'Scales-GAD7',
+        scaleName: 'GAD7',
+        defaultDesc: resultData['desc'],
+        themeColor: resultData['color'],
+        disclaimerWidget: Container(
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.grey[200]!),
+            color: Colors.red.withOpacity(0.05),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: Colors.red.withOpacity(0.2)),
           ),
-          child: Column(
+          child: const Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Icon(Icons.assignment_ind_rounded,
-                      color: Colors.grey[700]),
-                  const SizedBox(width: 8),
-                  Text("结果解读",
-                      style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.grey[800])),
-                ],
-              ),
-              const SizedBox(height: 12),
-              isLoading ?
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  CircularProgressIndicator(color: themeColor),
-                  const SizedBox(width: 12),
-                  const Text("正在生成专业分析...", style: TextStyle(color: Colors.grey)),
-                ],
-              ) :
-              Text(
-                description,
-                style: TextStyle(
-                  fontSize: 16,
-                  height: 1.6,
-                  color: Colors.grey[800],
+              Icon(Icons.warning_amber_rounded,
+                  color: Colors.orange, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  "注：本测试仅作为筛查工具，不能直接作为诊断依据。如果您的症状持续存在或加重，请及时寻求专业心理医生。",
+                  style: TextStyle(
+                      fontSize: 13,
+                      color: Color(0xFF9A4C08),
+                      height: 1.4),
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 32),
-      ],
+      ),
     );
   }
 }

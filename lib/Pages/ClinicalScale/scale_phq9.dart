@@ -3,10 +3,8 @@ import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:epstudio_base_flutter/epstudio_base_flutter.dart' as base;
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
-import '../../Common/Algorithms/eeg_analyzer.dart';
-import '../../Common/Algorithms/paradigm_analyzer.dart';
 import '../../Model/report_model.dart';
-import 'Components/CommonChartsGroup/common_charts_group.dart';
+import 'Components/ScaleReportContent/scale_report_content.dart';
 
 void main() {
   runApp(const PHQ9App());
@@ -475,13 +473,13 @@ class AssessmentResultPage extends StatefulWidget {
 }
 
 // PHQ9报告内容组件（可嵌入其他页面）
-class PHQ9ReportContent extends StatefulWidget {
+class PHQ9ReportContent extends StatelessWidget {
   final int score;
   final int maxScore;
   final Map<String, dynamic> resultData;
   final List<int> questionScores;
   final String id;
-  final Map<int, int>? answerTimestamps;  // 答题时间戳（可选）
+  final Map<int, int>? answerTimestamps;
 
   const PHQ9ReportContent({
     super.key,
@@ -490,229 +488,51 @@ class PHQ9ReportContent extends StatefulWidget {
     required this.resultData,
     required this.questionScores,
     required this.id,
-    this.answerTimestamps,  // 可选参数
+    this.answerTimestamps,
   });
 
   @override
-  State<PHQ9ReportContent> createState() => _PHQ9ReportContentState();
-}
-
-class _PHQ9ReportContentState extends State<PHQ9ReportContent> {
-  String? analysisContent;
-  bool isLoading = true;
-  StroopEEGResult? _eegResult;
-
-  @override
-  void initState() {
-    super.initState();
-
-    String AIDesc = widget.resultData['AIDesc'] ?? '';
-    Map<String, dynamic>? eegResult = widget.resultData['eegResult'] as Map<String, dynamic>?;
-    if (AIDesc.isNotEmpty) {
-      analysisContent = AIDesc;
-      isLoading = false;
-    } else {
-      _fetchAnalysisResult();
-    }
-
-    if (eegResult != null) {
-      setState(() {
-        _eegResult = StroopEEGResult.fromJson(eegResult);
-      });
-    } else {
-      _init();
-    }
-  }
-
-  Future<void> _fetchAnalysisResult() async {
-    try {
-      final String scoresDetail = widget.questionScores.join('、');
-      final analyzer = CognitiveParadigmAnalyzer();
-      final result1 = await analyzer.analyze(
-        paradigmId: 'Scales-PHQ9',
-        indexList: ['scoresDetail'],
-        rawData: {
-          'scoresDetail': scoresDetail
-        },
-        participantInfo: '',
-        clinicalContext: '',
-      );
-
-      final jsonResult = result1.toJson();
-      if (jsonResult.containsKey('analysis') && jsonResult['analysis'] is Map) {
-        final analysis = jsonResult['analysis'] as Map;
-        if (analysis.containsKey('content')) {
-          String analysisContent = analysis['content'] as String;
-          if (mounted) {
-            setState(() {
-              this.analysisContent = analysisContent;
-            });
-          }
-
-          EvaluationRecordsVO recordsVO = EvaluationRecordsVO(
-              id: widget.id, reportData: {"AIDesc": analysisContent});
-          var result = await EPStudioCtl.instance.supabaseCtl.updateEvaluationRecord(recordsVO);
-          print("result 更新量表数据: ${result}");
-        }
-      }
-    } catch (e) {
-      print('获取分析结果失败: $e');
-    } finally {
-      if (mounted) {
-        setState(() {
-          isLoading = false;
-        });
-      }
-    }
-  }
-
-  void _init() async {
-    // 只有当 answerTimestamps 有值时才调用算法分析
-    if (widget.answerTimestamps == null || widget.answerTimestamps!.isEmpty) {
-      print('=== PHQ9量表报告 answerTimestamps 为空，跳过算法分析 ===');
-      return;
-    }
-
-    print('=== PHQ9量表报告 初始化算法分析 ===');
-
-    try {
-      String recordId = globalState.recordId ?? "";
-      print('=== globalState.recordId: $recordId ===');
-
-      // 构建 EEGTrial 数组（长度等于题目数量）
-      List<EEGTrial> trials = [];
-      for (int i = 0; i < widget.questionScores.length; i++) {
-        trials.add(EEGTrial(
-          timestamp: widget.answerTimestamps![i] ?? DateTime.now().millisecondsSinceEpoch,
-          isCorrect: true,
-          isMatchColor: true,
-        ));
-      }
-
-      List<Map<String, dynamic>> trialsJson = trials.map((t) => {
-        'timestamp': t.timestamp,
-        'isCorrect': t.isCorrect,
-        'isMatchColor': t.isMatchColor,
-      }).toList();
-      SDKLogger.instance.i('转换后的 EEGTrial: $trialsJson');
-
-      SDKLogger.instance.i('=== PHQ9 开始调用 calculateEEG ===');
-      StroopEEGResult result = await EEGAnalyzer().calculateEEG(recordId, trials);
-      SDKLogger.instance.i('=== PHQ9 calculateEEG 调用完成 ===');
-      print("calculateEEG result : $result");
-
-      if (mounted) {
-        setState(() {
-          _eegResult = result;
-        });
-
-        EvaluationRecordsVO recordsVO = EvaluationRecordsVO(
-            id: widget.id, reportData: {"eegResult": result.toJson()});
-        var updateEEGResult = await EPStudioCtl.instance.supabaseCtl.updateEvaluationRecord(recordsVO);
-        print("result 更新量表数据: $updateEEGResult");
-      }
-    } catch (e) {
-      print('PHQ9 EEG分析失败: $e');
-      if (mounted) {
-        setState(() {
-          isLoading = false;
-        });
-      }
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final Color themeColor = widget.resultData['color'];
-    final String level = widget.resultData['level'];
-    final String description = analysisContent ?? widget.resultData['desc'];
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const SizedBox(height: 20),
-        // 分数展示卡片
-        CommonChartsGroup(
-          score: widget.score,
-          totalMaxScore: widget.maxScore,
-          optionMaxScore: optionMaxScore,
-          resultData: widget.resultData,
-          questionScores: widget.questionScores,
-          id: widget.id,
-          eegResult: _eegResult,
-        ),
-        // 说明文字
-        Container(
-          padding: const EdgeInsets.all(24),
+    return ScaleReportContent(
+      score: score,
+      maxScore: maxScore,
+      optionMaxScore: optionMaxScore,
+      resultData: resultData,
+      questionScores: questionScores,
+      id: id,
+      answerTimestamps: answerTimestamps,
+      config: ScaleReportConfig(
+        paradigmId: 'Scales-PHQ9',
+        scaleName: 'PHQ-9',
+        defaultDesc: resultData['desc'],
+        themeColor: resultData['color'],
+        disclaimerWidget: Container(
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.grey[200]!),
+            color: Colors.red.withOpacity(0.05),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: Colors.red.withOpacity(0.2)),
           ),
-          child: Column(
+          child: const Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Icon(Icons.assignment_ind_rounded,
-                      color: Colors.grey[700]),
-                  const SizedBox(width: 8),
-                  Text("结果解读",
-                      style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.grey[800])),
-                ],
-              ),
-              const SizedBox(height: 12),
-              isLoading ?
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  CircularProgressIndicator(color: themeColor),
-                  const SizedBox(width: 12),
-                  const Text("正在生成专业分析...", style: TextStyle(color: Colors.grey)),
-                ],
-              ) :
-              Text(
-                description,
-                style: TextStyle(
-                  fontSize: 16,
-                  height: 1.6,
-                  color: Colors.grey[800],
-                ),
-              ),
-              const SizedBox(height: 24),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.red.withOpacity(0.05),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.red.withOpacity(0.2)),
-                ),
-                child: const Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(Icons.medical_services_outlined,
-                        color: Colors.red, size: 20),
-                    SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        "医疗免责声明：此结果仅基于 PHQ-9 量表的初步筛查，不替代专业医疗诊断。如果您有自伤或自杀念头，请立即拨打紧急求助电话或前往最近的医院。",
-                        style: TextStyle(
-                            fontSize: 13,
-                            color: Color(0xFFC62828),
-                            height: 1.4),
-                      ),
-                    ),
-                  ],
+              Icon(Icons.medical_services_outlined,
+                  color: Colors.red, size: 20),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  "医疗免责声明：此结果仅基于 PHQ-9 量表的初步筛查，不替代专业医疗诊断。如果您有自伤或自杀念头，请立即拨打紧急求助电话或前往最近的医院。",
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: Color(0xFFC62828),
+                    height: 1.4,
+                  ),
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 32),
-      ],
+      ),
     );
   }
 }

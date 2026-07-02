@@ -8,6 +8,7 @@ import 'package:cognitive_psychological_assessment_system/Model/report_model.dar
 import '../../Common/Algorithms/eeg_analyzer.dart';
 import '../../Common/Algorithms/paradigm_analyzer.dart';
 import 'Components/CommonChartsGroup/common_charts_group.dart';
+import 'Components/ScaleReportContent/scale_report_content.dart';
 
 void main() {
   runApp(const AQ50App());
@@ -534,7 +535,7 @@ class _AQ50AssessmentPageState extends State<AQ50AssessmentPage> {
 // ----------------------
 // 5. 报告内容组件（可嵌入其他页面）
 // ----------------------
-class AQ50ReportContent extends StatefulWidget {
+class AQ50ReportContent extends StatelessWidget {
   final int score;
   final int maxScore;
   final Map<String, dynamic> resultData;
@@ -553,252 +554,60 @@ class AQ50ReportContent extends StatefulWidget {
   });
 
   @override
-  State<AQ50ReportContent> createState() => _AQ50ReportContentState();
-}
-
-class _AQ50ReportContentState extends State<AQ50ReportContent> {
-  String? analysisContent;
-  bool isLoading = true;
-  StroopEEGResult? _eegResult;
-
-  @override
-  void initState() {
-    super.initState();
-
-    String AIDesc = widget.resultData['AIDesc'] ?? '';
-    Map<String, dynamic>? eegResult = widget.resultData['eegResult'] as Map<String, dynamic>?;
-    if (AIDesc.isNotEmpty) {
-      analysisContent = AIDesc;
-      isLoading = false;
-    } else {
-      _fetchAnalysisResult();
-    }
-
-    if (eegResult != null) {
-      setState(() {
-        _eegResult = StroopEEGResult.fromJson(eegResult);
-      });
-    } else {
-      _init();
-    }
-  }
-
-  void _init() async {
-    // 只有当 answerTimestamps 有值时才调用算法分析
-    if (widget.answerTimestamps == null || widget.answerTimestamps!.isEmpty) {
-      print('=== AQ50量表报告 answerTimestamps 为空，跳过算法分析 ===');
-      return;
-    }
-
-    print('=== AQ50量表报告 初始化算法分析 ===');
-
-    try {
-      String recordId = globalState.recordId ?? "";
-      print('=== globalState.recordId: $recordId ===');
-
-      // 构建 EEGTrial 数组（长度等于题目数量）
-      List<EEGTrial> trials = [];
-      for (int i = 0; i < widget.questionScores.length; i++) {
-        trials.add(EEGTrial(
-          timestamp: widget.answerTimestamps![i] ?? DateTime.now().millisecondsSinceEpoch,
-          isCorrect: true,
-          isMatchColor: true,
-        ));
-      }
-
-      List<Map<String, dynamic>> trialsJson = trials.map((t) => {
-        'timestamp': t.timestamp,
-        'isCorrect': t.isCorrect,
-        'isMatchColor': t.isMatchColor,
-      }).toList();
-      SDKLogger.instance.i('转换后的 EEGTrial: $trialsJson');
-
-      SDKLogger.instance.i('=== AQ50 开始调用 calculateEEG ===');
-      StroopEEGResult result = await EEGAnalyzer().calculateEEG(recordId, trials);
-      SDKLogger.instance.i('=== AQ50 calculateEEG 调用完成 ===');
-      print("calculateEEG result : $result");
-
-      if (mounted) {
-        setState(() {
-          _eegResult = result;
-        });
-
-        EvaluationRecordsVO recordsVO = EvaluationRecordsVO(
-            id: widget.id, reportData: {"eegResult": result.toJson()});
-        var updateEEGResult = await EPStudioCtl.instance.supabaseCtl.updateEvaluationRecord(recordsVO);
-        print("result 更新量表数据: $updateEEGResult");
-      }
-    } catch (e) {
-      print('GAD7 EEG分析失败: $e');
-      if (mounted) {
-        setState(() {
-          isLoading = false;
-        });
-      }
-    }
-  }
-
-  Future<void> _fetchAnalysisResult() async {
-    if (widget.id == null) {
-      if (mounted) {
-        setState(() {
-          analysisContent = widget.resultData['desc'];
-          isLoading = false;
-        });
-      }
-      return;
-    }
-
-    try {
-      final String scoresDetail = widget.questionScores.join('、');
-      final analyzer = CognitiveParadigmAnalyzer();
-      final result1 = await analyzer.analyze(
-        paradigmId: 'Scales-AQ50',
-        indexList: ['scoresDetail'],
-        rawData: {'scoresDetail': scoresDetail},
-        participantInfo: '',
-        clinicalContext: '',
-      );
-      final jsonResult = result1.toJson();
-      if (jsonResult.containsKey('analysis') && jsonResult['analysis'] is Map) {
-        final analysis = jsonResult['analysis'] as Map;
-        if (analysis.containsKey('content')) {
-          String analysisContent = analysis['content'] as String;
-          if (mounted) {
-            setState(() {
-              this.analysisContent = analysisContent;
-            });
-          }
-
-          EvaluationRecordsVO recordsVO = EvaluationRecordsVO(
-              id: widget.id!, reportData: {"AIDesc": analysisContent});
-          var result = await EPStudioCtl.instance.supabaseCtl.updateEvaluationRecord(recordsVO);
-          print("result 更新量表数据: ${result}");
-        }
-      }
-    } catch (e) {
-      print('获取分析结果失败: $e');
-    } finally {
-      if (mounted) {
-        setState(() {
-          if (analysisContent == null) {
-            analysisContent = widget.resultData['desc'];
-          }
-          isLoading = false;
-        });
-      }
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final Color themeColor = widget.resultData['color'];
-    final String level = widget.resultData['level'];
-    final String description = analysisContent ?? widget.resultData['desc'];
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const SizedBox(height: 20),
-
-        CommonChartsGroup(
-          score: widget.score,
-          totalMaxScore: widget.maxScore,
-          optionMaxScore: optionMaxScore,
-          resultData: widget.resultData,
-          questionScores: widget.questionScores,
-          id: widget.id,
-          answerTimestamps: widget.answerTimestamps,
-          eegResult: _eegResult,
-        ),
-
-        // 说明文字
-        Container(
-          padding: const EdgeInsets.all(24),
+    return ScaleReportContent(
+      score: score,
+      maxScore: maxScore,
+      optionMaxScore: optionMaxScore,
+      resultData: resultData,
+      questionScores: questionScores,
+      id: id,
+      answerTimestamps: answerTimestamps,
+      config: ScaleReportConfig(
+        paradigmId: 'Scales-AQ50',
+        scaleName: 'AQ-50',
+        defaultDesc: resultData['desc'] ?? '',
+        themeColor: resultData['color'] ?? Colors.blue,
+        disclaimerWidget: Container(
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.grey[200]!),
+            color: const Color(0xFFFFF7ED), // Orange 50
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFFFFCC80)),
           ),
-          child: Column(
+          child: const Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  Icon(Icons.analytics_outlined, color: Colors.grey[800]),
-                  const SizedBox(width: 8),
+                  Icon(
+                    Icons.warning_amber_rounded,
+                    color: Color(0xFFEA580C),
+                    size: 20,
+                  ),
+                  SizedBox(width: 8),
                   Text(
-                    "结果解读",
+                    "重要免责声明",
                     style: TextStyle(
-                      fontSize: 18,
                       fontWeight: FontWeight.bold,
-                      color: Colors.grey[800],
+                      color: Color(0xFFEA580C),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
-              isLoading ?
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  CircularProgressIndicator(color: themeColor),
-                  const SizedBox(width: 12),
-                  const Text("正在生成专业分析...", style: TextStyle(color: Colors.grey)),
-                ],
-              ) :
+              SizedBox(height: 8),
               Text(
-                description,
+                "AQ50 量表仅用于筛查自闭症特质的倾向性，**不能**作为自闭症谱系障碍（ASD）的正式诊断依据。许多非自闭症人群（如极度内向者）也可能获得高分。如果您因这些特质在社交或工作中感到痛苦，请务必前往精神科或心理专科进行综合评估。",
                 style: TextStyle(
-                  fontSize: 16,
-                  height: 1.6,
-                  color: Colors.grey[800],
-                ),
-              ),
-              const SizedBox(height: 24),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFF7ED), // Orange 50
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFFFCC80)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Row(
-                      children: [
-                        Icon(
-                          Icons.warning_amber_rounded,
-                          color: Color(0xFFEA580C),
-                          size: 20,
-                        ),
-                        SizedBox(width: 8),
-                        Text(
-                          "重要免责声明",
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFFEA580C),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      "AQ50 量表仅用于筛查自闭症特质的倾向性，**不能**作为自闭症谱系障碍（ASD）的正式诊断依据。许多非自闭症人群（如极度内向者）也可能获得高分。如果您因这些特质在社交或工作中感到痛苦，请务必前往精神科或心理专科进行综合评估。",
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Color(0xFF9A3412), // Orange 900
-                        height: 1.5,
-                      ),
-                    ),
-                  ],
+                  fontSize: 13,
+                  color: Color(0xFF9A3412), // Orange 900
+                  height: 1.5,
                 ),
               ),
             ],
           ),
         ),
-      ],
+      ),
     );
   }
 }

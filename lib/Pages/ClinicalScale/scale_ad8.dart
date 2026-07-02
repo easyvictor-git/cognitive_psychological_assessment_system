@@ -8,6 +8,7 @@ import 'package:cognitive_psychological_assessment_system/Model/report_model.dar
 
 import '../../Common/Algorithms/eeg_analyzer.dart';
 import 'Components/CommonChartsGroup/common_charts_group.dart';
+import 'Components/ScaleReportContent/scale_report_content.dart';
 
 void main() {
   runApp(const AD8App());
@@ -428,13 +429,13 @@ class _AD8AssessmentPageState extends State<AD8AssessmentPage> {
 // ----------------------
 // 5. 报告内容组件（可嵌入其他页面）
 // ----------------------
-class AD8ReportContent extends StatefulWidget {
+class AD8ReportContent extends StatelessWidget {
   final int score;
   final int maxScore;
   final Map<String, dynamic> resultData;
   final List<int> questionScores;
   final String id;
-  final Map<int, int>? answerTimestamps;  // 答题时间戳（可选）
+  final Map<int, int>? answerTimestamps;
 
   const AD8ReportContent({
     super.key,
@@ -443,267 +444,76 @@ class AD8ReportContent extends StatefulWidget {
     required this.resultData,
     required this.questionScores,
     required this.id,
-    this.answerTimestamps,  // 可选参数
+    this.answerTimestamps,
   });
 
   @override
-  State<AD8ReportContent> createState() => _AD8ReportContentState();
-}
-
-class _AD8ReportContentState extends State<AD8ReportContent> {
-  String analysisContent = '';
-  bool isLoading = true;
-  StroopEEGResult? _eegResult;
-
-  @override
-  void initState() {
-    super.initState();
-
-    String AIDesc = widget.resultData['AIDesc'] ?? '';
-    Map<String, dynamic>? eegResult = widget.resultData['eegResult'] as Map<String, dynamic>?;
-    if (AIDesc.isNotEmpty) {
-      analysisContent = AIDesc;
-      isLoading = false;
-    } else {
-      _fetchAnalysisResult();
-    }
-
-    if (eegResult != null) {
-      setState(() {
-        _eegResult = StroopEEGResult.fromJson(eegResult);
-      });
-    } else {
-      _init();
-    }
-  }
-
-  updateEvaluationRecord(EvaluationRecordsVO recordsVO) async {
-    var result = await EPStudioCtl.instance.supabaseCtl.updateEvaluationRecord(recordsVO);
-    print("result 更新量表数据: ${result}");
-  }
-
-  Future<void> _fetchAnalysisResult() async {
-    try {
-      final String scoresDetail = widget.questionScores.join('、');
-      final analyzer = CognitiveParadigmAnalyzer();
-      final result1 = await analyzer.analyze(
-        paradigmId: 'Scales-AD8',
-        indexList: ['scoresDetail'],
-        rawData: {'scoresDetail': scoresDetail},
-        participantInfo: '',
-        clinicalContext: '',
-      );
-      final jsonResult = result1.toJson();
-      if (jsonResult.containsKey('analysis') && jsonResult['analysis'] is Map) {
-        final analysis = jsonResult['analysis'] as Map;
-        if (analysis.containsKey('content')) {
-          String analysisContent = analysis['content'] as String;
-          if (mounted) {
-            setState(() {
-              this.analysisContent = analysisContent;
-            });
-          }
-
-          EvaluationRecordsVO recordsVO = EvaluationRecordsVO(
-              id: widget.id, reportData: {"AIDesc": analysisContent});
-          await updateEvaluationRecord(recordsVO);
-        }
-      }
-    } catch (e) {
-      print('获取分析结果失败: $e');
-    } finally {
-      if (mounted) {
-        setState(() {
-          isLoading = false;
-        });
-      }
-    }
-  }
-
-  void _init() async {
-    // 只有当 answerTimestamps 有值时才调用算法分析
-    if (widget.answerTimestamps == null || widget.answerTimestamps!.isEmpty) {
-      print('=== AD8量表报告 answerTimestamps 为空，跳过算法分析 ===');
-      return;
-    }
-
-    print('=== AD8量表报告 初始化算法分析 ===');
-
-    try {
-      String recordId = globalState.recordId ?? "";
-      print('=== globalState.recordId: $recordId ===');
-
-      // 构建 EEGTrial 数组（长度等于题目数量）
-      List<EEGTrial> trials = [];
-      for (int i = 0; i < widget.questionScores.length; i++) {
-        trials.add(EEGTrial(
-          timestamp: widget.answerTimestamps![i] ?? DateTime.now().millisecondsSinceEpoch,
-          isCorrect: true,
-          isMatchColor: true,
-        ));
-      }
-
-      List<Map<String, dynamic>> trialsJson = trials.map((t) => {
-        'timestamp': t.timestamp,
-        'isCorrect': t.isCorrect,
-        'isMatchColor': t.isMatchColor,
-      }).toList();
-      SDKLogger.instance.i('转换后的 EEGTrial: $trialsJson');
-
-      SDKLogger.instance.i('=== AD8 开始调用 calculateEEG ===');
-      StroopEEGResult result = await EEGAnalyzer().calculateEEG(recordId, trials);
-      SDKLogger.instance.i('=== AD8 calculateEEG 调用完成 ===');
-      print("calculateEEG result : $result");
-
-      if (mounted) {
-        setState(() {
-          _eegResult = result;
-        });
-
-        EvaluationRecordsVO recordsVO = EvaluationRecordsVO(
-            id: widget.id, reportData: {"eegResult": result.toJson()});
-        var updateEEGResult = await EPStudioCtl.instance.supabaseCtl.updateEvaluationRecord(recordsVO);
-        print("result 更新量表数据: $updateEEGResult");
-      }
-    } catch (e) {
-      print('AD8 EEG分析失败: $e');
-      if (mounted) {
-        setState(() {
-          isLoading = false;
-        });
-      }
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final Color themeColor = widget.resultData['color'];
-    final String level = widget.resultData['level'];
-    final String description = widget.resultData['desc'];
-    final bool isRisk = widget.score >= 2;
+    final bool isRisk = score >= 2;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const SizedBox(height: 20),
-        // 分数展示卡片
-        CommonChartsGroup(
-          score: widget.score,
-          totalMaxScore: widget.maxScore,
-          optionMaxScore: optionMaxScore,
-          resultData: widget.resultData,
-          questionScores: widget.questionScores,
-          id: widget.id,
-          eegResult: _eegResult,
-        ),
-        const SizedBox(height: 32),
-        Container(
-          padding: const EdgeInsets.all(24),
+    return ScaleReportContent(
+      score: score,
+      maxScore: maxScore,
+      optionMaxScore: optionMaxScore,
+      resultData: resultData,
+      questionScores: questionScores,
+      id: id,
+      answerTimestamps: answerTimestamps,
+      config: ScaleReportConfig(
+        paradigmId: 'Scales-AD8',
+        scaleName: 'AD8',
+        defaultDesc: resultData['desc'],
+        themeColor: resultData['color'],
+        disclaimerWidget: isRisk ? Container(
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.grey[200]!),
+            color: Colors.orange.withOpacity(0.08),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: Colors.orange.withOpacity(0.3)),
           ),
-          child: Column(
+          child: const Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Icon(Icons.sticky_note_2_outlined,
-                      color: Colors.grey[700]),
-                  const SizedBox(width: 8),
-                  Text("结果说明",
-                      style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.grey[800])),
-                ],
+              Icon(Icons.medical_services_outlined,
+                  color: Colors.deepOrange, size: 20),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  "AD8 仅仅是筛查工具。建议咨询专业的医疗保健提供者进行进一步的检查。",
+                  style: TextStyle(
+                      fontSize: 13,
+                      color: Color(0xFFBF360C),
+                      height: 1.4),
+                ),
               ),
-              const SizedBox(height: 12),
-              if (isLoading)
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    CircularProgressIndicator(color: themeColor),
-                    const SizedBox(width: 12),
-                    const Text("正在生成专业分析...", style: TextStyle(color: Colors.grey)),
-                  ],
-                )
-              else if (analysisContent.isNotEmpty)
-                Text(
-                  analysisContent,
+            ],
+          ),
+        ) : Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.green.withOpacity(0.08),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: Colors.green.withOpacity(0.3)),
+          ),
+          child: const Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.check_circle_outline,
+                  color: Colors.green, size: 20),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  "建议保持健康的生活方式、规律运动和社交，以维持大脑健康。",
                   style: TextStyle(
-                    fontSize: 16,
-                    height: 1.6,
-                    color: Colors.grey[800],
-                  ),
-                )
-              else
-                Text(
-                  description,
-                  style: TextStyle(
-                    fontSize: 16,
-                    height: 1.6,
-                    color: Colors.grey[800],
-                  ),
+                      fontSize: 13,
+                      color: Color(0xFF2E7D32),
+                      height: 1.4),
                 ),
-              const SizedBox(height: 24),
-              if (isRisk)
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.orange.withOpacity(0.08),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.orange.withOpacity(0.3)),
-                  ),
-                  child: const Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(Icons.medical_services_outlined,
-                          color: Colors.deepOrange, size: 20),
-                      SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          "AD8 仅仅是筛查工具。建议咨询专业的医疗保健提供者进行进一步的检查。",
-                          style: TextStyle(
-                              fontSize: 13,
-                              color: Color(0xFFBF360C),
-                              height: 1.4),
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              else
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.green.withOpacity(0.08),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.green.withOpacity(0.3)),
-                  ),
-                  child: const Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(Icons.check_circle_outline,
-                          color: Colors.green, size: 20),
-                      SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          "建议保持健康的生活方式、规律运动和社交，以维持大脑健康。",
-                          style: TextStyle(
-                              fontSize: 13,
-                              color: Color(0xFF2E7D32),
-                              height: 1.4),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+              ),
             ],
           ),
         ),
-      ],
+      ),
     );
   }
 }

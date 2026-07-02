@@ -7,6 +7,7 @@ import '../../Common/Algorithms/paradigm_analyzer.dart';
 import '../../Model/report_model.dart';
 import '../../main.dart';
 import 'Components/CommonChartsGroup/common_charts_group.dart';
+import 'Components/ScaleReportContent/scale_report_content.dart';
 
 void main() {
   runApp(const MChatApp());
@@ -536,13 +537,13 @@ class MChatCompactCard extends StatelessWidget {
 // ==========================================
 // 6. 报告内容组件（可嵌入其他页面）
 // ==========================================
-class MCHATRReportContent extends StatefulWidget {
+class MCHATRReportContent extends StatelessWidget {
   final int totalScore;
   final int maxScore;
   final Map<String, dynamic> resultData;
   final List<int> questionScores;
   final String id;
-  final Map<int, int>? answerTimestamps;  // 答题时间戳（可选）
+  final Map<int, int>? answerTimestamps;
 
   const MCHATRReportContent({
     super.key,
@@ -551,213 +552,54 @@ class MCHATRReportContent extends StatefulWidget {
     required this.resultData,
     required this.questionScores,
     required this.id,
-    this.answerTimestamps,  // 可选参数
+    this.answerTimestamps,
   });
 
   @override
-  State<MCHATRReportContent> createState() => _MCHATRReportContentState();
-}
-
-class _MCHATRReportContentState extends State<MCHATRReportContent> {
-  String? analysisContent;
-  bool isLoading = true;
-  StroopEEGResult? _eegResult;
-
-  @override
-  void initState() {
-    super.initState();
-
-    String AIDesc = widget.resultData['AIDesc'] ?? '';
-    Map<String, dynamic>? eegResult = widget.resultData['eegResult'] as Map<String, dynamic>?;
-    if (AIDesc.isNotEmpty) {
-      analysisContent = AIDesc;
-      isLoading = false;
-    } else {
-      _fetchAnalysisResult();
-    }
-
-    if (eegResult != null) {
-      setState(() {
-        _eegResult = StroopEEGResult.fromJson(eegResult);
-      });
-    } else {
-      _init();
-    }
-  }
-
-  Future<void> _fetchAnalysisResult() async {
-    try {
-      final String scoresDetail = widget.questionScores.join('、');
-      final analyzer = CognitiveParadigmAnalyzer();
-      final result1 = await analyzer.analyze(
-        paradigmId: 'Scales-MCHATR',
-        indexList: ['scoresDetail'],
-        rawData: {
-          'scoresDetail': scoresDetail
-        },
-        participantInfo: '',
-        clinicalContext: '',
-      );
-
-      final jsonResult = result1.toJson();
-      if (jsonResult.containsKey('analysis') && jsonResult['analysis'] is Map) {
-        final analysis = jsonResult['analysis'] as Map;
-        if (analysis.containsKey('content')) {
-          String analysisContent = analysis['content'] as String;
-          if (mounted) {
-            setState(() {
-              this.analysisContent = analysisContent;
-            });
-          }
-
-          EvaluationRecordsVO recordsVO = EvaluationRecordsVO(
-              id: widget.id, reportData: {"AIDesc": analysisContent});
-          var result = await EPStudioCtl.instance.supabaseCtl.updateEvaluationRecord(recordsVO);
-          print("result 更新量表数据: ${result}");
-        }
-      }
-    } catch (e) {
-      print('获取分析结果失败: $e');
-    } finally {
-      if (mounted) {
-        setState(() {
-          isLoading = false;
-        });
-      }
-    }
-  }
-
-  void _init() async {
-    // 只有当 answerTimestamps 有值时才调用算法分析
-    if (widget.answerTimestamps == null || widget.answerTimestamps!.isEmpty) {
-      print('=== M-CHAT量表报告 answerTimestamps 为空，跳过算法分析 ===');
-      return;
-    }
-
-    print('=== M-CHAT量表报告 初始化算法分析 ===');
-
-    try {
-      String recordId = globalState.recordId ?? "";
-      print('=== globalState.recordId: $recordId ===');
-
-      // 构建 EEGTrial 数组（长度等于题目数量）
-      List<EEGTrial> trials = [];
-      for (int i = 0; i < widget.questionScores.length; i++) {
-        trials.add(EEGTrial(
-          timestamp: widget.answerTimestamps![i] ?? DateTime.now().millisecondsSinceEpoch,
-          isCorrect: true,
-          isMatchColor: true,
-        ));
-      }
-
-      List<Map<String, dynamic>> trialsJson = trials.map((t) => {
-        'timestamp': t.timestamp,
-        'isCorrect': t.isCorrect,
-        'isMatchColor': t.isMatchColor,
-      }).toList();
-      SDKLogger.instance.i('转换后的 EEGTrial: $trialsJson');
-
-      SDKLogger.instance.i('=== M-CHAT 开始调用 calculateEEG ===');
-      StroopEEGResult result = await EEGAnalyzer().calculateEEG(recordId, trials);
-      SDKLogger.instance.i('=== M-CHAT calculateEEG 调用完成 ===');
-      print("calculateEEG result : $result");
-
-      if (mounted) {
-        setState(() {
-          _eegResult = result;
-        });
-
-        EvaluationRecordsVO recordsVO = EvaluationRecordsVO(
-            id: widget.id, reportData: {"eegResult": result.toJson()});
-        var updateEEGResult = await EPStudioCtl.instance.supabaseCtl.updateEvaluationRecord(recordsVO);
-        print("result 更新量表数据: $updateEEGResult");
-      }
-    } catch (e) {
-      print('M-CHAT EEG分析失败: $e');
-      if (mounted) {
-        setState(() {
-          isLoading = false;
-        });
-      }
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final Color themeColor = widget.resultData['color'];
-    final String level = widget.resultData['level'];
-    final String description = analysisContent ?? widget.resultData['desc'];
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const SizedBox(height: 20),
-
-        CommonChartsGroup(
-          score: widget.totalScore,
-          totalMaxScore: widget.maxScore,
-          optionMaxScore: optionMaxScore,
-          resultData: widget.resultData,
-          questionScores: widget.questionScores,
-          id: widget.id,
-          answerTimestamps: widget.answerTimestamps,
-          eegResult: _eegResult,
-        ),
-        // 说明文字
-        Container(
-          padding: const EdgeInsets.all(24),
+    return ScaleReportContent(
+      score: totalScore,
+      maxScore: maxScore,
+      optionMaxScore: optionMaxScore,
+      resultData: resultData,
+      questionScores: questionScores,
+      id: id,
+      answerTimestamps: answerTimestamps,
+      config: ScaleReportConfig(
+        paradigmId: 'Scales-MCHATR',
+        scaleName: 'M-CHAT-R',
+        defaultDesc: resultData['desc'] ?? '',
+        themeColor: resultData['color'] ?? Colors.pink,
+        disclaimerWidget: Container(
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.grey[200]!),
+            color: Colors.red.withOpacity(0.05),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: Colors.red.withOpacity(0.2)),
           ),
-          child: Column(
+          child: const Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Icon(Icons.child_friendly, color: Colors.pink[300]),
-                  const SizedBox(width: 8),
-                  const Text("筛查结果解读", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                ],
+              Icon(
+                Icons.medical_services_outlined,
+                color: Colors.red,
+                size: 20,
               ),
-              const SizedBox(height: 16),
-              isLoading ?
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  CircularProgressIndicator(color: themeColor),
-                  const SizedBox(width: 12),
-                  const Text("正在生成专业分析...", style: TextStyle(color: Colors.grey)),
-                ],
-              ) :
-              Text(description, style: const TextStyle(fontSize: 16, height: 1.5), textAlign: TextAlign.center),
-              const SizedBox(height: 24),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.red.withOpacity(0.05),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.red.withOpacity(0.2)),
-                ),
-                child: const Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(Icons.medical_services_outlined, color: Colors.red, size: 20),
-                    SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        "医疗免责声明：M-CHAT-R 仅为筛查工具，不能作为诊断依据。若筛查结果为高风险或您对孩子的发育有任何担忧，请咨询儿科医生或发育行为专家进行全面评估。",
-                        style: TextStyle(fontSize: 13, color: Color(0xFFC62828), height: 1.4),
-                      ),
-                    ),
-                  ],
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  "医疗免责声明：M-CHAT-R 仅为筛查工具，不能作为诊断依据。若筛查结果为高风险或您对孩子的发育有任何担忧，请咨询儿科医生或发育行为专家进行全面评估。",
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: Color(0xFFC62828),
+                    height: 1.4,
+                  ),
                 ),
               ),
             ],
           ),
         ),
-      ],
+      ),
     );
   }
 }
