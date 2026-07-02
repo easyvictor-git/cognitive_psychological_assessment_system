@@ -53,28 +53,28 @@ class GlobalState with ChangeNotifier {
 
   /// 初始化 Mock Mode 状态（从本地存储加载）
   Future<void> initMockMode() async {
-    final prefs = await SharedPreferences.getInstance();
-    _isMockMode = prefs.getBool('is_mock_mode') ?? false;
-    notifyListeners();
+    // final prefs = await SharedPreferences.getInstance();
+    // _isMockMode = prefs.getBool('is_mock_mode') ?? false;
+    // notifyListeners();
   }
 
   /// 切换 Mock Mode 状态
   Future<void> toggleMockMode(bool value) async {
-    if (_isMockMode == value) return;
-
-    _isMockMode = value;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('is_mock_mode', value);
-
-    if (value) {
-      // 开启 Mock Mode：启动虚拟设备
-      await _startMockDevice();
-    } else {
-      // 关闭 Mock Mode：停止虚拟设备
-      await _stopMockDevice();
-    }
-
-    notifyListeners();
+    // if (_isMockMode == value) return;
+    //
+    // _isMockMode = value;
+    // final prefs = await SharedPreferences.getInstance();
+    // await prefs.setBool('is_mock_mode', value);
+    //
+    // if (value) {
+    //   // 开启 Mock Mode：启动虚拟设备
+    //   await _startMockDevice();
+    // } else {
+    //   // 关闭 Mock Mode：停止虚拟设备
+    //   await _stopMockDevice();
+    // }
+    //
+    // notifyListeners();
   }
 
   /// 启动 Mock 虚拟设备

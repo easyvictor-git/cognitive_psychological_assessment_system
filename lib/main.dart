@@ -133,6 +133,9 @@ Future<void> main() async {
   bool _loginSuccess = false;
   for (int attempt = 1; attempt <= _maxLoginRetries; attempt++) {
     final user = await UserCtl.instance.login("admin", "123456");
+    await EPStudioCtl.instance.operationCtl.initData(timeout: 10);
+    await EPStudioCtl.instance.supabaseCtl.init([SceneName.GENERAL]);
+
     if (user.result) {
       print('✅ [Main] 用户登录成功 (第 $attempt 次): ${user.data}');
       logger.i("登陆成功: $user");
