@@ -492,7 +492,7 @@ class SAIReportContent extends StatelessWidget {
     return ScaleReportContent(
       score: score,
       maxScore: maxScore,
-      optionMinScore: 1,
+      optionMinScore: optionMinScore,
       optionMaxScore: optionMaxScore,
       resultData: resultData,
       questionScores: questionScores,
