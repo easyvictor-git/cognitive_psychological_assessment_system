@@ -447,6 +447,7 @@ class _ScaleReportPageState extends State<ScaleReportPage> {
           resultData: resultData,
           questionScores: questionScores.cast<int>(),
           id: id,
+          answerTimestamps: answerTimestamps,
         );
       } else if (scaleName.contains('AD8') && id != null && id.isNotEmpty) {
         return ad8.AD8ReportContent(
