@@ -817,10 +817,7 @@ class AssessmentPage extends StatelessWidget {
     return GestureDetector(
       onTap: () async {
         // 处理临床量表的特殊导航
-        String code = item['code'];
         String title = item['title'];
-        String sub = item['sub'];
-        Color color = item['color'] as Color;
 
         var exists = scaleItems.any((map) => map["title"] == title);
         if (exists) {
@@ -838,17 +835,21 @@ class AssessmentPage extends StatelessWidget {
           }
         }
 
-        // 量表
-        ComboSetupData comboData = ComboSetupData(
-          id: code,
-          title: title,
-          subtitle: sub,
-          icon: CupertinoIcons.person_2_square_stack_fill,
-          color: color, // Teal
-          availableScales: getAllScaleLabels(), // 使用所有临床量表
-        );
-
         if (!item.containsKey('route')) {
+          // 量表
+          String code = item['code'];
+          String sub = item['sub'];
+          Color color = item['color'] as Color;
+
+          ComboSetupData comboData = ComboSetupData(
+            id: code,
+            title: title,
+            subtitle: sub,
+            icon: CupertinoIcons.person_2_square_stack_fill,
+            color: color, // Teal
+            availableScales: getAllScaleLabels(), // 使用所有临床量表
+          );
+
           // 量表
           comboData.selectedScales.add("$title ($sub)");
 
