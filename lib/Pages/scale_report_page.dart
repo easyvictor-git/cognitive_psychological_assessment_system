@@ -394,7 +394,8 @@ class _ScaleReportPageState extends State<ScaleReportPage> {
           maxScore: maxScore,
           questionScores: questionScores.cast<int>(),
           id: id,
-          resultInfo: resultData,
+          resultData: resultData,
+          answerTimestamps: answerTimestamps,
         );
       } else if (scaleName.contains('SAI') && id != null && id.isNotEmpty) {
         return sai.SAIReportContent(
