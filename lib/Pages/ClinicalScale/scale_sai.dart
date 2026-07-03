@@ -150,6 +150,20 @@ class _SAIAssessmentPageState extends State<SAIAssessmentPage> {
     return total;
   }
 
+  /// 各题得分汇总
+  List<int> calculateQuestionScores() {
+    List<int> list = [];
+    _answers.forEach((index, value) {
+      bool isReverse = saiData[index]['isReverse'] as bool;
+      if (isReverse) {
+        list.add(5 - value);
+      } else {
+        list.add(value);
+      }
+    });
+    return list;
+  }
+
   // 结果解读 (参考 STAI 用于成人的一般常模大致划分)
   Map<String, dynamic> getResultInterpretation(int score) {
     if (score <= 39) {
@@ -195,10 +209,7 @@ class _SAIAssessmentPageState extends State<SAIAssessmentPage> {
     int totalScore = calculateTotalScore();
     final resultInfo = getResultInterpretation(totalScore);
 
-    final List<int> questionScores = [];
-    for (int i = 0; i < saiData.length; i++) {
-      questionScores.add(_answers[i] ?? 0);
-    }
+    final List<int> questionScores = calculateQuestionScores();
 
     var nowTime = base.DateUtils.dateToStr();
     String id = StringUtil.uuid();
