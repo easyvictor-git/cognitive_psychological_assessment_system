@@ -314,6 +314,7 @@ class _HAMAAssessmentPageState extends State<HAMAAssessmentPage> {
                             'questionScores': questionScores,
                             'interpretation': resultData['desc'],
                             'level': resultData['level'],
+                            'color': resultData['color'],
                             'maxScore': maxScore,
                             'optionMaxScore': optionMaxScore,
                             'scaleName': name,

@@ -269,6 +269,7 @@ class _SAIAssessmentPageState extends State<SAIAssessmentPage> {
                             'questionScores': questionScores,
                             'interpretation': resultInfo['desc'],
                             'level': resultInfo['text'],
+                            'color': resultInfo['color'],
                             'maxScore': 80,
                             'optionMinScore': optionMinScore,
                             'optionMaxScore': optionMaxScore,

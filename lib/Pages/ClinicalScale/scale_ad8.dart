@@ -144,7 +144,7 @@ class _AD8AssessmentPageState extends State<AD8AssessmentPage> {
       return {
         "level": "认知障碍风险",
         "desc": "测评结果显示您可能有早期的认知功能改变（如记忆或思考方面）。这并不代表您一定有痴呆，建议咨询专业医生进行进一步的检查。",
-        "color": const Color(0xFFD84315) // 深橙色
+        "color": Colors.deepOrange // 深橙色
 
       };
     }
@@ -239,6 +239,7 @@ class _AD8AssessmentPageState extends State<AD8AssessmentPage> {
                             'questionScores': questionScores,
                             'interpretation': resultData['desc'],
                             'level': resultData['level'],
+                            'color': resultData['color'],
                             'maxScore': 8,
                             'optionMaxScore': optionMaxScore,
                             'scaleName': name,

@@ -251,6 +251,7 @@ class _PHQ9AssessmentPageState extends State<PHQ9AssessmentPage> {
                             'questionScores': questionScores,
                             'interpretation': reportModel.desc,
                             'level': reportModel.severityLevel,
+                            'color': reportModel.color,
                             'maxScore': 27,
                             'optionMaxScore': optionMaxScore,
                             'scaleName': name,

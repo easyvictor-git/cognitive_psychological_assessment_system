@@ -1134,6 +1134,7 @@ class _HAMDAssessmentPageState extends State<HAMDAssessmentPage> {
                             'questionScores': questionScores,
                             'interpretation': resultData['desc'],
                             'level': resultData['level'],
+                            'color': resultData['color'],
                             'maxScore': maxScore,
                             'optionMaxScore': optionMaxScore,
                             'scaleName': name,

@@ -446,6 +446,7 @@ class _QIDSAssessmentPageState extends State<QIDSAssessmentPage> {
                             'questionScores': questionScores,
                             'interpretation': resultInfo['desc'],
                             'level': resultInfo['text'],
+                            'color': resultInfo['color'],
                             'maxScore': 27,
                             'optionMaxScore': 3,
                             'scaleName': name,

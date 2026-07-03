@@ -231,6 +231,7 @@ class _GAD7AssessmentPageState extends State<GAD7AssessmentPage> {
                         'questionScores': questionScores,
                         'interpretation': resultData['desc'],
                         'level': resultData['level'],
+                        'color': resultData['color'],
                         'maxScore': 21,
                         'scaleName': name,
                         'optionMaxScore': optionMaxScore,

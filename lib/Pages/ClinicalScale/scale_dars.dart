@@ -323,6 +323,7 @@ class _DARSAssessmentPageState extends State<DARSAssessmentPage> {
                             'questionScores': questionScores,
                             'interpretation': resultData['desc'],
                             'level': resultData['level'],
+                            'color': resultData['color'],
                             'maxScore': maxScore,
                             'optionMaxScore': optionMaxScore,
                             'scaleName': name,

@@ -251,6 +251,7 @@ class _PANASAssessmentPageState extends State<PANASAssessmentPage> {
                             'questionScores': questionScores,
                             'interpretation': resultInfo['desc'],
                             'level': resultInfo['text'],
+                            'color': resultInfo['color'],
                             'maxScore': 100,
                             'optionMaxScore': optionMaxScore,
                             'scaleName': name,
