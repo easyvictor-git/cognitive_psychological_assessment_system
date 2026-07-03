@@ -182,7 +182,7 @@ const List<MMSEItem> mmseQuestions = [
 // ==========================================
 class MMSEAssessmentPage extends StatefulWidget {
   final bool isInComboMode;
-  final VoidCallback? onCompleted;
+  final void Function(Map<String, dynamic>)? onCompleted;
   const MMSEAssessmentPage({super.key, this.isInComboMode = false, this.onCompleted});
 
   @override
@@ -284,7 +284,26 @@ class _MMSEAssessmentPageState extends State<MMSEAssessmentPage> {
                   SizedBox(
                     width: double.infinity, height: 56,
                     child: FilledButton(
-                      onPressed: () { Navigator.of(context).pop(); if (widget.onCompleted != null) { widget.onCompleted!(); } else { Navigator.of(context).pop(true); } },
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        if (widget.onCompleted != null) {
+                          widget.onCompleted!({
+                            'id': id,
+                            'totalScore': totalScore,
+                            'questionScores': questionScores,
+                            'interpretation': reportModel.desc,
+                            'level': reportModel.severityLevel,
+                            'color': reportModel.color,
+                            'maxScore': 10,
+                            // 'optionMaxScore': optionMaxScore,
+                            'scaleName': name,
+                            'completedAt': DateTime.now().toIso8601String(),
+                            // 'answerTimestamps': _answerTimestamps,
+                          });
+                        } else {
+                          Navigator.of(context).pop(true);
+                        }
+                      },
                       style: FilledButton.styleFrom(backgroundColor: Colors.teal, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                       child: const Text("下一步", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                     ),
@@ -634,7 +653,7 @@ class _MMSEReportContentState extends State<MMSEReportContent> {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  widget.resultData['text'],
+                  widget.resultData['level'],
                   style: TextStyle(
                     color: themeColor,
                     fontWeight: FontWeight.bold,

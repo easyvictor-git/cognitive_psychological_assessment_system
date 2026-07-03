@@ -6,6 +6,8 @@ import 'dart:math';
 import 'package:cognitive_psychological_assessment_system/Common/Algorithms/paradigm_analyzer.dart';
 import 'package:cognitive_psychological_assessment_system/Model/report_model.dart';
 
+const int optionMaxScore = 5;
+
 void main() {
   runApp(const MoCAApp());
 }
@@ -119,7 +121,7 @@ class MoCAQuestion {
 // ==========================================
 class MoCAAssessmentPage extends StatefulWidget {
   final bool isInComboMode;
-  final VoidCallback? onCompleted;
+  final void Function(Map<String, dynamic>)? onCompleted;
   const MoCAAssessmentPage({super.key, this.isInComboMode = false, this.onCompleted});
 
   @override
@@ -128,6 +130,10 @@ class MoCAAssessmentPage extends StatefulWidget {
 
 class _MoCAAssessmentPageState extends State<MoCAAssessmentPage> {
   late List<MoCAQuestion> questions;
+
+  // 答题记录
+  final Map<int, int> _answers = {}; // 记录每道题的选项index
+  final Map<int, int> _answerTimestamps = {}; // 记录每道题的答题时间戳
 
   // 词语组数据
   final List<List<String>> _wordGroupOptions = [
@@ -416,7 +422,26 @@ class _MoCAAssessmentPageState extends State<MoCAAssessmentPage> {
                   SizedBox(
                     width: double.infinity, height: 56,
                     child: FilledButton(
-                      onPressed: () { Navigator.of(context).pop(); if (widget.onCompleted != null) { widget.onCompleted!(); } else { Navigator.of(context).pop(true); } },
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        if (widget.onCompleted != null) {
+                          widget.onCompleted!({
+                            'id': id,
+                            'totalScore': totalScore,
+                            'questionScores': questionScores,
+                            'interpretation': reportModel.desc,
+                            'level': reportModel.severityLevel,
+                            'color': reportModel.color,
+                            'maxScore': reportModel.maxScore,
+                            'optionMaxScore': optionMaxScore,
+                            'scaleName': name,
+                            'completedAt': DateTime.now().toIso8601String(),
+                            'answerTimestamps': _answerTimestamps,
+                          });
+                        } else {
+                          Navigator.of(context).pop(true);
+                        }
+                      },
                       style: FilledButton.styleFrom(backgroundColor: Colors.deepPurple, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                       child: const Text("下一步", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                     ),
@@ -994,7 +1019,7 @@ class _MoCAReportContentState extends State<MoCAReportContent> {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  widget.resultData['text'],
+                  widget.resultData['level'],
                   style: TextStyle(
                     color: themeColor,
                     fontWeight: FontWeight.bold,
