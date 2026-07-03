@@ -73,7 +73,7 @@ class TotalScoreCard extends StatelessWidget {
             padding:
             const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
             decoration: BoxDecoration(
-              color: themeColor,
+              color: level.isNotEmpty ? themeColor : Colors.transparent,
               borderRadius: BorderRadius.circular(50),
             ),
             child: Text(
