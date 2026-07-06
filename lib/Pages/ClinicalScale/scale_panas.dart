@@ -537,7 +537,12 @@ class _PANASReportContentState extends State<PANASReportContent> {
       final result1 = await analyzer.analyze(
         paradigmId: 'Scales-PANAS',
         indexList: ['scoresDetail'],
-        rawData: {'scoresDetail': scoresDetail},
+        rawData: {
+          'scoresDetail': scoresDetail,
+          'totalScore': widget.paScore + widget.naScore,
+          'paScore': widget.paScore,
+          'naScore': widget.naScore,
+        },
         participantInfo: '',
         clinicalContext: '',
       );
