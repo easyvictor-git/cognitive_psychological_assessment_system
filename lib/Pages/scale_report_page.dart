@@ -349,6 +349,12 @@ class _ScaleReportPageState extends State<ScaleReportPage> {
         'desc': result.data['interpretation'] ?? '',
         'level': result.data['level'] ?? '',
         'color': result.data['color'] ?? _getLevelColor(result.data['level'] ?? ''),
+        'paScore': result.data['paScore'],
+        'naScore': result.data['naScore'],
+        'scoreBis': result.data['scoreBis'],
+        'scoreBasDrive': result.data['scoreBasDrive'],
+        'scoreBasFun': result.data['scoreBasFun'],
+        'scoreBasReward': result.data['scoreBasReward'],
       };
 
       String scaleName = result.data['scaleName'] ?? '';

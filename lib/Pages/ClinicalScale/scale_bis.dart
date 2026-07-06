@@ -186,6 +186,20 @@ class _BisBasAssessmentPageState extends State<BisBasAssessmentPage> {
     };
   }
 
+  /// 获取各题得分列表
+  List<int> calculateQuestionScores() {
+    List<int> itemScores = [];
+
+    _answers.forEach((index, value) {
+      final item = bisBasData[index];
+      final isReverse = item['isReverse'] as bool;
+      int score = isReverse ? (5 - value) : value;
+      itemScores.add(score);
+    });
+
+    return itemScores;
+  }
+
   Future<void> _submit() async {
     if (!isComplete) {
       int firstUnanswered = -1;
@@ -206,10 +220,7 @@ class _BisBasAssessmentPageState extends State<BisBasAssessmentPage> {
     }
 
     final scores = calculateScores();
-    final List<int> questionScores = [];
-    for (int i = 0; i < bisBasData.length; i++) {
-      questionScores.add(_answers[i] ?? 0);
-    }
+    final List<int> questionScores = calculateQuestionScores();
 
     var nowTime = base.DateUtils.dateToStr();
     String id = StringUtil.uuid();
@@ -282,6 +293,10 @@ class _BisBasAssessmentPageState extends State<BisBasAssessmentPage> {
                             'id': id,
                             'totalScore': totalScore,
                             'questionScores': questionScores,
+                            'scoreBis': scores['bis'],
+                            'scoreBasDrive': scores['basDrive'],
+                            'scoreBasFun': scores['basFun'],
+                            'scoreBasReward': scores['basReward'],
                             'interpretation': reportModel.desc,
                             'level': reportModel.severityLevel,
                             'color': reportModel.color,

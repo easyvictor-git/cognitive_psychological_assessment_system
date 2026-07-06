@@ -89,7 +89,16 @@ class _ScaleReportContentState extends State<ScaleReportContent> {
       final result = await analyzer.analyze(
         paradigmId: widget.config.paradigmId,
         indexList: ['scoresDetail'],
-        rawData: {'scoresDetail': scoresDetail, 'totalScore': widget.score},
+        rawData: {
+          'scoresDetail': scoresDetail,
+          'totalScore': widget.score,
+          'paScore': widget.resultData['paScore'],
+          'naScore': widget.resultData['naScore'],
+          'scoreBis': widget.resultData['scoreBis'],
+          'scoreBasDrive': widget.resultData['scoreBasDrive'],
+          'scoreBasFun': widget.resultData['scoreBasFun'],
+          'scoreBasReward': widget.resultData['scoreBasReward'],
+        },
         participantInfo: '',
         clinicalContext: '',
       );

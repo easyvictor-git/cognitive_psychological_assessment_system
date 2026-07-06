@@ -924,7 +924,7 @@ N表示当前刺激与前面第N个刺激比较。
     - BAS_REWARD（奖赏反应）：5个条目
     - FILLER（填充项）：4个条目（不计分）
 
-    特殊计分规则：部分题目为反向计分（isReverse为true）
+    特殊计分规则：22题为反向计分
     反向计分转换：分数 = 5 - 原始选项值
 
     具体题目和维度：
@@ -959,7 +959,12 @@ N表示当前刺激与前面第N个刺激比较。
     3分 - 有点同意 (Somewhat True)
     4分 - 非常同意 (Very True)
 
-    患者24道题依次原始选项值：{scoresDetail}
+    患者24道题依次得分：{scoresDetail}
+    患者总得分：{totalScore}
+    bis得分：{scoreBis}
+    basDrive得分：{scoreBasDrive}
+    basFun得分：{scoreBasFun}
+    basReward得分：{scoreBasReward}
 
     各维度分数范围：
     BIS（行为抑制系统）：7-28分（7个条目）
