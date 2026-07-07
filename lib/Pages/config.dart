@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 // 导入各个游戏页面组件
+import '../main.dart';
 import 'dotprobe_game.dart';
 import 'stroop_game.dart';
 import 'pal_game.dart';
@@ -274,8 +275,14 @@ List<GameData> generateMockGames() {
   ];
 }
 
-// [新增] 生成3个组合测试预设
+// [新增] 生成3个组合测试预设（使用所有临床量表）
 List<ComboSetupData> generateComboTests() {
+  // 获取所有临床量表作为可选量表
+  final allScales = getAllScaleLabels();
+  debugPrint('=== 所有可用的量表 ===');
+  for (var scale in allScales) {
+    debugPrint('  - $scale');
+  }
   return [
     ComboSetupData(
       id: "combo_dep",
@@ -283,8 +290,14 @@ List<ComboSetupData> generateComboTests() {
       subtitle: "Depression Assessment",
       icon: CupertinoIcons.heart_circle_fill,
       color: const Color(0xFF5E5CE6), // Indigo
-      availableScales: ["PHQ-9 (抑郁筛查)", "GAD-7 (焦虑筛查)", "SDS (抑郁自评)", "SAS (焦虑自评)", "SCL-90 (症状自评)"],
-    )..selectedScales.addAll(["PHQ-9 (抑郁筛查)", "SDS (抑郁自评)"]),
+      availableScales: allScales, // 使用所有临床量表
+      enableLeadOff: true,              // 默认开启阻抗检测
+      enableRestingCollection: true,    // 默认开启静息采集
+    )
+      ..selectedScales.addAll(["PHQ-9 (抑郁症自评)", "GAD-7 (焦虑症筛查)", "AQ10 (孤独症谱系(简版))", "HAMD (汉密尔顿抑郁)","HAMA (汉密尔顿焦虑)", "PANAS (情感量表)", "QIDS-SR16 (抑郁症状快速)", "S-AI (焦虑敏感问卷)", "BIS/BAS (行为抑制激活)"])
+      ..selectedGameIds[0] = true           // 默认选中颜色密码游戏
+      ..gameDurations[0] = 100              // 游戏时长100秒
+      ..gameShowInstructions[0] = true,     // 显示游戏说明
 
     ComboSetupData(
       id: "combo_asd",
@@ -292,17 +305,17 @@ List<ComboSetupData> generateComboTests() {
       subtitle: "Autism Spectrum Disorder",
       icon: CupertinoIcons.person_2_square_stack_fill,
       color: const Color(0xFF30B0C7), // Teal
-      availableScales: ["ABC (孤独症行为)", "CARS (评定量表)", "M-CHAT (婴幼儿筛查)", "ASRS (评定量表)", "PEP-3 (教育评估)"],
-    )..selectedScales.add("ABC (孤独症行为)"),
+      availableScales: allScales, // 使用所有临床量表
+    )..selectedScales.add("M-CHAT (婴幼儿孤独症)"),
 
     ComboSetupData(
       id: "combo_ad",
       title: "AD 认知障碍评估",
       subtitle: "Alzheimer's Disease",
-      icon: CupertinoIcons.person_solid, // 或者使用 Icons.psychology
+      icon: CupertinoIcons.person_solid,
       color: const Color(0xFFFF9F0A), // Orange
-      availableScales: ["MMSE (简易精神)", "MoCA (蒙特利尔)", "ADL (日常生活)", "CDR (临床痴呆)", "GDS (衰退量表)"],
-    )..selectedScales.addAll(["MMSE (简易精神)", "MoCA (蒙特利尔)"]),
+      availableScales: allScales, // 使用所有临床量表
+    )..selectedScales.addAll(["MMSE (精神状态检查)", "MoCA (蒙特利尔评估)"]),
   ];
 }
 

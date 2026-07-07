@@ -1,3 +1,4 @@
+import 'package:cognitive_psychological_assessment_system/Pages/ComboAssessment/combo_assessment_config_page.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/Setings/task_settings.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/config.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/dotprobe_game.dart';
@@ -52,6 +53,11 @@ final GoRouter router = GoRouter(
           },
         );
       },
+    ),
+    // 综合评估管理
+    GoRoute(
+      path: '/combo_assessment_config',
+      builder: (BuildContext context, GoRouterState state) => const ComboAssessmentConfigPage(),
     ),
     // Task Settings
     GoRoute(

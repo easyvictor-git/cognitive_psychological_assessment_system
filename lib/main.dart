@@ -738,14 +738,7 @@ class _AssessmentPageState extends State<AssessmentPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(CupertinoIcons.star_circle_fill, color: Colors.blueGrey[700], size: 20),
-              const SizedBox(width: 8),
-              Text("Expert Protocols", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, color: Colors.blueGrey[700])),
-            ],
-          ),
-          const SizedBox(height: 16),
+          _buildSectionHeader("综合评估", CupertinoIcons.text_badge_star),
           SizedBox(
             height: 130,
             child: ListView(
@@ -1614,6 +1607,12 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
                   value: widget.currentPlayer != null ? "Level ${widget.currentPlayer!.severityRating}" : "-",
                   context: context
               ),
+              Padding(padding: const EdgeInsets.only(left: 56), child: Divider(height: 1, color: Colors.grey[100])),
+              _buildSettingItem(
+                  icon: CupertinoIcons.settings,
+                  title: "综合评估管理",
+                  context: context
+              ),
             ],
           ),
         ),
@@ -1656,7 +1655,9 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
         ],
       ),
       onTap: (){
-        if (title == "Task Settings") {
+        if (title == "综合评估管理") {
+          context.push("/combo_assessment_config");
+        } else if (title == "Task Settings") {
           context.push("/task_settings");
         } else if (title == "Active Patient") {
           // 显示患者选择对话框
