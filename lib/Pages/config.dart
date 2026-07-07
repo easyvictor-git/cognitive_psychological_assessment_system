@@ -451,14 +451,14 @@ class _AdminDashboardAppState extends State<AdminDashboardApp> {
                         children: [
                           _buildNavItem(id: "global", icon: CupertinoIcons.settings_solid, title: "全局通用配置", color: AppStyle.globalColor),
 
-                          const SizedBox(height: 24),
-                          _buildSectionHeader("组合评估方案"),
-                          ..._comboTests.asMap().entries.map((e) => _buildNavItem(
-                              id: "combo_${e.key}",
-                              icon: e.value.icon,
-                              title: e.value.title,
-                              color: e.value.color
-                          )),
+                          // const SizedBox(height: 24),
+                          // _buildSectionHeader("组合评估方案"),
+                          // ..._comboTests.asMap().entries.map((e) => _buildNavItem(
+                          //     id: "combo_${e.key}",
+                          //     icon: e.value.icon,
+                          //     title: e.value.title,
+                          //     color: e.value.color
+                          // )),
 
                           const SizedBox(height: 24),
                           _buildSectionHeader("具体游戏单项"),
