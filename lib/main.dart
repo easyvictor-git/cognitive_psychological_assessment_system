@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:cognitive_psychological_assessment_system/Widget/device_manager.dart';
 import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:epstudio_sdk_flutter/epstudio_sdk_flutter.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
@@ -13,6 +12,8 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import 'Pages/ClinicalScale/scale_page.dart';
+import 'Pages/ComboAssessment/combo_assessment_page.dart';
+import 'Pages/config.dart';
 import 'Pages/patient/patient.dart';
 import 'Pages/bluetooth_page.dart';
 import 'Routers/router.dart'; // 引入iOS风格组件库
@@ -676,9 +677,57 @@ class _MainDashboardState extends State<MainDashboard> {
 }
 
 // ================= 1. 评估中心 (保持整洁) =================
-class AssessmentPage extends StatelessWidget {
+class AssessmentPage extends StatefulWidget {
   final Function(VoidCallback) onCheckPatient;
   const AssessmentPage({super.key, required this.onCheckPatient});
+
+  @override
+  State<AssessmentPage> createState() => _AssessmentPageState();
+}
+
+class _AssessmentPageState extends State<AssessmentPage> {
+  List<ComboSetupData> _comboTests = []; // 评估方案数据
+
+  @override
+  void initState() {
+    super.initState();
+    _loadComboProtocols();
+  }
+
+  // 加载评估方案配置
+  Future<void> _loadComboProtocols() async {
+    // 创建带有默认值的评估方案
+    _comboTests = generateComboTests();
+
+    // 加载保存的配置（如果存在，会覆盖默认值）
+    for (var combo in _comboTests) {
+      await combo.loadConfig();
+    }
+
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  // 根据游戏ID获取游戏名称
+  String _getGameTitle(int gameId) {
+    // 从 taskItems 中查找游戏名称
+    for (var item in taskItems) {
+      // 注意：这里需要找到游戏ID和taskItems的对应关系
+      // 暂时使用index作为ID
+      if (taskItems.indexOf(item) == gameId) {
+        return item['title'] as String;
+      }
+    }
+    return '未知游戏';
+  }
+
+  // 处理量表名称，省略括号内的内容
+  String _simplifyScaleName(String scaleName) {
+    // 使用正则表达式去除括号及括号内的内容
+    // 例如："PHQ-9 (抑郁症自评)" -> "PHQ-9"
+    return scaleName.replaceAll(RegExp(r'\s*\([^)]*\)'), '');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -702,11 +751,70 @@ class AssessmentPage extends StatelessWidget {
             child: ListView(
               scrollDirection: Axis.horizontal,
               physics: const BouncingScrollPhysics(),
-              children: [
-                _buildProtocolCard("抑郁症筛查包", "PHQ-9 + EKG + 认知", Colors.orange[50]!, Colors.orange[800]!, onCheckPatient),
-                _buildProtocolCard("阿尔兹海默筛查", "MMSE + 画钟 + 步态", Colors.green[50]!, Colors.green[800]!, onCheckPatient),
-                _buildProtocolCard("自闭症评估", "ADOS + 眼动追踪", Colors.purple[50]!, Colors.purple[800]!, onCheckPatient),
-              ],
+              children: _comboTests.map((combo) {
+                // 获取选中的量表数量和名称
+                int scaleCount = combo.selectedScales.length;
+                List<String> scaleNames = combo.selectedScales.map((scale) => _simplifyScaleName(scale)).toList();
+
+                // 获取选中的游戏数量和名称
+                int gameCount = combo.selectedGameIds.values.where((selected) => selected).length;
+                List<String> gameNames = [];
+                combo.selectedGameIds.forEach((gameId, isSelected) {
+                  if (isSelected) {
+                    gameNames.add(_getGameTitle(gameId));
+                  }
+                });
+
+                // 生成副标题
+                String subtitle;
+                int totalCount = scaleCount + gameCount;
+
+                if (totalCount == 0) {
+                  subtitle = "未选择量表和游戏";
+                } else if (totalCount <= 4) {
+                  // 总数不超过4个，全部显示具体名称
+                  List<String> selectedItems = [];
+                  selectedItems.addAll(scaleNames);
+                  selectedItems.addAll(gameNames);
+                  subtitle = selectedItems.join(" + ");
+                } else {
+                  // 总数超过4个，显示数量统计
+                  subtitle = "${scaleCount}个量表，${gameCount}个游戏";
+                }
+
+                // 计算是否有设备连接和患者选择
+                bool hasDevice = globalState.devicesList.any((device) => device.isConnecting);
+                var patientRes = GuineaPigCtl.instance.getCurrentGuineaPig();
+                bool hasPatient = patientRes.data != null;
+                bool hasSelection = totalCount > 0;
+                bool canEnter = hasDevice && hasPatient && hasSelection;
+
+                return _buildProtocolCard(
+                  combo,
+                  subtitle,
+                      () {
+                    if (canEnter) {
+                      // 导航到组合评估详细页面
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => ComboAssessmentPage(comboData: combo),
+                        ),
+                      );
+                    } else {
+                      // 显示提示
+                      String message = '';
+                      if (!hasDevice) message = '请先连接设备';
+                      else if (!hasPatient) message = '请先选择患者';
+                      else if (!hasSelection) message = '请至少选择一个量表或游戏';
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
+                      );
+                    }
+                  },
+                  // isDisabled: isDisabled,
+                );
+              }).toList(),
             ),
           ),
 
@@ -784,34 +892,77 @@ class AssessmentPage extends StatelessWidget {
     );
   }
 
-  Widget _buildProtocolCard(String title, String subtitle, Color bgTint, Color accentColor, Function(VoidCallback) callback) {
+  Widget _buildProtocolCard(ComboSetupData combo, String subtitle, VoidCallback onTap, {bool isDisabled = false}) {
     return GestureDetector(
-      onTap: () => callback(() {}),
-      child: Container(
-        width: 220,
-        margin: const EdgeInsets.only(right: 16),
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.grey.withOpacity(0.1)),
-            boxShadow: [
-              BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4))
-            ]
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(color: accentColor.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
-              child: Text("PROTOCOL", style: TextStyle(fontSize: 9, color: accentColor, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+      onTap: isDisabled ? null : onTap,
+      child: Stack(
+        children: [
+          Container(
+            width: 280,
+            margin: const EdgeInsets.only(right: 16),
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+                color: isDisabled ? Colors.grey[50] : Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: isDisabled ? Colors.grey[200]! : Colors.grey.withOpacity(0.1)),
+                boxShadow: isDisabled ? [] : [
+                  BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4))
+                ]
             ),
-            const Spacer(),
-            Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textMain)),
-            Text(subtitle, style: const TextStyle(fontSize: 12, color: AppColors.textSub)),
-          ],
-        ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                      color: isDisabled ? Colors.grey[100]! : combo.color.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(4)
+                  ),
+                  child: Text(
+                    "PROTOCOL",
+                    style: TextStyle(
+                        fontSize: 9,
+                        color: isDisabled ? Colors.grey[400]! : combo.color,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 0.5
+                    ),
+                  ),
+                ),
+                const Spacer(),
+                Text(combo.title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: isDisabled ? Colors.grey[400]! : AppColors.textMain)),
+                Text(subtitle, style: TextStyle(fontSize: 12, color: isDisabled ? Colors.grey[400]! : AppColors.textSub)),
+              ],
+            ),
+          ),
+          // 禁用状态遮罩和图标
+          if (isDisabled)
+            Container(
+              width: 280,
+              margin: const EdgeInsets.only(right: 16),
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Colors.black.withOpacity(0.03),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: Colors.grey[200],
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Icon(
+                      Icons.lock_outline,
+                      size: 14,
+                      color: Colors.grey[500],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -866,127 +1017,127 @@ class AssessmentPage extends StatelessWidget {
           return;
         }
 
-       // var exists = scaleItems.any((map) => map["title"] == title);
-       //  if (exists) {
-       //    var res = GuineaPigCtl.instance.getCurrentGuineaPig();
-       //    // print("res getCurrentGuineaPig : ${res}");
-       //    GuineaPig? guineaPig;
-       //    if (res.data != null) {
-       //      guineaPig = res.data;
-       //    }
-       //    if (guineaPig == null) {
-       //      ScaffoldMessenger.of(context).showSnackBar(
-       //        const SnackBar(content: Text('请选择当前患者')),
-       //      );
-       //      return;
-       //    }
-       //  }
-       //  if (title == 'AD8') {
-       //    // 跳转到AD8早期痴呆量表
-       //    Navigator.push(
-       //      context,
-       //      MaterialPageRoute(builder: (context) => AD8App()),
-       //    );
-       //    return;
-       //  } else if (title == 'GAD-7') {
-       //    // 跳转到GAD-7焦虑症筛查量表
-       //    Navigator.push(
-       //      context,
-       //      MaterialPageRoute(builder: (context) => GAD7App()),
-       //    );
-       //    return;
-       //  } else if (title == 'PHQ-9') {
-       //    // 跳转到PHQ-9抑郁症自评量表
-       //    Navigator.push(
-       //      context,
-       //      MaterialPageRoute(builder: (context) => PHQ9App()),
-       //    );
-       //    return;
-       //  } else if (title == 'AQ10') {
-       //    // 跳转到AQ10孤独症谱系评估(简版)
-       //    Navigator.push(
-       //      context,
-       //      MaterialPageRoute(builder: (context) => AQ10App()),
-       //    );
-       //    return;
-       //  } else if (title == 'AQ50') {
-       //    // 跳转到AQ50孤独症谱系评估(完整版)
-       //    Navigator.push(
-       //      context,
-       //      MaterialPageRoute(builder: (context) => AQ50App()),
-       //    );
-       //    return;
-       //  } else if (title == 'MMSE') {
-       //    // 跳转到MMSE精神状态检查量表
-       //    Navigator.push(
-       //      context,
-       //      MaterialPageRoute(builder: (context) => MMSEAssessmentPage()),
-       //    );
-       //    return;
-       //  } else if (title == 'MoCA') {
-       //    // 跳转到MoCA蒙特利尔评估量表
-       //    Navigator.push(
-       //      context,
-       //      MaterialPageRoute(builder: (context) => MoCAAssessmentPage()),
-       //    );
-       //    return;
-       //  } else if (title == 'M-CHAT') {
-       //    // 跳转到M-CHAT婴幼儿孤独症量表
-       //    Navigator.push(
-       //      context,
-       //      MaterialPageRoute(builder: (context) => MChatAssessmentPage()),
-       //    );
-       //    return;
-       //  } else if (title == 'HAMD') {
-       //    // 跳转到汉密尔顿抑郁量表
-       //    Navigator.push(
-       //      context,
-       //      MaterialPageRoute(builder: (context) => HAMDApp()),
-       //    );
-       //    return;
-       //  } else if (title == 'HAMA') {
-       //    // 跳转到汉密尔顿焦虑量表
-       //    Navigator.push(
-       //      context,
-       //      MaterialPageRoute(builder: (context) => HAMAApp()),
-       //    );
-       //    return;
-       //  } else if (title == 'DARS') {
-       //    // 跳转到快感缺失评定量表
-       //    Navigator.push(
-       //      context,
-       //      MaterialPageRoute(builder: (context) => DARSApp()),
-       //    );
-       //    return;
-       //  } else if (title == 'PANAS') {
-       //    // 跳转到情感量表
-       //    Navigator.push(
-       //      context,
-       //      MaterialPageRoute(builder: (context) => PANASApp()),
-       //    );
-       //    return;
-       //  } else if (title == 'QIDS-SR16') {
-       //    // 跳转到抑郁症状快速量表
-       //    Navigator.push(
-       //      context,
-       //      MaterialPageRoute(builder: (context) => QIDSSR16App()),
-       //    );
-       //    return;
-       //  } else if (title == 'S-AI') {
-       //    // 跳转到焦虑敏感问卷
-       //    Navigator.push(
-       //      context,
-       //      MaterialPageRoute(builder: (context) => SAIApp()),
-       //    );
-       //    return;
-       //  } else if (title == 'BIS/BAS') {
-       //    // 跳转到行为抑制/激活量表
-       //    Navigator.push(
-       //      context,
-       //      MaterialPageRoute(builder: (context) => BisBasApp()),
-       //    );
-       //    return;
-       //  }
+        // var exists = scaleItems.any((map) => map["title"] == title);
+        //  if (exists) {
+        //    var res = GuineaPigCtl.instance.getCurrentGuineaPig();
+        //    // print("res getCurrentGuineaPig : ${res}");
+        //    GuineaPig? guineaPig;
+        //    if (res.data != null) {
+        //      guineaPig = res.data;
+        //    }
+        //    if (guineaPig == null) {
+        //      ScaffoldMessenger.of(context).showSnackBar(
+        //        const SnackBar(content: Text('请选择当前患者')),
+        //      );
+        //      return;
+        //    }
+        //  }
+        //  if (title == 'AD8') {
+        //    // 跳转到AD8早期痴呆量表
+        //    Navigator.push(
+        //      context,
+        //      MaterialPageRoute(builder: (context) => AD8App()),
+        //    );
+        //    return;
+        //  } else if (title == 'GAD-7') {
+        //    // 跳转到GAD-7焦虑症筛查量表
+        //    Navigator.push(
+        //      context,
+        //      MaterialPageRoute(builder: (context) => GAD7App()),
+        //    );
+        //    return;
+        //  } else if (title == 'PHQ-9') {
+        //    // 跳转到PHQ-9抑郁症自评量表
+        //    Navigator.push(
+        //      context,
+        //      MaterialPageRoute(builder: (context) => PHQ9App()),
+        //    );
+        //    return;
+        //  } else if (title == 'AQ10') {
+        //    // 跳转到AQ10孤独症谱系评估(简版)
+        //    Navigator.push(
+        //      context,
+        //      MaterialPageRoute(builder: (context) => AQ10App()),
+        //    );
+        //    return;
+        //  } else if (title == 'AQ50') {
+        //    // 跳转到AQ50孤独症谱系评估(完整版)
+        //    Navigator.push(
+        //      context,
+        //      MaterialPageRoute(builder: (context) => AQ50App()),
+        //    );
+        //    return;
+        //  } else if (title == 'MMSE') {
+        //    // 跳转到MMSE精神状态检查量表
+        //    Navigator.push(
+        //      context,
+        //      MaterialPageRoute(builder: (context) => MMSEAssessmentPage()),
+        //    );
+        //    return;
+        //  } else if (title == 'MoCA') {
+        //    // 跳转到MoCA蒙特利尔评估量表
+        //    Navigator.push(
+        //      context,
+        //      MaterialPageRoute(builder: (context) => MoCAAssessmentPage()),
+        //    );
+        //    return;
+        //  } else if (title == 'M-CHAT') {
+        //    // 跳转到M-CHAT婴幼儿孤独症量表
+        //    Navigator.push(
+        //      context,
+        //      MaterialPageRoute(builder: (context) => MChatAssessmentPage()),
+        //    );
+        //    return;
+        //  } else if (title == 'HAMD') {
+        //    // 跳转到汉密尔顿抑郁量表
+        //    Navigator.push(
+        //      context,
+        //      MaterialPageRoute(builder: (context) => HAMDApp()),
+        //    );
+        //    return;
+        //  } else if (title == 'HAMA') {
+        //    // 跳转到汉密尔顿焦虑量表
+        //    Navigator.push(
+        //      context,
+        //      MaterialPageRoute(builder: (context) => HAMAApp()),
+        //    );
+        //    return;
+        //  } else if (title == 'DARS') {
+        //    // 跳转到快感缺失评定量表
+        //    Navigator.push(
+        //      context,
+        //      MaterialPageRoute(builder: (context) => DARSApp()),
+        //    );
+        //    return;
+        //  } else if (title == 'PANAS') {
+        //    // 跳转到情感量表
+        //    Navigator.push(
+        //      context,
+        //      MaterialPageRoute(builder: (context) => PANASApp()),
+        //    );
+        //    return;
+        //  } else if (title == 'QIDS-SR16') {
+        //    // 跳转到抑郁症状快速量表
+        //    Navigator.push(
+        //      context,
+        //      MaterialPageRoute(builder: (context) => QIDSSR16App()),
+        //    );
+        //    return;
+        //  } else if (title == 'S-AI') {
+        //    // 跳转到焦虑敏感问卷
+        //    Navigator.push(
+        //      context,
+        //      MaterialPageRoute(builder: (context) => SAIApp()),
+        //    );
+        //    return;
+        //  } else if (title == 'BIS/BAS') {
+        //    // 跳转到行为抑制/激活量表
+        //    Navigator.push(
+        //      context,
+        //      MaterialPageRoute(builder: (context) => BisBasApp()),
+        //    );
+        //    return;
+        //  }
 
         if (item['route'] != null) {
           globalState.updateFromSetting(false);
@@ -1118,7 +1269,7 @@ class AssessmentPage extends StatelessWidget {
           }
           context.push(item['route'], extra: params);
         } else {
-          onCheckPatient(() {});
+          widget.onCheckPatient(() {});
         }
       },
       child: Container(

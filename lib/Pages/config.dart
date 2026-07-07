@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 // 导入各个游戏页面组件
 import 'dotprobe_game.dart';
@@ -64,6 +67,8 @@ class ComboSetupData {
   Map<int, int> gameDurations;         // 该游戏在这个组合里的时长
   Map<int, bool> gameShowInstructions; // 该游戏在这个组合里是否显示说明
 
+  bool enableLeadOff;
+  bool enableRestingCollection;
   bool autoGenerateReport; // 是否出报告
 
   ComboSetupData({
@@ -73,11 +78,72 @@ class ComboSetupData {
     required this.icon,
     required this.color,
     required this.availableScales,
+    this.enableLeadOff = false,
+    this.enableRestingCollection = false,
     this.autoGenerateReport = true,
   }) : selectedScales = [],
         selectedGameIds = {},
         gameDurations = {},
         gameShowInstructions = {};
+
+  // 保存配置到本地存储
+  Future<void> saveConfig() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      // 将整数键转换为字符串键以便 JSON 序列化
+      final config = {
+        'selectedScales': selectedScales,
+        'selectedGameIds': selectedGameIds.map((k, v) => MapEntry(k.toString(), v)),
+        'gameDurations': gameDurations.map((k, v) => MapEntry(k.toString(), v)),
+        'gameShowInstructions': gameShowInstructions.map((k, v) => MapEntry(k.toString(), v)),
+        'enableLeadOff': enableLeadOff,
+        'enableRestingCollection': enableRestingCollection,
+        'autoGenerateReport': autoGenerateReport,
+      };
+      await prefs.setString('combo_${id}_config', jsonEncode(config));
+      debugPrint('保存评估方案配置成功: $id');
+    } catch (e) {
+      debugPrint('保存评估方案配置失败: $e');
+    }
+  }
+
+  // 从本地存储加载配置
+  Future<void> loadConfig() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final jsonString = prefs.getString('combo_${id}_config');
+      if (jsonString != null && jsonString.isNotEmpty) {
+        final config = jsonDecode(jsonString) as Map<String, dynamic>;
+        selectedScales = (config['selectedScales'] as List?)?.cast<String>() ?? [];
+
+        // 将字符串键转换回整数键
+        final selectedGameIdsMap = config['selectedGameIds'] as Map<String, dynamic>? ?? {};
+        selectedGameIds = {
+          for (var entry in selectedGameIdsMap.entries)
+            int.parse(entry.key): entry.value as bool
+        };
+
+        final gameDurationsMap = config['gameDurations'] as Map<String, dynamic>? ?? {};
+        gameDurations = {
+          for (var entry in gameDurationsMap.entries)
+            int.parse(entry.key): entry.value as int
+        };
+
+        final gameShowInstructionsMap = config['gameShowInstructions'] as Map<String, dynamic>? ?? {};
+        gameShowInstructions = {
+          for (var entry in gameShowInstructionsMap.entries)
+            int.parse(entry.key): entry.value as bool
+        };
+
+        enableLeadOff = config['enableLeadOff'] as bool? ?? false;
+        enableRestingCollection = config['enableRestingCollection'] as bool? ?? false;
+        autoGenerateReport = config['autoGenerateReport'] as bool? ?? true;
+        debugPrint('加载评估方案配置成功: $id');
+      }
+    } catch (e) {
+      debugPrint('加载评估方案配置失败: $e');
+    }
+  }
 }
 
 // Game Data
