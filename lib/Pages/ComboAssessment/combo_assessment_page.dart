@@ -20,6 +20,7 @@ import '../ClinicalScale/scale_sai.dart';
 import '../config.dart';
 import 'Components/lead_off.dart';
 import 'Components/resting_collection.dart';
+import 'combo_assessment_complete_page.dart';
 import 'combo_report_page.dart';
 
 // ==========================================
@@ -180,10 +181,40 @@ class _ComboAssessmentPageState extends State<ComboAssessmentPage> {
       print('_navItems: ${_navItems.map((e) => e.title).toList()}');
       if (_comboManager.completedIndices.length == _navItems.length) {
         // 所有项完成，显示综合报告
-        print('所有项已完成，跳转到综合报告');
-        _showComboReport();
+        // print('所有项已完成，跳转到综合报告');
+        // _showComboReport();
+        print('所有项已完成，退出综合评估');
+        _showCompleteDialog();
       }
     }
+  }
+
+  // 显示完成页
+  void _showCompleteDialog() async {
+    // 在显示报告之前停止录制
+    await _comboManager.endComboAssessment();
+
+    // 确保 EasyLoading 弹窗已经关闭（可能因为路由切换导致之前的 dismiss 失效）
+    if (EasyLoading.isShow) {
+      EasyLoading.dismiss(animation: false);
+    }
+
+    // 添加一个短暂的延迟确保弹窗完全关闭
+    await Future.delayed(const Duration(milliseconds: 100));
+    // 跳转到完成页面
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ComboAssessmentCompletePage(
+          title: widget.comboData.title,
+          onConfirm: () {
+            // 可以在这里执行返回首页或其他操作
+            Navigator.of(context).pop(); // 如果是从弹窗调用的
+            // 或者使用 Navigator.pushReplacementNamed(context, '/home');
+          },
+        ),
+      ),
+    );
   }
 
   // 显示综合报告
