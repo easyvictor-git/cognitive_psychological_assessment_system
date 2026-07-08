@@ -84,8 +84,14 @@ const int optionMaxScore = 3;
 // ----------------------
 class GAD7AssessmentPage extends StatefulWidget {
   final bool isInComboMode;
+  final bool canBack;
   final Function(Map<String, dynamic>)? onCompleted;
-  const GAD7AssessmentPage({super.key, this.isInComboMode = false, this.onCompleted});
+  const GAD7AssessmentPage({
+    super.key,
+    this.isInComboMode = false,
+    this.canBack = true,
+    this.onCompleted,
+  });
 
   @override
   State<GAD7AssessmentPage> createState() => _GAD7AssessmentPageState();
@@ -278,6 +284,7 @@ class _GAD7AssessmentPageState extends State<GAD7AssessmentPage> {
 
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: widget.canBack,
         title: Row(
           children: [
             Container(

@@ -114,8 +114,14 @@ const int optionMaxScore = 4;
 // ----------------------
 class BisBasAssessmentPage extends StatefulWidget {
   final bool isInComboMode;
+  final bool canBack;
   final void Function(Map<String, dynamic>)? onCompleted;
-  const BisBasAssessmentPage({super.key, this.isInComboMode = false, this.onCompleted});
+  const BisBasAssessmentPage({
+    super.key,
+    this.isInComboMode = false,
+    this.canBack = true,
+    this.onCompleted,
+  });
 
   @override
   State<BisBasAssessmentPage> createState() => _BisBasAssessmentPageState();
@@ -355,6 +361,7 @@ class _BisBasAssessmentPageState extends State<BisBasAssessmentPage> {
 
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: widget.canBack,
         title: Row(
           children: [
             Container(

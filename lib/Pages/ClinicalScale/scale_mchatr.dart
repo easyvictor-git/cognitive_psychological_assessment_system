@@ -96,8 +96,14 @@ int optionMaxScore = 1;
 // ==========================================
 class MChatAssessmentPage extends StatefulWidget {
   final bool isInComboMode;
+  final bool canBack;
   final Function(Map<String, dynamic>)? onCompleted;
-  const MChatAssessmentPage({super.key, this.isInComboMode = false, this.onCompleted});
+  const MChatAssessmentPage({
+    super.key,
+    this.isInComboMode = false,
+    this.canBack = true,
+    this.onCompleted,
+  });
 
   @override
   State<MChatAssessmentPage> createState() => _MChatAssessmentPageState();
@@ -292,6 +298,7 @@ class _MChatAssessmentPageState extends State<MChatAssessmentPage> {
 
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: widget.canBack,
         title: Row(
           children: [
             Container(
@@ -318,7 +325,6 @@ class _MChatAssessmentPageState extends State<MChatAssessmentPage> {
             ),
           ],
         ),
-        automaticallyImplyLeading: false,
       ),
       body: Column(
         children: [

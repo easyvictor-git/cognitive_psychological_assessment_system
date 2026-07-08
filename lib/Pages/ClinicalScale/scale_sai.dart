@@ -102,8 +102,14 @@ int optionMaxScore = 4;
 // ----------------------
 class SAIAssessmentPage extends StatefulWidget {
   final bool isInComboMode;
+  final bool canBack;
   final void Function(Map<String, dynamic>)? onCompleted;
-  const SAIAssessmentPage({super.key, this.isInComboMode = false, this.onCompleted});
+  const SAIAssessmentPage({
+    super.key,
+    this.isInComboMode = false,
+    this.canBack = true,
+    this.onCompleted,
+  });
 
   @override
   State<SAIAssessmentPage> createState() => _SAIAssessmentPageState();
@@ -331,6 +337,7 @@ class _SAIAssessmentPageState extends State<SAIAssessmentPage> {
 
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: widget.canBack,
         title: Row(
           children: [
             Container(

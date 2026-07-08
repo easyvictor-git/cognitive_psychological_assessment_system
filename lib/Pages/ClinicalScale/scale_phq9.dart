@@ -83,8 +83,14 @@ const optionMaxScore = 3;
 // ----------------------
 class PHQ9AssessmentPage extends StatefulWidget {
   final bool isInComboMode;
+  final bool canBack;
   final Function(Map<String, dynamic>)? onCompleted;
-  const PHQ9AssessmentPage({super.key, this.isInComboMode = false, this.onCompleted});
+  const PHQ9AssessmentPage({
+    super.key,
+    this.isInComboMode = false,
+    this.canBack = true,
+    this.onCompleted,
+  });
 
   @override
   State<PHQ9AssessmentPage> createState() => _PHQ9AssessmentPageState();
@@ -328,6 +334,7 @@ class _PHQ9AssessmentPageState extends State<PHQ9AssessmentPage> {
 
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: widget.canBack,
         title: Row(
           children: [
             Container(
@@ -356,7 +363,7 @@ class _PHQ9AssessmentPageState extends State<PHQ9AssessmentPage> {
         children: [
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+            padding: const EdgeInsets.all(16),
             color: Colors.white,
             child: const Text(
               "在过去两周内，您被以下问题困扰的频率如何？",

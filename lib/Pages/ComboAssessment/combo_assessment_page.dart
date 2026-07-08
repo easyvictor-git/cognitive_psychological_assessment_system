@@ -492,39 +492,39 @@ class _ComboAssessmentPageState extends State<ComboAssessmentPage> {
     // 根据量表名称返回对应的量表页面，传入isInComboMode参数和onCompleted回调
     switch (simplifiedName) {
       case 'PHQ-9':
-        return PHQ9AssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
+        return PHQ9AssessmentPage(isInComboMode: true, canBack: false, onCompleted: _markCurrentItemCompleted);
       case 'GAD-7':
-        return GAD7AssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
+        return GAD7AssessmentPage(isInComboMode: true, canBack: false, onCompleted: _markCurrentItemCompleted);
       case 'MMSE':
-        return MMSEAssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
+        return MMSEAssessmentPage(isInComboMode: true, canBack: false, onCompleted: _markCurrentItemCompleted);
       case 'MoCA':
-        return MoCAAssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
+        return MoCAAssessmentPage(isInComboMode: true, canBack: false, onCompleted: _markCurrentItemCompleted);
       case 'M-CHAT':
-        return MChatAssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
+        return MChatAssessmentPage(isInComboMode: true, canBack: false, onCompleted: _markCurrentItemCompleted);
       case 'AQ10':
       case 'AQ10 孤独症谱系评估':
       case 'AQ10 孤独症谱系评估(简版)':
-        return AQ10AssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
+        return AQ10AssessmentPage(isInComboMode: true, canBack: false, onCompleted: _markCurrentItemCompleted);
       case 'AQ50':
-        return AQ50AssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
+        return AQ50AssessmentPage(isInComboMode: true, canBack: false, onCompleted: _markCurrentItemCompleted);
       case 'AD8':
-        return AD8AssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
+        return AD8AssessmentPage(isInComboMode: true, canBack: false, onCompleted: _markCurrentItemCompleted);
       case 'HAMD':
-        return HAMDAssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
+        return HAMDAssessmentPage(isInComboMode: true, canBack: false, onCompleted: _markCurrentItemCompleted);
       case 'HAMA':
-        return HAMAAssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
+        return HAMAAssessmentPage(isInComboMode: true, canBack: false, onCompleted: _markCurrentItemCompleted);
       case 'PANAS':
-        return PANASAssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
+        return PANASAssessmentPage(isInComboMode: true, canBack: false, onCompleted: _markCurrentItemCompleted);
       case 'S-AI':
-        return SAIAssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
+        return SAIAssessmentPage(isInComboMode: true, canBack: false, onCompleted: _markCurrentItemCompleted);
       case 'QIDS':
       case 'QIDS-SR16':
-        return QIDSAssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
+        return QIDSAssessmentPage(isInComboMode: true, canBack: false, onCompleted: _markCurrentItemCompleted);
       case 'DARS':
-        return DARSAssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
+        return DARSAssessmentPage(isInComboMode: true, canBack: false, onCompleted: _markCurrentItemCompleted);
       case 'BIS':
       case 'BIS/BAS':
-        return BisBasAssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
+        return BisBasAssessmentPage(isInComboMode: true, canBack: false, onCompleted: _markCurrentItemCompleted);
       default:
         return Center(
           child: Text('量表页面开发中: $simplifiedName'),

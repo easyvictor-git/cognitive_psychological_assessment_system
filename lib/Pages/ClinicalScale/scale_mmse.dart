@@ -182,8 +182,14 @@ const List<MMSEItem> mmseQuestions = [
 // ==========================================
 class MMSEAssessmentPage extends StatefulWidget {
   final bool isInComboMode;
+  final bool canBack;
   final void Function(Map<String, dynamic>)? onCompleted;
-  const MMSEAssessmentPage({super.key, this.isInComboMode = false, this.onCompleted});
+  const MMSEAssessmentPage({
+    super.key,
+    this.isInComboMode = false,
+    this.canBack = true,
+    this.onCompleted,
+  });
 
   @override
   State<MMSEAssessmentPage> createState() => _MMSEAssessmentPageState();
@@ -351,6 +357,7 @@ class _MMSEAssessmentPageState extends State<MMSEAssessmentPage> {
 
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: widget.canBack,
         title: Row(
           children: [
             Container(
@@ -377,7 +384,6 @@ class _MMSEAssessmentPageState extends State<MMSEAssessmentPage> {
             ),
           ],
         ),
-        automaticallyImplyLeading: false,
       ),
       body: Column(
         children: [

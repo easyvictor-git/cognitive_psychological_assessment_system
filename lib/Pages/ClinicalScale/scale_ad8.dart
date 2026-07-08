@@ -87,8 +87,14 @@ const int optionMaxScore = 1;
 // ----------------------
 class AD8AssessmentPage extends StatefulWidget {
   final bool isInComboMode;
+  final bool canBack;
   final void Function(Map<String, dynamic>)? onCompleted;
-  const AD8AssessmentPage({super.key, this.isInComboMode = false, this.onCompleted});
+  const AD8AssessmentPage({
+    super.key,
+    this.isInComboMode = false,
+    this.canBack = true,
+    this.onCompleted,
+  });
 
   @override
   State<AD8AssessmentPage> createState() => _AD8AssessmentPageState();
@@ -289,6 +295,7 @@ class _AD8AssessmentPageState extends State<AD8AssessmentPage> {
 
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: widget.canBack,
         title: Row(
           children: [
             Container(

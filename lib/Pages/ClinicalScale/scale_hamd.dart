@@ -963,8 +963,14 @@ const int optionMaxScore = 4;
 // ----------------------
 class HAMDAssessmentPage extends StatefulWidget {
   final bool isInComboMode;
+  final bool canBack;
   final void Function(Map<String, dynamic>)? onCompleted;
-  const HAMDAssessmentPage({super.key, this.isInComboMode = false, this.onCompleted});
+  const HAMDAssessmentPage({
+    super.key,
+    this.isInComboMode = false,
+    this.canBack = true,
+    this.onCompleted,
+  });
 
   @override
   State<HAMDAssessmentPage> createState() => _HAMDAssessmentPageState();
@@ -1186,6 +1192,7 @@ class _HAMDAssessmentPageState extends State<HAMDAssessmentPage> {
 
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: widget.canBack,
         title: Row(
           children: [
             Container(

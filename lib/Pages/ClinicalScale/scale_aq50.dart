@@ -158,8 +158,14 @@ const int optionMaxScore = 1;
 // ----------------------
 class AQ50AssessmentPage extends StatefulWidget {
   final bool isInComboMode;
+  final bool canBack;
   final void Function(Map<String, dynamic>)? onCompleted;
-  const AQ50AssessmentPage({super.key, this.isInComboMode = false, this.onCompleted});
+  const AQ50AssessmentPage({
+    super.key,
+    this.isInComboMode = false,
+    this.canBack = true,
+    this.onCompleted,
+  });
 
   @override
   State<AQ50AssessmentPage> createState() => _AQ50AssessmentPageState();
@@ -389,6 +395,7 @@ class _AQ50AssessmentPageState extends State<AQ50AssessmentPage> {
 
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: widget.canBack,
         title: Row(
           children: [
             Container(

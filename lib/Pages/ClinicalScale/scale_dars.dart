@@ -166,8 +166,14 @@ const int optionMaxScore = 4;
 // ----------------------
 class DARSAssessmentPage extends StatefulWidget {
   final bool isInComboMode;
+  final bool canBack;
   final void Function(Map<String, dynamic>)? onCompleted;
-  const DARSAssessmentPage({super.key, this.isInComboMode = false, this.onCompleted});
+  const DARSAssessmentPage({
+    super.key,
+    this.isInComboMode = false,
+    this.canBack = true,
+    this.onCompleted,
+  });
 
   @override
   State<DARSAssessmentPage> createState() => _DARSAssessmentPageState();
@@ -373,6 +379,7 @@ class _DARSAssessmentPageState extends State<DARSAssessmentPage> {
 
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: widget.canBack,
         title: Row(
           children: [
             Container(

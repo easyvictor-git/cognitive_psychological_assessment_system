@@ -101,8 +101,14 @@ const int optionMaxScore = 1;
 // ----------------------
 class PANASAssessmentPage extends StatefulWidget {
   final bool isInComboMode;
+  final bool canBack;
   final void Function(Map<String, dynamic>)? onCompleted;
-  const PANASAssessmentPage({super.key, this.isInComboMode = false, this.onCompleted});
+  const PANASAssessmentPage({
+    super.key,
+    this.isInComboMode = false,
+    this.canBack = true,
+    this.onCompleted,
+  });
 
   @override
   State<PANASAssessmentPage> createState() => _PANASAssessmentPageState();
@@ -301,6 +307,7 @@ class _PANASAssessmentPageState extends State<PANASAssessmentPage> {
 
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: widget.canBack,
         title: Row(
           children: [
             Container(
