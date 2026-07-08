@@ -3,10 +3,18 @@ import 'package:epstudio_base_flutter/epstudio_base_flutter.dart' as base;
 import 'package:flutter/material.dart';
 import 'dart:async';
 import 'dart:math';
-import 'package:cognitive_psychological_assessment_system/Common/Algorithms/paradigm_analyzer.dart';
 import 'package:cognitive_psychological_assessment_system/Model/report_model.dart';
+import 'Components/ScaleReportContent/scale_report_content.dart';
 
 const int optionMaxScore = 5;
+
+// 用于在切换词组时保存/恢复题目状态
+class _QuestionState {
+  bool? boolResult;
+  int? selectedScore;
+  Map<int, bool> subTaskResults;
+  _QuestionState({this.boolResult, this.selectedScore, this.subTaskResults = const {}});
+}
 
 void main() {
   runApp(const MoCAApp());
@@ -162,9 +170,29 @@ class _MoCAAssessmentPageState extends State<MoCAAssessmentPage> {
   }
 
   void _updateWordGroup(int index) {
+    // 保存当前所有题目的答题状态
+    final savedStates = <int, _QuestionState>{};
+    for (var q in questions) {
+      savedStates[q.id] = _QuestionState(
+        boolResult: q.boolResult,
+        selectedScore: q.selectedScore,
+        subTaskResults: Map<int, bool>.from(q.subTaskResults),
+      );
+    }
+
     setState(() {
       _selectedGroupIndex = index;
       _initQuestions();
+
+      // 恢复答题状态
+      for (var q in questions) {
+        final saved = savedStates[q.id];
+        if (saved != null) {
+          q.boolResult = saved.boolResult;
+          q.selectedScore = saved.selectedScore;
+          q.subTaskResults = Map<int, bool>.from(saved.subTaskResults);
+        }
+      }
     });
   }
 
@@ -352,7 +380,7 @@ class _MoCAAssessmentPageState extends State<MoCAAssessmentPage> {
   Map<String, dynamic> getResultInterpretation(int score) {
     bool isNormal = score >= 26;
     return {
-      "text": isNormal ? "认知功能正常" : "存在认知损害风险",
+      "level": isNormal ? "认知功能正常" : "存在认知损害风险",
       "desc": isNormal ? "您的认知功能评估得分正常，表明您的注意力、记忆力、语言能力等认知领域表现良好。" : "您的认知功能评估得分低于正常范围，建议进一步进行专业的认知评估和干预。",
       "color": isNormal ? const Color(0xFF388E3C) : const Color(0xFFD32F2F),
     };
@@ -379,7 +407,7 @@ class _MoCAAssessmentPageState extends State<MoCAAssessmentPage> {
         totalScore: totalScore,
         maxScore: 30,
         type: map["sub"],
-        severityLevel: resultInfo['text'],
+        severityLevel: resultInfo['level'],
         updateTime: nowTime,
         color: resultInfo['color'],
         desc: resultInfo['desc'],
@@ -850,12 +878,11 @@ class _MoCAAssessmentPageState extends State<MoCAAssessmentPage> {
 // ==========================================
 // 4. 报告内容组件（可嵌入其他页面）
 // ==========================================
-class MoCAReportContent extends StatefulWidget {
+class MoCAReportContent extends StatelessWidget {
   final int totalScore;
   final int maxScore;
   final Map<String, dynamic> resultData;
   final List<int> questionScores;
-  final List<String> categoryLabels;
   final String? id;
 
   const MoCAReportContent({
@@ -864,187 +891,67 @@ class MoCAReportContent extends StatefulWidget {
     required this.maxScore,
     required this.resultData,
     required this.questionScores,
-    required this.categoryLabels,
     this.id,
   });
 
-  @override
-  State<MoCAReportContent> createState() => _MoCAReportContentState();
-}
+  // MoCA 20 题(跳过 id=5 记忆词组) → 8 个认知域映射
+  static const List<({String category, int max})> _domainMapping = [
+    (category: '视空间/执行', max: 1),  // Q1 连线
+    (category: '视空间/执行', max: 1),  // Q2 立方体
+    (category: '视空间/执行', max: 3),  // Q3 画钟
+    (category: '命名', max: 3),          // Q4 命名
+    (category: '注意', max: 1),          // Q6 数字正背
+    (category: '注意', max: 1),          // Q7 数字倒背
+    (category: '注意', max: 1),          // Q8 字母A
+    (category: '注意', max: 3),          // Q9 连续减7 (4-5 correct → 3 pts)
+    (category: '语言', max: 1),          // Q10 句子复述
+    (category: '语言', max: 1),          // Q11 词汇流畅性
+    (category: '抽象', max: 1),          // Q12 抽象(火车-自行车)
+    (category: '抽象', max: 1),          // Q13 抽象(手表-尺子)
+    (category: '延迟回忆', max: 5),      // Q14 延迟回忆
+    (category: '定向', max: 1),          // Q15-20 定向
+    (category: '定向', max: 1),
+    (category: '定向', max: 1),
+    (category: '定向', max: 1),
+    (category: '定向', max: 1),
+    (category: '定向', max: 1),
+  ];
 
-class _MoCAReportContentState extends State<MoCAReportContent> {
-  String description = "";
-  bool isLoading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _fetchAnalysisResult();
-  }
-
-  updateEvaluationRecord(EvaluationRecordsVO recordsVO) async {
-    var result = await EPStudioCtl.instance.supabaseCtl.updateEvaluationRecord(recordsVO);
-    print("result 更新量表数据: ${result}");
-  }
-
-  Future<void> _fetchAnalysisResult() async {
-    if (widget.id == null) {
-      if (mounted) {
-        setState(() {
-          description = widget.resultData['desc'];
-          isLoading = false;
-        });
-      }
-      return;
+  Map<String, ({int score, int max})> _getDomainScores() {
+    Map<String, ({int score, int max})> result = {};
+    for (int i = 0; i < _domainMapping.length && i < questionScores.length; i++) {
+      final m = _domainMapping[i];
+      final entry = result.putIfAbsent(m.category, () => (score: 0, max: 0));
+      result[m.category] = (score: entry.score + questionScores[i], max: entry.max + m.max);
     }
-
-    try {
-      final String scoresDetail = widget.questionScores.join('、');
-      final analyzer = CognitiveParadigmAnalyzer();
-      final result1 = await analyzer.analyze(
-        paradigmId: 'Scales-MoCA',
-        indexList: ['scoresDetail'],
-        rawData: {'scoresDetail': scoresDetail},
-        participantInfo: '',
-        clinicalContext: '',
-      );
-      final jsonResult = result1.toJson();
-      if (jsonResult.containsKey('analysis') && jsonResult['analysis'] is Map) {
-        final analysis = jsonResult['analysis'] as Map;
-        if (analysis.containsKey('content')) {
-          String analysisContent = analysis['content'] as String;
-          if (mounted) {
-            setState(() {
-              description = analysisContent;
-            });
-          }
-
-          EvaluationRecordsVO recordsVO = EvaluationRecordsVO(
-              id: widget.id!, reportData: {"AIDesc": analysisContent});
-          await updateEvaluationRecord(recordsVO);
-        }
-      }
-    } catch (e) {
-      print('获取分析结果失败: $e');
-      if (mounted) {
-        setState(() {
-          description = widget.resultData['desc'];
-        });
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          isLoading = false;
-        });
-      }
-    }
+    return result;
   }
 
   @override
   Widget build(BuildContext context) {
-    final Color themeColor = widget.resultData['color'] ?? Colors.deepPurple;
-    final bool isNormal = widget.totalScore >= 26;
-
-    // 计算各分类得分
-    Map<String, int> categoryScores = {};
-    List<String> categories = ["视空间/执行", "命名", "记忆", "注意", "语言", "抽象", "延迟回忆", "定向"];
-    int qIndex = 0;
-    for (int i = 0; i < categories.length; i++) {
-      String cat = categories[i];
-      categoryScores[cat] = widget.questionScores[qIndex++] ?? 0;
-    }
+    final domainScores = _getDomainScores();
+    final themeColor = resultData['color'] as Color? ?? Colors.deepPurple;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // 头部总分卡片
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: const BorderRadius.only(
-              bottomLeft: Radius.circular(30),
-              bottomRight: Radius.circular(30),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: themeColor.withOpacity(0.1),
-                blurRadius: 10,
-                offset: const Offset(0, 5),
-              ),
-            ],
-          ),
-          child: Column(
-            children: [
-              const Text(
-                "总评分",
-                style: TextStyle(fontSize: 16, color: Colors.grey),
-              ),
-              const SizedBox(height: 16),
-              Stack(
-                alignment: Alignment.center,
-                children: [
-                  SizedBox(
-                    width: 120,
-                    height: 120,
-                    child: CircularProgressIndicator(
-                      value: widget.totalScore / widget.maxScore,
-                      strokeWidth: 10,
-                      backgroundColor: Colors.grey[200],
-                      valueColor: AlwaysStoppedAnimation<Color>(themeColor),
-                    ),
-                  ),
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        "${widget.totalScore}",
-                        style: TextStyle(
-                          fontSize: 36,
-                          fontWeight: FontWeight.bold,
-                          color: themeColor,
-                        ),
-                      ),
-                      Text(
-                        "/ ${widget.maxScore}",
-                        style: const TextStyle(fontSize: 14, color: Colors.grey),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: themeColor.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  widget.resultData['level'],
-                  style: TextStyle(
-                    color: themeColor,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                isNormal ? "得分 ≥ 26 分" : "得分 < 26 分 (提示需进一步检查)",
-                style: TextStyle(color: Colors.grey[500], fontSize: 12),
-              ),
-            ],
+        // 共用报告组件
+        ScaleReportContent(
+          score: totalScore,
+          maxScore: maxScore,
+          optionMaxScore: optionMaxScore,
+          resultData: resultData,
+          questionScores: questionScores,
+          id: id ?? '',
+          config: ScaleReportConfig(
+            paradigmId: 'Scales-MoCA',
+            scaleName: 'MoCA',
+            defaultDesc: resultData['desc'] ?? '',
+            themeColor: themeColor,
           ),
         ),
-
-        const SizedBox(height: 20),
-
-        // 详细得分列表
+        const SizedBox(height: 16),
+        // MoCA 特有：认知域分项详情
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Column(
@@ -1055,7 +962,8 @@ class _MoCAReportContentState extends State<MoCAReportContent> {
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 12),
-              ...categoryScores.entries.map((entry) {
+              ...domainScores.entries.map((entry) {
+                final info = entry.value;
                 return Card(
                   elevation: 0,
                   margin: const EdgeInsets.only(bottom: 8),
@@ -1065,24 +973,13 @@ class _MoCAReportContentState extends State<MoCAReportContent> {
                   ),
                   child: ListTile(
                     leading: CircleAvatar(
-                      backgroundColor: Colors.deepPurple.withOpacity(0.1),
-                      child: Icon(
-                        Icons.analytics,
-                        color: Colors.deepPurple,
-                        size: 20,
-                      ),
+                      backgroundColor: themeColor.withOpacity(0.1),
+                      child: Icon(Icons.analytics, color: themeColor, size: 20),
                     ),
-                    title: Text(
-                      entry.key,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
+                    title: Text(entry.key, style: const TextStyle(fontWeight: FontWeight.w600)),
                     trailing: Text(
-                      "${entry.value} 分",
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.grey[800],
-                      ),
+                      "${info.score} / ${info.max} 分",
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.grey[800]),
                     ),
                   ),
                 );
@@ -1090,67 +987,23 @@ class _MoCAReportContentState extends State<MoCAReportContent> {
             ],
           ),
         ),
-
-        const SizedBox(height: 32),
-
-        // 结果解读
+        const SizedBox(height: 24),
+        // 量表说明
         Container(
-          padding: const EdgeInsets.all(24),
+          margin: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.grey[200]!),
+            color: Colors.grey[100],
+            borderRadius: BorderRadius.circular(8),
           ),
-          child: Column(
+          child: const Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Icon(Icons.info_outline_rounded, color: themeColor),
-                  const SizedBox(width: 8),
-                  Text("结果解读",
-                      style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.grey[800])),
-                ],
-              ),
-              const SizedBox(height: 12),
-              isLoading ?
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  CircularProgressIndicator(color: themeColor),
-                  const SizedBox(width: 12),
-                  const Text("正在生成专业分析...", style: TextStyle(color: Colors.grey)),
-                ],
-              ) :
+              Text("量表说明：", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+              SizedBox(height: 4),
               Text(
-                description,
-                style: TextStyle(
-                  fontSize: 16,
-                  height: 1.6,
-                  color: Colors.grey[800],
-                ),
-              ),
-              const SizedBox(height: 24),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.grey[100],
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text("量表说明：", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                    SizedBox(height: 4),
-                    Text(
-                      "MoCA（Montreal Cognitive Assessment）是一种用于快速筛查认知功能障碍的工具，涵盖视空间/执行、命名、记忆、注意力、语言、抽象思维和定向等多个认知领域。",
-                      style: TextStyle(fontSize: 12, color: Colors.grey, height: 1.4),
-                    ),
-                  ],
-                ),
+                "MoCA（Montreal Cognitive Assessment）是一种用于快速筛查认知功能障碍的工具，涵盖视空间/执行、命名、记忆、注意力、语言、抽象思维和定向等多个认知领域。",
+                style: TextStyle(fontSize: 12, color: Colors.grey, height: 1.4),
               ),
             ],
           ),
@@ -1178,7 +1031,7 @@ class MoCAReportPage extends StatelessWidget {
   Map<String, dynamic> getResultInterpretation() {
     bool isNormal = totalScore >= 26;
     return {
-      "text": isNormal ? "认知功能正常" : "存在认知损害风险",
+      "level": isNormal ? "认知功能正常" : "存在认知损害风险",
       "desc": isNormal ? "您的认知功能评估得分正常，表明您的注意力、记忆力、语言能力等认知领域表现良好。" : "您的认知功能评估得分低于正常范围，建议进一步进行专业的认知评估和干预。",
       "color": isNormal ? const Color(0xFF388E3C) : const Color(0xFFD32F2F),
     };
@@ -1207,7 +1060,6 @@ class MoCAReportPage extends StatelessWidget {
           maxScore: 30,
           resultData: resultInfo,
           questionScores: questionScores,
-          categoryLabels: ["视空间/执行", "命名", "记忆", "注意", "语言", "抽象", "延迟回忆", "定向"],
           id: id,
         ),
       ),

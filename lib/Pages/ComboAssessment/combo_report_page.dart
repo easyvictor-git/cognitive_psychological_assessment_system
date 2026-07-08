@@ -497,7 +497,6 @@ class _ComboReportPageState extends State<ComboReportPage> {
           maxScore: maxScore,
           resultData: resultData,
           questionScores: questionScores.cast<int>(),
-          categoryLabels: ["视空间/执行", "命名", "记忆", "注意", "语言", "抽象", "延迟回忆", "定向"],
           id: id,
         );
       } else if (scaleName.contains('MMSE') && id != null && id.isNotEmpty) {
@@ -506,7 +505,6 @@ class _ComboReportPageState extends State<ComboReportPage> {
           maxScore: maxScore,
           resultData: resultData,
           questionScores: questionScores.cast<int>(),
-          domainLabels: ["定向力", "记忆力 (即时)", "注意力与计算", "回忆力 (延迟)", "语言与视空间"],
           id: id,
         );
       } else if (scaleName.contains('HAMD') && id != null && id.isNotEmpty) {
