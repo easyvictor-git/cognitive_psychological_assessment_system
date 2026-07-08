@@ -11,6 +11,7 @@ import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'Enums/Scale/scale.dart';
 import 'Pages/ClinicalScale/scale_page.dart';
 import 'Pages/ComboAssessment/combo_assessment_page.dart';
 import 'Pages/config.dart';
@@ -55,23 +56,7 @@ class MockMsgEvent {
 final GlobalState globalState = GlobalState.getInstance();
 
 // 1. 量表数据
-final List<Map<String, dynamic>> scaleItems = [
-  {'code': 'phq_9', 'title': 'PHQ-9', 'sub': '抑郁症自评', 'icon': Icons.assignment, 'color': Colors.indigo},
-  {'code': 'gad_7', 'title': 'GAD-7', 'sub': '焦虑症筛查', 'icon': Icons.waves, 'color': Colors.blueGrey},
-  {'code': 'mmse', 'title': 'MMSE', 'sub': '精神状态检查', 'icon': Icons.psychology, 'color': Colors.teal},
-  {'code': 'moca', 'title': 'MoCA', 'sub': '蒙特利尔评估', 'icon': Icons.menu_book, 'color': Colors.deepPurple},
-  {'code': 'm_chat', 'title': 'M-CHAT', 'sub': '婴幼儿孤独症', 'icon': Icons.child_friendly, 'color': Colors.pink[300]},
-  {'code': 'aq10', 'title': 'AQ10', 'sub': '孤独症谱系(简版)', 'icon': Icons.extension, 'color': Colors.orange[800]},
-  {'code': 'aq50', 'title': 'AQ50', 'sub': '孤独症谱系(完整版)', 'icon': Icons.extension, 'color': Colors.orange[600]},
-  {'code': 'ad8', 'title': 'AD8', 'sub': '早期痴呆', 'icon': Icons.hourglass_empty, 'color': Colors.brown},
-  {'code': 'hamd', 'title': 'HAMD', 'sub': '汉密尔顿抑郁', 'icon': Icons.assignment_ind, 'color': const Color(0xFF1976D2)},
-  {'code': 'hama', 'title': 'HAMA', 'sub': '汉密尔顿焦虑', 'icon': Icons.warning_amber_rounded, 'color': const Color(0xFFFF7043)},
-  {'code': 'dars', 'title': 'DARS', 'sub': '快感缺失评定', 'icon': Icons.filter_hdr_rounded, 'color': const Color(0xFF6E665F)},
-  {'code': 'panas', 'title': 'PANAS', 'sub': '情感量表', 'icon': Icons.contrast, 'color': const Color(0xFFAB47BC)},
-  {'code': 'qids_sr16', 'title': 'QIDS-SR16', 'sub': '抑郁症状快速', 'icon': Icons.fact_check_outlined, 'color': const Color(0xFF5C6BC0)},
-  {'code': 's_ai', 'title': 'S-AI', 'sub': '焦虑敏感问卷', 'icon': Icons.timer_outlined, 'color': const Color(0xFFEF5350)},
-  {'code': 'bis_bas', 'title': 'BIS/BAS', 'sub': '行为抑制激活', 'icon': Icons.compare_arrows_rounded, 'color': const Color(0xFF26A69A)},
-];
+final List<Map<String, dynamic>> scaleItems = Scale.toListMap();
 
 // 2. 任务数据
 final List<Map<String, dynamic>> taskItems = [
