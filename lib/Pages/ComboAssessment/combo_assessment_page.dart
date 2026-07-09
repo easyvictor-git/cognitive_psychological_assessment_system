@@ -1,7 +1,11 @@
+import 'package:cognitive_psychological_assessment_system/States/global_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 
+import '../../Enums/Game/game.dart';
+import '../../Enums/Scale/scale.dart';
 import '../../States/combo_assessment_manager.dart';
+import '../../Utils/game_utils.dart';
 import '../ClinicalScale/scale_ad8.dart';
 import '../ClinicalScale/scale_aq10.dart';
 import '../ClinicalScale/scale_aq50.dart';
@@ -30,15 +34,15 @@ class ComboNavItem {
   final String title;       // 显示标题
   final String type;        // 'scale' 或 'game'
   final int index;          // 在各自列表中的索引
-  final int? gameId;        // 游戏ID（如果是游戏）
   bool completed;           // 标记是否已完成
+  dynamic value;
 
   ComboNavItem({
     required this.title,
     required this.type,
     required this.index,
-    this.gameId,
     this.completed = false,
+    this.value,
   });
 }
 
@@ -156,8 +160,8 @@ class _ComboAssessmentPageState extends State<ComboAssessmentPage> {
       ComboResult result = ComboResult(
         type: currentItem.type,
         name: currentItem.title,
-        scaleId: currentItem.type == 'scale' ? currentItem.index.toString() : null,
-        gameId: currentItem.type == 'game' ? currentItem.gameId : null,
+        scaleId: currentItem.type == 'scale' ? (currentItem.value as Scale).code : null,
+        gameId: currentItem.type == 'game' ? (currentItem.value as Game).code : null,
         data: resultData,
       );
 
@@ -242,9 +246,6 @@ class _ComboAssessmentPageState extends State<ComboAssessmentPage> {
   void _buildNavItems() {
     _navItems = [];
 
-    // 获取游戏列表
-    List<GameData> games = generateMockGames();
-
     if (widget.comboData.enableLeadOff) {
       String name = '阻抗检测';
       // 简化量表名称（去除括号内的内容和单独的括号）
@@ -267,36 +268,30 @@ class _ComboAssessmentPageState extends State<ComboAssessmentPage> {
       ));
     }
 
-    // 添加量表
-    for (int i = 0; i < widget.comboData.selectedScales.length; i++) {
-      String scaleName = widget.comboData.selectedScales[i];
-      // 简化量表名称（去除括号内的内容和单独的括号）
-      String displayName = scaleName.replaceAll(RegExp(r'\s*\([^)]*\)|\s*\)'), '');
-      _navItems.add(ComboNavItem(
-        title: displayName,
-        type: 'scale',
-        index: i,
-      ));
-    }
+    // 添加量表和游戏
+    for (int i = 0; i < widget.comboData.items.length; i++) {
+      var item = widget.comboData.items[i];
 
-    // 添加游戏
-    widget.comboData.selectedGameIds.forEach((gameId, isSelected) {
-      if (isSelected) {
-        String gameTitle = '未知游戏';
-        for (var game in games) {
-          if (game.id == gameId) {
-            gameTitle = game.title;
-            break;
-          }
-        }
+      if (item is Scale) {
+        // 简化量表名称（去除括号内的内容和单独的括号）
+        String displayName = item.title.replaceAll(RegExp(r'\s*\([^)]*\)|\s*\)'), '');
         _navItems.add(ComboNavItem(
-          title: gameTitle,
+          title: displayName,
+          type: 'scale',
+          index: i,
+          value: item,
+        ));
+      } else if (item is Game) {
+        // 简化量表名称（去除括号内的内容和单独的括号）
+        String displayName = item.title.replaceAll(RegExp(r'\s*\([^)]*\)|\s*\)'), '');
+        _navItems.add(ComboNavItem(
+          title: displayName,
           type: 'game',
-          index: gameId,
-          gameId: gameId,
+          index: i,
+          value: item,
         ));
       }
-    });
+    }
   }
 
   @override
@@ -400,7 +395,7 @@ class _ComboAssessmentPageState extends State<ComboAssessmentPage> {
                   ? Column(
                 children: [
                   Expanded(
-                    child: _buildContent(_navItems[_selectedIndex]),
+                    child: _buildContent(globalState, _navItems[_selectedIndex]),
                   ),
                   // 已完成状态指示器
                   // Container(
@@ -443,18 +438,17 @@ class _ComboAssessmentPageState extends State<ComboAssessmentPage> {
     );
   }
 
-  Widget _buildContent(ComboNavItem item) {
+  Widget _buildContent(GlobalState globalState, ComboNavItem item) {
     switch (item.type) {
       case 'component':
       // 显示组件内容
         return _buildComponentContent(item.index);
       case 'scale':
       // 显示量表内容
-        String scaleName = widget.comboData.selectedScales[item.index];
-        return _buildScaleContent(scaleName);
+        return _buildScaleContent(item.value as Scale);
       case 'game':
       // 显示游戏内容
-        return _buildGameContent(item.gameId!);
+        return _buildGameContent(globalState, item.value as Game);
       default:
         return Container();
     }
@@ -478,52 +472,48 @@ class _ComboAssessmentPageState extends State<ComboAssessmentPage> {
     }
   }
 
-  Widget _buildScaleContent(String scaleName) {
+  Widget _buildScaleContent(Scale scale) {
     // 打印量表参数
     print('========== 量表选择参数 ==========');
-    print('原始量表名称: "$scaleName"');
+    print('原始量表名称: "${scale.title}"');
 
     // 简化量表名称（去除括号内的内容和单独的括号）
-    String simplifiedName = scaleName.replaceAll(RegExp(r'\s*\([^)]*\)|\s*\)'), '');
+    String simplifiedName = scale.title.replaceAll(RegExp(r'\s*\([^)]*\)|\s*\)'), '');
 
     print('简化后量表名称: "$simplifiedName"');
     print('==================================');
 
-    // 根据量表名称返回对应的量表页面，传入isInComboMode参数和onCompleted回调
-    switch (simplifiedName) {
-      case 'PHQ-9':
+    // 返回对应的量表页面
+    switch (scale) {
+      case Scale.phq9:
         return PHQ9AssessmentPage(isInComboMode: true, canBack: false, onCompleted: _markCurrentItemCompleted);
-      case 'GAD-7':
+      case Scale.gad7:
         return GAD7AssessmentPage(isInComboMode: true, canBack: false, onCompleted: _markCurrentItemCompleted);
-      case 'MMSE':
+      case Scale.mmse:
         return MMSEAssessmentPage(isInComboMode: true, canBack: false, onCompleted: _markCurrentItemCompleted);
-      case 'MoCA':
+      case Scale.moca:
         return MoCAAssessmentPage(isInComboMode: true, canBack: false, onCompleted: _markCurrentItemCompleted);
-      case 'M-CHAT':
+      case Scale.mchat:
         return MChatAssessmentPage(isInComboMode: true, canBack: false, onCompleted: _markCurrentItemCompleted);
-      case 'AQ10':
-      case 'AQ10 孤独症谱系评估':
-      case 'AQ10 孤独症谱系评估(简版)':
+      case Scale.aq10:
         return AQ10AssessmentPage(isInComboMode: true, canBack: false, onCompleted: _markCurrentItemCompleted);
-      case 'AQ50':
+      case Scale.aq50:
         return AQ50AssessmentPage(isInComboMode: true, canBack: false, onCompleted: _markCurrentItemCompleted);
-      case 'AD8':
+      case Scale.ad8:
         return AD8AssessmentPage(isInComboMode: true, canBack: false, onCompleted: _markCurrentItemCompleted);
-      case 'HAMD':
+      case Scale.hamd:
         return HAMDAssessmentPage(isInComboMode: true, canBack: false, onCompleted: _markCurrentItemCompleted);
-      case 'HAMA':
+      case Scale.hama:
         return HAMAAssessmentPage(isInComboMode: true, canBack: false, onCompleted: _markCurrentItemCompleted);
-      case 'PANAS':
+      case Scale.panas:
         return PANASAssessmentPage(isInComboMode: true, canBack: false, onCompleted: _markCurrentItemCompleted);
-      case 'S-AI':
+      case Scale.sai:
         return SAIAssessmentPage(isInComboMode: true, canBack: false, onCompleted: _markCurrentItemCompleted);
-      case 'QIDS':
-      case 'QIDS-SR16':
+      case Scale.qidsSr16:
         return QIDSAssessmentPage(isInComboMode: true, canBack: false, onCompleted: _markCurrentItemCompleted);
-      case 'DARS':
+      case Scale.dars:
         return DARSAssessmentPage(isInComboMode: true, canBack: false, onCompleted: _markCurrentItemCompleted);
-      case 'BIS':
-      case 'BIS/BAS':
+      case Scale.bisBas:
         return BisBasAssessmentPage(isInComboMode: true, canBack: false, onCompleted: _markCurrentItemCompleted);
       default:
         return Center(
@@ -532,272 +522,31 @@ class _ComboAssessmentPageState extends State<ComboAssessmentPage> {
     }
   }
 
-  Widget _buildGameContent(int gameId) {
+  Widget _buildGameContent(GlobalState globalState, Game game) {
     // 打印游戏参数
     print('========== 游戏选择参数 ==========');
-    print('游戏ID: $gameId');
+    print('游戏ID: ${game.code}');
     print('==================================');
 
-    // 根据游戏ID返回对应的游戏页面
-    Widget gamePage = widget.params.isNotEmpty ? _getGamePageWithParams(gameId) : _getGamePage(gameId);
+    // 返回对应的游戏页面
+    Widget gamePage = _getGamePage(globalState, game);
 
     return gamePage;
   }
 
-  Widget _getGamePage(int gameId) {
-    switch (gameId) {
-      // case 0:
-      // // 颜色密码 - 返回任务说明页面（使用修改后的默认参数）
-      //   return StroopInstructionPage(
-      //     timeDifficultyLevel: 3, // 对应 1500ms
-      //     colorCount: 4,          // 4种颜色
-      //     conflictRate: 0.5,      // 50% 字色不一致概率
-      //     isInComboMode: true,
-      //     onCompleted: _markCurrentItemCompleted,
-      //   );
-      // case 1:
-      // // 闪电定位器 - 返回任务说明页面
-      //   return DotProbeInstructionPage(
-      //     isInComboMode: true,
-      //     onCompleted: _markCurrentItemCompleted,
-      //     config: DotProbeGameConfig(
-      //       maxDurationSeconds: 300,
-      //       maxTrials: 20,
-      //       adaptiveEnabled: false,
-      //       startParams: DotProbeDifficultyParams(level: 1, stimDuration: 500, probeOpacity: 1.0, isDiscrimination: false, responseWindow: 2000,),
-      //     ),
-      //   );
-      // case 2:
-      // // 记忆寻宝图 - 返回任务说明页面
-      //   return CardInstructionPage(
-      //     isInComboMode: true,
-      //     onCompleted: _markCurrentItemCompleted,
-      //     params: const {},
-      //   );
-      // case 3:
-      // // 幸运挑战 - 返回任务说明页面
-      //   return InstructionPage(
-      //     isInComboMode: true,
-      //     onCompleted: _markCurrentItemCompleted,
-      //     config: IgtGameConfig(
-      //       maxDuration: 300,
-      //       maxTrials: 20,
-      //       isAdaptive: false,
-      //       startPenaltyClarity: 2.0,
-      //       startLevelDisplay: 3,
-      //     ),
-      //   );
-      // case 4:
-      // // 信号守卫 - 返回任务说明页面
-      //   return GonogoTutorialView(
-      //     isInComboMode: true,
-      //     onCompleted: _markCurrentItemCompleted,
-      //   );
-      // case 5:
-      // // 时空回响 - 返回任务说明页面
-      //   return TutorialView(
-      //     isInComboMode: true,
-      //     onCompleted: _markCurrentItemCompleted,
-      //     maxDuration: 300,
-      //     maxTrials: 20,
-      //     isAdaptive: false,
-      //     startParams: NBackParams(nValue: 1, interStimulusIntervalMs: 1500, type: StimulusType.positions),
-      //   );
-      // case 6:
-      // // 数字字母迷宫 - 返回任务说明页面
-      //   TMTGameConfig config = TMTGameConfig(
-      //     maxDurationSeconds: 120,
-      //     maxTrials: 20,
-      //     adaptiveEnabled: true,
-      //     startLevel: 1,
-      //   );
-      //
-      //   return TMTInstructionPage(
-      //     isInComboMode: true,
-      //     onCompleted: _markCurrentItemCompleted,
-      //     config: config,
-      //   );
-      // case 7:
-      // // 情绪识别 - 返回任务说明页面
-      //   return FertInstructionPage(
-      //     isInComboMode: true,
-      //     onCompleted: _markCurrentItemCompleted,
-      //     config: AppConfig(),
-      //   );
-      // case 8:
-      // // 秘密规则 - 返回任务说明页面
-      //   return WelcomeScreen(
-      //     isInComboMode: true,
-      //     onCompleted: _markCurrentItemCompleted,
-      //     onStart: () {},
-      //   );
-      // case 9:
-      // // 拾光拼图 - 返回任务说明页面
-      //   return const PuzzleGamePage();
-      // case 10:
-      // // 打地鼠 - 返回任务说明页面
-      //   return const MoleConfigPage();
-      default:
-        return Center(
-          child: Text(
-            '游戏任务说明页面开发中...',
-            style: TextStyle(color: Colors.grey[600]),
-          ),
-        );
-    }
-  }
-
-  Widget _getGamePageWithParams(int gameId) {
-    Map<String, dynamic> parameter = widget.params;
-    switch (gameId) {
-      // case 0:
-      // // 颜色密码 - 返回任务说明页面
-      //   return StroopInstructionPage(
-      //     timeDifficultyLevel: parameter["startLevel"] as int? ?? 1,
-      //     colorCount: parameter["colorCount"] as int? ?? 2,
-      //     conflictRate: parameter["conflictRate"] as double? ?? 0.25,
-      //     isInComboMode: true,
-      //     onCompleted: _markCurrentItemCompleted,
-      //   );
-      // case 1:
-      // // 闪电定位器 - 返回任务说明页面
-      //   DotProbeDifficultyParams params = DotProbeDifficultyParams(
-      //     level: parameter['selectedLevel'] as int? ?? 3,
-      //     stimDuration: parameter['stimDuration'] as int? ?? 500,
-      //     responseWindow: parameter['responseWindow'] as int? ?? 1500,
-      //     probeOpacity: (parameter['opacityVal'] as num?)?.toDouble() ?? 0.6,
-      //     isDiscrimination: parameter['isDiscrTask'] as bool? ?? false,
-      //   );
-      //
-      //   DotProbeGameConfig config = DotProbeGameConfig(
-      //     maxDurationSeconds: (parameter['maxDuration'] as num?)?.toInt() ?? 300,
-      //     maxTrials: (parameter['maxTrials'] as num?)?.toInt() ?? 40,
-      //     adaptiveEnabled: parameter['adaptiveEnabled'] as bool? ?? true,
-      //     startParams: params,
-      //   );
-      //
-      //   return DotProbeInstructionPage(
-      //     config: config,
-      //     isInComboMode: true,
-      //     onCompleted: _markCurrentItemCompleted,
-      //   );
-      // case 2:
-      // // 记忆寻宝图 - 返回任务说明页面
-      //   return CardInstructionPage(
-      //     isInComboMode: true,
-      //     onCompleted: _markCurrentItemCompleted,
-      //     params: parameter,
-      //   );
-      // case 3:
-      // // 幸运挑战 - 返回任务说明页面
-      // // 处理预设索引：-1 表示自定义
-      //   int? savedIdx = parameter['selectedPresetIndex'] as int?;
-      //   int? _selectedPresetIndex = (savedIdx == -1) ? null : (savedIdx ?? 2);
-      //
-      //   double _customClarity = (parameter['customClarity'] as num?)?.toDouble() ?? 2.0;
-      //
-      //   final List<DifficultyPreset> kPresets = [
-      //     const DifficultyPreset(1, "Level 1: 入门 (黑白分明)", 4.0), // 坏牌惩罚极大，容易识别
-      //     const DifficultyPreset(2, "Level 2: 简单 (明显陷阱)", 3.0),
-      //     const DifficultyPreset(3, "Level 3: 普通 (标准IGT)", 2.0),
-      //     const DifficultyPreset(4, "Level 4: 困难 (模糊边界)", 1.5),
-      //     const DifficultyPreset(5, "Level 5: 专家 (极难分辨)", 1.1), // 坏牌只比好牌稍微差一点点
-      //   ];
-      //
-      //   // 如果有预设索引，按预设覆盖自定义值
-      //   if (_selectedPresetIndex != null &&
-      //       _selectedPresetIndex >= 0 &&
-      //       _selectedPresetIndex < kPresets.length) {
-      //     _customClarity = kPresets[_selectedPresetIndex].penaltyClarity;
-      //   }
-      //
-      //   final config = IgtGameConfig(
-      //     maxDuration: 0, // 取消时间限制
-      //     maxTrials: 100, // 固定100题
-      //     isAdaptive: parameter['useAdaptive'] as bool? ?? true,
-      //     startPenaltyClarity: _customClarity,
-      //     startLevelDisplay: _selectedPresetIndex != null ? kPresets[_selectedPresetIndex].level : -1,
-      //   );
-      //   return InstructionPage(
-      //     isInComboMode: true,
-      //     onCompleted: _markCurrentItemCompleted,
-      //     config: config,
-      //   );
-      // case 4:
-      // // 信号守卫 - 返回任务说明页面
-      //   return GonogoTutorialView(
-      //     isInComboMode: true,
-      //     onCompleted: _markCurrentItemCompleted,
-      //   );
-      // case 5:
-      // // 时空回响 - 返回任务说明页面
-      //   NBackParams startParams;
-      //   StimulusType type = StimulusType.values[parameter['stimulusTypeIdx'] as int? ?? 0];
-      //   startParams = NBackParams(
-      //     nValue: ((parameter['customNValue'] as num?)?.toDouble() ?? 1.0).toInt(),
-      //     interStimulusIntervalMs: ((parameter['customISI'] as num?)?.toDouble() ?? 2000.0).toInt(),
-      //     type: type,
-      //   );
-      //   return TutorialView(
-      //       isInComboMode: true,
-      //       onCompleted: _markCurrentItemCompleted,
-      //       maxDuration: (parameter['maxDuration'] as num?)?.toInt() ?? 120,
-      //       maxTrials: (parameter['maxTrials'] as num?)?.toInt() ?? 40,
-      //       isAdaptive: parameter['isAdaptive'] as bool? ?? true,
-      //       startParams: startParams);
-      // case 6:
-      // // 数字字母迷宫 - 返回任务说明页面
-      //   TMTGameConfig config = TMTGameConfig(
-      //     maxDurationSeconds: (parameter['maxDuration'] as num?)?.toInt() ?? 120,
-      //     maxTrials: (parameter['maxTrials'] as num?)?.toInt() ?? 20,
-      //     adaptiveEnabled: parameter['adaptiveEnabled'] as bool? ?? true,
-      //     startLevel: parameter['selectedLevel'] as int? ?? 1,
-      //   );
-      //
-      //   return TMTInstructionPage(
-      //     isInComboMode: true,
-      //     onCompleted: _markCurrentItemCompleted,
-      //     config: config,
-      //   );
-      // case 7:
-      // // 情绪识别 - 返回任务说明页面
-      //   final AppConfig config = AppConfig();
-      //   config.maxDuration = parameter['maxDuration'] as int? ?? 120;
-      //   config.maxTrials = parameter['maxTrials'] as int? ?? 20;
-      //   config.isAdaptive = parameter['isAdaptive'] as bool? ?? true;
-      //   config.startLevel = parameter['startLevel'] as int? ?? 3;
-      //   config.difficultyFactor = (parameter['difficultyFactor'] as num?)?.toDouble() ?? 0.5;
-      //   bool _usePresetLevel = parameter['usePresetLevel'] as bool? ?? true;
-      //
-      //   if (_usePresetLevel) {
-      //     config.difficultyFactor = (config.startLevel - 1) / 4.0;
-      //   }
-      //
-      //   return FertInstructionPage(
-      //     isInComboMode: true,
-      //     onCompleted: _markCurrentItemCompleted,
-      //     config: config,
-      //   );
-      // case 8:
-      // // 秘密规则 - 返回任务说明页面
-      //   return WCSTMainController(
-      //     isInComboMode: true,
-      //     onCompleted: _markCurrentItemCompleted,
-      //     fromSetting: false,
-      //   );
-      // case 9:
-      // // 拾光拼图 - 返回任务说明页面
-      //   return const PuzzleGamePage();
-      // case 10:
-      // // 打地鼠 - 返回任务说明页面
-      //   return const MoleConfigPage();
-      default:
-        return Center(
-          child: Text(
-            '游戏任务说明页面开发中...',
-            style: TextStyle(color: Colors.grey[600]),
-          ),
-        );
-    }
+  Widget _getGamePage(GlobalState globalState, Game game) {
+    return FutureBuilder(
+      future: GameUtils().renderGameParams(globalState, game.title),
+      builder: (context, snapshot) {
+        if (snapshot.hasData) {
+          return GameUtils().renderGameItemContent(
+              game.route,
+              extra: snapshot.data
+          );
+        }
+        // 加载中状态
+        return const Center(child: CircularProgressIndicator());
+      },
+    );
   }
 }

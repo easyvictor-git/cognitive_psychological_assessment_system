@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:cognitive_psychological_assessment_system/Utils/game_utils.dart';
+
+import 'Enums/Game/game.dart';
 import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:epstudio_sdk_flutter/epstudio_sdk_flutter.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
@@ -25,8 +28,6 @@ import 'States/global_state.dart';
 // 导入游戏页面
 import 'Pages/match.dart';
 import 'Pages/mole.dart';
-import 'Pages/mot_game.dart';
-import 'Pages/stroop_game.dart';
 import 'Pages/puzzle.dart';
 import 'Pages/schulte.dart';
 import 'Pages/sudou.dart';
@@ -60,31 +61,7 @@ final GlobalState globalState = GlobalState.getInstance();
 final List<Map<String, dynamic>> scaleItems = Scale.toListMap();
 
 // 2. 任务数据
-final List<Map<String, dynamic>> taskItems = [
-  {'title': 'Stroop 色词干扰', 'route': '/stroop_configuration_view', 'sub': '抑制控制 · 前额ERP', 'time': 8, 'icon': Icons.palette, 'color': Colors.red[400]},
-  {'title': 'Go/No-Go 快速刹车', 'route': '/gonogo_configuration_view', 'sub': '反应抑制', 'time': 6, 'icon': Icons.traffic, 'color': Colors.deepOrange},
-  {'title': '停止信号 (SST)', 'route': '/sst_configuration_view', 'sub': '冲动控制 · SSRT', 'time': 8, 'icon': Icons.stop_circle, 'color': Colors.red},
-  {'title': 'Flanker 干扰排除', 'route': '/flanker_configuration_view', 'sub': '冲突监控 · 前额ERP', 'time': 8, 'icon': Icons.compare_arrows, 'color': Colors.blue[800]},
-  {'title': 'WCST 规则解码', 'route': '/wcst_configuration_view', 'sub': '认知灵活性', 'time': 10, 'icon': Icons.category, 'color': Colors.teal},
-  {'title': 'N-back 工作记忆', 'route': '/nback_configuration_view', 'sub': '负荷梯度 · 前额ERP', 'time': 10, 'icon': Icons.layers, 'color': Colors.indigo},
-  {'title': 'SWM 空间寻宝', 'route': '/swm_configuration_view', 'sub': '空间工作记忆', 'time': 8, 'icon': Icons.grid_on, 'color': Colors.lightGreen[800]},
-  {'title': 'PAL 记忆翻牌', 'route': '/pal_configuration_view', 'sub': '联结学习', 'time': 12, 'icon': Icons.grid_view, 'color': Colors.green[700]},
-  {'title': 'DMS 图形记忆', 'route': '/dms_configuration_view', 'sub': '延迟匹配', 'time': 8, 'icon': Icons.photo_size_select_large, 'color': Colors.purple[400]},
-  {'title': 'RVP 数字哨兵', 'route': '/rvp_configuration_view', 'sub': '持续注意 · 前额ERP', 'time': 8, 'icon': Icons.speed, 'color': Colors.cyan[700]},
-  {'title': 'MOT 多目标追踪', 'route': '/mot_configuration_view', 'sub': '动态注意·非运动筛查', 'time': 12, 'icon': Icons.blur_circular, 'color': Colors.indigo[400]},
-  {'title': '点探测 Dot-Probe', 'route': '/dot_probe_configuration_view', 'sub': '注意偏向', 'time': 6, 'icon': Icons.center_focus_strong, 'color': Colors.blue[600]},
-  {'title': 'TMT 连线任务', 'route': '/tmt_configuration_view', 'sub': '执行功能 / 切换', 'time': 6, 'icon': Icons.gesture, 'color': Colors.blueGrey},
-  {'title': 'IGT 爱荷华赌博', 'route': '/igt_configuration_view', 'sub': '风险决策', 'time': 8, 'icon': Icons.casino, 'color': Colors.amber[700]},
-  {'title': 'CGT 剑桥赌博', 'route': '/cgt_configuration_view', 'sub': '奖赏决策', 'time': 6, 'icon': Icons.attach_money, 'color': Colors.orange[800]},
-  {'title': 'RT 反应时间', 'route': '/rt_configuration_view', 'sub': '警觉 / 基线校准', 'time': 4, 'icon': Icons.timer, 'color': Colors.grey[700]},
-  {'title': 'Motor 运动筛查', 'route': '/motor_configuration_view', 'sub': 'CANTAB 感觉运动基线', 'time': 4, 'icon': Icons.touch_app, 'color': Colors.brown},
-  {'title': 'SOC 计划任务', 'route': '/soc_configuration_view', 'sub': '汉诺塔式 · 计划能力', 'time': 8, 'icon': Icons.extension, 'color': Colors.pink[400]},
-  {'title': 'Raven 瑞文矩阵', 'route': '/raven_configuration_view', 'sub': '流体推理', 'time': 10, 'icon': Icons.apps, 'color': Colors.deepPurple},
-  {'title': '恐惧图片', 'route': '/fear_image', 'sub': '踝/膝关节恐惧 · 被动浏览', 'time': 5, 'icon': Icons.image_outlined, 'color': Colors.teal},
-  {'title': '闭眼静息', 'route': '/eeg_eyes_closed_view', 'sub': '闭眼 10s · 静息基线', 'time': 1, 'icon': Icons.visibility_off, 'color': Colors.blueGrey},
-  {'title': '睁眼静息', 'route': '/eeg_eyes_open_view', 'sub': '中央注视 · 眨眼', 'time': 1, 'icon': Icons.remove_red_eye, 'color': Colors.lightBlue},
-  {'title': '四角眼动', 'route': '/eeg_corner_saccade_view', 'sub': '顺时针注视 · 眼电', 'time': 1, 'icon': Icons.open_in_full, 'color': Colors.indigo},
-];
+final List<Map<String, dynamic>> taskItems = Game.toListMap();
 
 // 获取所有临床量表的显示标签列表
 List<String> getAllScaleLabels() {
@@ -731,18 +708,25 @@ class _AssessmentPageState extends State<AssessmentPage> {
               scrollDirection: Axis.horizontal,
               physics: const BouncingScrollPhysics(),
               children: _comboTests.map((combo) {
+                List<String> selectedItems = [];
                 // 获取选中的量表数量和名称
-                int scaleCount = combo.selectedScales.length;
-                List<String> scaleNames = combo.selectedScales.map((scale) => _simplifyScaleName(scale)).toList();
-
+                int scaleCount = 0;
+                List<String> scaleNames = [];
                 // 获取选中的游戏数量和名称
-                int gameCount = combo.selectedGameIds.values.where((selected) => selected).length;
+                int gameCount = 0;
                 List<String> gameNames = [];
-                combo.selectedGameIds.forEach((gameId, isSelected) {
-                  if (isSelected) {
-                    gameNames.add(_getGameTitle(gameId));
+
+                for (var item in combo.items) {
+                  if (item is Scale) {
+                    scaleCount++;
+                    scaleNames.add(item.title);
+                    selectedItems.add(item.title);
+                  } else if (item is Game) {
+                    gameCount++;
+                    gameNames.add(item.title);
+                    selectedItems.add(item.title);
                   }
-                });
+                }
 
                 // 生成副标题
                 String subtitle;
@@ -752,9 +736,6 @@ class _AssessmentPageState extends State<AssessmentPage> {
                   subtitle = "未选择量表和游戏";
                 } else if (totalCount <= 4) {
                   // 总数不超过4个，全部显示具体名称
-                  List<String> selectedItems = [];
-                  selectedItems.addAll(scaleNames);
-                  selectedItems.addAll(gameNames);
                   subtitle = selectedItems.join(" + ");
                 } else {
                   // 总数超过4个，显示数量统计
@@ -824,7 +805,7 @@ class _AssessmentPageState extends State<AssessmentPage> {
           Wrap(
             spacing: 16,
             runSpacing: 16,
-            children: scaleItems.map((item) => _buildItemTile(item, globalState, context: context)).toList(),
+            children: Scale.values.map((item) => _buildScaleItemTile(item, globalState, context: context)).toList(),
           ),
 
           const SizedBox(height: 40),
@@ -832,7 +813,7 @@ class _AssessmentPageState extends State<AssessmentPage> {
           Wrap(
             spacing: 16,
             runSpacing: 16,
-            children: taskItems.map((item) => _buildItemTile(item, globalState, context: context)).toList(),
+            children: taskItems.map((item) => _buildGameItemTile(item, globalState, context: context)).toList(),
           ),
 
         ],
@@ -968,7 +949,77 @@ class _AssessmentPageState extends State<AssessmentPage> {
     );
   }
 
-  Widget _buildItemTile(Map<String, dynamic> item, GlobalState globalState, {required BuildContext context}) {
+  Widget _buildScaleItemTile(Scale item, GlobalState globalState, {required BuildContext context}) {
+    return GestureDetector(
+      onTap: () async {
+        var res = GuineaPigCtl.instance.getCurrentGuineaPig();
+        // print("res getCurrentGuineaPig : ${res}");
+        GuineaPig? guineaPig;
+        if (res.data != null) {
+          guineaPig = res.data;
+        }
+        if (guineaPig == null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('请选择当前患者')),
+          );
+          return;
+        }
+
+        ComboSetupData comboData = ComboSetupData(
+          id: item.code,
+          title: item.title,
+          subtitle: item.subTitle,
+          icon: CupertinoIcons.person_2_square_stack_fill,
+          color: item.color, // Teal
+          items: [],
+        );
+
+        // 量表
+        comboData.items.add(item);
+
+        // 导航到组合评估详细页面
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => ScalePage(comboData: comboData),
+          ),
+        );
+      },
+      child: Container(
+        width: 150,
+        height: 100,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.transparent),
+          boxShadow: [
+            BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 6, offset: const Offset(0, 2))
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(item.icon, size: 22, color: (item.color)?.withOpacity(0.8)),
+            const Spacer(),
+            Text(
+              item.title,
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.textMain),
+              maxLines: 1,
+            ),
+            Text(
+              item.subTitle,
+              style: TextStyle(fontSize: 10, color: Colors.grey[500]),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildGameItemTile(Map<String, dynamic> item, GlobalState globalState, {required BuildContext context}) {
     return GestureDetector(
       onTap: () async {
         // 处理临床量表的特殊导航
@@ -990,284 +1041,11 @@ class _AssessmentPageState extends State<AssessmentPage> {
           }
         }
 
-        if (!item.containsKey('route')) {
-          // 量表
-          String code = item['code'];
-          String sub = item['sub'];
-          Color color = item['color'] as Color;
-
-          ComboSetupData comboData = ComboSetupData(
-            id: code,
-            title: title,
-            subtitle: sub,
-            icon: CupertinoIcons.person_2_square_stack_fill,
-            color: color, // Teal
-            availableScales: getAllScaleLabels(), // 使用所有临床量表
-          );
-
-          // 量表
-          comboData.selectedScales.add("$title ($sub)");
-
-          // 导航到组合评估详细页面
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => ScalePage(comboData: comboData),
-            ),
-          );
-          return;
-        }
-
-        // var exists = scaleItems.any((map) => map["title"] == title);
-        //  if (exists) {
-        //    var res = GuineaPigCtl.instance.getCurrentGuineaPig();
-        //    // print("res getCurrentGuineaPig : ${res}");
-        //    GuineaPig? guineaPig;
-        //    if (res.data != null) {
-        //      guineaPig = res.data;
-        //    }
-        //    if (guineaPig == null) {
-        //      ScaffoldMessenger.of(context).showSnackBar(
-        //        const SnackBar(content: Text('请选择当前患者')),
-        //      );
-        //      return;
-        //    }
-        //  }
-        //  if (title == 'AD8') {
-        //    // 跳转到AD8早期痴呆量表
-        //    Navigator.push(
-        //      context,
-        //      MaterialPageRoute(builder: (context) => AD8App()),
-        //    );
-        //    return;
-        //  } else if (title == 'GAD-7') {
-        //    // 跳转到GAD-7焦虑症筛查量表
-        //    Navigator.push(
-        //      context,
-        //      MaterialPageRoute(builder: (context) => GAD7App()),
-        //    );
-        //    return;
-        //  } else if (title == 'PHQ-9') {
-        //    // 跳转到PHQ-9抑郁症自评量表
-        //    Navigator.push(
-        //      context,
-        //      MaterialPageRoute(builder: (context) => PHQ9App()),
-        //    );
-        //    return;
-        //  } else if (title == 'AQ10') {
-        //    // 跳转到AQ10孤独症谱系评估(简版)
-        //    Navigator.push(
-        //      context,
-        //      MaterialPageRoute(builder: (context) => AQ10App()),
-        //    );
-        //    return;
-        //  } else if (title == 'AQ50') {
-        //    // 跳转到AQ50孤独症谱系评估(完整版)
-        //    Navigator.push(
-        //      context,
-        //      MaterialPageRoute(builder: (context) => AQ50App()),
-        //    );
-        //    return;
-        //  } else if (title == 'MMSE') {
-        //    // 跳转到MMSE精神状态检查量表
-        //    Navigator.push(
-        //      context,
-        //      MaterialPageRoute(builder: (context) => MMSEAssessmentPage()),
-        //    );
-        //    return;
-        //  } else if (title == 'MoCA') {
-        //    // 跳转到MoCA蒙特利尔评估量表
-        //    Navigator.push(
-        //      context,
-        //      MaterialPageRoute(builder: (context) => MoCAAssessmentPage()),
-        //    );
-        //    return;
-        //  } else if (title == 'M-CHAT') {
-        //    // 跳转到M-CHAT婴幼儿孤独症量表
-        //    Navigator.push(
-        //      context,
-        //      MaterialPageRoute(builder: (context) => MChatAssessmentPage()),
-        //    );
-        //    return;
-        //  } else if (title == 'HAMD') {
-        //    // 跳转到汉密尔顿抑郁量表
-        //    Navigator.push(
-        //      context,
-        //      MaterialPageRoute(builder: (context) => HAMDApp()),
-        //    );
-        //    return;
-        //  } else if (title == 'HAMA') {
-        //    // 跳转到汉密尔顿焦虑量表
-        //    Navigator.push(
-        //      context,
-        //      MaterialPageRoute(builder: (context) => HAMAApp()),
-        //    );
-        //    return;
-        //  } else if (title == 'DARS') {
-        //    // 跳转到快感缺失评定量表
-        //    Navigator.push(
-        //      context,
-        //      MaterialPageRoute(builder: (context) => DARSApp()),
-        //    );
-        //    return;
-        //  } else if (title == 'PANAS') {
-        //    // 跳转到情感量表
-        //    Navigator.push(
-        //      context,
-        //      MaterialPageRoute(builder: (context) => PANASApp()),
-        //    );
-        //    return;
-        //  } else if (title == 'QIDS-SR16') {
-        //    // 跳转到抑郁症状快速量表
-        //    Navigator.push(
-        //      context,
-        //      MaterialPageRoute(builder: (context) => QIDSSR16App()),
-        //    );
-        //    return;
-        //  } else if (title == 'S-AI') {
-        //    // 跳转到焦虑敏感问卷
-        //    Navigator.push(
-        //      context,
-        //      MaterialPageRoute(builder: (context) => SAIApp()),
-        //    );
-        //    return;
-        //  } else if (title == 'BIS/BAS') {
-        //    // 跳转到行为抑制/激活量表
-        //    Navigator.push(
-        //      context,
-        //      MaterialPageRoute(builder: (context) => BisBasApp()),
-        //    );
-        //    return;
-        //  }
-
         if (item['route'] != null) {
           globalState.updateFromSetting(false);
-          Map params = {};
 
-          final globalDefaultParams = {
-            'exportReport': true,
-            'maxGameTimeSec': 100,
-            'maxGameTrials': 20,
-            'enableAutoProgression': true,
-            'showInstructions': true,
-          };
-          final globalParams = await globalState.loadGameParams('common_params', globalDefaultParams);
-          switch(title){
-            case "Stroop 色词干扰":
-              params = await globalState.loadGameParams('stroop_params', StroopTaskConfig().toJson());
-              break;
-            case "闪电定位器":
-              final defaultParams = {
-                'maxDuration': globalParams["maxGameTimeSec"] ?? 120,
-                'maxTrials': globalParams["maxGameTrials"] ?? 20,
-                'adaptiveEnabled': globalParams["enableAutoProgression"] ?? true,
-                'selectedLevel': 3,
-                'stimDuration': 500,
-                'responseWindow': 1500,
-                'opacityVal': 0.6,
-                'isDiscrTask': false,
-              };
-              params = await globalState.loadGameParams('dotprobe', defaultParams);
-              break;
-            case "记忆寻宝图":
-              final defaultParams = {
-                'currentLevels': [1, 1], // 默认难度等级[1,1]
-              };
-              params = await globalState.loadGameParams('card', defaultParams);
-              break;
-            case "幸运挑战":
-              final defaultParams = {
-                'maxDuration': 0, // 取消时间限制
-                'maxTrials': 100, // 固定100题
-                'useAdaptive': globalParams["enableAutoProgression"] ?? true,
-                'selectedPresetIndex': 2, // Level 3
-                'customClarity': 2.0,
-              };
+          Map params = await GameUtils().renderGameParams(globalState, title);
 
-              params = await globalState.loadGameParams('igt', defaultParams);
-              break;
-            case "信号守卫":
-              final defaultParams = {
-                'maxDuration': globalParams["maxGameTimeSec"] ?? 120,
-                'maxTrials': globalParams["maxGameTrials"] ?? 20,
-                'isAdaptive': globalParams["enableAutoProgression"] ?? true,
-                'presetLevel': 1,
-                'usePreset': true,
-                'dimTime': 0.0,
-                'dimInhibit': 0.0,
-                'dimPercept': 0.0,
-                'dimPredict': 0.0,
-                "stimulusDurationLevel": 1,
-                "stimulusDurationMs":2000,
-                "goProportionLevel":1,
-                "goProportion":0.5,
-                "imageSimilarityLevel":1,
-                "imageSimilarity":"high_contrast"
-              };
-              params = await globalState.loadGameParams('gonogo', defaultParams);
-              break;
-            case "时空回响":
-              final defaultParams = {
-                'maxDuration': globalParams["maxGameTimeSec"] ?? 120,
-                'maxTrials': globalParams["maxGameTrials"] ?? 20,
-                'isAdaptive': globalParams["enableAutoProgression"] ?? true,
-                'usePreset': true,
-                'presetLevel': 1,
-                'customNValue': 1.0,
-                'customISI': 2000.0,
-                'customLure': 0.0,
-                'stimulusTypeIdx': 0,
-              };
-
-              params = await globalState.loadGameParams('nback', defaultParams);
-              break;
-            case "数字字母迷宫":
-              final defaultParams = {
-                'maxDuration': globalParams["maxGameTimeSec"] ?? 120,
-                'maxTrials': globalParams["maxGameTrials"] ?? 20,
-                'adaptiveEnabled': globalParams["enableAutoProgression"] ?? true,
-                'selectedLevel': 1,
-              };
-
-              params = await globalState.loadGameParams('tmt', defaultParams);
-              break;
-            case "情绪识别":
-              final defaultParams = {
-                'maxDuration': globalParams["maxGameTimeSec"] ?? 120,
-                'maxTrials': globalParams["maxGameTrials"] ?? 20,
-                'isAdaptive': true,
-                'startLevel': 3,
-                'difficultyFactor': 0.5,
-                'usePresetLevel': true,
-              };
-
-              params = await globalState.loadGameParams('fert', defaultParams);
-              break;
-            case "秘密规则":
-              final defaultParams = {
-                'maxDuration': globalParams["maxGameTimeSec"] ?? 120,
-                'maxTrials': globalParams["maxGameTrials"] ?? 20,
-                'isAdaptive': globalParams["enableAutoProgression"] ?? true,
-              };
-
-              params = await globalState.loadGameParams('wcst', defaultParams);
-              break;
-            case "恐惧图片":
-              final defaultParams = {
-                'stimulusDurationMs': 2000,
-                'interStimulusMs': 500,
-                'countJointFear': 20,
-                'countGeneralFear': 20,
-                'countNeutral': 20,
-              };
-              params = await globalState.loadGameParams('fear_image_params', defaultParams);
-              break;
-            case "多目标追踪 (MOT)":
-              params = await globalState.loadGameParams('mot_params', MOTTaskConfig().toJson());
-              break;
-            default:
-              ;
-          }
           context.push(item['route'], extra: params);
         } else {
           widget.onCheckPatient(() {});

@@ -53,7 +53,7 @@ final Map<EmotionType, EmotionConfig> emotionMap = {
 };
 
 /// 游戏配置数据
-class AppConfig {
+class FertPageConfig {
   int maxDuration; // 秒
   int maxTrials; // 题数
   bool isAdaptive; // 是否自适应
@@ -62,7 +62,7 @@ class AppConfig {
   int startLevel; // 1-5
   double difficultyFactor; // 0.0 - 1.0 (难度的综合系数, 0最简单, 1最难)
 
-  AppConfig({
+  FertPageConfig({
     this.maxDuration = 120,
     this.maxTrials = 20,
     this.isAdaptive = true,
@@ -117,7 +117,7 @@ class ConfigPage extends StatefulWidget {
 }
 
 class _ConfigPageState extends State<ConfigPage> {
-  final AppConfig _config = AppConfig();
+  final FertPageConfig _config = FertPageConfig();
   bool _usePresetLevel = true;
 
   // 难度等级映射表
@@ -207,7 +207,7 @@ class _ConfigPageState extends State<ConfigPage> {
               // 基础设置模块已隐藏，使用全局参数
 
               // 难度模式模块已隐藏，使用全局参数
-              
+
               const SizedBox(height: 20),
               // _buildSectionTitle("起始难度配置"),
               _buildCard([
@@ -324,12 +324,12 @@ class _ConfigPageState extends State<ConfigPage> {
                           'showInstructions': true,
                         };
                         final globalParams = await globalState.loadGameParams('common_params', globalDefaultParams);
-                        
+
                         // 更新配置使用全局参数
                         _config.maxDuration = globalParams["maxGameTimeSec"] ?? 120; // 总时间对应最长时长
                         _config.maxTrials = globalParams["maxGameTrials"] ?? 20; // 总题目对应题目上限
                         _config.isAdaptive = globalParams["enableAutoProgression"] ?? false; // 自适应难度调节对应难度进阶
-                        
+
                         Navigator.push(context, MaterialPageRoute(builder: (_) => FertInstructionPage(config: _config)));
                       }
                     },
@@ -394,7 +394,7 @@ class _ConfigPageState extends State<ConfigPage> {
 // ==========================================
 
 class FertInstructionPage extends StatelessWidget {
-  final AppConfig config;
+  final FertPageConfig config;
   const FertInstructionPage({super.key, required this.config});
 
   @override
@@ -479,7 +479,7 @@ class FertInstructionPage extends StatelessWidget {
 // ==========================================
 
 class GameEnginePage extends StatefulWidget {
-  final AppConfig config;
+  final FertPageConfig config;
   const GameEnginePage({super.key, required this.config});
 
   @override
@@ -671,12 +671,12 @@ class _GameEnginePageState extends State<GameEnginePage> {
     _exposureTimer?.cancel();
 
     bool exportReport = await globalState.initParams();
-    
+
     // ===== 关键修复：无条件停止录制 =====
     // 只要有录制在进行，就必须停止，不管设备是否还连接
     print('🛑 [FERT] _finishGame 被调用，准备停止录制');
     await RecordManager.instance.safeStopRecord();
-    
+
     if (exportReport) {
       Navigator.pushReplacement(
           context,
@@ -879,7 +879,7 @@ class _GameEnginePageState extends State<GameEnginePage> {
 class ReportPage extends StatelessWidget {
   final List<TrialLog> logs;
   final String endReason;
-  final AppConfig config;
+  final FertPageConfig config;
 
   const ReportPage({super.key, required this.logs, required this.endReason, required this.config});
 

@@ -125,16 +125,16 @@ enum Scale {
   final String code;
   final String title;
   final String subTitle;
-  final IconData? icon;
-  final Color? color;
+  final IconData icon;
+  final Color color;
   final int duration;
 
   const Scale({
     required this.code,
     required this.title,
     required this.subTitle,
-    this.icon,
-    this.color,
+    required this.icon,
+    required this.color,
     this.duration = 1,
   });
 
@@ -159,5 +159,14 @@ enum Scale {
     } catch (_) {
       return null;
     }
+  }
+
+  static Scale? fromFullCode(String fullCode) {
+    return fromCode(fullCode.split('.').last);
+  }
+
+  @override
+  String toString() {
+    return 'Scale.$code';
   }
 }

@@ -1,6 +1,8 @@
 // ==========================================
 // 综合评估管理页面
 // ==========================================
+import 'package:cognitive_psychological_assessment_system/Enums/Game/game.dart';
+import 'package:cognitive_psychological_assessment_system/Enums/Scale/scale.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -13,7 +15,6 @@ class ComboAssessmentConfigPage extends StatefulWidget {
 }
 
 class _ComboAssessmentConfigPageState extends State<ComboAssessmentConfigPage> {
-  late List<GameData> _games;
   late List<ComboSetupData> _comboTests;
 
   String? _selectedId;
@@ -21,7 +22,6 @@ class _ComboAssessmentConfigPageState extends State<ComboAssessmentConfigPage> {
   @override
   initState() {
     super.initState();
-    _games = generateMockGames();
     _initConfigs();
   }
 
@@ -128,7 +128,6 @@ class _ComboAssessmentConfigPageState extends State<ComboAssessmentConfigPage> {
         return ComboConfigPanel(
           key: ValueKey(_selectedId), // 强制刷新
           comboData: _comboTests[index],
-          allGames: _games,
         );
       }
     }
@@ -184,9 +183,8 @@ class _ComboAssessmentConfigPageState extends State<ComboAssessmentConfigPage> {
 // ==========================================
 class ComboConfigPanel extends StatefulWidget {
   final ComboSetupData comboData;
-  final List<GameData> allGames;
 
-  const ComboConfigPanel({super.key, required this.comboData, required this.allGames});
+  const ComboConfigPanel({super.key, required this.comboData});
 
   @override
   State<ComboConfigPanel> createState() => _ComboConfigPanelState();
@@ -313,14 +311,13 @@ class _ComboConfigPanelState extends State<ComboConfigPanel> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text("请选择需要让患者填写的量表（可多选），将按顺序在游戏前展示。", style: TextStyle(color: AppStyle.textSecondary, fontSize: 13)),
-                    const SizedBox(height: 16),
                     Wrap(
                       spacing: 12, runSpacing: 12,
-                      children: widget.comboData.availableScales.map((scaleName) {
-                        bool isSelected = widget.comboData.selectedScales.contains(scaleName);
+                      children: Scale.values.map((item) {
+                        bool isSelected = widget.comboData.items.contains(item);
                         return FilterChip(
-                          label: Text(scaleName),
+                          label: Text(item.title),
+                          avatar: Icon(item.icon, size: 18, color: item.color),
                           selected: isSelected,
                           checkmarkColor: Colors.white,
                           selectedColor: widget.comboData.color,
@@ -333,9 +330,9 @@ class _ComboConfigPanelState extends State<ComboConfigPanel> {
                           onSelected: (selected) {
                             setState(() {
                               if (selected) {
-                                widget.comboData.selectedScales.add(scaleName);
+                                widget.comboData.items.add(item);
                               } else {
-                                widget.comboData.selectedScales.remove(scaleName);
+                                widget.comboData.items.remove(item);
                               }
                             });
                             // 自动保存配置
@@ -354,25 +351,42 @@ class _ComboConfigPanelState extends State<ComboConfigPanel> {
               _buildSectionTitle("3. 认知游戏编排", CupertinoIcons.game_controller_solid),
               const SizedBox(height: 12),
               Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(24),
                 decoration: AppStyle.cardDecoration,
-                clipBehavior: Clip.antiAlias,
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: const BoxDecoration(
-                          border: Border(bottom: BorderSide(color: Color(0xFFF2F2F7)))
-                      ),
-                      child: const Row(
-                        children: [
-                          SizedBox(width: 40),
-                          Expanded(flex: 3, child: Text("游戏项目", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppStyle.textSecondary))),
-                          Expanded(flex: 2, child: Text("单项时长 (秒)", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppStyle.textSecondary))),
-                          SizedBox(width: 70, child: Text("显示说明", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppStyle.textSecondary))),
-                        ],
-                      ),
+                    Wrap(
+                      spacing: 12, runSpacing: 12,
+                      children: Game.values.map((item) {
+                        bool isSelected = widget.comboData.items.contains(item);
+                        return FilterChip(
+                          label: Text(item.title),
+                          avatar: Icon(item.icon, size: 18, color: item.color),
+                          selected: isSelected,
+                          checkmarkColor: Colors.white,
+                          selectedColor: widget.comboData.color,
+                          backgroundColor: const Color(0xFFF2F2F7),
+                          labelStyle: TextStyle(
+                              color: isSelected ? Colors.white : Colors.black87,
+                              fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal
+                          ),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide.none),
+                          onSelected: (selected) {
+                            setState(() {
+                              if (selected) {
+                                widget.comboData.items.add(item);
+                              } else {
+                                widget.comboData.items.remove(item);
+                              }
+                            });
+                            // 自动保存配置
+                            widget.comboData.saveConfig();
+                          },
+                        );
+                      }).toList(),
                     ),
-                    ...widget.allGames.map((game) => _buildGameRow(game)),
                   ],
                 ),
               ),
@@ -429,149 +443,6 @@ class _ComboConfigPanelState extends State<ComboConfigPanel> {
         const SizedBox(width: 8),
         Text(text, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppStyle.textPrimary)),
       ],
-    );
-  }
-
-  Widget _buildGameRow(GameData game) {
-    bool isSelected = widget.comboData.selectedGameIds[game.id] ?? false;
-    int duration = widget.comboData.gameDurations[game.id] ?? 60;
-    bool showInst = widget.comboData.gameShowInstructions[game.id] ?? true;
-
-    return Container(
-      decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: Color(0xFFF2F2F7), width: 1))
-      ),
-      child: Material(
-        color: isSelected ? Colors.blue.withOpacity(0.02) : Colors.white,
-        child: InkWell(
-          onTap: () {
-            setState(() {
-              // Toggle selection
-              if (isSelected) {
-                widget.comboData.selectedGameIds[game.id] = false;
-              } else {
-                widget.comboData.selectedGameIds[game.id] = true;
-                // Init defaults if not present
-                widget.comboData.gameDurations.putIfAbsent(game.id, () => 60);
-                widget.comboData.gameShowInstructions.putIfAbsent(game.id, () => true);
-              }
-            });
-            // 自动保存配置
-            widget.comboData.saveConfig();
-          },
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-            child: Row(
-              children: [
-                // 1. Checkbox
-                SizedBox(
-                  width: 30,
-                  child: Transform.scale(
-                    scale: 0.9,
-                    child: Checkbox(
-                        value: isSelected,
-                        activeColor: widget.comboData.color,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                        side: BorderSide(color: Colors.grey.shade300, width: 2),
-                        onChanged: (v) {
-                          setState(() {
-                            widget.comboData.selectedGameIds[game.id] = v!;
-                            if(v) {
-                              widget.comboData.gameDurations.putIfAbsent(game.id, () => 60);
-                              widget.comboData.gameShowInstructions.putIfAbsent(game.id, () => true);
-                            }
-                          });
-                          // 保存游戏编排配置
-                          widget.comboData.saveConfig();
-                        }
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-
-                // 2. Name & Icon
-                Expanded(
-                  flex: 3,
-                  child: Row(
-                    children: [
-                      Icon(game.icon, size: 18, color: isSelected ? widget.comboData.color : Colors.grey.shade400),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                            game.title,
-                            maxLines: 1,
-                            style: TextStyle(
-                                fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-                                color: isSelected ? Colors.black : Colors.grey
-                            )
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                // 3. Configurations (Only visible if selected)
-                if (isSelected) ...[
-                  // Duration Slider
-                  Expanded(
-                    flex: 2,
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 40, // 宽度设置在这里
-                          child: Text("$duration s", style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                        ),
-                        Expanded(
-                          child: SliderTheme(
-                            data: SliderTheme.of(context).copyWith(
-                              activeTrackColor: widget.comboData.color.withOpacity(0.8),
-                              inactiveTrackColor: Colors.grey.shade200,
-                              thumbColor: widget.comboData.color,
-                              trackHeight: 3,
-                              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-                              overlayShape: SliderComponentShape.noOverlay,
-                            ),
-                            child: Slider(
-                              value: duration.toDouble(),
-                              min: 10, max: 180, divisions: 17,
-                              onChanged: (v) {
-                                setState(() => widget.comboData.gameDurations[game.id] = v.toInt());
-                                widget.comboData.saveConfig();
-                              },
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                      ],
-                    ),
-                  ),
-
-                  // Instruction Switch
-                  SizedBox(
-                    width: 60,
-                    child: Center(
-                      child: Transform.scale(
-                        scale: 0.7,
-                        child: CupertinoSwitch(
-                          value: showInst,
-                          activeColor: widget.comboData.color,
-                          onChanged: (v) {
-                            setState(() => widget.comboData.gameShowInstructions[game.id] = v);
-                            widget.comboData.saveConfig();
-                          },
-                        ),
-                      ),
-                    ),
-                  ),
-                ] else ...[
-                  const Expanded(flex: 2, child: SizedBox()),
-                  const SizedBox(width: 60),
-                ]
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

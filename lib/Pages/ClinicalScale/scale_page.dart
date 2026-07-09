@@ -19,24 +19,11 @@ import 'package:cognitive_psychological_assessment_system/Pages/ClinicalScale/sc
 import 'package:flutter/material.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 
+import '../../Enums/Scale/scale.dart';
 import '../../States/scale_assessment_manager.dart';
+import '../ComboAssessment/combo_assessment_page.dart';
 import '../config.dart';
 import '../scale_report_page.dart';
-
-// ==========================================
-// 导航项数据模型（放在类外部作为顶层类）
-// ==========================================
-class ComboNavItem {
-  final String title;       // 显示标题
-  final int index;          // 在各自列表中的索引
-  bool completed;           // 标记是否已完成
-
-  ComboNavItem({
-    required this.title,
-    required this.index,
-    this.completed = false,
-  });
-}
 
 class ScalePage extends StatefulWidget {
   final ComboSetupData comboData;
@@ -200,13 +187,15 @@ class _ScalePageState extends State<ScalePage> {
     _navItems = [];
 
     // 添加量表
-    for (int i = 0; i < widget.comboData.selectedScales.length; i++) {
-      String scaleName = widget.comboData.selectedScales[i];
+    for (int i = 0; i < widget.comboData.items.length; i++) {
+      Scale scale = widget.comboData.items[i];
       // 简化量表名称（去除括号内的内容和单独的括号）
-      String displayName = scaleName.replaceAll(RegExp(r'\s*\([^)]*\)|\s*\)'), '');
+      String displayName = scale.title.replaceAll(RegExp(r'\s*\([^)]*\)|\s*\)'), '');
       _navItems.add(ComboNavItem(
         title: displayName,
+        type: 'scale',
         index: i,
+        value: scale,
       ));
     }
   }
@@ -346,55 +335,51 @@ class _ScalePageState extends State<ScalePage> {
   }
 
   Widget _buildContent(ComboNavItem item) {
-    // 显示量表内容
-    String scaleName = widget.comboData.selectedScales[item.index];
-    return _buildScaleContent(scaleName);
+    return _buildScaleContent(item.value as Scale);
   }
 
-  Widget _buildScaleContent(String scaleName) {
+  Widget _buildScaleContent(Scale scale) {
     // 打印量表参数
     print('========== 量表选择参数 ==========');
-    print('原始量表名称: "$scaleName"');
+    print('原始量表名称: "${scale.title}"');
 
     // 简化量表名称（去除括号内的内容和单独的括号）
-    String simplifiedName = scaleName.replaceAll(RegExp(r'\s*\([^)]*\)|\s*\)'), '');
+    String simplifiedName = scale.title.replaceAll(RegExp(r'\s*\([^)]*\)|\s*\)'), '');
 
     print('简化后量表名称: "$simplifiedName"');
     print('==================================');
 
-    // 根据量表名称返回对应的量表页面，传入isInComboMode参数和onCompleted回调
-    switch (simplifiedName) {
-      case 'PHQ-9':
+    // 返回对应的量表页面
+    switch (scale) {
+      case Scale.phq9:
         return PHQ9AssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
-      case 'GAD-7':
+      case Scale.gad7:
         return GAD7AssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
-      case 'MMSE':
+      case Scale.mmse:
         return MMSEAssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
-      case 'MoCA':
+      case Scale.moca:
         return MoCAAssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
-      case 'M-CHAT':
+      case Scale.mchat:
         return MChatAssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
-      case 'AQ10':
+      case Scale.aq10:
         return AQ10AssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
-      case 'AQ50':
+      case Scale.aq50:
         return AQ50AssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
-      case 'AD8':
+      case Scale.ad8:
         return AD8AssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
-      case 'HAMD':
+      case Scale.hamd:
         return HAMDAssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
-      case 'HAMA':
+      case Scale.hama:
         return HAMAAssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
-      case 'PANAS':
+      case Scale.panas:
         return PANASAssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
-      case 'S-AI':
+      case Scale.sai:
         return SAIAssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
-      case 'QIDS':
-      case 'QIDS-SR16':
+      case Scale.qidsSr16:
         return QIDSAssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
-      case 'DARS':
+      case Scale.dars:
         return DARSAssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
-      case 'BIS':
-      case 'BIS/BAS':
+      case Scale.bisBas:
         return BisBasAssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
       default:
         return Center(

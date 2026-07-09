@@ -213,7 +213,7 @@ class ComboResult {
   final String type;       // 'scale' 或 'game'
   final String name;       // 名称
   final String? scaleId;   // 量表ID（如果是量表）
-  final int? gameId;       // 游戏ID（如果是游戏）
+  final String? gameId;       // 游戏ID（如果是游戏）
   final Map<String, dynamic> data;  // 结果数据
   final DateTime completedAt;       // 完成时间
 

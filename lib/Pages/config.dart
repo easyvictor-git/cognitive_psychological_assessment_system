@@ -1,10 +1,12 @@
 import 'dart:convert';
 
+import 'package:cognitive_psychological_assessment_system/Enums/Scale/scale.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 // 导入各个游戏页面组件
+import '../Enums/Game/game.dart';
 import '../main.dart';
 import 'dotprobe_game.dart';
 import 'stroop_game.dart';
@@ -59,14 +61,8 @@ class ComboSetupData {
   final IconData icon;
   final Color color;
 
-  // 配置项
-  List<String> availableScales; // 可选量表库
-  List<String> selectedScales;  // 已选量表
-
-  // 游戏配置：Key是游戏ID
-  Map<int, bool> selectedGameIds;      // 是否选中该游戏
-  Map<int, int> gameDurations;         // 该游戏在这个组合里的时长
-  Map<int, bool> gameShowInstructions; // 该游戏在这个组合里是否显示说明
+  // 测评项目
+  List<dynamic> items;
 
   bool enableLeadOff;
   bool enableRestingCollection;
@@ -78,14 +74,11 @@ class ComboSetupData {
     required this.subtitle,
     required this.icon,
     required this.color,
-    required this.availableScales,
+    required this.items,
     this.enableLeadOff = false,
     this.enableRestingCollection = false,
     this.autoGenerateReport = true,
-  }) : selectedScales = [],
-        selectedGameIds = {},
-        gameDurations = {},
-        gameShowInstructions = {};
+  });
 
   // 保存配置到本地存储
   Future<void> saveConfig() async {
@@ -93,10 +86,7 @@ class ComboSetupData {
       final prefs = await SharedPreferences.getInstance();
       // 将整数键转换为字符串键以便 JSON 序列化
       final config = {
-        'selectedScales': selectedScales,
-        'selectedGameIds': selectedGameIds.map((k, v) => MapEntry(k.toString(), v)),
-        'gameDurations': gameDurations.map((k, v) => MapEntry(k.toString(), v)),
-        'gameShowInstructions': gameShowInstructions.map((k, v) => MapEntry(k.toString(), v)),
+        'items': items.where((element) => element != null).map((e) => e.toString()).toList(),
         'enableLeadOff': enableLeadOff,
         'enableRestingCollection': enableRestingCollection,
         'autoGenerateReport': autoGenerateReport,
@@ -115,26 +105,16 @@ class ComboSetupData {
       final jsonString = prefs.getString('combo_${id}_config');
       if (jsonString != null && jsonString.isNotEmpty) {
         final config = jsonDecode(jsonString) as Map<String, dynamic>;
-        selectedScales = (config['selectedScales'] as List?)?.cast<String>() ?? [];
-
-        // 将字符串键转换回整数键
-        final selectedGameIdsMap = config['selectedGameIds'] as Map<String, dynamic>? ?? {};
-        selectedGameIds = {
-          for (var entry in selectedGameIdsMap.entries)
-            int.parse(entry.key): entry.value as bool
-        };
-
-        final gameDurationsMap = config['gameDurations'] as Map<String, dynamic>? ?? {};
-        gameDurations = {
-          for (var entry in gameDurationsMap.entries)
-            int.parse(entry.key): entry.value as int
-        };
-
-        final gameShowInstructionsMap = config['gameShowInstructions'] as Map<String, dynamic>? ?? {};
-        gameShowInstructions = {
-          for (var entry in gameShowInstructionsMap.entries)
-            int.parse(entry.key): entry.value as bool
-        };
+        items = [];
+        for (var e in ((config['items'] ?? []) as List)) {
+          if (e.contains('Scale.')) {
+            Scale? scale = Scale.fromFullCode(e);
+            if (scale != null) items.add(scale);
+          } else if (e.contains('Game.')) {
+            Game? game = Game.fromFullCode(e);
+            if (game != null) items.add(game);
+          }
+        }
 
         enableLeadOff = config['enableLeadOff'] as bool? ?? false;
         enableRestingCollection = config['enableRestingCollection'] as bool? ?? false;
@@ -145,134 +125,6 @@ class ComboSetupData {
       debugPrint('加载评估方案配置失败: $e');
     }
   }
-}
-
-// Game Data
-class GameData {
-  final int id;
-  final String title;
-  final String subtitle;
-  final String description;
-  final String ruleText;
-  final IconData icon;
-  final Color themeColor;
-  int d1, d2, d3, d4;
-
-  GameData({
-    required this.id,
-    required this.title,
-    required this.subtitle,
-    required this.description,
-    required this.ruleText,
-    required this.icon,
-    required this.themeColor,
-    this.d1 = 3, this.d2 = 2, this.d3 = 3, this.d4 = 2,
-  });
-}
-
-// 模拟数据生成
-List<GameData> generateMockGames() {
-  return [
-    GameData(
-      id: 0,
-      title: '颜色密码',
-      subtitle: '色词干扰',
-      description: '主要测试用户的反应速度和逻辑判断能力。',
-      ruleText: '请在规定时间内尽可能多地完成目标。',
-      icon: Icons.palette,
-      themeColor: Colors.red[400] ?? Colors.red,
-    ),
-    GameData(
-      id: 1,
-      title: '闪电定位器',
-      subtitle: '注意偏向',
-      description: '主要测试用户的反应速度和逻辑判断能力。',
-      ruleText: '请在规定时间内尽可能多地完成目标。',
-      icon: Icons.center_focus_strong,
-      themeColor: Colors.blue[600] ?? Colors.blue,
-    ),
-    GameData(
-      id: 2,
-      title: '记忆寻宝图',
-      subtitle: '视觉显像',
-      description: '主要测试用户的反应速度和逻辑判断能力。',
-      ruleText: '请在规定时间内尽可能多地完成目标。',
-      icon: Icons.grid_view,
-      themeColor: Colors.green[600] ?? Colors.green,
-    ),
-    GameData(
-      id: 3,
-      title: '幸运挑战',
-      subtitle: '风险博弈',
-      description: '主要测试用户的反应速度和逻辑判断能力。',
-      ruleText: '请在规定时间内尽可能多地完成目标。',
-      icon: Icons.casino,
-      themeColor: Colors.amber[700] ?? Colors.amber,
-    ),
-    GameData(
-      id: 4,
-      title: '信号守卫',
-      subtitle: '抑制控制',
-      description: '主要测试用户的反应速度和逻辑判断能力。',
-      ruleText: '请在规定时间内尽可能多地完成目标。',
-      icon: Icons.traffic,
-      themeColor: Colors.deepOrange,
-    ),
-    GameData(
-      id: 5,
-      title: '时空回响',
-      subtitle: '工作记忆',
-      description: '主要测试用户的反应速度和逻辑判断能力。',
-      ruleText: '请在规定时间内尽可能多地完成目标。',
-      icon: Icons.layers,
-      themeColor: Colors.indigo,
-    ),
-    GameData(
-      id: 6,
-      title: '数字字母迷宫',
-      subtitle: 'TMT执行功能',
-      description: '主要测试用户的反应速度和逻辑判断能力。',
-      ruleText: '请在规定时间内尽可能多地完成目标。',
-      icon: Icons.gesture,
-      themeColor: Colors.blueGrey,
-    ),
-    GameData(
-      id: 7,
-      title: '情绪识别',
-      subtitle: 'Ekman脸谱',
-      description: '主要测试用户的反应速度和逻辑判断能力。',
-      ruleText: '请在规定时间内尽可能多地完成目标。',
-      icon: Icons.face,
-      themeColor: Colors.purple[300] ?? Colors.purple,
-    ),
-    GameData(
-      id: 8,
-      title: '秘密规则',
-      subtitle: 'WCST卡片分类',
-      description: '主要测试用户的认知灵活性和执行功能。',
-      ruleText: '请在规定时间内尽可能多地完成目标。',
-      icon: Icons.category,
-      themeColor: Colors.teal,
-    ),
-    GameData(
-      id: 9,
-      title: '拾光拼图',
-      subtitle: '空间认知',
-      description: '主要测试用户的空间认知和记忆能力。',
-      ruleText: '请在规定时间内尽可能多地完成目标。',
-      icon: Icons.image,
-      themeColor: Colors.blue[400] ?? Colors.blue,
-    ),
-    GameData(
-      id: 10,
-      title: '打地鼠',
-      subtitle: '反应速度',
-      description: '主要测试用户的反应速度和注意力。',
-      ruleText: '请在规定时间内尽可能多地击打地鼠，避开干扰项。',
-      icon: Icons.sports_esports,
-      themeColor: Colors.orange[400] ?? Colors.orange,
-    ),
-  ];
 }
 
 // [新增] 生成3个组合测试预设（使用所有临床量表）
@@ -290,14 +142,10 @@ List<ComboSetupData> generateComboTests() {
       subtitle: "Depression Assessment",
       icon: CupertinoIcons.heart_circle_fill,
       color: const Color(0xFF5E5CE6), // Indigo
-      availableScales: allScales, // 使用所有临床量表
       enableLeadOff: true,              // 默认开启阻抗检测
       enableRestingCollection: true,    // 默认开启静息采集
-    )
-      ..selectedScales.addAll(["PHQ-9 (抑郁症自评)", "GAD-7 (焦虑症筛查)", "AQ10 (孤独症谱系(简版))", "HAMD (汉密尔顿抑郁)","HAMA (汉密尔顿焦虑)", "PANAS (情感量表)", "QIDS-SR16 (抑郁症状快速)", "S-AI (焦虑敏感问卷)", "BIS/BAS (行为抑制激活)"])
-      ..selectedGameIds[0] = true           // 默认选中颜色密码游戏
-      ..gameDurations[0] = 100              // 游戏时长100秒
-      ..gameShowInstructions[0] = true,     // 显示游戏说明
+      items: [Scale.phq9, Scale.gad7, Scale.aq10, Scale.hamd, Scale.hama, Scale.panas, Scale.qidsSr16, Scale.sai, Scale.bisBas]
+    ),
 
     ComboSetupData(
       id: "combo_asd",
@@ -305,8 +153,8 @@ List<ComboSetupData> generateComboTests() {
       subtitle: "Autism Spectrum Disorder",
       icon: CupertinoIcons.person_2_square_stack_fill,
       color: const Color(0xFF30B0C7), // Teal
-      availableScales: allScales, // 使用所有临床量表
-    )..selectedScales.add("M-CHAT (婴幼儿孤独症)"),
+      items: [Scale.mchat],
+    ),
 
     ComboSetupData(
       id: "combo_ad",
@@ -314,8 +162,8 @@ List<ComboSetupData> generateComboTests() {
       subtitle: "Alzheimer's Disease",
       icon: CupertinoIcons.person_solid,
       color: const Color(0xFFFF9F0A), // Orange
-      availableScales: allScales, // 使用所有临床量表
-    )..selectedScales.addAll(["MMSE (精神状态检查)", "MoCA (蒙特利尔评估)"]),
+      items: [Scale.mmse, Scale.moca],
+    ),
   ];
 }
 
@@ -363,7 +211,6 @@ class AdminDashboardApp extends StatefulWidget {
 }
 
 class _AdminDashboardAppState extends State<AdminDashboardApp> {
-  late List<GameData> _games;
   late GlobalSettingsData _globalSettings;
   late List<ComboSetupData> _comboTests;
 
@@ -376,7 +223,6 @@ class _AdminDashboardAppState extends State<AdminDashboardApp> {
   @override
   initState() {
     super.initState();
-    _games = generateMockGames();
 
     _comboTests = generateComboTests();
     _globalSettings = GlobalSettingsData();
@@ -450,27 +296,6 @@ class _AdminDashboardAppState extends State<AdminDashboardApp> {
                         padding: const EdgeInsets.all(12),
                         children: [
                           _buildNavItem(id: "global", icon: CupertinoIcons.settings_solid, title: "全局通用配置", color: AppStyle.globalColor),
-
-                          // const SizedBox(height: 24),
-                          // _buildSectionHeader("组合评估方案"),
-                          // ..._comboTests.asMap().entries.map((e) => _buildNavItem(
-                          //     id: "combo_${e.key}",
-                          //     icon: e.value.icon,
-                          //     title: e.value.title,
-                          //     color: e.value.color
-                          // )),
-
-                          const SizedBox(height: 24),
-                          _buildSectionHeader("具体游戏单项"),
-                          ..._games.map((g) => _buildNavItem(
-                              id: "game_${g.id}",
-                              icon: g.icon,
-                              title: g.title,
-                              color: g.themeColor
-                          )),
-
-
-
                         ],
                       ),
                     ),
@@ -496,18 +321,6 @@ class _AdminDashboardAppState extends State<AdminDashboardApp> {
   Widget _buildRightPanel() {
     if (_selectedId == "global") {
       return GlobalConfigPanel(settings: _globalSettings);
-    } else if (_selectedId.startsWith("combo_")) {
-      int idx = int.parse(_selectedId.split("_")[1]);
-      return ComboConfigPanel(
-        key: ValueKey(_selectedId), // 强制刷新
-        comboData: _comboTests[idx],
-        allGames: _games,
-      );
-    } else if (_selectedId == "game_puzzle") {
-      return const _PuzzleConfigWrapper();
-    } else if (_selectedId.startsWith("game_")) {
-      int idx = int.parse(_selectedId.split("_")[1]);
-      return GameConfigPanel(key: ValueKey(idx), gameData: _games[idx]);
     }
     return const SizedBox();
   }
@@ -563,314 +376,6 @@ class _AdminDashboardAppState extends State<AdminDashboardApp> {
                     maxLines: 1, overflow: TextOverflow.ellipsis,
                   ),
                 ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ==========================================
-// 5. [新增] 组合配置面板
-// ==========================================
-class ComboConfigPanel extends StatefulWidget {
-  final ComboSetupData comboData;
-  final List<GameData> allGames;
-
-  const ComboConfigPanel({super.key, required this.comboData, required this.allGames});
-
-  @override
-  State<ComboConfigPanel> createState() => _ComboConfigPanelState();
-}
-
-class _ComboConfigPanelState extends State<ComboConfigPanel> {
-  @override
-  Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(40),
-      child: Center(
-        child: Container(
-          constraints: const BoxConstraints(maxWidth: 860),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // 顶部标题头
-              Row(
-                children: [
-                  Container(
-                    width: 56, height: 56,
-                    decoration: BoxDecoration(
-                        color: widget.comboData.color,
-                        borderRadius: BorderRadius.circular(16),
-                        boxShadow: [BoxShadow(color: widget.comboData.color.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4))]
-                    ),
-                    child: Icon(widget.comboData.icon, color: Colors.white, size: 30),
-                  ),
-                  const SizedBox(width: 20),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(widget.comboData.title, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 4),
-                      Text("组合配置模式 · ${widget.comboData.subtitle}", style: const TextStyle(fontSize: 14, color: AppStyle.textSecondary)),
-                    ],
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 40),
-
-              // 1. 量表选择
-              _buildSectionTitle("1. 评估量表选择", CupertinoIcons.doc_checkmark_fill),
-              const SizedBox(height: 12),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(24),
-                decoration: AppStyle.cardDecoration,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text("请选择需要让患者填写的量表（可多选），将按顺序在游戏前展示。", style: TextStyle(color: AppStyle.textSecondary, fontSize: 13)),
-                    const SizedBox(height: 16),
-                    Wrap(
-                      spacing: 12, runSpacing: 12,
-                      children: widget.comboData.availableScales.map((scaleName) {
-                        bool isSelected = widget.comboData.selectedScales.contains(scaleName);
-                        return FilterChip(
-                          label: Text(scaleName),
-                          selected: isSelected,
-                          checkmarkColor: Colors.white,
-                          selectedColor: widget.comboData.color,
-                          backgroundColor: const Color(0xFFF2F2F7),
-                          labelStyle: TextStyle(
-                              color: isSelected ? Colors.white : Colors.black87,
-                              fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal
-                          ),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide.none),
-                          onSelected: (selected) {
-                            setState(() {
-                              if (selected) {
-                                widget.comboData.selectedScales.add(scaleName);
-                              } else {
-                                widget.comboData.selectedScales.remove(scaleName);
-                              }
-                            });
-                          },
-                        );
-                      }).toList(),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 32),
-
-              // 2. 测评游戏选择
-              _buildSectionTitle("2. 认知游戏编排", CupertinoIcons.game_controller_solid),
-              const SizedBox(height: 12),
-              Container(
-                decoration: AppStyle.cardDecoration,
-                clipBehavior: Clip.antiAlias,
-                child: Column(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: const BoxDecoration(
-                          border: Border(bottom: BorderSide(color: Color(0xFFF2F2F7)))
-                      ),
-                      child: const Row(
-                        children: [
-                          SizedBox(width: 40),
-                          Expanded(flex: 3, child: Text("游戏项目", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppStyle.textSecondary))),
-                          Expanded(flex: 2, child: Text("单项时长 (秒)", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppStyle.textSecondary))),
-                          SizedBox(width: 70, child: Text("显示说明", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppStyle.textSecondary))),
-                        ],
-                      ),
-                    ),
-                    ...widget.allGames.map((game) => _buildGameRow(game)),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 32),
-
-              // 3. 报告配置
-              _buildSectionTitle("3. 结束动作", CupertinoIcons.doc_text_search),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-                decoration: AppStyle.cardDecoration,
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(color: const Color(0xFF34C759).withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
-                      child: const Icon(CupertinoIcons.printer_fill, color: Color(0xFF34C759), size: 20),
-                    ),
-                    const SizedBox(width: 16),
-                    const Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text("自动生成综合报告", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
-                        SizedBox(height: 2),
-                        Text("测评全部完成后，是否立即展示AI分析结果", style: TextStyle(fontSize: 12, color: AppStyle.textSecondary)),
-                      ],
-                    ),
-                    const Spacer(),
-                    CupertinoSwitch(
-                      value: widget.comboData.autoGenerateReport,
-                      activeColor: const Color(0xFF34C759),
-                      onChanged: (v) => setState(() => widget.comboData.autoGenerateReport = v),
-                    )
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 60), // Bottom Safe Area
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSectionTitle(String text, IconData icon) {
-    return Row(
-      children: [
-        Icon(icon, size: 20, color: widget.comboData.color),
-        const SizedBox(width: 8),
-        Text(text, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppStyle.textPrimary)),
-      ],
-    );
-  }
-
-  Widget _buildGameRow(GameData game) {
-    bool isSelected = widget.comboData.selectedGameIds[game.id] ?? false;
-    int duration = widget.comboData.gameDurations[game.id] ?? 60;
-    bool showInst = widget.comboData.gameShowInstructions[game.id] ?? true;
-
-    return Container(
-      decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: Color(0xFFF2F2F7), width: 1))
-      ),
-      child: Material(
-        color: isSelected ? Colors.blue.withOpacity(0.02) : Colors.white,
-        child: InkWell(
-          onTap: () {
-            setState(() {
-              // Toggle selection
-              if (isSelected) {
-                widget.comboData.selectedGameIds[game.id] = false;
-              } else {
-                widget.comboData.selectedGameIds[game.id] = true;
-                // Init defaults if not present
-                widget.comboData.gameDurations.putIfAbsent(game.id, () => 60);
-                widget.comboData.gameShowInstructions.putIfAbsent(game.id, () => true);
-              }
-            });
-          },
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-            child: Row(
-              children: [
-                // 1. Checkbox
-                SizedBox(
-                  width: 30,
-                  child: Transform.scale(
-                    scale: 0.9,
-                    child: Checkbox(
-                        value: isSelected,
-                        activeColor: widget.comboData.color,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                        side: BorderSide(color: Colors.grey.shade300, width: 2),
-                        onChanged: (v) {
-                          setState(() {
-                            widget.comboData.selectedGameIds[game.id] = v!;
-                            if(v) {
-                              widget.comboData.gameDurations.putIfAbsent(game.id, () => 60);
-                              widget.comboData.gameShowInstructions.putIfAbsent(game.id, () => true);
-                            }
-                          });
-                        }
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-
-                // 2. Name & Icon
-                Expanded(
-                  flex: 3,
-                  child: Row(
-                    children: [
-                      Icon(game.icon, size: 18, color: isSelected ? widget.comboData.color : Colors.grey.shade400),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                            game.title,
-                            maxLines: 1,
-                            style: TextStyle(
-                                fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-                                color: isSelected ? Colors.black : Colors.grey
-                            )
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                // 3. Configurations (Only visible if selected)
-                if (isSelected) ...[
-                  // Duration Slider
-                  Expanded(
-                    flex: 2,
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 40, // 宽度设置在这里
-                          child: Text("$duration s", style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                        ),
-                        Expanded(
-                          child: SliderTheme(
-                            data: SliderTheme.of(context).copyWith(
-                              activeTrackColor: widget.comboData.color.withOpacity(0.8),
-                              inactiveTrackColor: Colors.grey.shade200,
-                              thumbColor: widget.comboData.color,
-                              trackHeight: 3,
-                              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-                              overlayShape: SliderComponentShape.noOverlay,
-                            ),
-                            child: Slider(
-                              value: duration.toDouble(),
-                              min: 10, max: 180, divisions: 17,
-                              onChanged: (v) => setState(() => widget.comboData.gameDurations[game.id] = v.toInt()),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                      ],
-                    ),
-                  ),
-
-                  // Instruction Switch
-                  SizedBox(
-                    width: 60,
-                    child: Center(
-                      child: Transform.scale(
-                        scale: 0.7,
-                        child: CupertinoSwitch(
-                          value: showInst,
-                          activeColor: widget.comboData.color,
-                          onChanged: (v) => setState(() => widget.comboData.gameShowInstructions[game.id] = v),
-                        ),
-                      ),
-                    ),
-                  ),
-                ] else ...[
-                  const Expanded(flex: 2, child: SizedBox()),
-                  const SizedBox(width: 60),
-                ]
               ],
             ),
           ),
@@ -1065,88 +570,6 @@ class _GlobalConfigPanelState extends State<GlobalConfigPanel> {
 
   Widget _buildSwitchRow(String t, String s, IconData i, Color c, bool v, Function(bool) fn) {
     return Row(children: [Icon(i, color: c), const SizedBox(width:12), Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(t),Text(s,style:const TextStyle(fontSize:10))]), const Spacer(), CupertinoSwitch(value:v, activeColor:c, onChanged:fn)]);
-  }
-}
-
-class GameConfigPanel extends StatefulWidget {
-  final GameData gameData;
-  const GameConfigPanel({super.key, required this.gameData});
-  @override
-  State<GameConfigPanel> createState() => _GameConfigPanelState();
-}
-
-class _GameConfigPanelState extends State<GameConfigPanel> {
-
-  @override
-  void initState() {
-    super.initState();
-    // 设置fromSetting为true，以便显示配置内容
-    if (!globalState.fromSetting) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        globalState.updateFromSetting(true);
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      // padding: const EdgeInsets.all(20),
-      child: LayoutBuilder(builder: (BuildContext context, BoxConstraints constraints){
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Container(
-            //   width: double.infinity,
-            //   height: 50,
-            //   child: Row(children: [
-            //     Icon(widget.gameData.icon, size: 40, color: widget.gameData.themeColor),
-            //     const SizedBox(width: 16),
-            //     Text(widget.gameData.title, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold))
-            //   ]),
-            // ),
-            // const SizedBox(height: 20),
-            Expanded(child: Container(
-              width: double.infinity,
-              constraints: BoxConstraints(minHeight: MediaQuery.of(context).size.height - 50),
-              // padding: const EdgeInsets.all(20),
-              // decoration: AppStyle.cardDecoration,
-              child: _buildGamePage(),
-            ))
-          ],
-        );
-      }),
-    );
-  }
-
-  Widget _buildGamePage() {
-    // 根据游戏ID返回相应的游戏配置页面内容
-    switch (widget.gameData.id) {
-      case 0: // Stroop
-        return StroopConfigWrapper();
-      case 1: // Dot-Probe
-        return const DotProbePage();
-      case 2: // 记忆翻牌
-        return const _CardConfigWrapper();
-      case 3: // IGT 决策
-        return const IgtPage();
-      case 4: // Go/No-Go
-        return const _GonogoConfigWrapper();
-      case 5: // N-Back
-        return const _NbackConfigWrapper();
-      case 6: // 连线测试
-        return const TmtPage();
-      case 7: // 情绪识别
-        return const _FertConfigWrapper();
-      case 8: // 秘密规则
-        return const WcstPage();
-      case 9: // 拾光拼图
-        return const _PuzzleConfigWrapper();
-      case 10: // 打地鼠
-        return const MoleConfigWrapper();
-      default:
-        return const Text("游戏配置页面开发中...");
-    }
   }
 }
 

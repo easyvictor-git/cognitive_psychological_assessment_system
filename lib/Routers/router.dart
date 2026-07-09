@@ -31,9 +31,6 @@ import 'package:cognitive_psychological_assessment_system/Pages/stroop_game.dart
 import 'package:cognitive_psychological_assessment_system/Pages/rvp_game.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/dms_game.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/flanker_game.dart';
-import '../Pages/ClinicalScale/scale_mchatr.dart';
-import '../Pages/ClinicalScale/scale_mmse.dart';
-import '../Pages/ClinicalScale/scale_moca.dart';
 import '../States/global_state.dart';
 import '../main.dart';
 
@@ -273,7 +270,7 @@ final GoRouter router = GoRouter(
       builder: (BuildContext context, GoRouterState state) {
         final parameter = state.extra as Map;
 
-        final AppConfig config = AppConfig();
+        final FertPageConfig config = FertPageConfig();
         config.maxDuration = parameter['maxDuration'] as int? ?? 120;
         config.maxTrials = parameter['maxTrials'] as int? ?? 20;
         config.isAdaptive = parameter['isAdaptive'] as bool? ?? true;
@@ -486,22 +483,6 @@ final GoRouter router = GoRouter(
     GoRoute(
       path: '/sudou',
       builder: (BuildContext context, GoRouterState state) => const SudokuGamePage(),
-    ),
-
-    // M-CHAT
-    GoRoute(
-      path: '/scale_mchatr',
-      builder: (BuildContext context, GoRouterState state) => const MChatAssessmentPage(),
-    ),
-    // MMSE
-    GoRoute(
-      path: '/scale_mmse',
-      builder: (BuildContext context, GoRouterState state) => const MMSEAssessmentPage(),
-    ),
-    // MoCA
-    GoRoute(
-      path: '/scale_moca',
-      builder: (BuildContext context, GoRouterState state) => const MoCAAssessmentPage(),
     ),
   ],
 );
