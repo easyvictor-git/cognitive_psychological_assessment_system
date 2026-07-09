@@ -513,8 +513,15 @@ enum _NbackPhase { fixation, stimulus, respond, iti, blockRest }
 
 class NbackGameEngine extends StatefulWidget {
   final NbackTaskConfig config;
+  final bool isInComboMode;
+  final void Function(Map<String, dynamic> data)? onCompleted;
 
-  const NbackGameEngine({super.key, required this.config});
+  const NbackGameEngine({
+    super.key,
+    required this.config,
+    this.isInComboMode = false,
+    this.onCompleted,
+  });
 
   @override
   State<NbackGameEngine> createState() => _NbackGameEngineState();
@@ -815,10 +822,29 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
     ParadigmEegSessionTracker.instance.clear();
 
     if (mounted) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => NbackReportView(report: report, endReason: reason)),
-      );
+      if (widget.isInComboMode && widget.onCompleted != null) {
+        final summary = report.summaryByCondition;
+        final overallAccuracy = summary.isNotEmpty
+            ? (summary.first.accuracyMean * 100).toStringAsFixed(1) + '%'
+            : 'N/A';
+        widget.onCompleted!({
+          'paradigmId': 'nback',
+          'name': 'N-Back 工作记忆',
+          'totalTrials': report.formalTrials,
+          'accuracy': overallAccuracy,
+          'color': Colors.indigo,
+          'metrics': {
+            '正确率': overallAccuracy,
+            '总试次': '${report.formalTrials}',
+          },
+        });
+        Navigator.of(context).pop();
+      } else {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => NbackReportView(report: report, endReason: reason)),
+        );
+      }
     }
   }
 

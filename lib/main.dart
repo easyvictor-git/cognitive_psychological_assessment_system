@@ -14,6 +14,7 @@ import 'package:provider/provider.dart';
 import 'Enums/Scale/scale.dart';
 import 'Pages/ClinicalScale/scale_page.dart';
 import 'Pages/ComboAssessment/combo_assessment_page.dart';
+import 'Pages/ComboDemo/combo_demo_page.dart';
 import 'Pages/config.dart';
 import 'Pages/patient/patient.dart';
 import 'Pages/bluetooth_page.dart';
@@ -793,6 +794,28 @@ class _AssessmentPageState extends State<AssessmentPage> {
                   // isDisabled: isDisabled,
                 );
               }).toList(),
+            ),
+          ),
+
+          const SizedBox(height: 24),
+          // 组合演示按钮
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const ComboDemoPage()),
+                );
+              },
+              icon: const Icon(Icons.play_circle_outline),
+              label: const Text('组合演示 (范式连续执行)'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.teal,
+                side: const BorderSide(color: Colors.teal),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
             ),
           ),
 

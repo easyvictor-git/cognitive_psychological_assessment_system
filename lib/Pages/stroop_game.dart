@@ -460,8 +460,15 @@ enum _StroopPhase { fixation, stimulusVisible, respond, iti, blockRest }
 
 class StroopGameEngine extends StatefulWidget {
   final StroopTaskConfig config;
+  final bool isInComboMode;
+  final void Function(Map<String, dynamic> data)? onCompleted;
 
-  const StroopGameEngine({super.key, required this.config});
+  const StroopGameEngine({
+    super.key,
+    required this.config,
+    this.isInComboMode = false,
+    this.onCompleted,
+  });
 
   @override
   State<StroopGameEngine> createState() => _StroopGameEngineState();
@@ -761,10 +768,33 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
     ParadigmEegSessionTracker.instance.clear();
 
     if (mounted) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => StroopReportView(report: report, endReason: reason)),
-      );
+      if (widget.isInComboMode && widget.onCompleted != null) {
+        // 组合模式：传结果数据给上层，然后返回
+        final summary = report.summaryByCondition;
+        widget.onCompleted!({
+          'paradigmId': 'stroop',
+          'name': 'Stroop 色词干扰',
+          'totalTrials': report.formalTrials,
+          'interferenceRtMs': report.interferenceRtMs,
+          'accuracy': summary.isNotEmpty
+              ? (summary.first.accuracyMean * 100).toStringAsFixed(1) + '%'
+              : 'N/A',
+          'meanRtMs': summary.isNotEmpty
+              ? summary.first.rtMean?.toStringAsFixed(0) ?? 'N/A'
+              : 'N/A',
+          'color': Colors.red[400]!,
+          'metrics': {
+            '干扰效应 (RT)': '${report.interferenceRtMs?.toStringAsFixed(0) ?? 'N/A'} ms',
+            '总试次': '${report.formalTrials}',
+          },
+        });
+        Navigator.of(context).pop();
+      } else {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => StroopReportView(report: report, endReason: reason)),
+        );
+      }
     }
   }
 

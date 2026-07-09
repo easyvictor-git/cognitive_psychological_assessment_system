@@ -569,8 +569,15 @@ class _SSTTutorialViewState extends State<SSTTutorialView> {
 
 class SSTGameEngine extends StatefulWidget {
   final SSTTaskConfig config;
+  final bool isInComboMode;
+  final void Function(Map<String, dynamic> data)? onCompleted;
 
-  const SSTGameEngine({super.key, required this.config});
+  const SSTGameEngine({
+    super.key,
+    required this.config,
+    this.isInComboMode = false,
+    this.onCompleted,
+  });
 
   @override
   State<SSTGameEngine> createState() => _SSTGameEngineState();
@@ -1014,16 +1021,34 @@ class _SSTGameEngineState extends State<SSTGameEngine> {
     
     // 5. 跳转到报告页面
     if (mounted) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (context) => SSTReportView(
-            results: _trialResults,
-            reportData: reportData,
-            endReason: reason,
+      if (widget.isInComboMode && widget.onCompleted != null) {
+        widget.onCompleted!({
+          'paradigmId': 'sst',
+          'name': 'SST 停止信号',
+          'totalTrials': _trialResults.length,
+          'ssrtEstimated': '${reportData.ssrtEstimated.toStringAsFixed(0)} ms',
+          'goAccuracy': '${(reportData.goAccuracy * 100).toStringAsFixed(1)}%',
+          'meanGoRt': '${reportData.meanGoRt.toStringAsFixed(0)} ms',
+          'color': Colors.red,
+          'metrics': {
+            'SSRT 估计': '${reportData.ssrtEstimated.toStringAsFixed(0)} ms',
+            'Go 正确率': '${(reportData.goAccuracy * 100).toStringAsFixed(1)}%',
+            'Go 平均 RT': '${reportData.meanGoRt.toStringAsFixed(0)} ms',
+          },
+        });
+        Navigator.of(context).pop();
+      } else {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => SSTReportView(
+              results: _trialResults,
+              reportData: reportData,
+              endReason: reason,
+            ),
           ),
-        ),
-      );
+        );
+      }
     }
   }
 
