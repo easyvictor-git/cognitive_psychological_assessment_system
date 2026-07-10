@@ -120,10 +120,11 @@ class _DeviceManagerState extends State<DeviceManager> with SingleTickerProvider
                 if (deviceInfo != null && deviceInfo.isConnecting) {
                   disconnect();
                 } else {
-                  Map params = await initCommonParamsDeviceId();
-                  if (params["deviceId"] != '') {
-                    connect([params["deviceId"]]);
-                  }
+                  // Map params = await initCommonParamsDeviceId();
+                  // if (params["deviceId"] != '') {
+                  //   connect([params["deviceId"]]);
+                  // }
+                  initDialog(deviceInfo?.address);
                 }
               },
               child: Container(
