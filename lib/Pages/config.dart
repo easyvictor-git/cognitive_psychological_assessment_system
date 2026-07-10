@@ -56,17 +56,17 @@ class GlobalSettingsData {
 // [新增] 组合测试配置模型
 class ComboSetupData {
   final String id;
-  final String title;
-  final String subtitle;
+  String title;
+  String subtitle;
   final IconData icon;
   final Color color;
 
-  // 测评项目
+  // 测评项目 - 混合存储 Scale 和 Game 枚举
   List<dynamic> items;
 
   bool enableLeadOff;
   bool enableRestingCollection;
-  bool autoGenerateReport; // 是否出报告
+  bool autoGenerateReport;
 
   ComboSetupData({
     required this.id,
@@ -80,50 +80,164 @@ class ComboSetupData {
     this.autoGenerateReport = true,
   });
 
-  // 保存配置到本地存储
+  // ========== JSON 序列化（只存枚举名） ==========
+
+  /// 转换为 JSON
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'title': title,
+      'subtitle': subtitle,
+      'iconCode': icon.codePoint,
+      'color': color.value,
+      // 只存枚举名
+      'items': items.map((item) {
+        if (item is Scale) {
+          return 'Scale.${item.code}';
+        } else if (item is Game) {
+          return 'Game.${item.code}';
+        }
+        return null;
+      }).where((e) => e != null).toList(),
+      'enableLeadOff': enableLeadOff,
+      'enableRestingCollection': enableRestingCollection,
+      'autoGenerateReport': autoGenerateReport,
+    };
+  }
+
+  /// 从 JSON 创建
+  factory ComboSetupData.fromJson(Map<String, dynamic> json) {
+    final itemsList = <dynamic>[];
+    final itemsData = json['items'] as List<dynamic>? ?? [];
+
+    for (var itemStr in itemsData) {
+      final str = itemStr as String;
+      if (str.startsWith('Scale.')) {
+        final code = str.substring(6);
+        final scale = Scale.values.firstWhere(
+              (s) => s.code == code,
+          orElse: () => throw ArgumentError('未找到量表: $code'),
+        );
+        itemsList.add(scale);
+      } else if (str.startsWith('Game.')) {
+        final code = str.substring(5);
+        final game = Game.values.firstWhere(
+              (g) => g.code == code,
+          orElse: () => throw ArgumentError('未找到游戏: $code'),
+        );
+        itemsList.add(game);
+      }
+    }
+
+    return ComboSetupData(
+      id: json['id'] as String,
+      title: json['title'] as String,
+      subtitle: json['subtitle'] as String? ?? '',
+      icon: IconData(
+        json['iconCode'] as int,
+        fontFamily: 'MaterialIcons',
+      ),
+      color: Color(json['color'] as int),
+      items: itemsList,
+      enableLeadOff: json['enableLeadOff'] as bool? ?? false,
+      enableRestingCollection: json['enableRestingCollection'] as bool? ?? false,
+      autoGenerateReport: json['autoGenerateReport'] as bool? ?? true,
+    );
+  }
+
+  /// 转换为 JSON 字符串
+  String toJsonString() {
+    return jsonEncode(toJson());
+  }
+
+  /// 从 JSON 字符串创建
+  factory ComboSetupData.fromJsonString(String jsonString) {
+    final json = jsonDecode(jsonString) as Map<String, dynamic>;
+    return ComboSetupData.fromJson(json);
+  }
+
+  // ========== 保存和加载 ==========
+
+  /// 保存配置到本地存储
   Future<void> saveConfig() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      // 将整数键转换为字符串键以便 JSON 序列化
-      final config = {
-        'items': items.where((element) => element != null).map((e) => e.toString()).toList(),
-        'enableLeadOff': enableLeadOff,
-        'enableRestingCollection': enableRestingCollection,
-        'autoGenerateReport': autoGenerateReport,
-      };
-      await prefs.setString('combo_${id}_config', jsonEncode(config));
+      await prefs.setString('combo_${id}_config', toJsonString());
       debugPrint('保存评估方案配置成功: $id');
     } catch (e) {
       debugPrint('保存评估方案配置失败: $e');
     }
   }
 
-  // 从本地存储加载配置
+  /// 从本地存储加载配置
   Future<void> loadConfig() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final jsonString = prefs.getString('combo_${id}_config');
       if (jsonString != null && jsonString.isNotEmpty) {
-        final config = jsonDecode(jsonString) as Map<String, dynamic>;
-        items = [];
-        for (var e in ((config['items'] ?? []) as List)) {
-          if (e.contains('Scale.')) {
-            Scale? scale = Scale.fromFullCode(e);
-            if (scale != null) items.add(scale);
-          } else if (e.contains('Game.')) {
-            Game? game = Game.fromFullCode(e);
-            if (game != null) items.add(game);
+        final json = jsonDecode(jsonString) as Map<String, dynamic>;
+
+        // 加载 items（只恢复枚举名）
+        items.clear();
+        final itemsData = json['items'] as List<dynamic>? ?? [];
+        for (var itemStr in itemsData) {
+          final str = itemStr as String;
+          if (str.startsWith('Scale.')) {
+            final code = str.substring(6);
+            final scale = Scale.values.firstWhere(
+                  (s) => s.code == code,
+              orElse: () => throw ArgumentError('未找到量表: $code'),
+            );
+            items.add(scale);
+          } else if (str.startsWith('Game.')) {
+            final code = str.substring(5);
+            final game = Game.values.firstWhere(
+                  (g) => g.code == code,
+              orElse: () => throw ArgumentError('未找到游戏: $code'),
+            );
+            items.add(game);
           }
         }
 
-        enableLeadOff = config['enableLeadOff'] as bool? ?? false;
-        enableRestingCollection = config['enableRestingCollection'] as bool? ?? false;
-        autoGenerateReport = config['autoGenerateReport'] as bool? ?? true;
-        debugPrint('加载评估方案配置成功: $id');
+        enableLeadOff = json['enableLeadOff'] as bool? ?? false;
+        enableRestingCollection = json['enableRestingCollection'] as bool? ?? false;
+        autoGenerateReport = json['autoGenerateReport'] as bool? ?? true;
+
+        debugPrint('加载评估方案配置成功: $id, 项目数: ${items.length}');
       }
     } catch (e) {
       debugPrint('加载评估方案配置失败: $e');
     }
+  }
+
+  // ========== 工具方法 ==========
+
+  /// 获取所有 Scale 类型的项目
+  List<Scale> get scales => items.whereType<Scale>().toList();
+
+  /// 获取所有 Game 类型的项目
+  List<Game> get games => items.whereType<Game>().toList();
+
+  /// 复制当前配置
+  ComboSetupData copyWith({
+    String? title,
+    String? subtitle,
+    List<dynamic>? items,
+    bool? enableLeadOff,
+    bool? enableRestingCollection,
+    bool? autoGenerateReport,
+  }) {
+    return ComboSetupData(
+      id: id,
+      title: title ?? this.title,
+      subtitle: subtitle ?? this.subtitle,
+      icon: icon,
+      color: color,
+      items: items ?? List.from(this.items),
+      enableLeadOff: enableLeadOff ?? this.enableLeadOff,
+      enableRestingCollection: enableRestingCollection ?? this.enableRestingCollection,
+      autoGenerateReport: autoGenerateReport ?? this.autoGenerateReport,
+    );
   }
 }
 
