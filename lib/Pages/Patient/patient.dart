@@ -273,7 +273,7 @@ class _DashboardLevel1State extends State<DashboardLevel1> {
     List<Patient> patientList = guineapigList.map((guinea) {
       // 提取头像URL（从meta_data或使用默认值）
       String imageUrl = "https://api.dicebear.com/7.x/avataaars/png?seed=${guinea.name ?? 'default'}";
-      
+
       // 性别映射：云端 varchar 兼容 MALE/FEMALE/M/F
       String gender = guinea.gender ?? '';
       if (gender.toUpperCase() == 'MALE' || gender.toUpperCase() == 'M') {
@@ -281,7 +281,7 @@ class _DashboardLevel1State extends State<DashboardLevel1> {
       } else if (gender.toUpperCase() == 'FEMALE' || gender.toUpperCase() == 'F') {
         gender = '女';
       }
-      
+
       return Patient(
         id: guinea.id ?? '',
         name: guinea.name ?? '',
@@ -611,16 +611,16 @@ class _DashboardLevel1State extends State<DashboardLevel1> {
   void _deletePatient(Patient p) async {
     // 创建 SupabaseGuineapigVO 对象
     SupabaseGuineapigVO supabaseGuineapigVO = SupabaseGuineapigVO(id: p.id);
-    
+
     // 调用删除接口
     var result = await EPStudioCtl.instance.supabaseCtl.dbDeleteModel(supabaseGuineapigVO);
-    
+
     if (result.result) {
       // 删除成功，重新获取患者列表
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('患者删除成功')),
       );
-      
+
       // 重新获取患者列表
       guineapig_dbListModel();
     } else {
@@ -662,7 +662,7 @@ class _PatientDetailLevel2State extends State<PatientDetailLevel2> {
 
   List<EvaluationRecordsVO> prescriptionList = [];
   DateTime _selectedDate = DateTime.now(); // 当前选中的日期
-  
+
   @override
   void initState() {
     super.initState();
@@ -670,13 +670,13 @@ class _PatientDetailLevel2State extends State<PatientDetailLevel2> {
     _loadGlobalParams();
     // 监听全局参数变化
     _globalState.addListener(_onGlobalStateChanged);
-    
+
     // 原来的初始化代码
     listEvaluationRecord();
     String formattedDate = "${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}-${_selectedDate.day.toString().padLeft(2, '0')}";
     listEvaluationPrescription(formattedDate);
   }
-  
+
   // 更新选中的日期
   void updateSelectedDate(DateTime date) {
     setState(() {
@@ -685,14 +685,14 @@ class _PatientDetailLevel2State extends State<PatientDetailLevel2> {
       listEvaluationPrescription(formattedDate);
     });
   }
-  
+
   @override
   void dispose() {
     // 移除监听器
     _globalState.removeListener(_onGlobalStateChanged);
     super.dispose();
   }
-  
+
   // 加载全局参数
   void _loadGlobalParams() async {
     final params = await _globalState.getGlobalParams();
@@ -700,7 +700,7 @@ class _PatientDetailLevel2State extends State<PatientDetailLevel2> {
       _totalGameTimeSeconds = params['maxGameTimeSec'] as int? ?? 100;
     });
   }
-  
+
   // 全局参数变化时的回调
   void _onGlobalStateChanged() {
     _loadGlobalParams();
@@ -737,7 +737,7 @@ class _PatientDetailLevel2State extends State<PatientDetailLevel2> {
 
       // 合并本地SST行为学数据（无论云端是否有记录都执行）
       await _loadLocalSSTRecords();
-      
+
     } else { //没有患者不做操作
       reportLimitList = [];
     }
@@ -745,31 +745,31 @@ class _PatientDetailLevel2State extends State<PatientDetailLevel2> {
     setState(() {
     });
   }
-  
+
   /// 加载本地SST行为学数据记录
   Future<void> _loadLocalSSTRecords() async {
     try {
       final directory = await getApplicationDocumentsDirectory();
       final sstDir = Directory('${directory.path}/sst_behavioral_records');
-      
+
       if (!await sstDir.exists()) {
         print('⚠️ [Patient] SST本地记录目录不存在');
         return;
       }
-      
+
       final files = await sstDir.list().where((f) => f.path.endsWith('.json')).toList();
       print('📂 [Patient] 发现 ${files.length} 个本地SST记录');
-      
+
       for (final file in files) {
         try {
           final content = await File(file.path).readAsString();
           final data = jsonDecode(content) as Map<String, dynamic>;
-          
+
           // 检查是否属于当前患者
           if (data['guinea_pig_id'] != widget.patient.id) {
             continue;
           }
-          
+
           // 转换为ReportModel
           final reportModel = _convertSSTToReportModel(data);
           if (reportModel != null) {
@@ -779,7 +779,7 @@ class _PatientDetailLevel2State extends State<PatientDetailLevel2> {
           print('⚠️ [Patient] 读取SST文件失败: ${file.path}, 错误: $e');
         }
       }
-      
+
       // 只保留最新的3条记录
       if (reportLimitList.length > 3) {
         reportLimitList = reportLimitList.take(3).toList();
@@ -788,12 +788,12 @@ class _PatientDetailLevel2State extends State<PatientDetailLevel2> {
       print('❌ [Patient] 加载本地SST记录失败: $e');
     }
   }
-  
+
   /// 将SST本地数据转换为ReportModel
   ReportModel? _convertSSTToReportModel(Map<String, dynamic> sstData) {
     try {
       final summaryData = sstData['summary_data'] as Map<String, dynamic>? ?? {};
-      
+
       return ReportModel(
         id: sstData['id']?.toString() ?? '',
         name: '停止信号任务 (SST)',
@@ -819,7 +819,7 @@ class _PatientDetailLevel2State extends State<PatientDetailLevel2> {
       return null;
     }
   }
-  
+
   /// 根据SSRT值获取等级
   String _getSSRTLevel(num ssrt) {
     final ssrtValue = ssrt.toDouble();
@@ -829,17 +829,17 @@ class _PatientDetailLevel2State extends State<PatientDetailLevel2> {
     if (ssrtValue < 300) return '一般';
     return '需改善';
   }
-  
+
   /// 生成SST描述
   String _generateSSTDescription(Map<String, dynamic> summaryData) {
     final goAccuracy = (((summaryData['goAccuracy'] as num?)?.toDouble() ?? 0.0) * 100).toStringAsFixed(1);
     final stopSuccessRate = (((summaryData['stopSuccessRate'] as num?)?.toDouble() ?? 0.0) * 100).toStringAsFixed(1);
     final meanGoRt = (summaryData['meanGoRt'] as num?)?.toDouble() ?? 0.0;
     final ssrt = (summaryData['ssrtEstimated'] as num?)?.toDouble() ?? 0.0;
-    
+
     return 'Go正确率: ${goAccuracy}%, 停止成功率: ${stopSuccessRate}%, Go平均RT: ${meanGoRt.toStringAsFixed(0)}ms, SSRT: ${ssrt.toStringAsFixed(0)}ms';
   }
-  
+
   /// 根据SSRT值获取颜色
   Color _getSSRTColor(num ssrt) {
     final ssrtValue = ssrt.toDouble();
@@ -1019,7 +1019,7 @@ class _PatientDetailLevel2State extends State<PatientDetailLevel2> {
                             WidgetsBinding.instance.addPostFrameCallback((_) {
                               _doctorNameFocusNode.requestFocus();
                             });
-                            
+
                             // 使用StatefulBuilder来管理弹窗内的状态
                             return Dialog(
                               shape: RoundedRectangleBorder(
@@ -1029,7 +1029,7 @@ class _PatientDetailLevel2State extends State<PatientDetailLevel2> {
                                 builder: (BuildContext context, StateSetter setState) {
                                   // 使用类级别的_totalGameTimeSeconds变量
                                   int totalGameTimeSeconds = _totalGameTimeSeconds;
-                                  
+
                                   // 监听全局参数变化
                                   GlobalState globalState = GlobalState.getInstance();
                                   globalState.addListener(() {
@@ -1037,7 +1037,7 @@ class _PatientDetailLevel2State extends State<PatientDetailLevel2> {
                                       totalGameTimeSeconds = _totalGameTimeSeconds;
                                     });
                                   });
-                                  
+
                                   return Container(
                                     width: MediaQuery.of(context).size.width * 0.5,
                                     padding: const EdgeInsets.all(20),
@@ -1056,7 +1056,7 @@ class _PatientDetailLevel2State extends State<PatientDetailLevel2> {
                                           ],
                                         ),
                                         const SizedBox(height: 20),
-                                        
+
                                         // 医生名称输入
                                         Row(
                                           children: [
@@ -1079,7 +1079,7 @@ class _PatientDetailLevel2State extends State<PatientDetailLevel2> {
                                           ],
                                         ),
                                         const SizedBox(height: 20),
-                                        
+
                                         // 时间选择
                                         Row(
                                           children: [
@@ -1155,7 +1155,7 @@ class _PatientDetailLevel2State extends State<PatientDetailLevel2> {
                                           ],
                                         ),
                                         const SizedBox(height: 20),
-                                        
+
                                         // 选择游戏
                                         const Align(
                                           alignment: Alignment.centerLeft,
@@ -1212,7 +1212,7 @@ class _PatientDetailLevel2State extends State<PatientDetailLevel2> {
                                           ),
                                         ),
                                         const SizedBox(height: 24),
-                                        
+
                                         // 确定按钮
                                         SizedBox(
                                           width: double.infinity,
@@ -1225,7 +1225,7 @@ class _PatientDetailLevel2State extends State<PatientDetailLevel2> {
                                                 );
                                                 return;
                                               }
-                                              
+
                                               if (_selectedTasks.isEmpty) {
                                                 ScaffoldMessenger.of(context).showSnackBar(
                                                   const SnackBar(content: Text('请选择至少一个游戏')),
@@ -1284,7 +1284,7 @@ class _PatientDetailLevel2State extends State<PatientDetailLevel2> {
                                               print('开始时间: ${newPrescription.startDate}');
                                               print('结束时间: ${newPrescription.endDate}');
                                               print('游戏列表: ${newPrescription.tasks.map((t) => t.name).toList()}');
-                                              
+
                                               // 关闭对话框
                                               Navigator.pop(ctx, newPrescription);
                                             },
@@ -1330,7 +1330,7 @@ class _PatientDetailLevel2State extends State<PatientDetailLevel2> {
                 ),
                 const SizedBox(height: 12),
                 PrescriptionCardWithMiniCalendar(
-                  prescriptions: _prescriptions, 
+                  prescriptions: _prescriptions,
                   prescriptionList: prescriptionList,
                   onDateSelected: updateSelectedDate,
                   onDeletePrescription: handleDeletePrescription,
@@ -1359,10 +1359,8 @@ class _PatientDetailLevel2State extends State<PatientDetailLevel2> {
   /// 根据 reportModel.type 在 scaleItems 或 taskItems 中查找对应图标和颜色，找不到则返回默认值
   Map<String, dynamic> _resolveReportIcon(ReportModel reportModel) {
     // 先从量表列表按 sub 匹配
-    final fromScale = scaleItems.firstWhere(
-      (e) => e['sub'] == reportModel.type,
-      orElse: () => <String, dynamic>{},
-    );
+    final index = scaleItems.indexWhere((e) => e['sub'] == reportModel.type);
+    final fromScale = index != -1 ? scaleItems[index] : <String, dynamic>{};
     if (fromScale.isNotEmpty) return fromScale;
 
     // 再从任务列表按 title 匹配
@@ -1436,14 +1434,14 @@ class _PrescriptionCardWithMiniCalendarState extends State<PrescriptionCardWithM
     // 监听全局参数变化
     _globalState.addListener(_onGlobalStateChanged);
   }
-  
+
   @override
   void dispose() {
     // 移除监听器
     _globalState.removeListener(_onGlobalStateChanged);
     super.dispose();
   }
-  
+
   // 加载全局参数
   void _loadGlobalParams() async {
     final params = await _globalState.getGlobalParams();
@@ -1451,7 +1449,7 @@ class _PrescriptionCardWithMiniCalendarState extends State<PrescriptionCardWithM
       _totalGameTimeSeconds = params['maxGameTimeSec'] as int? ?? 100;
     });
   }
-  
+
   // 全局参数变化时的回调
   void _onGlobalStateChanged() {
     _loadGlobalParams();
@@ -1726,7 +1724,7 @@ class _PrescriptionCardWithMiniCalendarState extends State<PrescriptionCardWithM
                                     if (prescription.configData != null) {
                                       prescriptionModel = PrescriptionModel.fromJson(prescription.configData!);
                                     }
-                                    
+
                                     List<Widget> widgets = [
                                       Row(
                                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1754,7 +1752,7 @@ class _PrescriptionCardWithMiniCalendarState extends State<PrescriptionCardWithM
                                       const Text('训练内容:', style: TextStyle(fontWeight: FontWeight.bold)),
                                       const SizedBox(height: 12),
                                     ];
-                                    
+
                                     if (prescriptionModel != null && prescriptionModel.tasks != null) {
                                       widgets.addAll(prescriptionModel.tasks!.map((task) {
                                         // 从全局taskItems中查找对应的游戏信息
@@ -1765,7 +1763,7 @@ class _PrescriptionCardWithMiniCalendarState extends State<PrescriptionCardWithM
                                             break;
                                           }
                                         }
-                                        
+
                                         return Container(
                                           margin: const EdgeInsets.only(bottom: 12),
                                           padding: const EdgeInsets.all(12),
@@ -1805,7 +1803,7 @@ class _PrescriptionCardWithMiniCalendarState extends State<PrescriptionCardWithM
                                     } else {
                                       widgets.add(const Text('暂无训练内容', style: TextStyle(color: kTextSecondary)));
                                     }
-                                    
+
                                     return widgets;
                                   }()),
                                 ] else ...[
@@ -1911,7 +1909,7 @@ class _AddPatientPageState extends State<AddPatientPage> {
               style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: kTextPrimary),
             ),
             const SizedBox(height: 32),
-            
+
             // 姓名输入
             Card(
               color: kCardColor,
@@ -1947,7 +1945,7 @@ class _AddPatientPageState extends State<AddPatientPage> {
               ),
             ),
             const SizedBox(height: 16),
-            
+
             // 性别选择
             Card(
               color: kCardColor,
@@ -1975,7 +1973,7 @@ class _AddPatientPageState extends State<AddPatientPage> {
               ),
             ),
             const SizedBox(height: 16),
-            
+
             // 日期选择
             Card(
               color: kCardColor,
@@ -2031,7 +2029,7 @@ class _AddPatientPageState extends State<AddPatientPage> {
               ),
             ),
             const SizedBox(height: 48),
-            
+
             // 提交按钮
             SizedBox(
               width: double.infinity,
@@ -2107,7 +2105,7 @@ class _AddPatientPageState extends State<AddPatientPage> {
       _showErrorDialog("请输入患者姓名");
       return;
     }
-    
+
     // 计算年龄
     int age = _calculateAge(_selectedDate);
     if (age < 0) {
@@ -2129,7 +2127,7 @@ class _AddPatientPageState extends State<AddPatientPage> {
 
     var nowTime = base.DateUtils.dateToStr();
     var newId = StringUtil.uuid();
-    
+
     var model = SupabaseGuineapigVO(
       id: newId,
       name: _nameController.text,
