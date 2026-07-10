@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:cognitive_psychological_assessment_system/Pages/ComboAssessment/combo_assessment_config_page.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/ComboAssessment/combo_assessment_list_page.dart';
 import 'package:cognitive_psychological_assessment_system/Utils/game_utils.dart';
 
 import 'Enums/Game/game.dart';
@@ -16,7 +18,6 @@ import 'package:provider/provider.dart';
 
 import 'Enums/Scale/scale.dart';
 import 'Pages/ClinicalScale/scale_page.dart';
-import 'Pages/ComboAssessment/combo_assessment_page.dart';
 import 'Pages/ComboDemo/combo_demo_page.dart';
 import 'Pages/config.dart';
 import 'Pages/patient/patient.dart';
@@ -333,6 +334,8 @@ class _MainDashboardState extends State<MainDashboard> {
   // 页面列表
   List<Widget> _getCurrentPages() {
     return [
+      const ComboAssessmentListPage(),
+      const ComboAssessmentConfigPage(),
       AssessmentPage(onCheckPatient: _ensurePatientSelected),
       TrainingPage(onCheckPatient: _ensurePatientSelected),
       AdminPage(
@@ -501,7 +504,7 @@ class _MainDashboardState extends State<MainDashboard> {
   @override
   Widget build(BuildContext context) {
     final currentPages = _getCurrentPages();
-    final pageTitles = ['评估中心', '数字疗法', '系统设置', '患者管理', '蓝牙监测'];
+    final pageTitles = ['综合评估', '综合评估管理', '评估中心', '数字疗法', '系统设置', '患者管理', '蓝牙监测'];
 
     return Scaffold(
       body: Row(
@@ -519,11 +522,13 @@ class _MainDashboardState extends State<MainDashboard> {
                 const SizedBox(height: 50),
                 const Icon(CupertinoIcons.waveform_path_ecg, color: AppColors.primaryBlue, size: 32),
                 const SizedBox(height: 40),
-                _buildNavItem(0, CupertinoIcons.doc_text, CupertinoIcons.doc_text_fill),
-                _buildNavItem(1, CupertinoIcons.game_controller, CupertinoIcons.game_controller_solid),
-                _buildNavItem(2, CupertinoIcons.gear, CupertinoIcons.gear_solid),
-                _buildNavItem(3, CupertinoIcons.person_3, CupertinoIcons.person_3_fill),
-                _buildNavItem(4, CupertinoIcons.waveform_path_ecg, CupertinoIcons.waveform_path_ecg),
+                _buildNavItem(0, Icons.assessment_outlined, Icons.assessment),
+                _buildNavItem(1, Icons.layers_outlined, Icons.layers),
+                _buildNavItem(2, CupertinoIcons.doc_text, CupertinoIcons.doc_text_fill),
+                _buildNavItem(3, CupertinoIcons.game_controller, CupertinoIcons.game_controller_solid),
+                _buildNavItem(4, CupertinoIcons.gear, CupertinoIcons.gear_solid),
+                _buildNavItem(5, CupertinoIcons.person_3, CupertinoIcons.person_3_fill),
+                _buildNavItem(6, CupertinoIcons.waveform_path_ecg, CupertinoIcons.waveform_path_ecg),
                 const Spacer(),
                 const Padding(
                   padding: EdgeInsets.only(bottom: 30),
@@ -649,47 +654,10 @@ class AssessmentPage extends StatefulWidget {
 }
 
 class _AssessmentPageState extends State<AssessmentPage> {
-  List<ComboSetupData> _comboTests = []; // 评估方案数据
 
   @override
   void initState() {
     super.initState();
-    _loadComboProtocols();
-  }
-
-  // 加载评估方案配置
-  Future<void> _loadComboProtocols() async {
-    // 创建带有默认值的评估方案
-    _comboTests = generateComboTests();
-
-    // 加载保存的配置（如果存在，会覆盖默认值）
-    for (var combo in _comboTests) {
-      await combo.loadConfig();
-    }
-
-    if (mounted) {
-      setState(() {});
-    }
-  }
-
-  // 根据游戏ID获取游戏名称
-  String _getGameTitle(int gameId) {
-    // 从 taskItems 中查找游戏名称
-    for (var item in taskItems) {
-      // 注意：这里需要找到游戏ID和taskItems的对应关系
-      // 暂时使用index作为ID
-      if (taskItems.indexOf(item) == gameId) {
-        return item['title'] as String;
-      }
-    }
-    return '未知游戏';
-  }
-
-  // 处理量表名称，省略括号内的内容
-  String _simplifyScaleName(String scaleName) {
-    // 使用正则表达式去除括号及括号内的内容
-    // 例如："PHQ-9 (抑郁症自评)" -> "PHQ-9"
-    return scaleName.replaceAll(RegExp(r'\s*\([^)]*\)'), '');
   }
 
   @override
@@ -701,84 +669,6 @@ class _AssessmentPageState extends State<AssessmentPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildSectionHeader("综合评估", CupertinoIcons.text_badge_star),
-          SizedBox(
-            height: 130,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              children: _comboTests.map((combo) {
-                List<String> selectedItems = [];
-                // 获取选中的量表数量和名称
-                int scaleCount = 0;
-                List<String> scaleNames = [];
-                // 获取选中的游戏数量和名称
-                int gameCount = 0;
-                List<String> gameNames = [];
-
-                for (var item in combo.items) {
-                  if (item is Scale) {
-                    scaleCount++;
-                    scaleNames.add(item.title);
-                    selectedItems.add(item.title);
-                  } else if (item is Game) {
-                    gameCount++;
-                    gameNames.add(item.title);
-                    selectedItems.add(item.title);
-                  }
-                }
-
-                // 生成副标题
-                String subtitle;
-                int totalCount = scaleCount + gameCount;
-
-                if (totalCount == 0) {
-                  subtitle = "未选择量表和游戏";
-                } else if (totalCount <= 4) {
-                  // 总数不超过4个，全部显示具体名称
-                  subtitle = selectedItems.join(" + ");
-                } else {
-                  // 总数超过4个，显示数量统计
-                  subtitle = "${scaleCount}个量表，${gameCount}个游戏";
-                }
-
-                // 计算是否有设备连接和患者选择
-                bool hasDevice = globalState.devicesList.any((device) => device.isConnecting);
-                var patientRes = GuineaPigCtl.instance.getCurrentGuineaPig();
-                bool hasPatient = patientRes.data != null;
-                bool hasSelection = totalCount > 0;
-                bool canEnter = hasDevice && hasPatient && hasSelection;
-
-                return _buildProtocolCard(
-                  combo,
-                  subtitle,
-                      () {
-                    if (canEnter) {
-                      // 导航到组合评估详细页面
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => ComboAssessmentPage(comboData: combo),
-                        ),
-                      );
-                    } else {
-                      // 显示提示
-                      String message = '';
-                      if (!hasDevice) message = '请先连接设备';
-                      else if (!hasPatient) message = '请先选择患者';
-                      else if (!hasSelection) message = '请至少选择一个量表或游戏';
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
-                      );
-                    }
-                  },
-                  // isDisabled: isDisabled,
-                );
-              }).toList(),
-            ),
-          ),
-
-          const SizedBox(height: 24),
           // 组合演示按钮
           SizedBox(
             width: double.infinity,

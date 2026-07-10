@@ -51,71 +51,43 @@ class _ComboAssessmentConfigPageState extends State<ComboAssessmentConfigPage> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        scaffoldBackgroundColor: const Color(0xFFF5F5FA),
-        fontFamily: '.SF Pro Text', useMaterial3: true,
-      ),
-      home: Scaffold(
-        appBar: AppBar(
-          backgroundColor: Colors.white,
-          elevation: 1,
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back, color: Colors.black),
-            onPressed: () {
-              // 返回上一页
-              Navigator.of(context).pop();
-            },
-          ),
-          title: const Text(
-            "综合评估管理",
-            style: TextStyle(
-              color: Colors.black,
-              fontWeight: FontWeight.bold,
-              fontSize: 18,
+    return Scaffold(
+      body: Row(
+        children: [
+          // --- 左侧导航 ---
+          Container(
+            width: 260,
+            color: Colors.white,
+            child: Column(
+              children: [
+                const Divider(height: 1, color: Color(0xFFE5E5EA)),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.all(12),
+                    children: [
+                      _buildSectionHeader("综合评估方案"),
+                      ..._comboTests.map((e) => _buildNavItem(
+                          id: e.id,
+                          icon: e.icon,
+                          title: e.title,
+                          color: e.color
+                      )),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
-        ),
-        body: SafeArea(
-          child: Row(
-            children: [
-              // --- 左侧导航 ---
-              Container(
-                width: 260,
-                color: Colors.white,
-                child: Column(
-                  children: [
-                    const Divider(height: 1, color: Color(0xFFE5E5EA)),
-                    Expanded(
-                      child: ListView(
-                        padding: const EdgeInsets.all(12),
-                        children: [
-                          _buildSectionHeader("综合评估方案"),
-                          ..._comboTests.map((e) => _buildNavItem(
-                              id: e.id,
-                              icon: e.icon,
-                              title: e.title,
-                              color: e.color
-                          )),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const VerticalDivider(width: 1, color: Color(0xFFE0E0E0)),
+          const VerticalDivider(width: 1, color: Color(0xFFE0E0E0)),
 
-              // --- 右侧主区域 ---
-              Expanded(
-                child: Container(
-                  color: AppStyle.background,
-                  child: _buildRightPanel(),
-                ),
-              ),
-            ],
+          // --- 右侧主区域 ---
+          Expanded(
+            child: Container(
+              color: AppStyle.background,
+              child: _buildRightPanel(),
+            ),
           ),
-        ),
+        ],
       ),
     );
   }

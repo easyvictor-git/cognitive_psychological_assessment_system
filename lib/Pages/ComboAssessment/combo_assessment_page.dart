@@ -51,13 +51,10 @@ class ComboNavItem {
 // ==========================================
 class ComboAssessmentPage extends StatefulWidget {
   final ComboSetupData comboData;
-  // 单个范式模式下接收参数
-  final Map<String, dynamic> params;
 
   const ComboAssessmentPage({
     super.key,
     required this.comboData,
-    this.params = const {},
   });
 
   @override
