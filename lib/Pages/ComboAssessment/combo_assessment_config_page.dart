@@ -7,6 +7,7 @@ import 'package:cognitive_psychological_assessment_system/Enums/Scale/scale.dart
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/widgets.dart';
+import '../../Components/IconColorPickerDialog/icon_color_picker_dialog.dart';
 import '../../Model/combo_config_model.dart';
 
 // ==========================================
@@ -520,6 +521,23 @@ class _ComboAssessmentEditPageState extends State<ComboAssessmentEditPage> {
     );
   }
 
+  // 显示图标、颜色选择器
+  void _showIconColorPicker() {
+    showDialog(
+      context: context,
+      builder: (ctx) => IconColorPickerDialog(
+        currentIcon: _comboData.icon,
+        currentColor: _comboData.color,
+        onConfirm: (IconData icon, Color color) {
+          setState(() {
+            _comboData.icon = icon;
+            _comboData.color = color;
+          });
+        },
+      ),
+    );
+  }
+
   // 计算总时长
   int get _totalDuration {
     int total = 0;
@@ -596,7 +614,13 @@ class _ComboAssessmentEditPageState extends State<ComboAssessmentEditPage> {
                           color: _comboData.color.withOpacity(0.1),
                           borderRadius: BorderRadius.circular(20),
                         ),
-                        child: Icon(_comboData.icon, size: 40, color: _comboData.color),
+                        child: IconButton(
+                          icon: Icon(_comboData.icon, size: 40, color: _comboData.color),
+                          onPressed: _showIconColorPicker,
+                          padding: EdgeInsets.zero,
+                          tooltip: '点击更换图标与颜色',
+                          splashRadius: 40,
+                        ),
                       ),
                       const SizedBox(height: 16),
                       TextField(

@@ -9,8 +9,8 @@ class ComboSetupData {
   final String id;
   String title;
   String subtitle;
-  final IconData icon;
-  final Color color;
+  IconData icon;
+  Color color;
 
   // 测评项目 - 混合存储 Scale 和 Game 枚举
   List<dynamic> items;
