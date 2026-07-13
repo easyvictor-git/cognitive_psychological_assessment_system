@@ -198,6 +198,7 @@ class MMSEAssessmentPage extends StatefulWidget {
 
 class _MMSEAssessmentPageState extends State<MMSEAssessmentPage> {
   final Map<int, int> _scores = {};
+  final Map<int, int> _answerTimestamps = {}; // 记录每道题的答题时间戳
   int _selectedWordGroupIndex = 0;
   final ScrollController _scrollController = ScrollController();
 
@@ -305,7 +306,7 @@ class _MMSEAssessmentPageState extends State<MMSEAssessmentPage> {
                             // 'optionMaxScore': optionMaxScore,
                             'scaleName': name,
                             'completedAt': DateTime.now().toIso8601String(),
-                            // 'answerTimestamps': _answerTimestamps,
+                            'answerTimestamps': _answerTimestamps,
                           });
                         } else {
                           Navigator.of(context).pop(true);
@@ -409,14 +410,20 @@ class _MMSEAssessmentPageState extends State<MMSEAssessmentPage> {
                 if (item.type == QuestionType.binary) {
                   return MMSECompactCard(
                     index: index, item: item, currentScore: _scores[index], activeColor: primaryColor,
-                    onScoreSelect: (s) => setState(() => _scores[index] = s),
+                    onScoreSelect: (s) => setState(() {
+                      _scores[index] = s;
+                      _answerTimestamps[index] = DateTime.now().millisecondsSinceEpoch;
+                    }),
                   );
                 }
                 return MMSERichCard(
                   index: index, item: item, currentScore: _scores[index], activeColor: primaryColor,
                   selectedGroupIndex: _selectedWordGroupIndex,
                   onGroupChanged: (val) => setState(() => _selectedWordGroupIndex = val),
-                  onScoreSelect: (s) => setState(() => _scores[index] = s),
+                  onScoreSelect: (s) => setState(() {
+                    _scores[index] = s;
+                    _answerTimestamps[index] = DateTime.now().millisecondsSinceEpoch;
+                  }),
                 );
               },
             ),
@@ -495,6 +502,7 @@ class MMSEReportContent extends StatelessWidget {
   final Map<String, dynamic> resultData;
   final List<int> questionScores;
   final String? id;
+  final Map<int, int>? answerTimestamps;
 
   const MMSEReportContent({
     super.key,
@@ -503,6 +511,7 @@ class MMSEReportContent extends StatelessWidget {
     required this.resultData,
     required this.questionScores,
     this.id,
+    this.answerTimestamps,
   });
 
   Map<CognitiveDomain, List<int>> _getDomainScores() {
@@ -542,6 +551,7 @@ class MMSEReportContent extends StatelessWidget {
           resultData: resultData,
           questionScores: questionScores,
           id: id ?? '',
+          answerTimestamps: answerTimestamps,
           config: ScaleReportConfig(
             paradigmId: 'Scales-MMSE',
             scaleName: 'MMSE',

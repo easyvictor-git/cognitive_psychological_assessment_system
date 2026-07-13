@@ -506,6 +506,7 @@ class _ComboReportPageState extends State<ComboReportPage> {
           resultData: resultData,
           questionScores: questionScores.cast<int>(),
           id: id,
+          answerTimestamps: answerTimestamps,
         );
       } else if (scaleName.contains('HAMD') && id != null && id.isNotEmpty) {
         return hamd.HAMDReportContent(
