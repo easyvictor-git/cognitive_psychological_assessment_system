@@ -498,6 +498,7 @@ class _ComboReportPageState extends State<ComboReportPage> {
           resultData: resultData,
           questionScores: questionScores.cast<int>(),
           id: id,
+          answerTimestamps: answerTimestamps,
         );
       } else if (scaleName.contains('MMSE') && id != null && id.isNotEmpty) {
         return mmse.MMSEReportContent(

@@ -183,6 +183,7 @@ class _MoCAAssessmentPageState extends State<MoCAAssessmentPage> {
     setState(() {
       _selectedGroupIndex = index;
       _initQuestions();
+      _answerTimestamps[5] = DateTime.now().millisecondsSinceEpoch;
 
       // 恢复答题状态
       for (var q in questions) {
@@ -736,7 +737,12 @@ class _MoCAAssessmentPageState extends State<MoCAAssessmentPage> {
             CircularScoreSelector(
               maxScore: q.maxScale,
               currentScore: q.selectedScore,
-              onChanged: (val) => setState(() => q.selectedScore = val),
+              onChanged: (val) {
+                setState(() {
+                  q.selectedScore = val;
+                  _answerTimestamps[q.id] = DateTime.now().millisecondsSinceEpoch; // 👈 添加时间戳
+                });
+              },
             ),
 
           if (q.type == QType.subTasks) _buildSubTasks(q),
@@ -765,14 +771,24 @@ class _MoCAAssessmentPageState extends State<MoCAAssessmentPage> {
           icon: Icons.close,
           color: Colors.red,
           isSelected: isWrong,
-          onTap: () => setState(() => q.boolResult = isWrong ? null : false),
+          onTap: () {
+            setState(() {
+              q.boolResult = isWrong ? null : false;
+              _answerTimestamps[q.id] = DateTime.now().millisecondsSinceEpoch;
+            });
+          },
         ),
         const SizedBox(width: 20),
         _buildIconBtn(
           icon: Icons.check,
           color: Colors.deepPurple,
           isSelected: isRight,
-          onTap: () => setState(() => q.boolResult = isRight ? null : true),
+          onTap: () {
+            setState(() {
+              q.boolResult = isRight ? null : true;
+              _answerTimestamps[q.id] = DateTime.now().millisecondsSinceEpoch;
+            });
+          },
         ),
       ],
     );
@@ -815,7 +831,12 @@ class _MoCAAssessmentPageState extends State<MoCAAssessmentPage> {
           title: Text(q.subTaskLabels![index]),
           value: q.subTaskResults[index] ?? false,
           activeColor: Colors.deepPurple,
-          onChanged: (v) => setState(() => q.subTaskResults[index] = v!),
+          onChanged: (v) {
+            setState(() {
+              q.subTaskResults[index] = v!;
+              _answerTimestamps[q.id] = DateTime.now().millisecondsSinceEpoch; // 👈 添加时间戳
+            });
+          },
         );
       }),
     );
@@ -884,6 +905,7 @@ class MoCAReportContent extends StatelessWidget {
   final Map<String, dynamic> resultData;
   final List<int> questionScores;
   final String? id;
+  final Map<int, int>? answerTimestamps;
 
   const MoCAReportContent({
     super.key,
@@ -892,6 +914,7 @@ class MoCAReportContent extends StatelessWidget {
     required this.resultData,
     required this.questionScores,
     this.id,
+    this.answerTimestamps,
   });
 
   // MoCA 20 题(跳过 id=5 记忆词组) → 8 个认知域映射
@@ -943,6 +966,7 @@ class MoCAReportContent extends StatelessWidget {
           resultData: resultData,
           questionScores: questionScores,
           id: id ?? '',
+          answerTimestamps: answerTimestamps,
           config: ScaleReportConfig(
             paradigmId: 'Scales-MoCA',
             scaleName: 'MoCA',
