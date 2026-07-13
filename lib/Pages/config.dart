@@ -1,13 +1,7 @@
-import 'dart:convert';
-
-import 'package:cognitive_psychological_assessment_system/Enums/Scale/scale.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 // 导入各个游戏页面组件
-import '../Enums/Game/game.dart';
-import '../main.dart';
 import 'dotprobe_game.dart';
 import 'stroop_game.dart';
 import 'pal_game.dart';
@@ -53,235 +47,6 @@ class GlobalSettingsData {
   });
 }
 
-// [新增] 组合测试配置模型
-class ComboSetupData {
-  final String id;
-  String title;
-  String subtitle;
-  final IconData icon;
-  final Color color;
-
-  // 测评项目 - 混合存储 Scale 和 Game 枚举
-  List<dynamic> items;
-
-  bool enableLeadOff;
-  bool enableRestingCollection;
-  bool autoGenerateReport;
-
-  ComboSetupData({
-    required this.id,
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.color,
-    required this.items,
-    this.enableLeadOff = false,
-    this.enableRestingCollection = false,
-    this.autoGenerateReport = true,
-  });
-
-  // ========== JSON 序列化（只存枚举名） ==========
-
-  /// 转换为 JSON
-  Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'title': title,
-      'subtitle': subtitle,
-      'iconCode': icon.codePoint,
-      'color': color.value,
-      // 只存枚举名
-      'items': items.map((item) {
-        if (item is Scale) {
-          return 'Scale.${item.code}';
-        } else if (item is Game) {
-          return 'Game.${item.code}';
-        }
-        return null;
-      }).where((e) => e != null).toList(),
-      'enableLeadOff': enableLeadOff,
-      'enableRestingCollection': enableRestingCollection,
-      'autoGenerateReport': autoGenerateReport,
-    };
-  }
-
-  /// 从 JSON 创建
-  factory ComboSetupData.fromJson(Map<String, dynamic> json) {
-    final itemsList = <dynamic>[];
-    final itemsData = json['items'] as List<dynamic>? ?? [];
-
-    for (var itemStr in itemsData) {
-      final str = itemStr as String;
-      if (str.startsWith('Scale.')) {
-        final code = str.substring(6);
-        final scale = Scale.values.firstWhere(
-              (s) => s.code == code,
-          orElse: () => throw ArgumentError('未找到量表: $code'),
-        );
-        itemsList.add(scale);
-      } else if (str.startsWith('Game.')) {
-        final code = str.substring(5);
-        final game = Game.values.firstWhere(
-              (g) => g.code == code,
-          orElse: () => throw ArgumentError('未找到游戏: $code'),
-        );
-        itemsList.add(game);
-      }
-    }
-
-    return ComboSetupData(
-      id: json['id'] as String,
-      title: json['title'] as String,
-      subtitle: json['subtitle'] as String? ?? '',
-      icon: IconData(
-        json['iconCode'] as int,
-        fontFamily: 'MaterialIcons',
-      ),
-      color: Color(json['color'] as int),
-      items: itemsList,
-      enableLeadOff: json['enableLeadOff'] as bool? ?? false,
-      enableRestingCollection: json['enableRestingCollection'] as bool? ?? false,
-      autoGenerateReport: json['autoGenerateReport'] as bool? ?? true,
-    );
-  }
-
-  /// 转换为 JSON 字符串
-  String toJsonString() {
-    return jsonEncode(toJson());
-  }
-
-  /// 从 JSON 字符串创建
-  factory ComboSetupData.fromJsonString(String jsonString) {
-    final json = jsonDecode(jsonString) as Map<String, dynamic>;
-    return ComboSetupData.fromJson(json);
-  }
-
-  // ========== 保存和加载 ==========
-
-  /// 保存配置到本地存储
-  Future<void> saveConfig() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('combo_${id}_config', toJsonString());
-      debugPrint('保存评估方案配置成功: $id');
-    } catch (e) {
-      debugPrint('保存评估方案配置失败: $e');
-    }
-  }
-
-  /// 从本地存储加载配置
-  Future<void> loadConfig() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final jsonString = prefs.getString('combo_${id}_config');
-      if (jsonString != null && jsonString.isNotEmpty) {
-        final json = jsonDecode(jsonString) as Map<String, dynamic>;
-
-        // 加载 items（只恢复枚举名）
-        items.clear();
-        final itemsData = json['items'] as List<dynamic>? ?? [];
-        for (var itemStr in itemsData) {
-          final str = itemStr as String;
-          if (str.startsWith('Scale.')) {
-            final code = str.substring(6);
-            final scale = Scale.values.firstWhere(
-                  (s) => s.code == code,
-              orElse: () => throw ArgumentError('未找到量表: $code'),
-            );
-            items.add(scale);
-          } else if (str.startsWith('Game.')) {
-            final code = str.substring(5);
-            final game = Game.values.firstWhere(
-                  (g) => g.code == code,
-              orElse: () => throw ArgumentError('未找到游戏: $code'),
-            );
-            items.add(game);
-          }
-        }
-
-        enableLeadOff = json['enableLeadOff'] as bool? ?? false;
-        enableRestingCollection = json['enableRestingCollection'] as bool? ?? false;
-        autoGenerateReport = json['autoGenerateReport'] as bool? ?? true;
-
-        debugPrint('加载评估方案配置成功: $id, 项目数: ${items.length}');
-      }
-    } catch (e) {
-      debugPrint('加载评估方案配置失败: $e');
-    }
-  }
-
-  // ========== 工具方法 ==========
-
-  /// 获取所有 Scale 类型的项目
-  List<Scale> get scales => items.whereType<Scale>().toList();
-
-  /// 获取所有 Game 类型的项目
-  List<Game> get games => items.whereType<Game>().toList();
-
-  /// 复制当前配置
-  ComboSetupData copyWith({
-    String? title,
-    String? subtitle,
-    List<dynamic>? items,
-    bool? enableLeadOff,
-    bool? enableRestingCollection,
-    bool? autoGenerateReport,
-  }) {
-    return ComboSetupData(
-      id: id,
-      title: title ?? this.title,
-      subtitle: subtitle ?? this.subtitle,
-      icon: icon,
-      color: color,
-      items: items ?? List.from(this.items),
-      enableLeadOff: enableLeadOff ?? this.enableLeadOff,
-      enableRestingCollection: enableRestingCollection ?? this.enableRestingCollection,
-      autoGenerateReport: autoGenerateReport ?? this.autoGenerateReport,
-    );
-  }
-}
-
-// [新增] 生成3个组合测试预设（使用所有临床量表）
-List<ComboSetupData> generateComboTests() {
-  // 获取所有临床量表作为可选量表
-  final allScales = getAllScaleLabels();
-  debugPrint('=== 所有可用的量表 ===');
-  for (var scale in allScales) {
-    debugPrint('  - $scale');
-  }
-  return [
-    ComboSetupData(
-      id: "combo_dep",
-      title: "抑郁情绪综合评估",
-      subtitle: "Depression Assessment",
-      icon: CupertinoIcons.heart_circle_fill,
-      color: const Color(0xFF5E5CE6), // Indigo
-      enableLeadOff: true,              // 默认开启阻抗检测
-      enableRestingCollection: true,    // 默认开启静息采集
-      items: [Scale.phq9, Scale.gad7, Scale.aq10, Scale.hamd, Scale.hama, Scale.panas, Scale.qidsSr16, Scale.sai, Scale.bisBas]
-    ),
-
-    ComboSetupData(
-      id: "combo_asd",
-      title: "ASD 孤独症评估",
-      subtitle: "Autism Spectrum Disorder",
-      icon: CupertinoIcons.person_2_square_stack_fill,
-      color: const Color(0xFF30B0C7), // Teal
-      items: [Scale.mchat],
-    ),
-
-    ComboSetupData(
-      id: "combo_ad",
-      title: "AD 认知障碍评估",
-      subtitle: "Alzheimer's Disease",
-      icon: CupertinoIcons.person_solid,
-      color: const Color(0xFFFF9F0A), // Orange
-      items: [Scale.mmse, Scale.moca],
-    ),
-  ];
-}
-
-
 // ==========================================
 // 2. 核心算法 (保持不变)
 // ==========================================
@@ -326,7 +91,6 @@ class AdminDashboardApp extends StatefulWidget {
 
 class _AdminDashboardAppState extends State<AdminDashboardApp> {
   late GlobalSettingsData _globalSettings;
-  late List<ComboSetupData> _comboTests;
 
   // 路由控制：使用 String ID 来管理选中的项目
   // "global" -> 全局
@@ -338,7 +102,6 @@ class _AdminDashboardAppState extends State<AdminDashboardApp> {
   initState() {
     super.initState();
 
-    _comboTests = generateComboTests();
     _globalSettings = GlobalSettingsData();
     initCommonParams();
   }

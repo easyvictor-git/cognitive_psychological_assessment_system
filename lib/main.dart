@@ -17,9 +17,9 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import 'Enums/Scale/scale.dart';
+import 'Model/combo_config_model.dart';
 import 'Pages/ClinicalScale/scale_page.dart';
 import 'Pages/ComboDemo/combo_demo_page.dart';
-import 'Pages/config.dart';
 import 'Pages/patient/patient.dart';
 import 'Pages/bluetooth_page.dart';
 import 'Routers/router.dart'; // 引入iOS风格组件库

@@ -5,8 +5,10 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../Common/ComboConfigManager/combo_config_manager.dart';
 import '../../Enums/Game/game.dart';
 import '../../Enums/Scale/scale.dart';
+import '../../Model/combo_config_model.dart';
 import '../../States/global_state.dart';
 import '../config.dart';
 import 'combo_assessment_page.dart';
@@ -39,12 +41,7 @@ class _ComboSelectionScreenState extends State<ComboAssessmentListPage> {
   // 加载评估方案配置
   Future<void> _loadComboProtocols() async {
     // 创建带有默认值的评估方案
-    List<ComboSetupData> list = generateComboTests();
-
-    // 加载保存的配置（如果存在，会覆盖默认值）
-    for (var combo in list) {
-      await combo.loadConfig();
-    }
+    List<ComboSetupData> list = await ComboConfigManager.instance.getAllCombos();
 
     if (mounted) {
       setState(() {

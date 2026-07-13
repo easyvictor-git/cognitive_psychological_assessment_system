@@ -1,12 +1,13 @@
 // ==========================================
 // 综合评估管理页面
 // ==========================================
+import 'package:cognitive_psychological_assessment_system/Common/ComboConfigManager/combo_config_manager.dart';
 import 'package:cognitive_psychological_assessment_system/Enums/Game/game.dart';
 import 'package:cognitive_psychological_assessment_system/Enums/Scale/scale.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/widgets.dart';
-import '../config.dart';
+import '../../Model/combo_config_model.dart';
 
 // ==========================================
 // 综合评估配置列表
@@ -21,7 +22,7 @@ class ComboAssessmentConfigPage extends StatefulWidget {
 
 class _ComboAssessmentConfigPageState extends State<ComboAssessmentConfigPage> {
   String _searchQuery = "";
-  late List<ComboSetupData> _comboTests;
+  List<ComboSetupData> _comboTests = [];
 
   @override
   void initState() {
@@ -30,24 +31,16 @@ class _ComboAssessmentConfigPageState extends State<ComboAssessmentConfigPage> {
   }
 
   Future<void> _initConfigs() async {
-    _comboTests = generateComboTests();
-    for (var combo in _comboTests) {
-      await combo.loadConfig();
-    }
+    _comboTests = await ComboConfigManager.instance.getAllCombos();
+
     if (mounted) setState(() {});
     debugPrint('所有配置初始化完成');
   }
 
   // 删除配置
   Future<void> _deleteConfig(ComboSetupData combo) async {
-    // 这里实现删除逻辑，如果是从数据库加载的则需要调用删除API
-    // 目前是本地生成的数据，仅从列表中移除
-    setState(() {
-      _comboTests.remove(combo);
-    });
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('删除成功')),
-    );
+    _comboTests = await ComboConfigManager.instance.deleteCombo(combo.id);
+    setState(() {});
   }
 
   @override
@@ -61,60 +54,63 @@ class _ComboAssessmentConfigPageState extends State<ComboAssessmentConfigPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Row(
-          //   mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          //   children: [
-          //     const Text("综合评估配置", style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
-          //     ElevatedButton.icon(
-          //       onPressed: () async {
-          //         // 新增评估方案
-          //         final result = await Navigator.push(
-          //           context,
-          //           MaterialPageRoute(
-          //             builder: (context) => ComboAssessmentEditPage(
-          //               comboData: null, // null 表示新增
-          //             ),
-          //           ),
-          //         );
-          //         if (result == true) {
-          //           _initConfigs();
-          //         }
-          //       },
-          //       icon: const Icon(Icons.add),
-          //       label: const Text("新增方案"),
-          //       style: ElevatedButton.styleFrom(
-          //         backgroundColor: const Color(0xFF007AFF),
-          //         foregroundColor: Colors.white,
-          //         elevation: 0,
-          //       ),
-          //     )
-          //   ],
-          // ),
-          // const SizedBox(height: 20),
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Container(
-              height: 40,
-              decoration: BoxDecoration(
-                color: const Color(0xFFF2F2F7),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: TextField(
-                onChanged: (val) => setState(() => _searchQuery = val),
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.search, color: Colors.grey, size: 24,),
-                  hintText: "搜索评估方案...",
-                  border: InputBorder.none,
-                  isDense: true,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF2F2F7),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: TextField(
+                      onChanged: (val) => setState(() => _searchQuery = val),
+                      decoration: const InputDecoration(
+                        prefixIcon: Icon(Icons.search, color: Colors.grey, size: 24,),
+                        hintText: "搜索评估方案...",
+                        border: InputBorder.none,
+                        isDense: true,
+                      ),
+                    ),
+                  ),
                 ),
-              ),
+                const SizedBox(width: 12,),
+                ElevatedButton.icon(
+                  onPressed: () async {
+                    // 新增评估方案
+                    final result = await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const ComboAssessmentEditPage(
+                          comboData: null, // null 表示新增
+                        ),
+                      ),
+                    );
+                    if (result == true) {
+                      _initConfigs();
+                    }
+                  },
+                  icon: const Icon(Icons.add),
+                  label: const Text("新增方案"),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF007AFF),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8.0),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 20,),
           Expanded(
             child: filteredList.isEmpty
                 ? const Center(
@@ -124,31 +120,31 @@ class _ComboAssessmentConfigPageState extends State<ComboAssessmentConfigPage> {
               ),
             )
                 : ListView.separated(
+              padding: const EdgeInsets.all(0),
               itemCount: filteredList.length,
               separatorBuilder: (c, i) => const SizedBox(height: 10),
               itemBuilder: (context, index) {
                 final item = filteredList[index];
                 return Dismissible(
                   key: Key(item.id),
-                  direction: DismissDirection.none,
-                  // direction: DismissDirection.endToStart,
-                  // confirmDismiss: (d) async {
-                  //   // 检查是否为默认方案，默认不可删除
-                  //   if (item.isDefault) {
-                  //     ScaffoldMessenger.of(context).showSnackBar(
-                  //       const SnackBar(content: Text('默认方案不可删除')),
-                  //     );
-                  //     return false;
-                  //   }
-                  //   return await _showDeleteDialog(
-                  //     context,
-                  //     "评估方案",
-                  //     item.title,
-                  //   );
-                  // },
-                  // onDismissed: (d) {
-                  //   _deleteConfig(item);
-                  // },
+                  direction: DismissDirection.endToStart,
+                  confirmDismiss: (d) async {
+                    // 检查是否为默认方案，默认不可删除
+                    if (item.isPreset) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('默认方案不可删除')),
+                      );
+                      return false;
+                    }
+                    return await _showDeleteDialog(
+                      context,
+                      "评估方案",
+                      item.title,
+                    );
+                  },
+                  onDismissed: (d) {
+                    _deleteConfig(item);
+                  },
                   background: _buildDismissBackground(),
                   child: _buildAssessmentItem(item, context),
                 );
@@ -167,11 +163,17 @@ class _ComboAssessmentConfigPageState extends State<ComboAssessmentConfigPage> {
 
     return GestureDetector(
       onTap: () async {
+        if (item.isPreset) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('默认方案不可编辑')),
+          );
+          return;
+        }
         final result = await Navigator.push(
           context,
           MaterialPageRoute(
             builder: (context) => ComboAssessmentEditPage(
-              comboData: item,
+              comboData: item.copy(),
             ),
           ),
         );
@@ -266,6 +268,14 @@ class _ComboAssessmentConfigPageState extends State<ComboAssessmentConfigPage> {
                   const Text("阻抗", style: TextStyle(fontSize: 12, color: Colors.grey)),
                   const SizedBox(width: 12),
                   Icon(
+                    item.enableRestingCollection ? Icons.check_circle : Icons.radio_button_unchecked,
+                    size: 16,
+                    color: item.enableRestingCollection ? Colors.green : Colors.grey,
+                  ),
+                  const SizedBox(width: 4),
+                  const Text("静息", style: TextStyle(fontSize: 12, color: Colors.grey)),
+                  const SizedBox(width: 12),
+                  Icon(
                     item.autoGenerateReport ? Icons.check_circle : Icons.radio_button_unchecked,
                     size: 16,
                     color: item.autoGenerateReport ? Colors.green : Colors.grey,
@@ -358,6 +368,17 @@ class _ComboAssessmentEditPageState extends State<ComboAssessmentEditPage> {
   void initState() {
     super.initState();
 
+    _init();
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _descController.dispose();
+    super.dispose();
+  }
+
+  void _init() {
     if (widget.comboData != null) {
       _comboData = widget.comboData!;
       _nameController = TextEditingController(text: _comboData.title);
@@ -365,7 +386,7 @@ class _ComboAssessmentEditPageState extends State<ComboAssessmentEditPage> {
       _selectedItems = List.from(_comboData.items);
     } else {
       _comboData = ComboSetupData(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
+        id: 'combo_${DateTime.now().millisecondsSinceEpoch}',
         title: "新评估方案",
         subtitle: "请配置评估内容",
         icon: Icons.assessment,
@@ -376,13 +397,6 @@ class _ComboAssessmentEditPageState extends State<ComboAssessmentEditPage> {
       _descController = TextEditingController(text: _comboData.subtitle);
       _selectedItems = [];
     }
-  }
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _descController.dispose();
-    super.dispose();
   }
 
   // 保存
@@ -407,13 +421,15 @@ class _ComboAssessmentEditPageState extends State<ComboAssessmentEditPage> {
     _comboData.title = name;
     _comboData.subtitle = desc;
     _comboData.items = List.from(_selectedItems);
-    await _comboData.saveConfig();
+
+    if (widget.comboData != null) {
+      await ComboConfigManager.instance.updateCombo(_comboData);
+    } else {
+      await ComboConfigManager.instance.addCombo(_comboData);
+    }
 
     if (mounted) {
       Navigator.pop(context, true);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('保存成功')),
-      );
     }
   }
 

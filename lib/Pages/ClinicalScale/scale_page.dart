@@ -20,9 +20,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 
 import '../../Enums/Scale/scale.dart';
+import '../../Model/combo_config_model.dart';
 import '../../States/scale_assessment_manager.dart';
 import '../ComboAssessment/combo_assessment_page.dart';
-import '../config.dart';
 import '../scale_report_page.dart';
 
 class ScalePage extends StatefulWidget {

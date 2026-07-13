@@ -4,6 +4,7 @@ import 'package:flutter_easyloading/flutter_easyloading.dart';
 
 import '../../Enums/Game/game.dart';
 import '../../Enums/Scale/scale.dart';
+import '../../Model/combo_config_model.dart';
 import '../../States/combo_assessment_manager.dart';
 import '../../Utils/game_utils.dart';
 import '../ClinicalScale/scale_ad8.dart';
