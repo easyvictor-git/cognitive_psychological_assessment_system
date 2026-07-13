@@ -1283,12 +1283,6 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
                   value: widget.currentPlayer != null ? "Level ${widget.currentPlayer!.severityRating}" : "-",
                   context: context
               ),
-              Padding(padding: const EdgeInsets.only(left: 56), child: Divider(height: 1, color: Colors.grey[100])),
-              _buildSettingItem(
-                  icon: CupertinoIcons.settings,
-                  title: "综合评估管理",
-                  context: context
-              ),
             ],
           ),
         ),
@@ -1331,9 +1325,7 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
         ],
       ),
       onTap: (){
-        if (title == "综合评估管理") {
-          context.push("/combo_assessment_config");
-        } else if (title == "Task Settings") {
+        if (title == "Task Settings") {
           context.push("/task_settings");
         } else if (title == "Active Patient") {
           // 显示患者选择对话框
