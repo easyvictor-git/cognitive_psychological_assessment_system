@@ -120,6 +120,14 @@ enum Scale {
     icon: Icons.compare_arrows_rounded,
     color: Color(0xFF26A69A),
     duration: 5,
+  ),
+  mauq(
+    code: 'mauq',
+    title: 'MAUQ',
+    subTitle: '移动应用可用性',
+    icon: Icons.phone_android,
+    color: Color(0xFF7B1FA2),
+    duration: 5,
   );
 
   final String code;

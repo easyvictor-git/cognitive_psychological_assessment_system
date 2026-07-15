@@ -15,6 +15,7 @@ import '../ClinicalScale/scale_dars.dart';
 import '../ClinicalScale/scale_gad7.dart';
 import '../ClinicalScale/scale_hama.dart';
 import '../ClinicalScale/scale_hamd.dart';
+import '../ClinicalScale/scale_mauq.dart';
 import '../ClinicalScale/scale_mchatr.dart';
 import '../ClinicalScale/scale_mmse.dart';
 import '../ClinicalScale/scale_moca.dart';
@@ -513,6 +514,8 @@ class _ComboAssessmentPageState extends State<ComboAssessmentPage> {
         return DARSAssessmentPage(isInComboMode: true, canBack: false, onCompleted: _markCurrentItemCompleted);
       case Scale.bisBas:
         return BisBasAssessmentPage(isInComboMode: true, canBack: false, onCompleted: _markCurrentItemCompleted);
+      case Scale.mauq:
+        return MAUQAssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
       default:
         return Center(
           child: Text('量表页面开发中: $simplifiedName'),

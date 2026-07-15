@@ -15,6 +15,7 @@ import 'package:cognitive_psychological_assessment_system/Pages/ClinicalScale/sc
 import 'package:cognitive_psychological_assessment_system/Pages/ClinicalScale/scale_dars.dart' as dars;
 import 'package:cognitive_psychological_assessment_system/Pages/ClinicalScale/scale_mchatr.dart' as mchatr;
 import 'package:cognitive_psychological_assessment_system/Pages/ClinicalScale/scale_bis.dart' as bis;
+import 'package:cognitive_psychological_assessment_system/Pages/ClinicalScale/scale_mauq.dart' as mauq;
 
 import 'ClinicalScale/Components/ReportComponents/QuestionScoreDistributionCard/question_score_distribution_card.dart';
 
@@ -508,6 +509,15 @@ class _ScaleReportPageState extends State<ScaleReportPage> {
       } else if (scaleName.contains('M-CHAT') && id != null && id.isNotEmpty) {
         return mchatr.MCHATRReportContent(
           totalScore: totalScore,
+          maxScore: maxScore,
+          resultData: resultData,
+          questionScores: questionScores.cast<int>(),
+          id: id,
+          answerTimestamps: answerTimestamps,
+        );
+      } else if (scaleName.contains('MAUQ') && id != null && id.isNotEmpty) {
+        return mauq.MAUQReportContent(
+          score: totalScore,
           maxScore: maxScore,
           resultData: resultData,
           questionScores: questionScores.cast<int>(),

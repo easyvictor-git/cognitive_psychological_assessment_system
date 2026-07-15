@@ -9,6 +9,7 @@ import 'package:cognitive_psychological_assessment_system/Pages/ClinicalScale/sc
 import 'package:cognitive_psychological_assessment_system/Pages/ClinicalScale/scale_gad7.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/ClinicalScale/scale_hama.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/ClinicalScale/scale_hamd.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/ClinicalScale/scale_mauq.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/ClinicalScale/scale_mchatr.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/ClinicalScale/scale_mmse.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/ClinicalScale/scale_moca.dart';
@@ -381,6 +382,8 @@ class _ScalePageState extends State<ScalePage> {
         return DARSAssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
       case Scale.bisBas:
         return BisBasAssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
+      case Scale.mauq:
+        return MAUQAssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
       default:
         return Center(
           child: Text('量表页面开发中: $simplifiedName'),
