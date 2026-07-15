@@ -1359,15 +1359,13 @@ class _PatientDetailLevel2State extends State<PatientDetailLevel2> {
   /// 根据 reportModel.type 在 scaleItems 或 taskItems 中查找对应图标和颜色，找不到则返回默认值
   Map<String, dynamic> _resolveReportIcon(ReportModel reportModel) {
     // 先从量表列表按 sub 匹配
-    final index = scaleItems.indexWhere((e) => e['sub'] == reportModel.type);
-    final fromScale = index != -1 ? scaleItems[index] : <String, dynamic>{};
+    final scaleIndex = scaleItems.indexWhere((e) => e['sub'] == reportModel.type);
+    final fromScale = scaleIndex != -1 ? scaleItems[scaleIndex] : <String, dynamic>{};
     if (fromScale.isNotEmpty) return fromScale;
 
     // 再从任务列表按 title 匹配
-    final fromTask = taskItems.firstWhere(
-      (e) => e['title'] == reportModel.name || e['sub'] == reportModel.type,
-      orElse: () => <String, dynamic>{},
-    );
+    final taskIndex = scaleItems.indexWhere((e) => e['title'] == reportModel.name || e['sub'] == reportModel.type);
+    final fromTask = taskIndex != -1 ? scaleItems[taskIndex] : <String, dynamic>{};
     if (fromTask.isNotEmpty) return fromTask;
 
     // 默认：认知任务图标
