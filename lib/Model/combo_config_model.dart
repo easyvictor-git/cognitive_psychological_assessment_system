@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:cognitive_psychological_assessment_system/Components/IconColorPickerDialog/icon_color_picker_dialog.dart';
 import 'package:flutter/material.dart';
 
 import '../Enums/Game/game.dart';
@@ -41,7 +42,7 @@ class ComboSetupData {
       'id': id,
       'title': title,
       'subtitle': subtitle,
-      'iconCode': icon.codePoint,
+      'iconName': IconMapper.toName(icon),
       'color': color.value,
       // 只存枚举名
       'items': items.map((item) {
@@ -87,10 +88,7 @@ class ComboSetupData {
       id: json['id'] as String,
       title: json['title'] as String,
       subtitle: json['subtitle'] as String? ?? '',
-      icon: IconData(
-        json['iconCode'] as int,
-        fontFamily: 'MaterialIcons',
-      ),
+      icon: IconMapper.fromName(json['iconName']),
       color: Color(json['color'] as int),
       items: itemsList,
       enableLeadOff: json['enableLeadOff'] as bool? ?? false,

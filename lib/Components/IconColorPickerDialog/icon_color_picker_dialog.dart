@@ -3,6 +3,221 @@
 // ==========================================
 import 'package:flutter/material.dart';
 
+class IconMapper {
+  // 图标名称到 IconData 的映射表
+  static const Map<String, IconData> _iconMap = {
+    // 📊 数据类
+    'assessment': Icons.assessment,
+    'analytics': Icons.analytics,
+    'bar_chart': Icons.bar_chart,
+    'pie_chart': Icons.pie_chart,
+    'timeline': Icons.timeline,
+    'show_chart': Icons.show_chart,
+    'bubble_chart': Icons.bubble_chart,
+    'scatter_plot': Icons.scatter_plot,
+    'area_chart': Icons.area_chart,
+    'stacked_bar_chart': Icons.stacked_bar_chart,
+    'insert_chart': Icons.insert_chart,
+    'poll': Icons.poll,
+    'equalizer': Icons.equalizer,
+    'graphic_eq': Icons.graphic_eq,
+    'stacked_line_chart': Icons.stacked_line_chart,
+    'radar': Icons.radar,
+    'donut_large': Icons.donut_large,
+    'donut_small': Icons.donut_small,
+    'leaderboard': Icons.leaderboard,
+    'data_usage': Icons.data_usage,
+
+    // 🧠 心理类
+    'psychology': Icons.psychology,
+    'psychology_alt': Icons.psychology_alt,
+    'science': Icons.science,
+    'monitor_heart': Icons.monitor_heart,
+    'favorite': Icons.favorite,
+    'heart_broken': Icons.heart_broken,
+    'medical_services': Icons.medical_services,
+    'health_and_safety': Icons.health_and_safety,
+    'spa': Icons.spa,
+    'self_improvement': Icons.self_improvement,
+    'mediation': Icons.mediation,
+    'balance': Icons.balance,
+    'auto_awesome': Icons.auto_awesome,
+    'stars': Icons.stars,
+    'emoji_events': Icons.emoji_events,
+    'workspace_premium': Icons.workspace_premium,
+    'school': Icons.school,
+    'mood': Icons.mood,
+    'sentiment_satisfied': Icons.sentiment_satisfied,
+
+    // 📚 文档类
+    'menu_book': Icons.menu_book,
+    'library_books': Icons.library_books,
+    'book': Icons.book,
+    'newspaper': Icons.newspaper,
+    'article': Icons.article,
+    'note_alt': Icons.note_alt,
+    'description': Icons.description,
+    'list_alt': Icons.list_alt,
+    'format_list_bulleted': Icons.format_list_bulleted,
+    'checklist': Icons.checklist,
+    'task': Icons.task,
+    'assignment': Icons.assignment,
+    'fact_check': Icons.fact_check,
+    'rule': Icons.rule,
+    'sort': Icons.sort,
+    'filter_list': Icons.filter_list,
+    'tune': Icons.tune,
+
+    // 🎮 游戏类
+    'sports_esports': Icons.sports_esports,
+    'gamepad': Icons.gamepad,
+    'sports': Icons.sports,
+    'directions_run': Icons.directions_run,
+    'accessibility_new': Icons.accessibility_new,
+    'face_4': Icons.face_4,
+    'emoji_people': Icons.emoji_people,
+    'groups': Icons.groups,
+    'people': Icons.people,
+    'person': Icons.person,
+    'celebration': Icons.celebration,
+    'sports_basketball': Icons.sports_basketball,
+    'sports_football': Icons.sports_football,
+    'sports_soccer': Icons.sports_soccer,
+    'sports_tennis': Icons.sports_tennis,
+    'sports_volleyball': Icons.sports_volleyball,
+    'sports_gymnastics': Icons.sports_gymnastics,
+    'sports_martial_arts': Icons.sports_martial_arts,
+    'ice_skating': Icons.ice_skating,
+    'skateboarding': Icons.skateboarding,
+
+    // ⚙️ 工具类
+    'settings': Icons.settings,
+    'settings_applications': Icons.settings_applications,
+    'build': Icons.build,
+    'construction': Icons.construction,
+    'handyman': Icons.handyman,
+    'factory': Icons.factory,
+    'precision_manufacturing': Icons.precision_manufacturing,
+    'engineering': Icons.engineering,
+    'biotech': Icons.biotech,
+    'grade': Icons.grade,
+    'calculate': Icons.calculate,
+    'functions': Icons.functions,
+    'integration_instructions': Icons.integration_instructions,
+    'schema': Icons.schema,
+    'add_chart': Icons.add_chart,
+    'layers': Icons.layers,
+    'view_in_ar': Icons.view_in_ar,
+    'threed_rotation': Icons.threed_rotation,
+
+    // 🎨 创意类
+    'auto_awesome_motion': Icons.auto_awesome_motion,
+    'brush': Icons.brush,
+    'palette': Icons.palette,
+    'color_lens': Icons.color_lens,
+    'gesture': Icons.gesture,
+    'gradient': Icons.gradient,
+    'wb_sunny': Icons.wb_sunny,
+    'wb_twilight': Icons.wb_twilight,
+    'wb_incandescent': Icons.wb_incandescent,
+    'style': Icons.style,
+    'design_services': Icons.design_services,
+    'draw': Icons.draw,
+    'architecture': Icons.architecture,
+    'art_track': Icons.art_track,
+    'museum': Icons.museum,
+    'theater_comedy': Icons.theater_comedy,
+    'movie': Icons.movie,
+    'music_note': Icons.music_note,
+    'audiotrack': Icons.audiotrack,
+
+    // 💡 学习类
+    'lightbulb': Icons.lightbulb,
+    'lightbulb_outline': Icons.lightbulb_outline,
+    'wysiwyg': Icons.wysiwyg,
+    'view_quilt': Icons.view_quilt,
+    'view_comfy': Icons.view_comfy,
+    'view_compact': Icons.view_compact,
+    'table_view': Icons.table_view,
+    'grid_view': Icons.grid_view,
+    'view_list': Icons.view_list,
+    'view_module': Icons.view_module,
+    'view_agenda': Icons.view_agenda,
+    'view_carousel': Icons.view_carousel,
+    'view_column': Icons.view_column,
+    'view_day': Icons.view_day,
+    'view_headline': Icons.view_headline,
+    'view_stream': Icons.view_stream,
+    'view_week': Icons.view_week,
+    'window': Icons.window,
+
+    // 🌐 通用类
+    'home': Icons.home,
+    'home_work': Icons.home_work,
+    'business': Icons.business,
+    'storefront': Icons.storefront,
+    'apartment': Icons.apartment,
+    'house': Icons.house,
+    'cabin': Icons.cabin,
+    'chalet': Icons.chalet,
+    'villa': Icons.villa,
+    'other_houses': Icons.other_houses,
+    'star': Icons.star,
+    'star_border': Icons.star_border,
+    'star_half': Icons.star_half,
+    'favorite_border': Icons.favorite_border,
+    'thumb_up': Icons.thumb_up,
+    'thumb_down': Icons.thumb_down,
+    'share': Icons.share,
+    'bookmark': Icons.bookmark,
+    'bookmark_border': Icons.bookmark_border,
+  };
+
+  // 反向映射：IconData 到名称（用于显示）
+  static final Map<String, String> _reverseMap = {};
+
+  // 初始化反向映射
+  static void _initReverseMap() {
+    if (_reverseMap.isEmpty) {
+      _iconMap.forEach((name, icon) {
+        _reverseMap[icon.toString()] = name;
+      });
+    }
+  }
+
+  // 通过名称获取 IconData
+  static IconData fromName(String name) {
+    return _iconMap[name] ?? Icons.help_outline;
+  }
+
+  // 通过 IconData 获取名称
+  static String toName(IconData icon) {
+    _initReverseMap();
+    return _reverseMap[icon.toString()] ?? 'help_outline';
+  }
+
+  // 获取所有图标名称列表（用于搜索）
+  static List<String> getAllIconNames() {
+    return _iconMap.keys.toList();
+  }
+
+  // 获取所有图标列表
+  static List<IconData> getAllIcons() {
+    return _iconMap.values.toList();
+  }
+
+  // 检查图标是否存在
+  static bool exists(String name) {
+    return _iconMap.containsKey(name);
+  }
+
+  // 获取分类的图标映射（用于分组显示）
+  static Map<String, List<IconData>> getCategoryIcons(
+      Map<String, List<IconData>> categories) {
+    return categories;
+  }
+}
+
 class IconColorPickerDialog extends StatefulWidget {
   final IconData currentIcon;
   final Color currentColor;
