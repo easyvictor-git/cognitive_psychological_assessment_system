@@ -361,10 +361,15 @@ class _MainDashboardState extends State<MainDashboard> {
   void _showPatientDialog() {
     // 从 GlobalStates 获取患者列表
     var guineaPigMap = GlobalStates.instance.guineaPig;
-    List<dynamic> patients = guineaPigMap.values.toList();
+    List<dynamic> allPatients = guineaPigMap.values.toList();
 
     // 临时变量存储选中的患者
     Patient? selectedPatient = _currentPatient;
+
+    // 搜索关键词
+    String searchKeyword = '';
+    // 输入框是否获得焦点
+    bool isSearchFocused = false;
 
     // 保存外部的 setState 引用
     final mainSetState = setState;
@@ -374,29 +379,81 @@ class _MainDashboardState extends State<MainDashboard> {
       builder: (ctx) {
         return StatefulBuilder(
           builder: (context, setState) {
+            // 根据搜索关键词过滤患者列表
+            List<dynamic> filteredPatients = allPatients.where((patient) {
+              if (searchKeyword.isEmpty) return true;
+              return patient.name?.toLowerCase().contains(searchKeyword.toLowerCase()) ?? false;
+            }).toList();
+
             return AlertDialog(
               title: const Text('选择当前患者档案'),
-              content: Container(
+              content: SizedBox(
                 width: 400,
+                height: 500,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    TextField(
-                      decoration: InputDecoration(
-                        hintText: '搜索患者姓名...',
-                        prefixIcon: Icon(Icons.search),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
+                    Focus(
+                      onFocusChange: (hasFocus) {
+                        setState(() {
+                          isSearchFocused = hasFocus;
+                        });
+                      },
+                      child: TextField(
+                        onChanged: (value) {
+                          setState(() {
+                            searchKeyword = value;
+                          });
+                        },
+                        decoration: InputDecoration(
+                          hintText: '搜索患者姓名...',
+                          prefixIcon: const Icon(Icons.search),
+                          suffixIcon: searchKeyword.isNotEmpty
+                              ? IconButton(
+                            icon: const Icon(Icons.clear),
+                            onPressed: () {
+                              setState(() {
+                                searchKeyword = '';
+                              });
+                            },
+                          )
+                              : null,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
                         ),
                       ),
                     ),
                     const SizedBox(height: 16),
+                    // 显示搜索结果数量
+                    if (searchKeyword.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(
+                          '找到 ${filteredPatients.length} 个结果',
+                          style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                        ),
+                      ),
                     Expanded(
-                      child: ListView.builder(
-                        itemCount: patients.length,
+                      child: filteredPatients.isEmpty
+                          ? Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.search_off, size: 48, color: Colors.grey[400]),
+                            const SizedBox(height: 8),
+                            Text(
+                              '未找到匹配的患者',
+                              style: TextStyle(color: Colors.grey[600]),
+                            ),
+                          ],
+                        ),
+                      )
+                          : ListView.builder(
+                        itemCount: filteredPatients.length,
                         padding: EdgeInsets.zero,
                         itemBuilder: (context, index) {
-                          var patient = patients[index];
+                          var patient = filteredPatients[index];
                           // 性别映射：云端 varchar 兼容 MALE/FEMALE/M/F
                           String gender = patient.gender ?? '';
                           if (gender.toUpperCase() == 'MALE' || gender.toUpperCase() == 'M') {
@@ -413,17 +470,17 @@ class _MainDashboardState extends State<MainDashboard> {
                                 selectedPatient = Patient(
                                   id: patient.id,
                                   name: patient.name,
-                                  info: '${gender} ${patient.age}岁',
+                                  info: '$gender ${patient.age}岁',
                                   severityRating: 0,
                                 );
                               });
                             },
                             child: Container(
-                              margin: EdgeInsets.zero,
+                              margin: const EdgeInsets.only(bottom: 8),
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
                                 border: Border.all(
-                                  color: isSelected ? Colors.blue : Colors.grey,
+                                  color: isSelected ? Colors.blue : Colors.grey[300]!,
                                   width: 1,
                                 ),
                                 borderRadius: BorderRadius.circular(8),
@@ -439,7 +496,7 @@ class _MainDashboardState extends State<MainDashboard> {
                                           selectedPatient = Patient(
                                             id: patient.id,
                                             name: patient.name,
-                                            info: '${gender} ${patient.age}岁',
+                                            info: '$gender ${patient.age}岁',
                                             severityRating: 0,
                                           );
                                         });
@@ -459,7 +516,7 @@ class _MainDashboardState extends State<MainDashboard> {
                                       ],
                                     ),
                                   ),
-                                  Text('${gender} ${patient.age}岁'),
+                                  Text('$gender ${patient.age}岁'),
                                 ],
                               ),
                             ),
@@ -471,28 +528,31 @@ class _MainDashboardState extends State<MainDashboard> {
                 ),
               ),
               actions: [
-                TextButton(
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                  },
-                  child: const Text('取消'),
-                ),
-                TextButton(
-                  onPressed: () async {
-                    // 点击确定后，更新当前患者
-                    if (selectedPatient != null) {
-                      await GuineaPigCtl.instance.setCurrentGuineaPigCache(selectedPatient!.id);
-                      // 使用外部的 setState
-                      mainSetState(() {
-                        _currentPatient = selectedPatient;
-                      });
-                    } else {
-                      await GuineaPigCtl.instance.setCurrentGuineaPigCache(null);
-                    }
-                    Navigator.pop(ctx);
-                  },
-                  child: const Text('确定'),
-                ),
+                // 当输入框获得焦点时隐藏按钮，失去焦点时显示
+                if (!isSearchFocused) ...[
+                  TextButton(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                    },
+                    child: const Text('取消'),
+                  ),
+                  TextButton(
+                    onPressed: () async {
+                      // 点击确定后，更新当前患者
+                      if (selectedPatient != null) {
+                        await GuineaPigCtl.instance.setCurrentGuineaPigCache(selectedPatient!.id);
+                        // 使用外部的 setState
+                        mainSetState(() {
+                          _currentPatient = selectedPatient;
+                        });
+                      } else {
+                        await GuineaPigCtl.instance.setCurrentGuineaPigCache(null);
+                      }
+                      Navigator.pop(ctx);
+                    },
+                    child: const Text('确定'),
+                  ),
+                ],
               ],
             );
           },
