@@ -382,8 +382,8 @@ class _ScalePageState extends State<ScalePage> {
         return DARSAssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
       case Scale.bisBas:
         return BisBasAssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
-      case Scale.mauq:
-        return MAUQAssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
+      // case Scale.mauq:
+      //   return MAUQAssessmentPage(isInComboMode: true, onCompleted: _markCurrentItemCompleted);
       default:
         return Center(
           child: Text('量表页面开发中: $simplifiedName'),
