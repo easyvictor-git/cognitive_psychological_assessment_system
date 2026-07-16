@@ -316,11 +316,11 @@ class _MAUQAssessmentPageState extends State<MAUQAssessmentPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'MAUQ 可用性问卷',
+                  'MAUQ 移动健康应用可用性问卷',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
                 Text(
-                  'App Usability Questionnaire',
+                  'mHealth App Usability Questionnaire',
                   style: TextStyle(fontSize: 12, color: Colors.grey),
                 ),
               ],
