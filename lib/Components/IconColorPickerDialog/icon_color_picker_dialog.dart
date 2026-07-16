@@ -1,11 +1,17 @@
 // ==========================================
 // 图标颜色选择对话框
 // ==========================================
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 class IconMapper {
   // 图标名称到 IconData 的映射表
   static const Map<String, IconData> _iconMap = {
+    // 预设综合评估图标
+    'heart_circle_fill': CupertinoIcons.heart_circle_fill,
+    'person_2_square_stack_fill': CupertinoIcons.person_2_square_stack_fill,
+    'person_solid': CupertinoIcons.person_solid,
+
     // 📊 数据类
     'assessment': Icons.assessment,
     'analytics': Icons.analytics,
