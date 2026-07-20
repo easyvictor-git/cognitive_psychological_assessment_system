@@ -44,6 +44,7 @@ dependencies:
   image_picker: 1.0.4
   langchain: ^0.1.0
   langchain_openai: ^0.1.0
+  package_info_plus: ^8.0.2
   # 如果你还需要处理JSON或HTTP请求，可以取消下面行的注释
   # http: ^1.2.0
 #  epstudio_ctl_flutter:

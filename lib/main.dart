@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:cognitive_psychological_assessment_system/Pages/ComboAssessment/combo_assessment_config_page.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/ComboAssessment/combo_assessment_list_page.dart';
 import 'package:cognitive_psychological_assessment_system/Utils/game_utils.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import 'Enums/Game/game.dart';
 import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
@@ -1307,6 +1308,21 @@ class AdminPage extends StatefulWidget {
   State<AdminPage> createState() => _AdminPageState();
 }
 class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMixin{
+  String version = '';
+
+  @override
+  void initState() {
+    // TODO: implement initState
+    super.initState();
+    getAppVersion();
+  }
+
+  Future getAppVersion() async {
+    PackageInfo packageInfo = await PackageInfo.fromPlatform();
+    setState(() {
+      version = packageInfo.version;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1358,6 +1374,13 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
               _buildSettingItem(icon: CupertinoIcons.doc_chart, title: "Export to CSV", isFirst: true, context: context),
               Padding(padding: const EdgeInsets.only(left: 56), child: Divider(height: 1, color: Colors.grey[100])),
               _buildSettingItem(icon: CupertinoIcons.share, title: "Share Report", context: context),
+              Padding(padding: const EdgeInsets.only(left: 56), child: Divider(height: 1, color: Colors.grey[100])),
+              _buildSettingItem(
+                icon: CupertinoIcons.info_circle,
+                title: "Version",
+                value: version,
+                context: context,
+              ),
             ],
           ),
         ),
