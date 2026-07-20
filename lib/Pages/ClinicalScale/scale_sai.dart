@@ -1485,7 +1485,7 @@ class LineChartPainter extends CustomPainter {
 
     // 绘制X轴单位标签
     textPainter.text = TextSpan(
-      text: "题目数量",
+      text: "题号",
       style: TextStyle(
         color: Colors.grey[600],
         fontSize: 12,
