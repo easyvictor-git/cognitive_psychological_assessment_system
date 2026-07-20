@@ -1188,206 +1188,214 @@ class _AddPrescriptionDialogState extends State<AddPrescriptionDialog> {
             ),
             const SizedBox(height: 20),
 
-            // 医生名称输入
-            Row(
-              children: [
-                const Text('医生名称', style: TextStyle(fontWeight: FontWeight.bold)),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: TextField(
-                    controller: _doctorNameController,
-                    focusNode: _doctorNameFocusNode,
-                    onTapOutside: (event) {
-                      _doctorNameFocusNode.unfocus();
-                    },
-                    decoration: const InputDecoration(
-                      hintText: '请输入医生名称',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-
-            // 时间选择
-            Row(
-              children: [
-                const Text('开始时间', style: TextStyle(fontWeight: FontWeight.bold)),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: () async {
-                      final DateTime? picked = await showDatePicker(
-                        context: context,
-                        initialDate: _startDate,
-                        firstDate: DateTime.now(),
-                        lastDate: DateTime.now().add(const Duration(days: 365)),
-                      );
-                      if (picked != null && mounted) {
-                        setState(() {
-                          _startDate = picked.copyWith(hour: 0, minute: 0, second: 0, millisecond: 0);
-                          // 如果结束时间早于开始时间，自动调整
-                          if (_endDate.isBefore(_startDate)) {
-                            _endDate = _startDate.add(const Duration(days: 30));
-                          }
-                        });
-                      }
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: Colors.black,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        side: const BorderSide(color: Colors.grey),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.calendar_today, size: 14),
-                        const SizedBox(width: 8),
-                        Text(
-                          '${_startDate.year}-${_startDate.month.toString().padLeft(2, '0')}-${_startDate.day.toString().padLeft(2, '0')}',
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                const Text('结束时间', style: TextStyle(fontWeight: FontWeight.bold)),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: () async {
-                      final DateTime? picked = await showDatePicker(
-                        context: context,
-                        initialDate: _endDate,
-                        firstDate: _startDate,
-                        lastDate: _startDate.add(const Duration(days: 365)),
-                      );
-                      if (picked != null && mounted) {
-                        setState(() {
-                          _endDate = picked.copyWith(hour: 0, minute: 0, second: 0, millisecond: 0);
-                        });
-                      }
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: Colors.black,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        side: const BorderSide(color: Colors.grey),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.calendar_today, size: 14),
-                        const SizedBox(width: 8),
-                        Text(
-                          '${_endDate.year}-${_endDate.month.toString().padLeft(2, '0')}-${_endDate.day.toString().padLeft(2, '0')}',
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-
-            // 选择游戏
-            const Align(
-              alignment: Alignment.centerLeft,
-              child: Text('选择游戏', style: TextStyle(fontWeight: FontWeight.bold)),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              height: 200,
-              decoration: BoxDecoration(
-                border: Border.all(color: Colors.grey.shade300),
-                borderRadius: BorderRadius.circular(8),
-              ),
+            Flexible(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(8),
                 child: Column(
-                  children: games.map((game) {
-                    GameTask gameTask = GameTask(
-                      game['title'] as String,
-                      _currentGameTimeSeconds,
-                      game['sub'] as String,
-                    );
-                    bool isSelected = _selectedTasks.any((task) => task.name == game['title']);
-                    return GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          if (isSelected) {
-                            _selectedTasks.removeWhere((task) => task.name == game['title']);
-                          } else {
-                            _selectedTasks.add(gameTask);
-                          }
-                        });
-                      },
-                      child: Container(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          border: Border.all(
-                            color: isSelected ? Colors.blue : Colors.grey.shade300,
-                            width: 1.5,
-                          ),
-                          borderRadius: BorderRadius.circular(8),
-                          color: isSelected ? Colors.blue.withOpacity(0.1) : Colors.white,
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              game['icon'] as IconData,
-                              size: 24,
-                              color: game['color'] as Color,
+                  children: [
+                    // 医生名称输入
+                    Row(
+                      children: [
+                        const Text('医生名称', style: TextStyle(fontWeight: FontWeight.bold)),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: TextField(
+                            controller: _doctorNameController,
+                            focusNode: _doctorNameFocusNode,
+                            onTapOutside: (event) {
+                              _doctorNameFocusNode.unfocus();
+                            },
+                            decoration: const InputDecoration(
+                              hintText: '请输入医生名称',
+                              border: OutlineInputBorder(),
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    game['title'] as String,
-                                    style: const TextStyle(fontWeight: FontWeight.bold),
-                                  ),
-                                  Text(
-                                    '${game['sub']} | ${_currentGameTimeSeconds}s',
-                                    style: const TextStyle(color: Colors.grey, fontSize: 12),
-                                  ),
-                                ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+
+                    // 时间选择
+                    Row(
+                      children: [
+                        const Text('开始时间', style: TextStyle(fontWeight: FontWeight.bold)),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: ElevatedButton(
+                            onPressed: () async {
+                              final DateTime? picked = await showDatePicker(
+                                context: context,
+                                initialDate: _startDate,
+                                firstDate: DateTime.now(),
+                                lastDate: DateTime.now().add(const Duration(days: 365)),
+                              );
+                              if (picked != null && mounted) {
+                                setState(() {
+                                  _startDate = picked.copyWith(hour: 0, minute: 0, second: 0, millisecond: 0);
+                                  // 如果结束时间早于开始时间，自动调整
+                                  if (_endDate.isBefore(_startDate)) {
+                                    _endDate = _startDate.add(const Duration(days: 30));
+                                  }
+                                });
+                              }
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              foregroundColor: Colors.black,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                side: const BorderSide(color: Colors.grey),
                               ),
                             ),
-                            if (isSelected)
-                              const Icon(Icons.check_circle, color: Colors.blue, size: 24),
-                          ],
+                            child: Row(
+                              children: [
+                                const Icon(Icons.calendar_today, size: 14),
+                                const SizedBox(width: 8),
+                                Text(
+                                  '${_startDate.year}-${_startDate.month.toString().padLeft(2, '0')}-${_startDate.day.toString().padLeft(2, '0')}',
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        const Text('结束时间', style: TextStyle(fontWeight: FontWeight.bold)),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: ElevatedButton(
+                            onPressed: () async {
+                              final DateTime? picked = await showDatePicker(
+                                context: context,
+                                initialDate: _endDate,
+                                firstDate: _startDate,
+                                lastDate: _startDate.add(const Duration(days: 365)),
+                              );
+                              if (picked != null && mounted) {
+                                setState(() {
+                                  _endDate = picked.copyWith(hour: 0, minute: 0, second: 0, millisecond: 0);
+                                });
+                              }
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              foregroundColor: Colors.black,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                side: const BorderSide(color: Colors.grey),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.calendar_today, size: 14),
+                                const SizedBox(width: 8),
+                                Text(
+                                  '${_endDate.year}-${_endDate.month.toString().padLeft(2, '0')}-${_endDate.day.toString().padLeft(2, '0')}',
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+
+                    // 选择游戏
+                    const Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text('选择游戏', style: TextStyle(fontWeight: FontWeight.bold)),
+                    ),
+                    const SizedBox(height: 12),
+                    Container(
+                      height: 200,
+                      decoration: BoxDecoration(
+                        border: Border.all(color: Colors.grey.shade300),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(8),
+                        child: Column(
+                          children: games.map((game) {
+                            GameTask gameTask = GameTask(
+                              game['title'] as String,
+                              _currentGameTimeSeconds,
+                              game['sub'] as String,
+                            );
+                            bool isSelected = _selectedTasks.any((task) => task.name == game['title']);
+                            return GestureDetector(
+                              onTap: () {
+                                setState(() {
+                                  if (isSelected) {
+                                    _selectedTasks.removeWhere((task) => task.name == game['title']);
+                                  } else {
+                                    _selectedTasks.add(gameTask);
+                                  }
+                                });
+                              },
+                              child: Container(
+                                margin: const EdgeInsets.only(bottom: 12),
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  border: Border.all(
+                                    color: isSelected ? Colors.blue : Colors.grey.shade300,
+                                    width: 1.5,
+                                  ),
+                                  borderRadius: BorderRadius.circular(8),
+                                  color: isSelected ? Colors.blue.withOpacity(0.1) : Colors.white,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      game['icon'] as IconData,
+                                      size: 24,
+                                      color: game['color'] as Color,
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            game['title'] as String,
+                                            style: const TextStyle(fontWeight: FontWeight.bold),
+                                          ),
+                                          Text(
+                                            '${game['sub']} | ${_currentGameTimeSeconds}s',
+                                            style: const TextStyle(color: Colors.grey, fontSize: 12),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    if (isSelected)
+                                      const Icon(Icons.check_circle, color: Colors.blue, size: 24),
+                                  ],
+                                ),
+                              ),
+                            );
+                          }).toList(),
                         ),
                       ),
-                    );
-                  }).toList(),
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
+                    ),
+                    const SizedBox(height: 24),
 
-            // 确定按钮
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: _submitPrescription,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.blue,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
+                    // 确定按钮
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: _submitPrescription,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.blue,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                        child: const Text('确定'),
+                      ),
+                    ),
+                  ],
                 ),
-                child: const Text('确定'),
               ),
             ),
           ],
