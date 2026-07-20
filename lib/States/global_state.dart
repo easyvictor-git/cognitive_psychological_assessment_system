@@ -212,6 +212,10 @@ class GlobalState with ChangeNotifier {
   List<EPData> _dataList = [];
   List<EPData> get dataList => _dataList;
 
+  // 波形通道
+  String? _visibleChannel;
+  String? get visibleChannel => _visibleChannel;
+
   // 波形窗口宽度（秒）：缓冲点数 = samplingRate × samplingRateScale
   double _samplingRateScale = 2.0;
   double get samplingRateScale => _samplingRateScale;
@@ -229,8 +233,24 @@ class GlobalState with ChangeNotifier {
     10000: '±10 mV',
   };
 
+  // Y轴幅值范围(μV)
+  int _timeYValue = 10000;
+  int get timeYValue => _timeYValue;
+
+  void updateVisibleChannel(String value) {
+    _visibleChannel = value;
+    _dataList.clear();
+    notifyListeners();
+  }
+
   void updateSamplingRateScale(double value) {
     _samplingRateScale = value;
+    _dataList.clear();
+    notifyListeners();
+  }
+
+  void updateTimeYValue(int value) {
+    _timeYValue = value;
     _dataList.clear();
     notifyListeners();
   }

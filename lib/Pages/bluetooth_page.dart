@@ -28,9 +28,7 @@ class BluetoothPage extends StatefulWidget {
 }
 
 class _BluetoothPageState extends State<BluetoothPage> {
-  int _timeYValue = 1000;      // Y轴幅值范围(μV)，默认±1mV
   bool _pause = false;
-  String? _selectedKey;        // "deviceId--channelId" 格式
 
   /// 任意设备已蓝牙连接（不等同于已有波形数据）
   bool _hasConnectingDevice(List<DeviceInfo> devicesList) {
@@ -102,10 +100,10 @@ class _BluetoothPageState extends State<BluetoothPage> {
   }
 
   /// 当前应展示的通道 key：用户已选优先；否则取第一个可用（避免仅依赖 postFrame 导致首帧仍显示「请先连接」）
-  String? _resolveSelectedKey(Map<String, String> options) {
+  String? _resolveSelectedKey(String? channel, Map<String, String> options) {
     if (options.isEmpty) return null;
-    if (_selectedKey != null && options.containsKey(_selectedKey)) {
-      return _selectedKey;
+    if (channel != null && options.containsKey(channel)) {
+      return channel;
     }
     return options.keys.first;
   }
@@ -149,7 +147,7 @@ class _BluetoothPageState extends State<BluetoothPage> {
       'channelId': channelId,
       'channelName': channelName,
       'dataLength': dataLength,
-      'timeYValue': _timeYValue,
+      'timeYValue': gs.timeYValue,
     };
   }
 
@@ -167,74 +165,75 @@ class _BluetoothPageState extends State<BluetoothPage> {
     final options = _buildChannelOptions(dataList, devicesList);
     final hasConnecting = _hasConnectingDevice(devicesList);
     final hasCollecting = gs.collectingDevices.isNotEmpty;
-    final effectiveKey = _resolveSelectedKey(options);
+    final effectiveKey = _resolveSelectedKey(gs.visibleChannel, options);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // ── 顶部：蓝牙设备管理区 ──────────────────────────────
-        Container(
-          color: AppColors.bg,
-          padding: const EdgeInsets.fromLTRB(40, 20, 40, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return Container(
+      color: AppColors.bg,
+      padding: const EdgeInsets.fromLTRB(40, 20, 40, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // ── 顶部：蓝牙设备管理区 ──────────────────────────────
+          const Row(
             children: [
-              Row(
+              Icon(CupertinoIcons.bluetooth, size: 16, color: AppColors.textSub),
+              SizedBox(width: 6),
+              Text(
+                'DEVICE CONNECTION',
+                style: TextStyle(
+                  color: AppColors.textSub,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 11,
+                  letterSpacing: 1.5,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const DeviceManager(),
+
+          const SizedBox(height: 12),
+
+          // ── 底部：示波器区（占满剩余高度，即页面2/3以上）──────
+          Expanded(
+            child: Container(
+              decoration: BoxDecoration(
+                color: const Color(0xFF1A1A2E),
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [BoxShadow(color: const Color(0xFF2D3748).withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 5))],
+              ),
+              clipBehavior: Clip.hardEdge,
+              child: Column(
                 children: [
-                  const Icon(CupertinoIcons.bluetooth, size: 16, color: AppColors.textSub),
-                  const SizedBox(width: 6),
-                  const Text(
-                    'DEVICE CONNECTION',
-                    style: TextStyle(
-                      color: AppColors.textSub,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 11,
-                      letterSpacing: 1.5,
-                    ),
+                  // 控制栏
+                  _buildOscilloscopeToolbar(options, effectiveKey),
+                  // 波形图
+                  Expanded(
+                    child: effectiveKey != null
+                        ? _OscilloscopeChart(
+                      // 勿把 pause 放进 Key，否则切换暂停会销毁 State，冻结波形丢失导致「暂停无效」
+                      key: ValueKey(effectiveKey),
+                      data: _buildChartData(
+                          effectiveKey, dataList, devicesList),
+                      pause: _pause,
+                    )
+                        : (hasConnecting
+                        ? _buildWaitingOrNoChannelState(
+                        devicesList, collectingReady: hasCollecting)
+                        : _buildEmptyState()),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              const DeviceManager(),
-            ],
-          ),
-        ),
-
-        const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-
-        // ── 底部：示波器区（占满剩余高度，即页面2/3以上）──────
-        Expanded(
-          child: Container(
-            color: const Color(0xFF1A1A2E),
-            child: Column(
-              children: [
-                // 控制栏
-                _buildOscilloscopeToolbar(gs, options, effectiveKey),
-                // 波形图
-                Expanded(
-                  child: effectiveKey != null
-                      ? _OscilloscopeChart(
-                          // 勿把 pause 放进 Key，否则切换暂停会销毁 State，冻结波形丢失导致「暂停无效」
-                          key: ValueKey(effectiveKey),
-                          data: _buildChartData(
-                              effectiveKey, dataList, devicesList),
-                          pause: _pause,
-                        )
-                      : (hasConnecting
-                          ? _buildWaitingOrNoChannelState(
-                              devicesList, collectingReady: hasCollecting)
-                          : _buildEmptyState()),
-                ),
-              ],
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
-  Widget _buildOscilloscopeToolbar(
-      GlobalState gs, Map<String, String> options, String? effectiveKey) {
+  Widget _buildOscilloscopeToolbar(Map<String, String> options, String? effectiveKey) {
+    GlobalState globalState = context.watch<GlobalState>();
+
     const dropdownStyle = TextStyle(color: Colors.white70, fontSize: 13);
     const labelStyle = TextStyle(
         color: Colors.white38, fontSize: 10, letterSpacing: 1.2);
@@ -261,7 +260,7 @@ class _BluetoothPageState extends State<BluetoothPage> {
               onChanged: (val) {
                 if (val == null) return;
                 setState(() {
-                  _selectedKey = val;
+                  globalState.updateVisibleChannel(val);
                   _pause = false;
                 });
               },
@@ -281,17 +280,17 @@ class _BluetoothPageState extends State<BluetoothPage> {
             label: 'TIME WINDOW',
             labelStyle: labelStyle,
             child: DropdownButton<double>(
-              value: gs.samplingRateScale,
+              value: globalState.samplingRateScale,
               dropdownColor: const Color(0xFF16213E),
               underline: const SizedBox(),
               iconEnabledColor: Colors.white38,
               style: dropdownStyle,
               onChanged: (val) {
                 if (val == null) return;
-                gs.updateSamplingRateScale(val);
+                globalState.updateSamplingRateScale(val);
                 setState(() => _pause = false);
               },
-              items: gs.viewVoltRage.map((v) {
+              items: globalState.viewVoltRage.map((v) {
                 return DropdownMenuItem(
                   value: v,
                   child: Text(_timeConversion(v), style: dropdownStyle),
@@ -307,19 +306,19 @@ class _BluetoothPageState extends State<BluetoothPage> {
             label: 'AMPLITUDE',
             labelStyle: labelStyle,
             child: DropdownButton<int>(
-              value: _timeYValue,
+              value: globalState.timeYValue,
               dropdownColor: const Color(0xFF16213E),
               underline: const SizedBox(),
               iconEnabledColor: Colors.white38,
               style: dropdownStyle,
               onChanged: (val) {
                 if (val == null) return;
-                setState(() => _timeYValue = val);
+                setState(() => globalState.updateTimeYValue(val));
               },
-              items: gs.timeYList.keys.map((k) {
+              items: globalState.timeYList.keys.map((k) {
                 return DropdownMenuItem(
                   value: k,
-                  child: Text(gs.timeYList[k]!, style: dropdownStyle),
+                  child: Text(globalState.timeYList[k]!, style: dropdownStyle),
                 );
               }).toList(),
             ),
