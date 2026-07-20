@@ -1545,24 +1545,6 @@ class _PrescriptionCardWithMiniCalendarState extends State<PrescriptionCardWithM
     });
   }
 
-  // 处理删除处方后的索引调整
-  void _adjustSelectedIndexAfterDelete() {
-    setState(() {
-      // 检查处方列表是否为空
-      if (widget.prescriptionList.isEmpty) {
-        // 如果处方列表为空，设置索引为-1
-        _selectedPrescriptionIndex = -1;
-      } else {
-        // 确保索引有效
-        if (_selectedPrescriptionIndex < 0 || _selectedPrescriptionIndex >= widget.prescriptionList.length) {
-          // 索引无效，选中第一个处方
-          _selectedPrescriptionIndex = 0;
-        }
-        // 如果索引有效，保持不变
-      }
-    });
-  }
-
   void _deletePrescription(EvaluationRecordsVO prescription, DateTime selectedDate) {
     showDialog(
       context: context,
@@ -1594,6 +1576,12 @@ class _PrescriptionCardWithMiniCalendarState extends State<PrescriptionCardWithM
   @override
   Widget build(BuildContext context) {
     final calendarDays = _getCalendarDays();
+
+    if (_selectedPrescriptionIndex == -1 && widget.prescriptionList.isNotEmpty) {
+      _selectedPrescriptionIndex = 0;
+    } else if (_selectedPrescriptionIndex > widget.prescriptionList.length - 1) {
+      _selectedPrescriptionIndex = widget.prescriptionList.length - 1;
+    }
 
     return Card(
       color: kCardColor,
@@ -1791,11 +1779,6 @@ class _PrescriptionCardWithMiniCalendarState extends State<PrescriptionCardWithM
                                             onPressed: () async {
                                               // 调用回调函数删除处方
                                               await widget.onDeletePrescription(prescription);
-                                              // 延迟一下，确保处方列表已经更新
-                                              Future.delayed(const Duration(milliseconds: 100), () {
-                                                // 调整选中的索引
-                                                _adjustSelectedIndexAfterDelete();
-                                              });
                                             },
                                           ),
                                         ],
