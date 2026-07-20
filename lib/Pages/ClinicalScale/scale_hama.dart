@@ -61,72 +61,72 @@ class HAMAApp extends StatelessWidget {
 // 评分标准：0=无，1=轻度，2=中度，3=重度，4=极重度
 final List<Map<String, dynamic>> hamaData = [
   {
-    "question": "1. 焦虑心境 (Anxious Mood)",
+    "question": "焦虑心境 (Anxious Mood)",
     "desc": "表现：担忧、对未来感到恐惧、容易被激惹等。",
     "options": hamaOptions
   },
   {
-    "question": "2. 紧张 (Tension)",
+    "question": "紧张 (Tension)",
     "desc": "表现：易疲劳、易惊跳、易流泪、颤抖、坐立不安、不能放松等。",
     "options": hamaOptions
   },
   {
-    "question": "3. 害怕 (Fears)",
+    "question": "害怕 (Fears)",
     "desc": "表现：怕黑、怕陌生人、怕独处、怕动物、怕拥挤或交通繁忙的地方等。",
     "options": hamaOptions
   },
   {
-    "question": "4. 失眠 (Insomnia)",
+    "question": "失眠 (Insomnia)",
     "desc": "表现：入睡困难、易醒、多梦、梦魇、夜惊、睡醒后有疲劳感等。",
     "options": hamaOptions
   },
   {
-    "question": "5. 认知功能 (Intellectual)",
+    "question": "认知功能 (Intellectual)",
     "desc": "表现：注意力难以集中、记忆力减退（所谓的“脑子变成了浆糊”）。",
     "options": hamaOptions
   },
   {
-    "question": "6. 抑郁心境 (Depressed Mood)",
+    "question": "抑郁心境 (Depressed Mood)",
     "desc": "表现：丧失兴趣、对平时爱好的活动缺乏快感、忧郁、早醒、症状昼重夜轻等。",
     "options": hamaOptions
   },
   {
-    "question": "7. 躯体性焦虑：肌肉系统 (Somatic - Muscular)",
+    "question": "躯体性焦虑：肌肉系统 (Somatic - Muscular)",
     "desc": "表现：肌肉酸痛、抽动、肢体僵硬、磨牙、声音不稳、肌肉张力增高等。",
     "options": hamaOptions
   },
   {
-    "question": "8. 躯体性焦虑：感觉系统 (Somatic - Sensory)",
+    "question": "躯体性焦虑：感觉系统 (Somatic - Sensory)",
     "desc": "表现：耳鸣、视物模糊、冷热感、软弱无力感、刺痛感等。",
     "options": hamaOptions
   },
   {
-    "question": "9. 心血管系统症状 (Cardiovascular)",
+    "question": "心血管系统症状 (Cardiovascular)",
     "desc": "表现：心动过速、心悸、胸痛、血管跳动感、昏倒感、心搏脱漏等。",
     "options": hamaOptions
   },
   {
-    "question": "10. 呼吸系统症状 (Respiratory)",
+    "question": "呼吸系统症状 (Respiratory)",
     "desc": "表现：胸闷、窒息感、叹息、呼吸困难等。",
     "options": hamaOptions
   },
   {
-    "question": "11. 胃肠道症状 (Gastrointestinal)",
+    "question": "胃肠道症状 (Gastrointestinal)",
     "desc": "表现：吞咽困难、嗳气、消化不良、恶心、腹胀、腹痛、腹泻、便秘、体重减轻等。",
     "options": hamaOptions
   },
   {
-    "question": "12. 生殖泌尿系统症状 (Genitourinary)",
+    "question": "生殖泌尿系统症状 (Genitourinary)",
     "desc": "表现：尿频、尿急、性欲减退、月经紊乱、勃起功能障碍等。",
     "options": hamaOptions
   },
   {
-    "question": "13. 植物神经系统症状 (Autonomic)",
+    "question": "植物神经系统症状 (Autonomic)",
     "desc": "表现：口干、潮红、苍白、易出汗、头晕、紧张性头痛、毛发竖起等。",
     "options": hamaOptions
   },
   {
-    "question": "14. 会谈时行为表现 (Behavior at Interview)",
+    "question": "会谈时行为表现 (Behavior at Interview)",
     "desc": "表现：表现紧张、坐立不安、搓手、咬手指、吞咽动作、面色苍白、皱眉、腱反射亢进等。",
     "options": hamaOptions
   },

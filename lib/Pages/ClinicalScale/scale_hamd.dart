@@ -784,7 +784,7 @@ class _GlassCard extends StatelessWidget {
 // HAMD 的特殊性在于不同题目有不同的选项分值（有的0-4，有的0-2）
 final List<Map<String, dynamic>> hamdData = [
   {
-    "question": "1. 抑郁情绪 (Depressed Mood)",
+    "question": "抑郁情绪 (Depressed Mood)",
     "desc": "（悲观、沮丧、无助、无望感）",
     "options": [
       {"label": "无：无相关情绪", "score": 0},
@@ -795,7 +795,7 @@ final List<Map<String, dynamic>> hamdData = [
     ]
   },
   {
-    "question": "2. 有罪感 (Guilt)",
+    "question": "有罪感 (Guilt)",
     "desc": null,
     "options": [
       {"label": "无", "score": 0},
@@ -806,7 +806,7 @@ final List<Map<String, dynamic>> hamdData = [
     ]
   },
   {
-    "question": "3. 自杀 (Suicide)",
+    "question": "自杀 (Suicide)",
     "desc": null,
     "options": [
       {"label": "无", "score": 0},
@@ -817,7 +817,7 @@ final List<Map<String, dynamic>> hamdData = [
     ]
   },
   {
-    "question": "4. 入睡困难 (Insomnia Early)",
+    "question": "入睡困难 (Insomnia Early)",
     "desc": "（初段失眠）",
     "options": [
       {"label": "无：入睡不困难", "score": 0},
@@ -826,7 +826,7 @@ final List<Map<String, dynamic>> hamdData = [
     ]
   },
   {
-    "question": "5. 睡眠不深 (Insomnia Middle)",
+    "question": "睡眠不深 (Insomnia Middle)",
     "desc": "（中段失眠）",
     "options": [
       {"label": "无", "score": 0},
@@ -835,7 +835,7 @@ final List<Map<String, dynamic>> hamdData = [
     ]
   },
   {
-    "question": "6. 早醒 (Insomnia Late)",
+    "question": "早醒 (Insomnia Late)",
     "desc": "（末段失眠）",
     "options": [
       {"label": "无", "score": 0},
@@ -844,7 +844,7 @@ final List<Map<String, dynamic>> hamdData = [
     ]
   },
   {
-    "question": "7. 工作和兴趣 (Work and Activities)",
+    "question": "工作和兴趣 (Work and Activities)",
     "desc": null,
     "options": [
       {"label": "无", "score": 0},
@@ -855,7 +855,7 @@ final List<Map<String, dynamic>> hamdData = [
     ]
   },
   {
-    "question": "8. 迟滞 (Retardation)",
+    "question": "迟滞 (Retardation)",
     "desc": "（指思维和语言缓慢，注意力难以集中，甚至运动迟缓）",
     "options": [
       {"label": "无", "score": 0},
@@ -866,7 +866,7 @@ final List<Map<String, dynamic>> hamdData = [
     ]
   },
   {
-    "question": "9. 激越 (Agitation)",
+    "question": "激越 (Agitation)",
     "desc": "（焦虑不安、坐立不宁）",
     "options": [
       {"label": "无", "score": 0},
@@ -877,7 +877,7 @@ final List<Map<String, dynamic>> hamdData = [
     ]
   },
   {
-    "question": "10. 精神性焦虑 (Anxiety Psychic)",
+    "question": "精神性焦虑 (Anxiety Psychic)",
     "desc": null,
     "options": [
       {"label": "无", "score": 0},
@@ -888,7 +888,7 @@ final List<Map<String, dynamic>> hamdData = [
     ]
   },
   {
-    "question": "11. 躯体性焦虑 (Anxiety Somatic)",
+    "question": "躯体性焦虑 (Anxiety Somatic)",
     "desc": "（指焦虑的生理伴随症状，如口干、腹胀、腹泻、打嗝、腹绞痛、心悸等）",
     "options": [
       {"label": "无", "score": 0},
@@ -899,7 +899,7 @@ final List<Map<String, dynamic>> hamdData = [
     ]
   },
   {
-    "question": "12. 胃肠道症状 (Somatic Symptoms GI)",
+    "question": "胃肠道症状 (Somatic Symptoms GI)",
     "desc": null,
     "options": [
       {"label": "无", "score": 0},
@@ -908,7 +908,7 @@ final List<Map<String, dynamic>> hamdData = [
     ]
   },
   {
-    "question": "13. 全身症状 (Somatic Symptoms General)",
+    "question": "全身症状 (Somatic Symptoms General)",
     "desc": "（如四肢沉重，背部、头部、肌肉疼痛，易疲劳）",
     "options": [
       {"label": "无", "score": 0},
@@ -917,7 +917,7 @@ final List<Map<String, dynamic>> hamdData = [
     ]
   },
   {
-    "question": "14. 性症状 (Genital Symptoms)",
+    "question": "性症状 (Genital Symptoms)",
     "desc": "（如性欲减退、月经紊乱等）",
     "options": [
       {"label": "无", "score": 0},
@@ -926,7 +926,7 @@ final List<Map<String, dynamic>> hamdData = [
     ]
   },
   {
-    "question": "15. 疑病 (Hypochondriasis)",
+    "question": "疑病 (Hypochondriasis)",
     "desc": null,
     "options": [
       {"label": "无", "score": 0},
@@ -937,7 +937,7 @@ final List<Map<String, dynamic>> hamdData = [
     ]
   },
   {
-    "question": "16. 体重减轻 (Loss of Weight)",
+    "question": "体重减轻 (Loss of Weight)",
     "desc": null,
     "options": [
       {"label": "无", "score": 0},
@@ -946,7 +946,7 @@ final List<Map<String, dynamic>> hamdData = [
     ]
   },
   {
-    "question": "17. 自知力 (Insight)",
+    "question": "自知力 (Insight)",
     "desc": null,
     "options": [
       {"label": "无：知道自己病了，并承认", "score": 0},

@@ -61,90 +61,90 @@ class DARSApp extends StatelessWidget {
 final List<Map<String, dynamic>> darsData = [
   // --- 维度：业余爱好 (Hobbies & Pastimes) ---
   {
-    "question": "1. 过去这周，对于您平时喜欢的爱好（如阅读、看电影、听音乐等）：您有多大兴趣？",
+    "question": "过去这周，对于您平时喜欢的爱好（如阅读、看电影、听音乐等）：您有多大兴趣？",
     "desc": "维度：业余爱好 (Hobbies)",
     "options": darsOptions
   },
   {
-    "question": "2. 您是否计划在近期从事这些爱好的活动？",
+    "question": "您是否计划在近期从事这些爱好的活动？",
     "desc": "维度：业余爱好 (Hobbies)",
     "options": darsOptions
   },
   {
-    "question": "3. 当您从事这些爱好活动时，您能感觉到多少快乐？",
+    "question": "当您从事这些爱好活动时，您能感觉到多少快乐？",
     "desc": "维度：业余爱好 (Hobbies)",
     "options": darsOptions
   },
   {
-    "question": "4. 您是否期待下次再做这些事？",
+    "question": "您是否期待下次再做这些事？",
     "desc": "维度：业余爱好 (Hobbies)",
     "options": darsOptions
   },
   // --- 维度：饮食 (Food & Drink) ---
   {
-    "question": "5. 过去这周，对于您平时喜欢的食物或饮料：您有多大兴趣或食欲？",
+    "question": "过去这周，对于您平时喜欢的食物或饮料：您有多大兴趣或食欲？",
     "desc": "维度：饮食 (Foods)",
     "options": darsOptions
   },
   {
-    "question": "6. 您是否会为了吃到喜欢的食物而特意去安排？",
+    "question": "您是否会为了吃到喜欢的食物而特意去安排？",
     "desc": "维度：饮食 (Foods)",
     "options": darsOptions
   },
   {
-    "question": "7. 当您吃到喜欢的食物时，您能感觉到多少快乐？",
+    "question": "当您吃到喜欢的食物时，您能感觉到多少快乐？",
     "desc": "维度：饮食 (Foods)",
     "options": darsOptions
   },
   {
-    "question": "8. 您是否期待下一次享用美餐？",
+    "question": "您是否期待下一次享用美餐？",
     "desc": "维度：饮食 (Foods)",
     "options": darsOptions
   },
   // --- 维度：社交活动 (Social Activities) ---
   {
-    "question": "9. 过去这周，对于与家人或朋友相处：您有多大兴趣？",
+    "question": "过去这周，对于与家人或朋友相处：您有多大兴趣？",
     "desc": "维度：社交 (Social)",
     "options": darsOptions
   },
   {
-    "question": "10. 您是否主动计划或参与社交互动？",
+    "question": "您是否主动计划或参与社交互动？",
     "desc": "维度：社交 (Social)",
     "options": darsOptions
   },
   {
-    "question": "11. 当您与亲友在一起时，您能感觉到多少快乐？",
+    "question": "当您与亲友在一起时，您能感觉到多少快乐？",
     "desc": "维度：社交 (Social)",
     "options": darsOptions
   },
   {
-    "question": "12. 您是否期待下一次与人的聚会或交流？",
+    "question": "您是否期待下一次与人的聚会或交流？",
     "desc": "维度：社交 (Social)",
     "options": darsOptions
   },
   {
-    "question": "13. 您对他人的表情或情感反应（如微笑）有多大感觉？",
+    "question": "您对他人的表情或情感反应（如微笑）有多大感觉？",
     "desc": "维度：社交 (Social)",
     "options": darsOptions
   },
   // --- 维度：感官体验 (Sensory Experience) ---
   {
-    "question": "14. 过去这周，对于令人舒适的感官体验（如晒太阳、闻花香、洗热水澡等）：您有多大兴趣？",
+    "question": "过去这周，对于令人舒适的感官体验（如晒太阳、闻花香、洗热水澡等）：您有多大兴趣？",
     "desc": "维度：感官 (Sensory)",
     "options": darsOptions
   },
   {
-    "question": "15. 您是否会去寻找这种感官上的舒适感？",
+    "question": "您是否会去寻找这种感官上的舒适感？",
     "desc": "维度：感官 (Sensory)",
     "options": darsOptions
   },
   {
-    "question": "16. 当您体验这些感官刺激时，您能感觉到多少舒适或快乐？",
+    "question": "当您体验这些感官刺激时，您能感觉到多少舒适或快乐？",
     "desc": "维度：感官 (Sensory)",
     "options": darsOptions
   },
   {
-    "question": "17. 您是否期待再次体验这种感觉？",
+    "question": "您是否期待再次体验这种感觉？",
     "desc": "维度：感官 (Sensory)",
     "options": darsOptions
   },

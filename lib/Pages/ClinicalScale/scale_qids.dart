@@ -65,7 +65,7 @@ final List<Map<String, dynamic>> qidsData = [
   {
     "id": 0,
     "category": "Sleep",
-    "question": "1. 入睡困难 (Falling Asleep)",
+    "question": "入睡困难 (Falling Asleep)",
     "options": [
       {"label": "0 - 这种问题从未出现，入睡时间少于30分钟", "score": 0},
       {"label": "1 - 这种问题有些时候出现 (至少需30分钟入睡)", "score": 1},
@@ -76,7 +76,7 @@ final List<Map<String, dynamic>> qidsData = [
   {
     "id": 1,
     "category": "Sleep",
-    "question": "2. 睡眠维持困难 (Sleep During the Night)",
+    "question": "睡眠维持困难 (Sleep During the Night)",
     "options": [
       {"label": "0 - 这种问题从未出现，我不曾于夜间醒来", "score": 0},
       {"label": "1 - 夜间睡眠有些不安宁、受到干扰 (醒来几次)，但能重新入睡", "score": 1},
@@ -87,7 +87,7 @@ final List<Map<String, dynamic>> qidsData = [
   {
     "id": 2,
     "category": "Sleep",
-    "question": "3. 早醒 (Waking Up Too Early)",
+    "question": "早醒 (Waking Up Too Early)",
     "options": [
       {"label": "0 - 这种问题从未出现，大部分时间能睡到闹钟响", "score": 0},
       {"label": "1 - 这种问题有些时候出现 (早醒30分钟以上，但能回去睡)", "score": 1},
@@ -98,7 +98,7 @@ final List<Map<String, dynamic>> qidsData = [
   {
     "id": 3,
     "category": "Sleep",
-    "question": "4. 睡眠过多 (Sleeping Too Much)",
+    "question": "睡眠过多 (Sleeping Too Much)",
     "options": [
       {"label": "0 - 这种问题从未出现，每晚睡7-8小时", "score": 0},
       {"label": "1 - 这种问题有些时候出现 (24小时内睡10小时左右)", "score": 1},
@@ -109,7 +109,7 @@ final List<Map<String, dynamic>> qidsData = [
   {
     "id": 4,
     "category": "Mood",
-    "question": "5. 感到悲伤 (Feeling Sad)",
+    "question": "感到悲伤 (Feeling Sad)",
     "options": [
       {"label": "0 - 这种问题从未出现，我不感到悲伤", "score": 0},
       {"label": "1 - 这种问题有些时候出现 (感到悲伤，但比平常不严重)", "score": 1},
@@ -120,7 +120,7 @@ final List<Map<String, dynamic>> qidsData = [
   {
     "id": 5,
     "category": "Appetite", // 食欲减退
-    "question": "6. 食欲下降 (Decreased Appetite)",
+    "question": "食欲下降 (Decreased Appetite)",
     "options": [
       {"label": "0 - 这种问题从未出现，平时食欲正常", "score": 0},
       {"label": "1 - 这种问题有些时候出现 (比平常吃得少或不频繁)", "score": 1},
@@ -131,7 +131,7 @@ final List<Map<String, dynamic>> qidsData = [
   {
     "id": 6,
     "category": "Appetite", // 食欲增加
-    "question": "7. 食欲增加 (Increased Appetite)",
+    "question": "食欲增加 (Increased Appetite)",
     "options": [
       {"label": "0 - 这种问题从未出现，平时食欲正常", "score": 0},
       {"label": "1 - 这种问题有些时候出现 (比起平时更频繁地感到饥饿)", "score": 1},
@@ -142,7 +142,7 @@ final List<Map<String, dynamic>> qidsData = [
   {
     "id": 7,
     "category": "Appetite", // 体重下降
-    "question": "8. 过去两周体重下降 (Decreased Weight)",
+    "question": "过去两周体重下降 (Decreased Weight)",
     "options": [
       {"label": "0 - 这种问题从未出现，体重没有改变", "score": 0},
       {"label": "1 - 这种问题有些时候出现 (感觉衣服变宽松了)", "score": 1},
@@ -153,7 +153,7 @@ final List<Map<String, dynamic>> qidsData = [
   {
     "id": 8,
     "category": "Appetite", // 体重增加
-    "question": "9. 过去两周体重增加 (Increased Weight)",
+    "question": "过去两周体重增加 (Increased Weight)",
     "options": [
       {"label": "0 - 这种问题从未出现，体重没有改变", "score": 0},
       {"label": "1 - 这种问题有些时候出现 (感觉衣服变紧了)", "score": 1},
@@ -164,7 +164,7 @@ final List<Map<String, dynamic>> qidsData = [
   {
     "id": 9,
     "category": "Concentration",
-    "question": "10. 专注力/决断力 (Concentration/Decision Making)",
+    "question": "专注力/决断力 (Concentration/Decision Making)",
     "options": [
       {"label": "0 - 这种问题从未出现，能正常集中注意力", "score": 0},
       {"label": "1 - 这种问题有些时候出现 (有时走神或犹豫不决)", "score": 1},
@@ -175,7 +175,7 @@ final List<Map<String, dynamic>> qidsData = [
   {
     "id": 10,
     "category": "SelfView",
-    "question": "11. 自我评价 (View of Myself)",
+    "question": "自我评价 (View of Myself)",
     "options": [
       {"label": "0 - 这种问题从未出现，自我感觉与平时一样", "score": 0},
       {"label": "1 - 这种问题有些时候出现 (比该有的更为自责)", "score": 1},
@@ -186,7 +186,7 @@ final List<Map<String, dynamic>> qidsData = [
   {
     "id": 11,
     "category": "Suicide",
-    "question": "12. 死亡或自杀念头 (Thoughts of Death/Suicide)",
+    "question": "死亡或自杀念头 (Thoughts of Death/Suicide)",
     "options": [
       {"label": "0 - 这种问题从未出现", "score": 0},
       {"label": "1 - 这种问题有些时候出现 (感到活着是空虚的，或者想到了死)", "score": 1},
@@ -197,7 +197,7 @@ final List<Map<String, dynamic>> qidsData = [
   {
     "id": 12,
     "category": "Interest",
-    "question": "13. 兴趣水平 (General Interest)",
+    "question": "兴趣水平 (General Interest)",
     "options": [
       {"label": "0 - 这种问题从未出现，对平时的事物仍有兴趣", "score": 0},
       {"label": "1 - 这种问题有些时候出现 (比起平时，对人们或活动兴致减低)", "score": 1},
@@ -208,7 +208,7 @@ final List<Map<String, dynamic>> qidsData = [
   {
     "id": 13,
     "category": "Energy",
-    "question": "14. 精力水平 (Energy Level)",
+    "question": "精力水平 (Energy Level)",
     "options": [
       {"label": "0 - 这种问题从未出现，精力充沛", "score": 0},
       {"label": "1 - 这种问题有些时候出现 (比平时容易疲累)", "score": 1},
@@ -219,7 +219,7 @@ final List<Map<String, dynamic>> qidsData = [
   {
     "id": 14,
     "category": "Psychomotor", // 迟缓
-    "question": "15. 反应迟缓 (Feeling Slowed Down)",
+    "question": "反应迟缓 (Feeling Slowed Down)",
     "options": [
       {"label": "0 - 这种问题从未出现，思维、语速、动作正常", "score": 0},
       {"label": "1 - 这种问题有些时候出现 (感到思维缓慢)", "score": 1},
@@ -230,7 +230,7 @@ final List<Map<String, dynamic>> qidsData = [
   {
     "id": 15,
     "category": "Psychomotor", // 激越
-    "question": "16. 坐立不安 (Feeling Restless)",
+    "question": "坐立不安 (Feeling Restless)",
     "options": [
       {"label": "0 - 这种问题从未出现", "score": 0},
       {"label": "1 - 这种问题有些时候出现 (有些坐立不安，有些犹豫)", "score": 1},
