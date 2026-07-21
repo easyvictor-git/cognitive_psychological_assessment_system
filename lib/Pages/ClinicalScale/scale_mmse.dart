@@ -257,10 +257,10 @@ class _MMSEAssessmentPageState extends State<MMSEAssessmentPage> {
     }
     EvaluationRecordsVO recordsVO = EvaluationRecordsVO(
         id: id,
-        evaluationName: name,
-        evaluationType: "SCALE",
+        evaluationName : name,
+        evaluationType: evaluationType,
         subjects: {guineaPig?.id ?? "" : {}},
-        reportData: reportModel.toJson(),
+        reportData : reportModel.toJson(),
         startTime: nowTime,
         endTime: nowTime
     );
