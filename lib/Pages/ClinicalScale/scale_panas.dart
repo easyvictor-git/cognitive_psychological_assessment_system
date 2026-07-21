@@ -9,6 +9,8 @@ import '../../Common/Algorithms/eeg_analyzer.dart';
 import 'package:cognitive_psychological_assessment_system/Common/Algorithms/paradigm_analyzer.dart';
 import 'package:cognitive_psychological_assessment_system/Model/report_model.dart';
 
+import 'Components/ReportComponents/BrainTopographyGridCard/brain_topography_grid_card.dart';
+
 void main() {
   runApp(const PANASApp());
 }
@@ -501,14 +503,14 @@ class _PANASReportContentState extends State<PANASReportContent> {
       }).toList();
       SDKLogger.instance.i('转换后的 EEGTrial: $trialsJson');
 
-      SDKLogger.instance.i('=== PANAS 开始调用 calculateEEG ===');
-      StroopEEGResult result = await EEGAnalyzer().calculateEEG(recordId, trials);
-      SDKLogger.instance.i('=== PANAS calculateEEG 调用完成 ===');
-      print("calculateEEG result : $result");
-
       if (mounted) {
         setState(() {
-          _eegResult = result;
+          Map<String, dynamic>? eegResult = widget.resultData['eegResult'] as Map<String, dynamic>?;
+          if (eegResult != null) {
+            _eegResult = StroopEEGResult.fromJson(eegResult);
+          } else {
+            _initEEGAnalysis();
+          }
           _showEEGCharts = true;
         });
       }
@@ -582,6 +584,35 @@ class _PANASReportContentState extends State<PANASReportContent> {
           isLoading = false;
         });
       }
+    }
+  }
+
+  // EEG 分析
+  Future<void> _initEEGAnalysis() async {
+    if (widget.answerTimestamps == null || widget.answerTimestamps!.isEmpty) {
+      print('=== answerTimestamps 为空，跳过 EEG 分析 ===');
+      return;
+    }
+
+    try {
+      final recordId = globalState.recordId ?? "";
+
+      // 构建 EEGTrial 数组
+      final trials = widget.answerTimestamps!.entries.map((entry) {
+        return EEGTrial(
+          timestamp: entry.value,
+          isCorrect: true,
+          isMatchColor: true,
+        );
+      }).toList();
+
+      final result = await EEGAnalyzer().calculateEEG(recordId, trials);
+
+      if (mounted) {
+        setState(() => _eegResult = result);
+      }
+    } catch (e) {
+      print('EEG分析失败: $e');
     }
   }
 
@@ -718,6 +749,23 @@ class _PANASReportContentState extends State<PANASReportContent> {
         ),
         const SizedBox(height: 32),
 
+
+        Container(
+          width: double.infinity,
+          height: 450,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: BrainTopographyGridCard(eegResult: _eegResult)),
+              SizedBox(width: 16),
+              Expanded(child: ERPOverlayCard(eegResult: _eegResult)),
+              SizedBox(width: 16),
+              Expanded(child: ThetaStackCard(eegResult: _eegResult)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 32),
+
         // 详细说明
         Container(
           padding: const EdgeInsets.all(24),
@@ -771,23 +819,6 @@ class _PANASReportContentState extends State<PANASReportContent> {
                 color: const Color(0xFFD32F2F),
               ),
               const SizedBox(height: 24),
-              // EEG分析图表
-              if (_eegResult != null)
-                Container(
-                  width: double.infinity,
-                  height: 450,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: _BrainTopographyGridCard(eegResult: _eegResult!)),
-                      SizedBox(width: 16),
-                      Expanded(child: ERPOverlayCard(eegResult: _eegResult!)),
-                      SizedBox(width: 16),
-                      Expanded(child: ThetaStackCard(eegResult: _eegResult!)),
-                    ],
-                  ),
-                ),
-              if (_eegResult != null) const SizedBox(height: 32),
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
