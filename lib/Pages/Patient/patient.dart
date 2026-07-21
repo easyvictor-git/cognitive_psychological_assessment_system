@@ -542,16 +542,12 @@ class _DashboardLevel1State extends State<DashboardLevel1> {
                 child: const Text('取消'),
               ),
               TextButton(
-                onPressed: () => Navigator.of(context).pop(true),
+                onPressed: () => _deletePatient(p),
                 child: const Text('删除', style: TextStyle(color: Colors.red)),
               ),
             ],
           ),
         );
-      },
-      onDismissed: (direction) {
-        // 执行删除操作
-        _deletePatient(p);
       },
       child: GestureDetector(
         onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PatientDetailLevel2(patient: p))),
@@ -616,6 +612,8 @@ class _DashboardLevel1State extends State<DashboardLevel1> {
     var result = await EPStudioCtl.instance.supabaseCtl.dbDeleteModel(supabaseGuineapigVO);
 
     if (result.result) {
+      Navigator.of(context).pop(true);
+
       // 删除成功，重新获取患者列表
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('患者删除成功')),
@@ -624,9 +622,11 @@ class _DashboardLevel1State extends State<DashboardLevel1> {
       // 重新获取患者列表
       guineapig_dbListModel();
     } else {
+      Navigator.of(context).pop(false);
       // 删除失败
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('删除失败')),
+        SnackBar(content: Text(result.desc)),
+
       );
     }
   }
