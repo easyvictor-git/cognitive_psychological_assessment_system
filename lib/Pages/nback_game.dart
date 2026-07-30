@@ -15,8 +15,10 @@ import '../Common/Utils/record_manager.dart';
 import '../Widget/paradigm_tutorial_page.dart';
 import '../Widget/paradigm_participant_report.dart';
 import '../Common/Utils/paradigm_report_builders.dart';
+import '../Common/Algorithms/paradigm_display_eeg.dart';
 import '../Controller/nback_behavior_controller.dart';
 import '../States/global_state.dart';
+import 'nback_combined_rpt.dart';
 import 'nback_task_config.dart';
 
 export 'nback_task_config.dart'
@@ -800,6 +802,9 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
     await Future.delayed(const Duration(milliseconds: 500));
 
     final report = _buildReport();
+    final eegBlocks = ParadigmEegSessionTracker.instance.blocks
+        .map((block) => Map<String, dynamic>.from(block))
+        .toList();
     final patientName = GuineaPigCtl.instance.getCurrentGuineaPig().data?.name;
     final patientId = report.guineaPigId;
     final eegMeta = ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
@@ -817,6 +822,24 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
         );
       }
       await _controller.uploadToCloud(localId, eegSessionMeta: eegMeta);
+    }
+
+    ParadigmDisplayEegResult? eegResult;
+    String? eegProcessingError;
+    try {
+      final eegInput = await ParadigmEegCsvLoader.load(
+        blocks: eegBlocks,
+        trials: nbackTrialsToOnsets(report.trials),
+        recordingPath: recordingPath,
+        paradigmLabel: 'N-back',
+      );
+      eegResult = await ParadigmDisplayEegProcessor.processForReport(
+        eegInput.eeg,
+        eegInput.epochs,
+        ParadigmDisplayEegProfile.nback,
+      );
+    } catch (error) {
+      eegProcessingError = error.toString();
     }
 
     ParadigmEegSessionTracker.instance.clear();
@@ -842,7 +865,14 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
       } else {
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (_) => NbackReportView(report: report, endReason: reason)),
+          MaterialPageRoute(
+            builder: (_) => NbackCombinedReportView(
+              report: report,
+              eegResult: eegResult,
+              eegProcessingError: eegProcessingError,
+              endReason: reason,
+            ),
+          ),
         );
       }
     }

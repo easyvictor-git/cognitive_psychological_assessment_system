@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../Colors/app_style.dart';
+import '../Common/Algorithms/paradigm_display_eeg.dart';
 import '../Common/Utils/paradigm_eeg_session_tracker.dart';
 import '../Common/Utils/paradigm_tutorial_copy.dart';
 import '../Common/Utils/paradigm_tutorial_start.dart';
@@ -18,6 +19,7 @@ import '../Common/Utils/paradigm_report_builders.dart';
 import '../Controller/stroop_behavior_controller.dart';
 import '../States/global_state.dart';
 import 'stroop_task_config.dart';
+import 'stroop_combined_rpt.dart';
 
 export 'stroop_task_config.dart'
     show
@@ -53,7 +55,8 @@ class _StroopConfigViewState extends State<StroopConfigView> {
   @override
   void initState() {
     super.initState();
-    _customColorsCtrl = TextEditingController(text: _config.customColorCounts.join(','));
+    _customColorsCtrl =
+        TextEditingController(text: _config.customColorCounts.join(','));
     _loadParams();
   }
 
@@ -65,7 +68,8 @@ class _StroopConfigViewState extends State<StroopConfigView> {
 
   void _parseCustomColors(String text) {
     final parts = text.split(RegExp(r'[,，\s]+')).where((s) => s.isNotEmpty);
-    final list = parts.map((s) => int.tryParse(s.trim())).whereType<int>().toList();
+    final list =
+        parts.map((s) => int.tryParse(s.trim())).whereType<int>().toList();
     if (list.isEmpty) return;
     setState(() {
       _config.customColorCounts = list;
@@ -74,7 +78,8 @@ class _StroopConfigViewState extends State<StroopConfigView> {
   }
 
   Future<void> _loadParams() async {
-    final m = await GlobalState.getInstance().loadGameParams(_paramsKey, _config.toJson());
+    final m = await GlobalState.getInstance()
+        .loadGameParams(_paramsKey, _config.toJson());
     if (!mounted) return;
     setState(() {
       _config.applyPreset(StroopTaskConfig.fromJson(m));
@@ -106,7 +111,8 @@ class _StroopConfigViewState extends State<StroopConfigView> {
           children: [
             _summaryCard(),
             const SizedBox(height: 16),
-            const Text('推荐预设', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+            const Text('推荐预设',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -121,7 +127,8 @@ class _StroopConfigViewState extends State<StroopConfigView> {
             ),
             const SizedBox(height: 12),
             ExpansionTile(
-              title: const Text('难度阶梯与 Block', style: TextStyle(fontWeight: FontWeight.bold)),
+              title: const Text('难度阶梯与 Block',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
               initiallyExpanded: true,
               children: [
                 _dropdown<StroopDifficultyScheduleMode>(
@@ -138,7 +145,8 @@ class _StroopConfigViewState extends State<StroopConfigView> {
                     _config.presetLabel = '';
                   }),
                 ),
-                if (_config.difficultyScheduleMode == StroopDifficultyScheduleMode.gradient) ...[
+                if (_config.difficultyScheduleMode ==
+                    StroopDifficultyScheduleMode.gradient) ...[
                   _intSlider('最少选项数', _config.minColorCount, 2, 6, (v) {
                     setState(() {
                       _config.minColorCount = v;
@@ -157,30 +165,36 @@ class _StroopConfigViewState extends State<StroopConfigView> {
                       _config.presetLabel = '';
                     });
                   }),
-                  _intSlider('每个梯度试次数', _config.trialsPerDifficultyLevel, 6, 36, (v) {
+                  _intSlider('每个梯度试次数', _config.trialsPerDifficultyLevel, 6, 36,
+                      (v) {
                     setState(() {
                       _config.trialsPerDifficultyLevel = v;
                       _config.presetLabel = '';
                     });
                   }),
                 ],
-                if (_config.difficultyScheduleMode == StroopDifficultyScheduleMode.single) ...[
+                if (_config.difficultyScheduleMode ==
+                    StroopDifficultyScheduleMode.single) ...[
                   _intSlider('固定选项数', _config.singleColorCount, 2, 6, (v) {
                     setState(() {
                       _config.singleColorCount = v;
                       _config.presetLabel = '';
                     });
                   }),
-                  _intSlider('每 Block 试次数', _config.singleTrialCountPerBlock, 10, 120, (v) {
+                  _intSlider(
+                      '每 Block 试次数', _config.singleTrialCountPerBlock, 10, 120,
+                      (v) {
                     setState(() {
                       _config.singleTrialCountPerBlock = v;
                       _config.presetLabel = '';
                     });
                   }),
                 ],
-                if (_config.difficultyScheduleMode == StroopDifficultyScheduleMode.customList) ...[
+                if (_config.difficultyScheduleMode ==
+                    StroopDifficultyScheduleMode.customList) ...[
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                     child: TextField(
                       controller: _customColorsCtrl,
                       decoration: const InputDecoration(
@@ -191,16 +205,19 @@ class _StroopConfigViewState extends State<StroopConfigView> {
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.only(left: 16, right: 16, bottom: 8),
+                    padding:
+                        const EdgeInsets.only(left: 16, right: 16, bottom: 8),
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: TextButton(
-                        onPressed: () => _parseCustomColors(_customColorsCtrl.text),
+                        onPressed: () =>
+                            _parseCustomColors(_customColorsCtrl.text),
                         child: const Text('应用自定义列表'),
                       ),
                     ),
                   ),
-                  _intSlider('每个梯度试次数', _config.trialsPerDifficultyLevel, 6, 36, (v) {
+                  _intSlider('每个梯度试次数', _config.trialsPerDifficultyLevel, 6, 36,
+                      (v) {
                     setState(() {
                       _config.trialsPerDifficultyLevel = v;
                       _config.presetLabel = '';
@@ -218,13 +235,15 @@ class _StroopConfigViewState extends State<StroopConfigView> {
                   child: Text(
                     '每个 Block 重复一整条难度阶梯 · 单 Block ${_config.trialsPerBlockLadder} 试'
                     ' · 正式合计 ${_config.formalTrialCount} 试',
-                    style: const TextStyle(fontSize: 12, color: AppStyle.textSub),
+                    style:
+                        const TextStyle(fontSize: 12, color: AppStyle.textSub),
                   ),
                 ),
               ],
             ),
             ExpansionTile(
-              title: const Text('练习与反馈', style: TextStyle(fontWeight: FontWeight.bold)),
+              title: const Text('练习与反馈',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
               children: [
                 SwitchListTile(
                   title: const Text('启用练习'),
@@ -251,25 +270,30 @@ class _StroopConfigViewState extends State<StroopConfigView> {
                 SwitchListTile(
                   title: const Text('练习显示反馈'),
                   value: _config.practiceShowFeedback,
-                  onChanged: (v) => setState(() => _config.practiceShowFeedback = v),
+                  onChanged: (v) =>
+                      setState(() => _config.practiceShowFeedback = v),
                 ),
                 SwitchListTile(
                   title: const Text('正式试次显示反馈'),
                   value: _config.formalShowFeedback,
-                  onChanged: (v) => setState(() => _config.formalShowFeedback = v),
+                  onChanged: (v) =>
+                      setState(() => _config.formalShowFeedback = v),
                 ),
               ],
             ),
             ExpansionTile(
-              title: const Text('刺激与反应', style: TextStyle(fontWeight: FontWeight.bold)),
+              title: const Text('刺激与反应',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
               children: [
                 _slider('不一致比例', _config.incongruentRatio, 0.3, 0.7, 8, (v) {
                   setState(() {
-                    _config.incongruentRatio = double.parse(v.toStringAsFixed(2));
+                    _config.incongruentRatio =
+                        double.parse(v.toStringAsFixed(2));
                     _config.presetLabel = '';
                   });
                 }),
-                _intSlider('色词呈现 (ms)', _config.stimulusDisplayMs, 200, 800, (v) {
+                _intSlider('色词呈现 (ms)', _config.stimulusDisplayMs, 200, 800,
+                    (v) {
                   setState(() {
                     _config.stimulusDisplayMs = (v ~/ 50) * 50;
                     _config.presetLabel = '';
@@ -280,10 +304,12 @@ class _StroopConfigViewState extends State<StroopConfigView> {
                   child: Text(
                     '色词约 ${_config.effectiveStimulusDisplayMs} ms 后消失；'
                     '按钮保留至反应窗结束（ERP 短刺激思路）',
-                    style: const TextStyle(fontSize: 12, color: AppStyle.textSub),
+                    style:
+                        const TextStyle(fontSize: 12, color: AppStyle.textSub),
                   ),
                 ),
-                _intSlider('反应窗 (ms)', _config.responseWindowMs, 800, 2500, (v) {
+                _intSlider('反应窗 (ms)', _config.responseWindowMs, 800, 2500,
+                    (v) {
                   setState(() {
                     _config.responseWindowMs = (v ~/ 100) * 100;
                     _config.presetLabel = '';
@@ -292,17 +318,20 @@ class _StroopConfigViewState extends State<StroopConfigView> {
                 _intSlider('ISI (ms)', _config.isiDurationMs, 300, 2000, (v) {
                   setState(() => _config.isiDurationMs = (v ~/ 100) * 100);
                 }),
-                _intSlider('注视 (ms)', _config.fixationDurationMs, 300, 1200, (v) {
+                _intSlider('注视 (ms)', _config.fixationDurationMs, 300, 1200,
+                    (v) {
                   setState(() => _config.fixationDurationMs = (v ~/ 100) * 100);
                 }),
                 _slider('字号 (pt)', _config.fontSizePt, 56, 120, 32, (v) {
-                  setState(() => _config.fontSizePt = double.parse(v.toStringAsFixed(0)));
+                  setState(() =>
+                      _config.fontSizePt = double.parse(v.toStringAsFixed(0)));
                 }),
                 SwitchListTile(
                   title: const Text('中性灰背景（ERP 实验室可选）'),
                   subtitle: const Text('默认白底；灰底用于稳定屏幕亮度，非必须'),
                   value: _config.useGrayBackground,
-                  onChanged: (v) => setState(() => _config.useGrayBackground = v),
+                  onChanged: (v) =>
+                      setState(() => _config.useGrayBackground = v),
                 ),
               ],
             ),
@@ -322,7 +351,8 @@ class _StroopConfigViewState extends State<StroopConfigView> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppStyle.primaryBlue,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
                 ),
                 child: Text(fromSetting ? '保存配置' : '下一步：说明'),
               ),
@@ -347,7 +377,8 @@ class _StroopConfigViewState extends State<StroopConfigView> {
             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
           ),
           const SizedBox(height: 8),
-          Text(_config.scheduleSummary, style: const TextStyle(color: AppStyle.textSub)),
+          Text(_config.scheduleSummary,
+              style: const TextStyle(color: AppStyle.textSub)),
           Text(
             '≈ ${_config.estimatedDurationMinutes().toStringAsFixed(1)} 分钟',
             style: const TextStyle(color: AppStyle.textSub, height: 1.4),
@@ -357,8 +388,11 @@ class _StroopConfigViewState extends State<StroopConfigView> {
     );
   }
 
-  Widget _intSlider(String label, int value, int min, int max, ValueChanged<int> onChanged) {
-    return _slider(label, value.toDouble(), min.toDouble(), max.toDouble(), max - min, (v) {
+  Widget _intSlider(
+      String label, int value, int min, int max, ValueChanged<int> onChanged) {
+    return _slider(
+        label, value.toDouble(), min.toDouble(), max.toDouble(), max - min,
+        (v) {
       onChanged(v.round());
     });
   }
@@ -374,7 +408,8 @@ class _StroopConfigViewState extends State<StroopConfigView> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: DropdownButtonFormField<T>(
         value: value,
-        decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+        decoration: InputDecoration(
+            labelText: label, border: const OutlineInputBorder()),
         items: items
             .map((e) => DropdownMenuItem(value: e, child: Text(labelOf(e))))
             .toList(),
@@ -399,8 +434,10 @@ class _StroopConfigViewState extends State<StroopConfigView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('$label：${value.toStringAsFixed(value == value.roundToDouble() ? 0 : 2)}',
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+          Text(
+              '$label：${value.toStringAsFixed(value == value.roundToDouble() ? 0 : 2)}',
+              style:
+                  const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
           Slider(
             value: value.clamp(min, max),
             min: min,
@@ -424,12 +461,16 @@ class StroopTutorialView extends StatelessWidget {
   const StroopTutorialView({super.key, required this.config});
 
   Future<void> _start(BuildContext context) async {
-    await startParadigmFromTutorial(context, gamePage: StroopGameEngine(config: config));
+    await startParadigmFromTutorial(context,
+        gamePage: StroopGameEngine(config: config));
   }
 
   @override
   Widget build(BuildContext context) {
-    final colorWords = config.colorsForCount(config.practiceColorCount).map((c) => c.word).join('、');
+    final colorWords = config
+        .colorsForCount(config.practiceColorCount)
+        .map((c) => c.word)
+        .join('、');
     return ParadigmTutorialPage(
       title: '看字的颜色',
       subtitle: '屏幕上会出现带颜色的字，请按字的「颜色」按钮，不要按字的意思。',
@@ -575,7 +616,9 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
     final spec = _schedule[_scheduleIndex];
     if (_scheduleIndex > 0) {
       final prev = _schedule[_scheduleIndex - 1];
-      if (!prev.isPractice && !spec.isPractice && spec.blockIndex > prev.blockIndex) {
+      if (!prev.isPractice &&
+          !spec.isPractice &&
+          spec.blockIndex > prev.blockIndex) {
         await _onFormalBlockBoundary(prev.blockIndex);
       }
     }
@@ -595,7 +638,9 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _fixationOnset = DateTime.now();
     });
-    _phaseTimer = Timer(Duration(milliseconds: widget.config.fixationDurationMs), _enterStimulus);
+    _phaseTimer = Timer(
+        Duration(milliseconds: widget.config.fixationDurationMs),
+        _enterStimulus);
   }
 
   void _enterStimulus() {
@@ -607,16 +652,19 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
     });
 
     final displayMs = widget.config.effectiveStimulusDisplayMs;
-    _hideStimulusTimer = Timer(Duration(milliseconds: displayMs), _hideStimulus);
+    _hideStimulusTimer =
+        Timer(Duration(milliseconds: displayMs), _hideStimulus);
 
-    _phaseTimer = Timer(Duration(milliseconds: widget.config.responseWindowMs), () {
+    _phaseTimer =
+        Timer(Duration(milliseconds: widget.config.responseWindowMs), () {
       _finalizeTrial(responseColorId: null, fromTimeout: true);
     });
   }
 
   void _hideStimulus() {
     if (!_isRunning || !mounted) return;
-    if (_phase != _StroopPhase.stimulusVisible && _phase != _StroopPhase.respond) return;
+    if (_phase != _StroopPhase.stimulusVisible &&
+        _phase != _StroopPhase.respond) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _stimulusOffsetTime = DateTime.now();
     });
@@ -634,7 +682,8 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
     _finalizeTrial(responseColorId: colorId, fromTimeout: false);
   }
 
-  void _finalizeTrial({required String? responseColorId, required bool fromTimeout}) {
+  void _finalizeTrial(
+      {required String? responseColorId, required bool fromTimeout}) {
     final spec = _currentSpec!;
     final ink = spec.inkColorId;
     final isMiss = fromTimeout || responseColorId == null;
@@ -643,7 +692,8 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
 
     int? rt;
     if (!isMiss && _stimulusOnset != null && _responseOnset != null) {
-      final raw = _responseOnset!.millisecondsSinceEpoch - _stimulusOnset!.millisecondsSinceEpoch;
+      final raw = _responseOnset!.millisecondsSinceEpoch -
+          _stimulusOnset!.millisecondsSinceEpoch;
       rt = (raw - _frameCompensationMs.round()).clamp(0, 999999);
     }
 
@@ -673,7 +723,9 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
       trialSeed: spec.trialSeed,
     ));
 
-    final showFb = spec.isPractice ? widget.config.practiceShowFeedback : widget.config.formalShowFeedback;
+    final showFb = spec.isPractice
+        ? widget.config.practiceShowFeedback
+        : widget.config.formalShowFeedback;
     if (showFb) {
       if (isMiss) {
         EasyLoading.showToast('超时');
@@ -693,7 +745,8 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
   void _enterIti() {
     _hideStimulusTimer?.cancel();
     setState(() => _phase = _StroopPhase.iti);
-    _phaseTimer = Timer(Duration(milliseconds: widget.config.isiDurationMs), () {
+    _phaseTimer =
+        Timer(Duration(milliseconds: widget.config.isiDurationMs), () {
       if (_isRunning) _beginTrial();
     });
   }
@@ -714,9 +767,11 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
         title: const Text('休息片刻'),
-        content: Text('Block $completedBlockIndex 已完成，准备进入 Block ${completedBlockIndex + 1}。'),
+        content: Text(
+            'Block $completedBlockIndex 已完成，准备进入 Block ${completedBlockIndex + 1}。'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('继续')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('继续')),
         ],
       ),
     );
@@ -738,7 +793,8 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
         blockIndex: _lastRecordedFormalBlock,
       );
     } else if (lastFormalBlock == 1 && _completed.any((t) => !t.isPractice)) {
-      await ParadigmEegSessionTracker.instance.recordBlockEndAndWriteManifest(blockIndex: 1);
+      await ParadigmEegSessionTracker.instance
+          .recordBlockEndAndWriteManifest(blockIndex: 1);
     }
 
     final recordingPath = GlobalStates.instance.currentRecord?.storagePath;
@@ -746,15 +802,20 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
     await Future.delayed(const Duration(milliseconds: 500));
 
     final report = _buildReport();
+    final eegBlocks = ParadigmEegSessionTracker.instance.blocks
+        .map((block) => Map<String, dynamic>.from(block))
+        .toList();
     final patientName = GuineaPigCtl.instance.getCurrentGuineaPig().data?.name;
     final patientId = report.guineaPigId;
-    final eegMeta = ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
+    final eegMeta =
+        ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
 
     if (patientId != null && patientId.isNotEmpty) {
       ParadigmEegSessionTracker.instance.setBehavioralRecordId(report.recordId);
       final localId = await _controller.saveToLocal(report);
       if (recordingPath != null && patientName != null) {
-        await ParadigmEegSessionTracker.instance.writeSessionManifestTo(recordingPath);
+        await ParadigmEegSessionTracker.instance
+            .writeSessionManifestTo(recordingPath);
         await _controller.saveToRecordingFolder(
           report,
           recordingPath,
@@ -763,6 +824,26 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
         );
       }
       await _controller.uploadToCloud(localId, eegSessionMeta: eegMeta);
+    }
+
+    ParadigmDisplayEegResult? eegResult;
+    String? eegProcessingError;
+    if (!widget.isInComboMode) {
+      try {
+        final eegInput = await ParadigmEegCsvLoader.load(
+          blocks: eegBlocks,
+          trials: stroopTrialsToOnsets(report.trials),
+          recordingPath: recordingPath,
+          paradigmLabel: 'Stroop',
+        );
+        eegResult = await ParadigmDisplayEegProcessor.processForReport(
+          eegInput.eeg,
+          eegInput.epochs,
+          ParadigmDisplayEegProfile.stroop,
+        );
+      } catch (error) {
+        eegProcessingError = error.toString();
+      }
     }
 
     ParadigmEegSessionTracker.instance.clear();
@@ -777,14 +858,15 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
           'totalTrials': report.formalTrials,
           'interferenceRtMs': report.interferenceRtMs,
           'accuracy': summary.isNotEmpty
-              ? (summary.first.accuracyMean * 100).toStringAsFixed(1) + '%'
+              ? '${(summary.first.accuracyMean * 100).toStringAsFixed(1)}%'
               : 'N/A',
           'meanRtMs': summary.isNotEmpty
               ? summary.first.rtMean?.toStringAsFixed(0) ?? 'N/A'
               : 'N/A',
           'color': Colors.red[400]!,
           'metrics': {
-            '干扰效应 (RT)': '${report.interferenceRtMs?.toStringAsFixed(0) ?? 'N/A'} ms',
+            '干扰效应 (RT)':
+                '${report.interferenceRtMs?.toStringAsFixed(0) ?? 'N/A'} ms',
             '总试次': '${report.formalTrials}',
           },
         });
@@ -792,7 +874,14 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
       } else {
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (_) => StroopReportView(report: report, endReason: reason)),
+          MaterialPageRoute(
+            builder: (_) => StroopCombinedReportView(
+              report: report,
+              eegResult: eegResult,
+              eegProcessingError: eegProcessingError,
+              endReason: reason,
+            ),
+          ),
         );
       }
     }
@@ -812,7 +901,8 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
       practiceTrials: trials.where((t) => t.isPractice).length,
       sessionMeta: Map<String, dynamic>.from(_sessionMeta),
       trials: trials,
-      summaryByCondition: StroopBehaviorController.computeSummaryByCondition(trials),
+      summaryByCondition:
+          StroopBehaviorController.computeSummaryByCondition(trials),
       interferenceRtMs: StroopBehaviorController.computeInterferenceRt(trials),
     );
   }
@@ -838,7 +928,10 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: Colors.grey.shade300, width: 1.5),
                 boxShadow: const [
-                  BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2)),
+                  BoxShadow(
+                      color: Colors.black12,
+                      blurRadius: 4,
+                      offset: Offset(0, 2)),
                 ],
               ),
               child: Container(
@@ -918,33 +1011,40 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
           ),
         ),
         body: ParadigmCenteredStimulusStage(
-          bottomReservedHeight: ParadigmCenteredStimulusStage.stroopBottomReservedHeight,
-          stimulus: _phase == _StroopPhase.fixation || _phase == _StroopPhase.iti
-              ? Text(
-                  '+',
-                  style: TextStyle(
-                    color: fixationColor,
-                    fontSize: 56,
-                    fontWeight: FontWeight.w300,
-                    height: 1,
-                  ),
-                )
-              : _phase == _StroopPhase.stimulusVisible && spec != null && ink != null
+          bottomReservedHeight:
+              ParadigmCenteredStimulusStage.stroopBottomReservedHeight,
+          stimulus:
+              _phase == _StroopPhase.fixation || _phase == _StroopPhase.iti
                   ? Text(
-                      spec.word,
+                      '+',
                       style: TextStyle(
-                        fontSize: _stimulusFontSize(context),
-                        fontWeight: FontWeight.bold,
-                        color: Color(ink.colorValue),
+                        color: fixationColor,
+                        fontSize: 56,
+                        fontWeight: FontWeight.w300,
                         height: 1,
-                        shadows: grayBg
-                            ? const [
-                                Shadow(color: Colors.black54, blurRadius: 2, offset: Offset(1, 1)),
-                              ]
-                            : null,
                       ),
                     )
-                  : const SizedBox.shrink(),
+                  : _phase == _StroopPhase.stimulusVisible &&
+                          spec != null &&
+                          ink != null
+                      ? Text(
+                          spec.word,
+                          style: TextStyle(
+                            fontSize: _stimulusFontSize(context),
+                            fontWeight: FontWeight.bold,
+                            color: Color(ink.colorValue),
+                            height: 1,
+                            shadows: grayBg
+                                ? const [
+                                    Shadow(
+                                        color: Colors.black54,
+                                        blurRadius: 2,
+                                        offset: Offset(1, 1)),
+                                  ]
+                                : null,
+                          ),
+                        )
+                      : const SizedBox.shrink(),
           bottomChrome: Padding(
             padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
             child: IgnorePointer(
@@ -969,7 +1069,8 @@ class StroopReportView extends StatelessWidget {
   final StroopReportData report;
   final String endReason;
 
-  const StroopReportView({super.key, required this.report, required this.endReason});
+  const StroopReportView(
+      {super.key, required this.report, required this.endReason});
 
   @override
   Widget build(BuildContext context) {
@@ -981,7 +1082,8 @@ class StroopReportView extends StatelessWidget {
       accentStart: const Color(0xFFDC2626),
       accentEnd: const Color(0xFFB91C1C),
       heroLabel: interference != null ? 'Stroop 干扰效应（RT）' : null,
-      heroValue: interference != null ? '${interference.toStringAsFixed(0)} ms' : null,
+      heroValue:
+          interference != null ? '${interference.toStringAsFixed(0)} ms' : null,
       heroHint: interference != null ? '不一致相对一致条件的反应时差，文献核心指标' : null,
       summaryMetrics: [
         ParadigmReportMetric(

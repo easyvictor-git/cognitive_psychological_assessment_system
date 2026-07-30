@@ -14,10 +14,11 @@ import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
 import '../Widget/paradigm_config_widgets.dart';
 import '../Widget/paradigm_tutorial_page.dart';
-import '../Widget/paradigm_participant_report.dart';
+import '../Common/Algorithms/paradigm_display_eeg.dart';
 import '../Controller/soc_behavior_controller.dart';
 import '../States/global_state.dart';
 import 'soc_ball_stacks.dart';
+import 'soc_combined_rpt.dart';
 import 'soc_hanoi_ui.dart';
 import 'soc_task_config.dart';
 
@@ -529,6 +530,9 @@ class _SocGameEngineState extends State<SocGameEngine> {
       meanExcessMoves: SocBehaviorController.computeMeanExcessMoves(_trials),
     );
     final pid = report.guineaPigId;
+    final eegBlocks = ParadigmEegSessionTracker.instance.blocks
+        .map((block) => Map<String, dynamic>.from(block))
+        .toList();
     final eegMeta = ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
     if (pid != null && pid.isNotEmpty) {
       ParadigmEegSessionTracker.instance.setBehavioralRecordId(report.recordId);
@@ -540,35 +544,35 @@ class _SocGameEngineState extends State<SocGameEngine> {
       }
       await _ctrl.uploadToCloud(localId, eegSessionMeta: eegMeta);
     }
+
+    ParadigmDisplayEegResult? eegResult;
+    String? eegProcessingError;
+    try {
+      final eegInput = await ParadigmEegCsvLoader.load(
+        blocks: eegBlocks,
+        trials: socTrialsToOnsets(report.trials),
+        recordingPath: recPath,
+        paradigmLabel: 'SOC',
+      );
+      eegResult = await ParadigmDisplayEegProcessor.processForReport(
+        eegInput.eeg,
+        eegInput.epochs,
+        ParadigmDisplayEegProfile.soc,
+      );
+    } catch (error) {
+      eegProcessingError = error.toString();
+    }
+
     ParadigmEegSessionTracker.instance.clear();
     if (mounted) {
-      final nav = Navigator.of(context);
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (_) => ParadigmParticipantReportPage(
-            taskTitle: '计划任务 SOC（汉诺塔）',
-            domainLine: '测量计划与问题解决（伦敦塔变式），是执行功能前沿评估工具',
+          builder: (_) => SocCombinedReportView(
+            report: report,
+            eegResult: eegResult,
+            eegProcessingError: eegProcessingError,
             endReason: reason,
-            accentStart: const Color(0xFF92400E),
-            accentEnd: const Color(0xFF78350F),
-            heroLabel: report.meanExcessMoves != null ? '平均规划效率' : null,
-            heroValue: report.meanExcessMoves != null
-                ? '+${report.meanExcessMoves!.toStringAsFixed(1)} 步'
-                : null,
-            heroHint: report.meanExcessMoves != null ? '相对最少步数的额外步数，越小越好' : null,
-            summaryMetrics: [
-              ParadigmReportMetric(
-                label: '完成题目',
-                value: '${report.totalTrials}',
-                icon: Icons.account_tree_outlined,
-              ),
-            ],
-            insightLines: const [
-              '在柱高与叠放限制下规划移动顺序，需要工作记忆与前瞻性思维。',
-              '本任务即 CANTAB 剑桥袜袋（SOC），以汉诺塔式界面呈现，评估计划与执行功能。',
-            ],
-            onDone: () => nav.pop(),
           ),
         ),
       );

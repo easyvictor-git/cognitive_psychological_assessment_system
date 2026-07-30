@@ -7,16 +7,17 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../Colors/app_style.dart';
+import '../Common/Algorithms/gonogo_eeg_csv_adapter.dart';
+import '../Common/Algorithms/gonogo_eeg_processor.dart';
 import '../Common/Utils/paradigm_eeg_session_tracker.dart';
 import '../Common/Utils/paradigm_tutorial_copy.dart';
 import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
 import '../Widget/paradigm_stimulus_stage.dart';
 import '../Widget/paradigm_tutorial_page.dart';
-import '../Widget/paradigm_participant_report.dart';
-import '../Common/Utils/paradigm_report_builders.dart';
 import '../Controller/gonogo_behavior_controller.dart';
 import '../States/global_state.dart';
+import 'gonogo_rpt.dart';
 import 'gonogo_task_config.dart';
 
 export 'gonogo_task_config.dart'
@@ -48,7 +49,8 @@ class _GonogoConfigViewState extends State<GonogoConfigView> {
   @override
   void initState() {
     super.initState();
-    _customPercentsCtrl = TextEditingController(text: _config.customNoGoPercents.join(','));
+    _customPercentsCtrl =
+        TextEditingController(text: _config.customNoGoPercents.join(','));
     _loadParams();
   }
 
@@ -60,7 +62,8 @@ class _GonogoConfigViewState extends State<GonogoConfigView> {
 
   void _parseCustomPercents(String text) {
     final parts = text.split(RegExp(r'[,，\s]+')).where((s) => s.isNotEmpty);
-    final list = parts.map((s) => int.tryParse(s.trim())).whereType<int>().toList();
+    final list =
+        parts.map((s) => int.tryParse(s.trim())).whereType<int>().toList();
     if (list.isEmpty) return;
     setState(() {
       _config.customNoGoPercents = list;
@@ -69,7 +72,8 @@ class _GonogoConfigViewState extends State<GonogoConfigView> {
   }
 
   Future<void> _loadParams() async {
-    final m = await GlobalState.getInstance().loadGameParams(_paramsKey, _config.toJson());
+    final m = await GlobalState.getInstance()
+        .loadGameParams(_paramsKey, _config.toJson());
     if (!mounted) return;
     setState(() {
       _config.applyPreset(GonogoTaskConfig.fromJson(m));
@@ -89,7 +93,9 @@ class _GonogoConfigViewState extends State<GonogoConfigView> {
   }
 
   double _estimatedDurationMinutes() {
-    final perTrial = _config.fixationDurationMs + _config.responseWindowMs + _config.isiDurationMs;
+    final perTrial = _config.fixationDurationMs +
+        _config.responseWindowMs +
+        _config.isiDurationMs;
     return (perTrial * _config.totalTrialCount) / 60000.0;
   }
 
@@ -106,7 +112,8 @@ class _GonogoConfigViewState extends State<GonogoConfigView> {
           children: [
             _summaryCard(),
             const SizedBox(height: 16),
-            const Text('推荐预设', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+            const Text('推荐预设',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -121,7 +128,8 @@ class _GonogoConfigViewState extends State<GonogoConfigView> {
             ),
             const SizedBox(height: 12),
             ExpansionTile(
-              title: const Text('难度阶梯与 Block', style: TextStyle(fontWeight: FontWeight.bold)),
+              title: const Text('难度阶梯与 Block',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
               initiallyExpanded: true,
               children: [
                 _dropdown<GonogoDifficultyScheduleMode>(
@@ -138,7 +146,8 @@ class _GonogoConfigViewState extends State<GonogoConfigView> {
                     _config.presetLabel = '';
                   }),
                 ),
-                if (_config.difficultyScheduleMode == GonogoDifficultyScheduleMode.gradient) ...[
+                if (_config.difficultyScheduleMode ==
+                    GonogoDifficultyScheduleMode.gradient) ...[
                   _intSlider('最少 NoGo %', _config.minNoGoPercent, 10, 50, (v) {
                     setState(() {
                       _config.minNoGoPercent = v;
@@ -151,36 +160,44 @@ class _GonogoConfigViewState extends State<GonogoConfigView> {
                       _config.presetLabel = '';
                     });
                   }),
-                  _intSlider('每级增加 NoGo %', _config.noGoPercentStep, 1, 10, (v) {
+                  _intSlider('每级增加 NoGo %', _config.noGoPercentStep, 1, 10,
+                      (v) {
                     setState(() {
                       _config.noGoPercentStep = v;
                       _config.presetLabel = '';
                     });
                   }),
-                  _intSlider('每个梯度试次数', _config.trialsPerDifficultyLevel, 6, 60, (v) {
+                  _intSlider('每个梯度试次数', _config.trialsPerDifficultyLevel, 6, 60,
+                      (v) {
                     setState(() {
                       _config.trialsPerDifficultyLevel = v;
                       _config.presetLabel = '';
                     });
                   }),
                 ],
-                if (_config.difficultyScheduleMode == GonogoDifficultyScheduleMode.single) ...[
-                  _intSlider('固定 NoGo %', _config.singleNoGoPercent, 10, 50, (v) {
+                if (_config.difficultyScheduleMode ==
+                    GonogoDifficultyScheduleMode.single) ...[
+                  _intSlider('固定 NoGo %', _config.singleNoGoPercent, 10, 50,
+                      (v) {
                     setState(() {
                       _config.singleNoGoPercent = v;
                       _config.presetLabel = '';
                     });
                   }),
-                  _intSlider('每 Block 试次数', _config.singleTrialCountPerBlock, 10, 120, (v) {
+                  _intSlider(
+                      '每 Block 试次数', _config.singleTrialCountPerBlock, 10, 120,
+                      (v) {
                     setState(() {
                       _config.singleTrialCountPerBlock = v;
                       _config.presetLabel = '';
                     });
                   }),
                 ],
-                if (_config.difficultyScheduleMode == GonogoDifficultyScheduleMode.customList) ...[
+                if (_config.difficultyScheduleMode ==
+                    GonogoDifficultyScheduleMode.customList) ...[
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                     child: TextField(
                       controller: _customPercentsCtrl,
                       decoration: const InputDecoration(
@@ -191,16 +208,19 @@ class _GonogoConfigViewState extends State<GonogoConfigView> {
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.only(left: 16, right: 16, bottom: 8),
+                    padding:
+                        const EdgeInsets.only(left: 16, right: 16, bottom: 8),
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: TextButton(
-                        onPressed: () => _parseCustomPercents(_customPercentsCtrl.text),
+                        onPressed: () =>
+                            _parseCustomPercents(_customPercentsCtrl.text),
                         child: const Text('应用自定义列表'),
                       ),
                     ),
                   ),
-                  _intSlider('每个梯度试次数', _config.trialsPerDifficultyLevel, 6, 60, (v) {
+                  _intSlider('每个梯度试次数', _config.trialsPerDifficultyLevel, 6, 60,
+                      (v) {
                     setState(() {
                       _config.trialsPerDifficultyLevel = v;
                       _config.presetLabel = '';
@@ -218,13 +238,15 @@ class _GonogoConfigViewState extends State<GonogoConfigView> {
                   child: Text(
                     '每个 Block 重复一整条难度阶梯 · 单 Block ${_config.trialsPerBlockLadder} 试'
                     ' · 正式合计 ${_config.formalTrialCount} 试',
-                    style: const TextStyle(fontSize: 12, color: AppStyle.textSub),
+                    style:
+                        const TextStyle(fontSize: 12, color: AppStyle.textSub),
                   ),
                 ),
               ],
             ),
             ExpansionTile(
-              title: const Text('练习与反馈', style: TextStyle(fontWeight: FontWeight.bold)),
+              title: const Text('练习与反馈',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
               children: [
                 SwitchListTile(
                   title: const Text('启用练习'),
@@ -235,7 +257,8 @@ class _GonogoConfigViewState extends State<GonogoConfigView> {
                   }),
                 ),
                 if (_config.enablePractice) ...[
-                  _intSlider('练习 NoGo %', _config.practiceNoGoPercent, 10, 50, (v) {
+                  _intSlider('练习 NoGo %', _config.practiceNoGoPercent, 10, 50,
+                      (v) {
                     setState(() {
                       _config.practiceNoGoPercent = v;
                       _config.presetLabel = '';
@@ -251,25 +274,30 @@ class _GonogoConfigViewState extends State<GonogoConfigView> {
                 SwitchListTile(
                   title: const Text('练习显示反馈'),
                   value: _config.practiceShowFeedback,
-                  onChanged: (v) => setState(() => _config.practiceShowFeedback = v),
+                  onChanged: (v) =>
+                      setState(() => _config.practiceShowFeedback = v),
                 ),
                 SwitchListTile(
                   title: const Text('正式试次显示反馈'),
                   value: _config.formalShowFeedback,
-                  onChanged: (v) => setState(() => _config.formalShowFeedback = v),
+                  onChanged: (v) =>
+                      setState(() => _config.formalShowFeedback = v),
                 ),
               ],
             ),
             ExpansionTile(
-              title: const Text('刺激与反应', style: TextStyle(fontWeight: FontWeight.bold)),
+              title: const Text('刺激与反应',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
               children: [
-                _intSlider('刺激呈现 (ms)', _config.stimulusDisplayMs, 100, 800, (v) {
+                _intSlider('刺激呈现 (ms)', _config.stimulusDisplayMs, 100, 800,
+                    (v) {
                   setState(() {
                     _config.stimulusDisplayMs = (v ~/ 50) * 50;
                     _config.presetLabel = '';
                   });
                 }),
-                _intSlider('反应窗 (ms)', _config.responseWindowMs, 300, 2500, (v) {
+                _intSlider('反应窗 (ms)', _config.responseWindowMs, 300, 2500,
+                    (v) {
                   setState(() {
                     _config.responseWindowMs = (v ~/ 100) * 100;
                     _config.presetLabel = '';
@@ -278,7 +306,8 @@ class _GonogoConfigViewState extends State<GonogoConfigView> {
                 _intSlider('ISI (ms)', _config.isiDurationMs, 300, 2000, (v) {
                   setState(() => _config.isiDurationMs = (v ~/ 100) * 100);
                 }),
-                _intSlider('注视 (ms)', _config.fixationDurationMs, 300, 1200, (v) {
+                _intSlider('注视 (ms)', _config.fixationDurationMs, 300, 1200,
+                    (v) {
                   setState(() => _config.fixationDurationMs = (v ~/ 100) * 100);
                 }),
               ],
@@ -299,7 +328,8 @@ class _GonogoConfigViewState extends State<GonogoConfigView> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppStyle.primaryBlue,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
                 ),
                 child: Text(fromSetting ? '保存配置' : '下一步：说明'),
               ),
@@ -324,7 +354,8 @@ class _GonogoConfigViewState extends State<GonogoConfigView> {
             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
           ),
           const SizedBox(height: 8),
-          Text(_config.scheduleSummary, style: const TextStyle(color: AppStyle.textSub)),
+          Text(_config.scheduleSummary,
+              style: const TextStyle(color: AppStyle.textSub)),
           Text(
             '≈ ${_estimatedDurationMinutes().toStringAsFixed(1)} 分钟',
             style: const TextStyle(color: AppStyle.textSub, height: 1.4),
@@ -334,8 +365,11 @@ class _GonogoConfigViewState extends State<GonogoConfigView> {
     );
   }
 
-  Widget _intSlider(String label, int value, int min, int max, ValueChanged<int> onChanged) {
-    return _slider(label, value.toDouble(), min.toDouble(), max.toDouble(), max - min, (v) {
+  Widget _intSlider(
+      String label, int value, int min, int max, ValueChanged<int> onChanged) {
+    return _slider(
+        label, value.toDouble(), min.toDouble(), max.toDouble(), max - min,
+        (v) {
       onChanged(v.round());
     });
   }
@@ -351,8 +385,11 @@ class _GonogoConfigViewState extends State<GonogoConfigView> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: DropdownButtonFormField<T>(
         value: value,
-        decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
-        items: items.map((e) => DropdownMenuItem(value: e, child: Text(labelOf(e)))).toList(),
+        decoration: InputDecoration(
+            labelText: label, border: const OutlineInputBorder()),
+        items: items
+            .map((e) => DropdownMenuItem(value: e, child: Text(labelOf(e))))
+            .toList(),
         onChanged: (v) {
           if (v != null) onChanged(v);
         },
@@ -401,7 +438,8 @@ class GonogoTutorialView extends StatelessWidget {
   const GonogoTutorialView({super.key, required this.config});
 
   Future<void> _start(BuildContext context) async {
-    await startParadigmFromTutorial(context, gamePage: GonogoGameEngine(config: config));
+    await startParadigmFromTutorial(context,
+        gamePage: GonogoGameEngine(config: config));
   }
 
   @override
@@ -414,7 +452,7 @@ class GonogoTutorialView extends StatelessWidget {
         '绿色圆：尽快点击屏幕任意位置。',
         '红色圆：什么都不要点，忍住手指。',
         '圆大约显示 ${ParadigmTutorialCopy.durationMs(config.stimulusDisplayMs)}；'
-        '从圆出现起，你约有 ${ParadigmTutorialCopy.durationMs(config.responseWindowMs)} 时间反应。',
+            '从圆出现起，你约有 ${ParadigmTutorialCopy.durationMs(config.responseWindowMs)} 时间反应。',
         '绿色没点到算漏；红色误点算冲动错误。',
         ParadigmTutorialCopy.practiceThenFormal(
           enablePractice: config.enablePractice,
@@ -561,7 +599,9 @@ class _GonogoGameEngineState extends State<GonogoGameEngine> {
     final spec = _schedule[_scheduleIndex];
     if (_scheduleIndex > 0) {
       final prev = _schedule[_scheduleIndex - 1];
-      if (!prev.isPractice && !spec.isPractice && spec.blockIndex > prev.blockIndex) {
+      if (!prev.isPractice &&
+          !spec.isPractice &&
+          spec.blockIndex > prev.blockIndex) {
         await _onFormalBlockBoundary(prev.blockIndex);
       }
     }
@@ -581,7 +621,9 @@ class _GonogoGameEngineState extends State<GonogoGameEngine> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _fixationOnset = DateTime.now();
     });
-    _phaseTimer = Timer(Duration(milliseconds: widget.config.fixationDurationMs), _enterStimulus);
+    _phaseTimer = Timer(
+        Duration(milliseconds: widget.config.fixationDurationMs),
+        _enterStimulus);
   }
 
   void _enterStimulus() {
@@ -593,16 +635,19 @@ class _GonogoGameEngineState extends State<GonogoGameEngine> {
     });
 
     final displayMs = widget.config.stimulusDisplayMs;
-    _hideStimulusTimer = Timer(Duration(milliseconds: displayMs), _hideStimulus);
+    _hideStimulusTimer =
+        Timer(Duration(milliseconds: displayMs), _hideStimulus);
 
-    _phaseTimer = Timer(Duration(milliseconds: widget.config.responseWindowMs), () {
+    _phaseTimer =
+        Timer(Duration(milliseconds: widget.config.responseWindowMs), () {
       _finalizeTrial(userResponded: false, fromTimeout: true);
     });
   }
 
   void _hideStimulus() {
     if (!_isRunning || !mounted) return;
-    if (_phase != _GonogoPhase.stimulusVisible && _phase != _GonogoPhase.respond) return;
+    if (_phase != _GonogoPhase.stimulusVisible &&
+        _phase != _GonogoPhase.respond) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _stimulusOffsetTime = DateTime.now();
     });
@@ -620,7 +665,8 @@ class _GonogoGameEngineState extends State<GonogoGameEngine> {
     _finalizeTrial(userResponded: true, fromTimeout: false);
   }
 
-  void _finalizeTrial({required bool userResponded, required bool fromTimeout}) {
+  void _finalizeTrial(
+      {required bool userResponded, required bool fromTimeout}) {
     final spec = _currentSpec!;
     final isGo = spec.isGo;
 
@@ -637,8 +683,13 @@ class _GonogoGameEngineState extends State<GonogoGameEngine> {
     final trialEnd = DateTime.now();
 
     int? rt;
-    if (isGo && userResponded && !fromTimeout && _stimulusOnset != null && _responseOnset != null) {
-      final raw = _responseOnset!.millisecondsSinceEpoch - _stimulusOnset!.millisecondsSinceEpoch;
+    if (isGo &&
+        userResponded &&
+        !fromTimeout &&
+        _stimulusOnset != null &&
+        _responseOnset != null) {
+      final raw = _responseOnset!.millisecondsSinceEpoch -
+          _stimulusOnset!.millisecondsSinceEpoch;
       rt = (raw - _frameCompensationMs.round()).clamp(0, 999999);
     }
 
@@ -652,12 +703,14 @@ class _GonogoGameEngineState extends State<GonogoGameEngine> {
       userResponded: userResponded && !fromTimeout,
       isCorrect: isCorrect,
       isMiss: isMiss,
-      fixationOnset: _fixationOnset != null ? _compensatedEpoch(_fixationOnset) : null,
+      fixationOnset:
+          _fixationOnset != null ? _compensatedEpoch(_fixationOnset) : null,
       stimulusOnset: _compensatedEpoch(_stimulusOnset),
       stimulusOffset: _stimulusOffsetTime != null
           ? _compensatedEpoch(_stimulusOffsetTime)
           : (_stimulusOnset != null
-              ? _compensatedEpoch(_stimulusOnset) + widget.config.stimulusDisplayMs.round()
+              ? _compensatedEpoch(_stimulusOnset) +
+                  widget.config.stimulusDisplayMs.round()
               : null),
       responseOnset: _responseOnset?.millisecondsSinceEpoch,
       trialEnd: _compensatedEpoch(trialEnd),
@@ -665,8 +718,9 @@ class _GonogoGameEngineState extends State<GonogoGameEngine> {
       trialSeed: spec.trialSeed,
     ));
 
-    final showFb =
-        spec.isPractice ? widget.config.practiceShowFeedback : widget.config.formalShowFeedback;
+    final showFb = spec.isPractice
+        ? widget.config.practiceShowFeedback
+        : widget.config.formalShowFeedback;
     if (showFb) {
       if (isGo && isMiss) {
         EasyLoading.showToast('漏报');
@@ -688,7 +742,8 @@ class _GonogoGameEngineState extends State<GonogoGameEngine> {
   void _enterIti() {
     _hideStimulusTimer?.cancel();
     setState(() => _phase = _GonogoPhase.iti);
-    _phaseTimer = Timer(Duration(milliseconds: widget.config.isiDurationMs), () {
+    _phaseTimer =
+        Timer(Duration(milliseconds: widget.config.isiDurationMs), () {
       if (_isRunning) _beginTrial();
     });
   }
@@ -709,9 +764,11 @@ class _GonogoGameEngineState extends State<GonogoGameEngine> {
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
         title: const Text('休息片刻'),
-        content: Text('Block $completedBlockIndex 已完成，准备进入 Block ${completedBlockIndex + 1}。'),
+        content: Text(
+            'Block $completedBlockIndex 已完成，准备进入 Block ${completedBlockIndex + 1}。'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('继续')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('继续')),
         ],
       ),
     );
@@ -733,7 +790,8 @@ class _GonogoGameEngineState extends State<GonogoGameEngine> {
         blockIndex: _lastRecordedFormalBlock,
       );
     } else if (lastFormalBlock == 1 && _completed.any((t) => !t.isPractice)) {
-      await ParadigmEegSessionTracker.instance.recordBlockEndAndWriteManifest(blockIndex: 1);
+      await ParadigmEegSessionTracker.instance
+          .recordBlockEndAndWriteManifest(blockIndex: 1);
     }
 
     final recordingPath = GlobalStates.instance.currentRecord?.storagePath;
@@ -741,15 +799,20 @@ class _GonogoGameEngineState extends State<GonogoGameEngine> {
     await Future.delayed(const Duration(milliseconds: 500));
 
     final report = _buildReport();
+    final eegBlocks = ParadigmEegSessionTracker.instance.blocks
+        .map((block) => Map<String, dynamic>.from(block))
+        .toList();
     final patientName = GuineaPigCtl.instance.getCurrentGuineaPig().data?.name;
     final patientId = report.guineaPigId;
-    final eegMeta = ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
+    final eegMeta =
+        ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
 
     if (patientId != null && patientId.isNotEmpty) {
       ParadigmEegSessionTracker.instance.setBehavioralRecordId(report.recordId);
       final localId = await _controller.saveToLocal(report);
       if (recordingPath != null && patientName != null) {
-        await ParadigmEegSessionTracker.instance.writeSessionManifestTo(recordingPath);
+        await ParadigmEegSessionTracker.instance
+            .writeSessionManifestTo(recordingPath);
         await _controller.saveToRecordingFolder(
           report,
           recordingPath,
@@ -760,12 +823,35 @@ class _GonogoGameEngineState extends State<GonogoGameEngine> {
       await _controller.uploadToCloud(localId, eegSessionMeta: eegMeta);
     }
 
+    GonogoEEGResult? eegResult;
+    String? eegProcessingError;
+    try {
+      final eegInput = await GonogoEegCsvAdapter.load(
+        blocks: eegBlocks,
+        trials: report.trials,
+        recordingPath: recordingPath,
+      );
+      eegResult = await GonogoEEGProcessor.processForReport(
+        eegInput.eeg,
+        eegInput.epochs,
+      );
+    } catch (error) {
+      eegProcessingError = error.toString();
+    }
+
     ParadigmEegSessionTracker.instance.clear();
 
     if (mounted) {
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => GonogoReportView(report: report, endReason: reason)),
+        MaterialPageRoute(
+          builder: (_) => GonogoCombinedReportView(
+            report: report,
+            eegResult: eegResult,
+            eegProcessingError: eegProcessingError,
+            endReason: reason,
+          ),
+        ),
       );
     }
   }
@@ -784,7 +870,8 @@ class _GonogoGameEngineState extends State<GonogoGameEngine> {
       practiceTrials: trials.where((t) => t.isPractice).length,
       sessionMeta: Map<String, dynamic>.from(_sessionMeta),
       trials: trials,
-      summaryByCondition: GonogoBehaviorController.computeSummaryByCondition(trials),
+      summaryByCondition:
+          GonogoBehaviorController.computeSummaryByCondition(trials),
     );
   }
 
@@ -847,92 +934,41 @@ class _GonogoGameEngineState extends State<GonogoGameEngine> {
           behavior: HitTestBehavior.opaque,
           onTap: _canRespond ? _onScreenTap : null,
           child: ParadigmCenteredStimulusStage(
-            stimulus: _phase == _GonogoPhase.fixation || _phase == _GonogoPhase.iti
-                ? const Text(
-                    '+',
-                    style: TextStyle(
-                      color: fixationColor,
-                      fontSize: 56,
-                      fontWeight: FontWeight.w300,
-                      height: 1,
-                    ),
-                  )
-                : _phase == _GonogoPhase.stimulusVisible && spec != null
-                    ? _buildStimulusCircle(spec)
-                    : const SizedBox.shrink(),
+            stimulus:
+                _phase == _GonogoPhase.fixation || _phase == _GonogoPhase.iti
+                    ? const Text(
+                        '+',
+                        style: TextStyle(
+                          color: fixationColor,
+                          fontSize: 56,
+                          fontWeight: FontWeight.w300,
+                          height: 1,
+                        ),
+                      )
+                    : _phase == _GonogoPhase.stimulusVisible && spec != null
+                        ? _buildStimulusCircle(spec)
+                        : const SizedBox.shrink(),
             bottomChrome: Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-                    child: SizedBox(
-                      height: 48,
-                      child: Center(
-                        child: _canRespond
-                            ? Text(
-                                spec?.isGo == true ? '绿色 · 点击屏幕' : '红色 · 抑制反应',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                  color: spec?.isGo == true ? _goColor : _noGoColor,
-                                ),
-                              )
-                            : const SizedBox.shrink(),
-                      ),
-                    ),
-                  ),
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+              child: SizedBox(
+                height: 48,
+                child: Center(
+                  child: _canRespond
+                      ? Text(
+                          spec?.isGo == true ? '绿色 · 点击屏幕' : '红色 · 抑制反应',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: spec?.isGo == true ? _goColor : _noGoColor,
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              ),
+            ),
           ),
         ),
       ),
-    );
-  }
-}
-
-// =============================================================================
-// 简要报告
-// =============================================================================
-
-class GonogoReportView extends StatelessWidget {
-  final GonogoReportData report;
-  final String endReason;
-
-  const GonogoReportView({super.key, required this.report, required this.endReason});
-
-  @override
-  Widget build(BuildContext context) {
-    final goRows = report.summaryByCondition.where((s) => s.condition == 'go').toList();
-    final goRt = goRows.isEmpty ? null : goRows.first.rtMean;
-    return ParadigmParticipantReportPage(
-      taskTitle: 'Go / No-Go',
-      domainLine: '评估冲动抑制与反应执行，常用于 ADHD 与前额叶功能研究',
-      endReason: endReason,
-      accentStart: const Color(0xFF0891B2),
-      accentEnd: const Color(0xFF0E7490),
-      heroLabel: goRt != null ? 'Go 试次平均反应时' : null,
-      heroValue: goRt != null ? '${goRt.toStringAsFixed(0)} ms' : null,
-      heroHint: goRt != null ? ParadigmParticipantReportPage.rtEncouragement(goRt) : null,
-      summaryMetrics: [
-        ParadigmReportMetric(
-          label: '完成试次',
-          value: '${report.totalTrials}',
-          hint: '正式 ${report.formalTrials} · 练习 ${report.practiceTrials}',
-          icon: Icons.traffic_outlined,
-        ),
-      ],
-      sections: [
-        buildConditionSummarySection(
-          title: 'Go 与 No-Go',
-          subtitle: '抑制错误与 Go RT 为文献关注的核心指标',
-          rows: report.summaryByCondition.map((s) => (
-                condition: s.condition,
-                trialCount: s.trialCount,
-                accuracyMean: s.accuracyMean,
-                rtMean: s.rtMean,
-              )),
-        ),
-      ],
-      insightLines: const [
-        '能在 No-Go 信号前克制按键，反映良好的反应抑制能力。',
-        '该范式与 CANTAB、ABCD 等大型队列研究中的冲动性测量一致。',
-      ],
-      onDone: () => Navigator.pop(context),
     );
   }
 }

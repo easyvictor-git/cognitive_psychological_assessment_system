@@ -13,9 +13,10 @@ import '../Common/Utils/paradigm_tutorial_copy.dart';
 import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
 import '../Widget/paradigm_tutorial_page.dart';
-import '../Widget/paradigm_participant_report.dart';
+import '../Common/Algorithms/paradigm_display_eeg.dart';
 import '../Controller/rt_behavior_controller.dart';
 import '../States/global_state.dart';
+import 'rt_combined_rpt.dart';
 import 'rt_task_config.dart';
 
 export 'rt_task_config.dart' show RtTaskConfig, RtPresets, RtDifficultyScheduleMode;
@@ -382,6 +383,9 @@ class _RtGameEngineState extends State<RtGameEngine> {
       trials: _trials,
       rtMeanMs: RtBehaviorController.computeRtMean(_trials),
     );
+    final eegBlocks = ParadigmEegSessionTracker.instance.blocks
+        .map((block) => Map<String, dynamic>.from(block))
+        .toList();
     final pid = report.guineaPigId;
     final eegMeta = ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
     if (pid != null && pid.isNotEmpty) {
@@ -394,36 +398,35 @@ class _RtGameEngineState extends State<RtGameEngine> {
       }
       await _ctrl.uploadToCloud(localId, eegSessionMeta: eegMeta);
     }
+
+    ParadigmDisplayEegResult? eegResult;
+    String? eegProcessingError;
+    try {
+      final eegInput = await ParadigmEegCsvLoader.load(
+        blocks: eegBlocks,
+        trials: rtTrialsToOnsets(report.trials),
+        recordingPath: recPath,
+        paradigmLabel: 'RT',
+      );
+      eegResult = await ParadigmDisplayEegProcessor.processForReport(
+        eegInput.eeg,
+        eegInput.epochs,
+        ParadigmDisplayEegProfile.rt,
+      );
+    } catch (error) {
+      eegProcessingError = error.toString();
+    }
+
     ParadigmEegSessionTracker.instance.clear();
     if (mounted) {
-      final nav = Navigator.of(context);
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (_) => ParadigmParticipantReportPage(
-            taskTitle: '反应时间 RT',
-            domainLine: '包含简单反应 (SRT) 与选择反应 (CRT)，是认知加工速度的基础测量',
+          builder: (_) => RtCombinedReportView(
+            report: report,
+            eegResult: eegResult,
+            eegProcessingError: eegProcessingError,
             endReason: reason,
-            accentStart: const Color(0xFFEAB308),
-            accentEnd: const Color(0xFFCA8A04),
-            heroLabel: report.rtMeanMs != null ? '平均反应时' : null,
-            heroValue: report.rtMeanMs != null ? '${report.rtMeanMs!.toStringAsFixed(0)} ms' : null,
-            heroHint: report.rtMeanMs != null
-                ? ParadigmParticipantReportPage.rtEncouragement(report.rtMeanMs!)
-                : null,
-            summaryMetrics: [
-              ParadigmReportMetric(
-                label: '完成试次',
-                value: '${report.totalTrials}',
-                hint: '正式 ${report.formalTrials}',
-                icon: Icons.touch_app_outlined,
-              ),
-            ],
-            insightLines: const [
-              '反应时是认知神经科学最常用行为指标之一。',
-              '您的 SRT / CRT 数据将用于刻画加工速度与注意选择效率。',
-            ],
-            onDone: () => nav.pop(),
           ),
         ),
       );

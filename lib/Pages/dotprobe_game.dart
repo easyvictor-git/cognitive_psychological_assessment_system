@@ -16,8 +16,10 @@ import '../Widget/paradigm_stimulus_stage.dart';
 import '../Widget/paradigm_participant_report.dart';
 import '../Common/Utils/paradigm_report_builders.dart';
 import '../Widget/paradigm_tutorial_page.dart';
+import '../Common/Algorithms/paradigm_display_eeg.dart';
 import '../Controller/dotprobe_behavior_controller.dart';
 import '../States/global_state.dart';
+import 'dotprobe_combined_rpt.dart';
 import 'dotprobe_task_config.dart';
 
 export 'dotprobe_task_config.dart';
@@ -391,6 +393,9 @@ class _DotProbeGameEngineState extends State<DotProbeGameEngine> {
     await RecordManager.instance.safeStopRecord();
     await Future.delayed(const Duration(milliseconds: 300));
     final report = _buildReport();
+    final eegBlocks = ParadigmEegSessionTracker.instance.blocks
+        .map((block) => Map<String, dynamic>.from(block))
+        .toList();
     final patientName = GuineaPigCtl.instance.getCurrentGuineaPig().data?.name;
     final patientId = report.guineaPigId;
     final eegMeta = ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
@@ -403,11 +408,37 @@ class _DotProbeGameEngineState extends State<DotProbeGameEngine> {
       }
       await _controller.uploadToCloud(localId, eegSessionMeta: eegMeta);
     }
+
+    ParadigmDisplayEegResult? eegResult;
+    String? eegProcessingError;
+    try {
+      final eegInput = await ParadigmEegCsvLoader.load(
+        blocks: eegBlocks,
+        trials: dotProbeTrialsToOnsets(report.trials),
+        recordingPath: recordingPath,
+        paradigmLabel: 'DotProbe',
+      );
+      eegResult = await ParadigmDisplayEegProcessor.processForReport(
+        eegInput.eeg,
+        eegInput.epochs,
+        ParadigmDisplayEegProfile.dotprobe,
+      );
+    } catch (error) {
+      eegProcessingError = error.toString();
+    }
+
     ParadigmEegSessionTracker.instance.clear();
     if (mounted) {
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => DotProbeReportView(report: report, endReason: reason)),
+        MaterialPageRoute(
+          builder: (_) => DotProbeCombinedReportView(
+            report: report,
+            eegResult: eegResult,
+            eegProcessingError: eegProcessingError,
+            endReason: reason,
+          ),
+        ),
       );
     }
   }

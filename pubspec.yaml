@@ -56,9 +56,7 @@ dependencies:
 #      url: http://10.10.10.27/backendsoftware/epstudio_sdk_flutter.git
 #      ref: dev
   epstudio_ctl_flutter:
-    git:
-      url: http://10.10.10.27/backendsoftware/epstudio_ctl_flutter.git
-      ref: dev-supabase
+    path: ../epstudio_sdk/epstudio_ctl_flutter
   scidart: ^0.0.2-dev.12
   fl_chart: ^0.66.2
 
@@ -92,6 +90,8 @@ flutter:
     - assets/images/踝膝恐惧/一般恐惧/
     - assets/images/踝膝恐惧/一般照片/
     - assets/resource/server.json
+    - assets/debug/stroop_real.edf
+    - assets/debug/stroop_trails.json
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

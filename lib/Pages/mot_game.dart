@@ -14,8 +14,11 @@ import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
 import '../Widget/paradigm_tutorial_page.dart';
 import '../Widget/paradigm_participant_report.dart';
+import '../Common/Algorithms/paradigm_display_eeg.dart';
+import '../Common/Utils/paradigm_eeg_session_tracker.dart';
 import '../Controller/mot_behavior_controller.dart';
 import '../States/global_state.dart';
+import 'mot_combined_rpt.dart';
 import 'mot_task_config.dart';
 
 export 'mot_task_config.dart';
@@ -645,6 +648,14 @@ class _MOTGameEngineState extends State<MOTGameEngine> with SingleTickerProvider
       'eegChannelCount': 5,
       'pxPerDeg': pxPerDeg,
     };
+
+    final guineaPigId = GuineaPigCtl.instance.getCurrentGuineaPig().data?.id;
+    ParadigmEegSessionTracker.instance.startSession(
+      paradigmName: 'MOT',
+      sessionId: (_sessionStartTime ?? DateTime.now()).millisecondsSinceEpoch.toString(),
+      totalBlocks: 1,
+      guineaPigId: guineaPigId,
+    );
   }
 
   List<_TrialSpec> _buildSchedule() {
@@ -992,15 +1003,21 @@ class _MOTGameEngineState extends State<MOTGameEngine> with SingleTickerProvider
     final recordingPath = GlobalStates.instance.currentRecord?.storagePath;
     final patientName = GuineaPigCtl.instance.getCurrentGuineaPig().data?.name;
 
+    await ParadigmEegSessionTracker.instance.recordBlockEndAndWriteManifest(blockIndex: 1);
     await RecordManager.instance.safeStopRecord();
     await Future.delayed(const Duration(seconds: 1));
 
     final report = _buildReportData();
+    final eegBlocks = ParadigmEegSessionTracker.instance.blocks
+        .map((block) => Map<String, dynamic>.from(block))
+        .toList();
     final patientId = report.guineaPigId;
 
     if (patientId != null && patientId.isNotEmpty) {
+      ParadigmEegSessionTracker.instance.setBehavioralRecordId(report.recordId);
       final localId = await _controller.saveToLocal(report);
       if (recordingPath != null && patientName != null) {
+        await ParadigmEegSessionTracker.instance.writeSessionManifestTo(recordingPath);
         await _controller.saveToRecordingFolder(report, recordingPath, patientName);
       }
       final ok = await _controller.uploadToCloud(localId);
@@ -1009,10 +1026,37 @@ class _MOTGameEngineState extends State<MOTGameEngine> with SingleTickerProvider
       print('⚠️ [MOT] 未选被试，跳过保存');
     }
 
+    ParadigmDisplayEegResult? eegResult;
+    String? eegProcessingError;
+    try {
+      final eegInput = await ParadigmEegCsvLoader.load(
+        blocks: eegBlocks,
+        trials: motTrialsToOnsets(report.trials),
+        recordingPath: recordingPath,
+        paradigmLabel: 'MOT',
+      );
+      eegResult = await ParadigmDisplayEegProcessor.processForReport(
+        eegInput.eeg,
+        eegInput.epochs,
+        ParadigmDisplayEegProfile.mot,
+      );
+    } catch (error) {
+      eegProcessingError = error.toString();
+    }
+
+    ParadigmEegSessionTracker.instance.clear();
+
     if (mounted) {
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => MOTReportView(reportData: report, endReason: reason)),
+        MaterialPageRoute(
+          builder: (_) => MotCombinedReportView(
+            report: report,
+            eegResult: eegResult,
+            eegProcessingError: eegProcessingError,
+            endReason: reason,
+          ),
+        ),
       );
     }
   }

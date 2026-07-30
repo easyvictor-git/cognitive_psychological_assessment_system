@@ -14,8 +14,10 @@ import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
 import '../Widget/paradigm_tutorial_page.dart';
 import '../Widget/paradigm_participant_report.dart';
+import '../Common/Algorithms/paradigm_display_eeg.dart';
 import '../Controller/rvp_behavior_controller.dart';
 import '../States/global_state.dart';
+import 'rvp_combined_rpt.dart';
 import 'rvp_task_config.dart';
 
 export 'rvp_task_config.dart'
@@ -701,6 +703,9 @@ class _RvpGameEngineState extends State<RvpGameEngine> with SingleTickerProvider
       totalDigits: _stream.length,
     );
 
+    final eegBlocks = ParadigmEegSessionTracker.instance.blocks
+        .map((block) => Map<String, dynamic>.from(block))
+        .toList();
     final patientName = GuineaPigCtl.instance.getCurrentGuineaPig().data?.name;
     final patientId = report.guineaPigId;
     final eegMeta = ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
@@ -714,12 +719,37 @@ class _RvpGameEngineState extends State<RvpGameEngine> with SingleTickerProvider
       }
       await _controller.uploadToCloud(localId, eegSessionMeta: eegMeta);
     }
+
+    ParadigmDisplayEegResult? eegResult;
+    String? eegProcessingError;
+    try {
+      final eegInput = await ParadigmEegCsvLoader.load(
+        blocks: eegBlocks,
+        trials: rvpTrialsToOnsets(report.trials),
+        recordingPath: recordingPath,
+        paradigmLabel: 'RVP',
+      );
+      eegResult = await ParadigmDisplayEegProcessor.processForReport(
+        eegInput.eeg,
+        eegInput.epochs,
+        ParadigmDisplayEegProfile.rvp,
+      );
+    } catch (error) {
+      eegProcessingError = error.toString();
+    }
+
     ParadigmEegSessionTracker.instance.clear();
 
     if (mounted) {
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => RvpReportView(report: report)),
+        MaterialPageRoute(
+          builder: (_) => RvpCombinedReportView(
+            report: report,
+            eegResult: eegResult,
+            eegProcessingError: eegProcessingError,
+          ),
+        ),
       );
     }
   }

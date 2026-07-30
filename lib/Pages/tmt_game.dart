@@ -13,8 +13,10 @@ import '../Common/Utils/record_manager.dart';
 import '../Widget/paradigm_config_widgets.dart';
 import '../Widget/paradigm_tutorial_page.dart';
 import '../Widget/paradigm_participant_report.dart';
+import '../Common/Algorithms/paradigm_display_eeg.dart';
 import '../Controller/tmt_behavior_controller.dart';
 import '../States/global_state.dart';
+import 'tmt_combined_rpt.dart';
 import 'tmt_task_config.dart';
 
 export 'tmt_task_config.dart';
@@ -386,6 +388,9 @@ class _TmtGameEngineState extends State<TmtGameEngine> {
       trials: _completed,
     );
     final patientName = GuineaPigCtl.instance.getCurrentGuineaPig().data?.name;
+    final eegBlocks = ParadigmEegSessionTracker.instance.blocks
+        .map((block) => Map<String, dynamic>.from(block))
+        .toList();
     final eegMeta = ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
     if (report.guineaPigId != null && report.guineaPigId!.isNotEmpty) {
       final localId = await _controller.saveToLocal(report);
@@ -394,11 +399,37 @@ class _TmtGameEngineState extends State<TmtGameEngine> {
       }
       await _controller.uploadToCloud(localId, eegSessionMeta: eegMeta);
     }
+
+    ParadigmDisplayEegResult? eegResult;
+    String? eegProcessingError;
+    try {
+      final eegInput = await ParadigmEegCsvLoader.load(
+        blocks: eegBlocks,
+        trials: tmtTrialsToOnsets(report.trials),
+        recordingPath: recordingPath,
+        paradigmLabel: 'TMT',
+      );
+      eegResult = await ParadigmDisplayEegProcessor.processForReport(
+        eegInput.eeg,
+        eegInput.epochs,
+        ParadigmDisplayEegProfile.tmt,
+      );
+    } catch (error) {
+      eegProcessingError = error.toString();
+    }
+
     ParadigmEegSessionTracker.instance.clear();
     if (mounted) {
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => TmtReportView(report: report, endReason: reason)),
+        MaterialPageRoute(
+          builder: (_) => TmtCombinedReportView(
+            report: report,
+            eegResult: eegResult,
+            eegProcessingError: eegProcessingError,
+            endReason: reason,
+          ),
+        ),
       );
     }
   }

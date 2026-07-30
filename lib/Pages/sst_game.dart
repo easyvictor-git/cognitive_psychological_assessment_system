@@ -13,9 +13,11 @@ import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
 import '../Widget/paradigm_tutorial_page.dart';
 import '../Widget/paradigm_participant_report.dart';
+import '../Common/Algorithms/paradigm_display_eeg.dart';
 import '../Controller/sst_behavior_controller.dart';
 import '../Controller/sst_staircase_controller.dart';
 import '../States/global_state.dart';
+import 'sst_combined_rpt.dart';
 // =============================================================================
 // 1. SST 常量配置（独立于 GlobalSettingsData）
 // =============================================================================
@@ -979,8 +981,11 @@ class _SSTGameEngineState extends State<SSTGameEngine> {
     
     // 2. 计算行为学指标
     final reportData = _calculateReportData();
+    final eegBlocks = ParadigmEegSessionTracker.instance.blocks
+        .map((block) => Map<String, dynamic>.from(block))
+        .toList();
     ParadigmEegSessionTracker.instance.setBehavioralRecordId(reportData.recordId);
-    
+
     // 3. 仅在已选择被试者时保存行为学数据
     if (reportData.guineaPigId != null && reportData.guineaPigId!.isNotEmpty) {
       print('💾 [SST] 保存行为学数据（被试: ${reportData.guineaPigId}）...');
@@ -1001,7 +1006,7 @@ class _SSTGameEngineState extends State<SSTGameEngine> {
           print('📁 [SST] 行为学JSON路径: $savedPath');
         }
       }
-      
+
       // 5. 尝试上传到云端
       print('☁️ [SST] 尝试上传行为学数据到云端...');
       final uploadSuccess = await _behaviorController.uploadToCloud(
@@ -1017,8 +1022,26 @@ class _SSTGameEngineState extends State<SSTGameEngine> {
       print('⚠️ [SST] 未选择被试者，跳过行为学数据保存');
     }
 
+    ParadigmDisplayEegResult? eegResult;
+    String? eegProcessingError;
+    try {
+      final eegInput = await ParadigmEegCsvLoader.load(
+        blocks: eegBlocks,
+        trials: sstTrialsToOnsets(reportData.trials),
+        recordingPath: recordingFolderPath,
+        paradigmLabel: 'SST',
+      );
+      eegResult = await ParadigmDisplayEegProcessor.processForReport(
+        eegInput.eeg,
+        eegInput.epochs,
+        ParadigmDisplayEegProfile.sst,
+      );
+    } catch (error) {
+      eegProcessingError = error.toString();
+    }
+
     ParadigmEegSessionTracker.instance.clear();
-    
+
     // 5. 跳转到报告页面
     if (mounted) {
       if (widget.isInComboMode && widget.onCompleted != null) {
@@ -1041,9 +1064,10 @@ class _SSTGameEngineState extends State<SSTGameEngine> {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
-            builder: (context) => SSTReportView(
-              results: _trialResults,
-              reportData: reportData,
+            builder: (context) => SstCombinedReportView(
+              report: reportData,
+              eegResult: eegResult,
+              eegProcessingError: eegProcessingError,
               endReason: reason,
             ),
           ),

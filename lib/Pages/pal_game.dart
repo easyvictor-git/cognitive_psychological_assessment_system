@@ -14,9 +14,10 @@ import '../Common/Utils/paradigm_tutorial_copy.dart';
 import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
 import '../Widget/paradigm_tutorial_page.dart';
-import '../Widget/paradigm_participant_report.dart';
+import '../Common/Algorithms/paradigm_display_eeg.dart';
 import '../Controller/pal_behavior_controller.dart';
 import '../States/global_state.dart';
+import 'pal_combined_rpt.dart';
 import 'pal_task_config.dart';
 
 export 'pal_task_config.dart'
@@ -710,6 +711,9 @@ class _PalGameEngineState extends State<PalGameEngine> {
       trials: _trials,
       accuracy: PalBehaviorController.computeAccuracy(_trials),
     );
+    final eegBlocks = ParadigmEegSessionTracker.instance.blocks
+        .map((block) => Map<String, dynamic>.from(block))
+        .toList();
     final pid = report.guineaPigId;
     final eegMeta = ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
     if (pid != null && pid.isNotEmpty) {
@@ -722,33 +726,36 @@ class _PalGameEngineState extends State<PalGameEngine> {
       }
       await _ctrl.uploadToCloud(localId, eegSessionMeta: eegMeta);
     }
+
+    ParadigmDisplayEegResult? eegResult;
+    String? eegProcessingError;
+    try {
+      final eegInput = await ParadigmEegCsvLoader.load(
+        blocks: eegBlocks,
+        trials: palTrialsToOnsets(report.trials),
+        recordingPath: recPath,
+        paradigmLabel: 'PAL',
+      );
+      eegResult = await ParadigmDisplayEegProcessor.processForReport(
+        eegInput.eeg,
+        eegInput.epochs,
+        ParadigmDisplayEegProfile.pal,
+      );
+    } catch (error) {
+      eegProcessingError = error.toString();
+    }
+
     ParadigmEegSessionTracker.instance.clear();
     if (mounted) {
-      final nav = Navigator.of(context);
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (_) {
-            final acc = report.accuracy != null ? report.accuracy! * 100 : null;
-            return ParadigmParticipantReportPage(
-              taskTitle: '配对联想学习 PAL',
-              domainLine: '评估情景学习与记忆巩固，是 CANTAB 记忆障碍筛查核心任务',
-              endReason: reason,
-              accentStart: const Color(0xFF0EA5E9),
-              accentEnd: const Color(0xFF0369A1),
-              heroLabel: acc != null ? '回忆正确率' : null,
-              heroValue: acc != null ? '${acc.toStringAsFixed(1)}%' : null,
-              heroHint: acc != null ? ParadigmParticipantReportPage.accuracyEncouragement(acc) : null,
-              summaryMetrics: [
-                ParadigmReportMetric(label: '完成试次', value: '${report.totalTrials}', icon: Icons.grid_on_outlined),
-              ],
-              insightLines: const [
-                '在位置与图案配对后延迟回忆，反映学习与提取能力。',
-                'PAL 常用于阿尔茨海默病早期筛查与记忆干预疗效评估。',
-              ],
-              onDone: () => nav.pop(),
-            );
-          },
+          builder: (_) => PalCombinedReportView(
+            report: report,
+            eegResult: eegResult,
+            eegProcessingError: eegProcessingError,
+            endReason: reason,
+          ),
         ),
       );
     }

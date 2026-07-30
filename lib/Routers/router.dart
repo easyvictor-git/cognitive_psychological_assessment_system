@@ -4,6 +4,20 @@ import 'package:cognitive_psychological_assessment_system/Pages/config.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/dotprobe_game.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/fert.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/gonogo_game.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/gonogo_rpt.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/flanker_combined_rpt.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/sst_combined_rpt.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/nback_combined_rpt.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/dms_combined_rpt.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/rvp_combined_rpt.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/dotprobe_combined_rpt.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/pal_combined_rpt.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/rt_combined_rpt.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/wcst_combined_rpt.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/swm_combined_rpt.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/mot_combined_rpt.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/tmt_combined_rpt.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/soc_combined_rpt.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/pal_game.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/swm_game.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/cgt_game.dart';
@@ -28,6 +42,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:cognitive_psychological_assessment_system/Pages/stroop_game.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/stroop_combined_rpt.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/rvp_game.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/dms_game.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/flanker_game.dart';
@@ -54,26 +69,31 @@ final GoRouter router = GoRouter(
     // 综合评估管理
     GoRoute(
       path: '/combo_assessment_config',
-      builder: (BuildContext context, GoRouterState state) => const ComboAssessmentConfigPage(),
+      builder: (BuildContext context, GoRouterState state) =>
+          const ComboAssessmentConfigPage(),
     ),
     // Task Settings
     GoRoute(
       path: '/task_settings',
-      builder: (BuildContext context, GoRouterState state) => const TaskSettings(),
+      builder: (BuildContext context, GoRouterState state) =>
+          const TaskSettings(),
     ),
     // 测评总控台
     GoRoute(
       path: '/admin_dashboard',
-      builder: (BuildContext context, GoRouterState state) => const AdminDashboardApp(),
+      builder: (BuildContext context, GoRouterState state) =>
+          const AdminDashboardApp(),
     ),
     // Stroop 色词干扰
     GoRoute(
       path: '/stroop',
-      builder: (BuildContext context, GoRouterState state) => const StroopPage(),
+      builder: (BuildContext context, GoRouterState state) =>
+          const StroopPage(),
     ),
     GoRoute(
       path: '/stroop_configuration_view',
-      builder: (BuildContext context, GoRouterState state) => const StroopPage(),
+      builder: (BuildContext context, GoRouterState state) =>
+          const StroopPage(),
     ),
     GoRoute(
       path: '/stroop_tutorial_view',
@@ -81,6 +101,21 @@ final GoRouter router = GoRouter(
         final config = state.extra as StroopTaskConfig?;
         return StroopTutorialView(config: config ?? StroopTaskConfig());
       },
+    ),
+    GoRoute(
+      path: '/stroop_rpt_debug',
+      builder: (BuildContext context, GoRouterState state) =>
+          const StroopReportDebugView(),
+    ),
+    GoRoute(
+      path: '/stroop_rpt_debug_noise',
+      builder: (BuildContext context, GoRouterState state) =>
+          const StroopReportDebugView(),
+    ),
+    GoRoute(
+      path: '/stroop_rpt_debug_real',
+      builder: (BuildContext context, GoRouterState state) =>
+          const StroopReportDebugView(),
     ),
     // RVP 数字哨兵
     GoRoute(
@@ -101,11 +136,13 @@ final GoRouter router = GoRouter(
     // Flanker 箭头冲突
     GoRoute(
       path: '/flanker',
-      builder: (BuildContext context, GoRouterState state) => const FlankerPage(),
+      builder: (BuildContext context, GoRouterState state) =>
+          const FlankerPage(),
     ),
     GoRoute(
       path: '/flanker_configuration_view',
-      builder: (BuildContext context, GoRouterState state) => const FlankerPage(),
+      builder: (BuildContext context, GoRouterState state) =>
+          const FlankerPage(),
     ),
     GoRoute(
       path: '/flanker_tutorial_view',
@@ -162,11 +199,13 @@ final GoRouter router = GoRouter(
     // Dot-Probe
     GoRoute(
       path: '/dot_probe',
-      builder: (BuildContext context, GoRouterState state) => const DotProbePage(),
+      builder: (BuildContext context, GoRouterState state) =>
+          const DotProbePage(),
     ),
     GoRoute(
       path: '/dot_probe_configuration_view',
-      builder: (BuildContext context, GoRouterState state) => const DotProbePage(),
+      builder: (BuildContext context, GoRouterState state) =>
+          const DotProbePage(),
     ),
     GoRoute(
       path: '/dotprobe_tutorial_view',
@@ -231,11 +270,13 @@ final GoRouter router = GoRouter(
     // Go/No-Go
     GoRoute(
       path: '/gonogo',
-      builder: (BuildContext context, GoRouterState state) => const GonogoPage(),
+      builder: (BuildContext context, GoRouterState state) =>
+          const GonogoPage(),
     ),
     GoRoute(
       path: '/gonogo_configuration_view',
-      builder: (BuildContext context, GoRouterState state) => const GonogoPage(),
+      builder: (BuildContext context, GoRouterState state) =>
+          const GonogoPage(),
     ),
     GoRoute(
       path: '/gonogo_tutorial_view',
@@ -243,6 +284,76 @@ final GoRouter router = GoRouter(
         final config = state.extra as GonogoTaskConfig?;
         return GonogoTutorialView(config: config ?? GonogoTaskConfig());
       },
+    ),
+    GoRoute(
+      path: '/gonogo_rpt_debug',
+      builder: (BuildContext context, GoRouterState state) =>
+          const GonogoReportDebugView(),
+    ),
+    GoRoute(
+      path: '/flanker_rpt_debug',
+      builder: (BuildContext context, GoRouterState state) =>
+          const FlankerReportDebugView(),
+    ),
+    GoRoute(
+      path: '/sst_rpt_debug',
+      builder: (BuildContext context, GoRouterState state) =>
+          const SstReportDebugView(),
+    ),
+    GoRoute(
+      path: '/nback_rpt_debug',
+      builder: (BuildContext context, GoRouterState state) =>
+          const NbackReportDebugView(),
+    ),
+    GoRoute(
+      path: '/dms_rpt_debug',
+      builder: (BuildContext context, GoRouterState state) =>
+          const DmsReportDebugView(),
+    ),
+    GoRoute(
+      path: '/rvp_rpt_debug',
+      builder: (BuildContext context, GoRouterState state) =>
+          const RvpReportDebugView(),
+    ),
+    GoRoute(
+      path: '/dotprobe_rpt_debug',
+      builder: (BuildContext context, GoRouterState state) =>
+          const DotProbeReportDebugView(),
+    ),
+    GoRoute(
+      path: '/pal_rpt_debug',
+      builder: (BuildContext context, GoRouterState state) =>
+          const PalReportDebugView(),
+    ),
+    GoRoute(
+      path: '/rt_rpt_debug',
+      builder: (BuildContext context, GoRouterState state) =>
+          const RtReportDebugView(),
+    ),
+    GoRoute(
+      path: '/wcst_rpt_debug',
+      builder: (BuildContext context, GoRouterState state) =>
+          const WcstReportDebugView(),
+    ),
+    GoRoute(
+      path: '/swm_rpt_debug',
+      builder: (BuildContext context, GoRouterState state) =>
+          const SwmReportDebugView(),
+    ),
+    GoRoute(
+      path: '/mot_rpt_debug',
+      builder: (BuildContext context, GoRouterState state) =>
+          const MotReportDebugView(),
+    ),
+    GoRoute(
+      path: '/tmt_rpt_debug',
+      builder: (BuildContext context, GoRouterState state) =>
+          const TmtReportDebugView(),
+    ),
+    GoRoute(
+      path: '/soc_rpt_debug',
+      builder: (BuildContext context, GoRouterState state) =>
+          const SocReportDebugView(),
     ),
     // N-back 工作记忆
     GoRoute(
@@ -275,10 +386,11 @@ final GoRouter router = GoRouter(
         config.maxTrials = parameter['maxTrials'] as int? ?? 20;
         config.isAdaptive = parameter['isAdaptive'] as bool? ?? true;
         config.startLevel = parameter['startLevel'] as int? ?? 3;
-        config.difficultyFactor = (parameter['difficultyFactor'] as num?)?.toDouble() ?? 0.5;
-        bool _usePresetLevel = parameter['usePresetLevel'] as bool? ?? true;
+        config.difficultyFactor =
+            (parameter['difficultyFactor'] as num?)?.toDouble() ?? 0.5;
+        final usePresetLevel = parameter['usePresetLevel'] as bool? ?? true;
 
-        if (_usePresetLevel) {
+        if (usePresetLevel) {
           config.difficultyFactor = (config.startLevel - 1) / 4.0;
         }
 
@@ -328,20 +440,24 @@ final GoRouter router = GoRouter(
     // 关节恐惧图片任务
     GoRoute(
       path: '/fear_image',
-      builder: (BuildContext context, GoRouterState state) => const FearImagePage(),
+      builder: (BuildContext context, GoRouterState state) =>
+          const FearImagePage(),
     ),
     // EEG 基线 / 眼动标定
     GoRoute(
       path: '/eeg_eyes_closed_view',
-      builder: (BuildContext context, GoRouterState state) => const EegEyesClosedPage(),
+      builder: (BuildContext context, GoRouterState state) =>
+          const EegEyesClosedPage(),
     ),
     GoRoute(
       path: '/eeg_eyes_open_view',
-      builder: (BuildContext context, GoRouterState state) => const EegEyesOpenPage(),
+      builder: (BuildContext context, GoRouterState state) =>
+          const EegEyesOpenPage(),
     ),
     GoRoute(
       path: '/eeg_corner_saccade_view',
-      builder: (BuildContext context, GoRouterState state) => const EegCornerSaccadePage(),
+      builder: (BuildContext context, GoRouterState state) =>
+          const EegCornerSaccadePage(),
     ),
     // SWM 空间工作记忆
     GoRoute(
@@ -472,17 +588,20 @@ final GoRouter router = GoRouter(
     // 拾光拼图
     GoRoute(
       path: '/puzzle',
-      builder: (BuildContext context, GoRouterState state) => const PuzzleGamePage(),
+      builder: (BuildContext context, GoRouterState state) =>
+          const PuzzleGamePage(),
     ),
     // 九宫寻序
     GoRoute(
       path: '/schulte',
-      builder: (BuildContext context, GoRouterState state) => const SchulteGamePage(),
+      builder: (BuildContext context, GoRouterState state) =>
+          const SchulteGamePage(),
     ),
     // 数独
     GoRoute(
       path: '/sudou',
-      builder: (BuildContext context, GoRouterState state) => const SudokuGamePage(),
+      builder: (BuildContext context, GoRouterState state) =>
+          const SudokuGamePage(),
     ),
   ],
 );
