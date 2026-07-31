@@ -1,5 +1,6 @@
 import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:epstudio_base_flutter/epstudio_base_flutter.dart' as base;
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'dart:async';
 import 'dart:math';
@@ -61,10 +62,13 @@ class MoCAApp extends StatelessWidget {
 // ==========================================
 
 enum QType {
-  boolean, // 钩/叉
-  subTasks, // 子任务 (画钟)
-  scoreSelector, // 圆形数字评分 (0,1,2,3...)
-  wordSelection, // 特殊题型：词语组选择
+  boolean,
+  subTasks,
+  scoreSelector,
+  recordOnly,
+  subtract7,
+  booleanWithTimer,
+  delayedRecall,
 }
 
 class MoCAQuestion {
@@ -74,19 +78,21 @@ class MoCAQuestion {
   String? description;
   final QType type;
 
-  // 逻辑控制
   final int maxScale;
   final List<String>? subTaskLabels;
 
-  // 工具与特殊显示
   final Widget Function(BuildContext)? toolBuilder;
-  final String? toolLabel; // 按钮上显示的文字
+  final String? toolLabel;
   final bool showInlineTimer;
 
-  // 状态保存
+  // 状态
   bool? boolResult;
   Map<int, bool> subTaskResults = {};
   int? selectedScore;
+  bool? recorded;
+  List<int?>? subtract7Inputs;
+  bool? isPromptUsed;
+  int? promptedRecallCount;
 
   MoCAQuestion({
     required this.id,
@@ -101,26 +107,59 @@ class MoCAQuestion {
     this.showInlineTimer = false,
   });
 
-  // 计算得分逻辑
   int getScore() {
-    if (type == QType.boolean) return (boolResult == true) ? 1 : 0;
-    if (type == QType.subTasks) {
-      int s = 0;
-      subTaskResults.forEach((k, v) => s += (v ? 1 : 0));
-      return s;
-    }
-    if (type == QType.scoreSelector) {
-      int val = selectedScore ?? 0;
-      if (title.contains("连续减7")) {
-        // 特殊计分逻辑
-        if (val >= 4) return 3;
-        if (val >= 2) return 2;
-        if (val == 1) return 1;
+    switch (type) {
+      case QType.boolean:
+        return (boolResult == true) ? 1 : 0;
+      case QType.subTasks:
+        int s = 0;
+        subTaskResults.forEach((k, v) => s += (v ? 1 : 0));
+        return s;
+      case QType.scoreSelector:
+        return selectedScore ?? 0;
+      case QType.recordOnly:
         return 0;
-      }
-      return val;
+      case QType.subtract7:
+        return _calcSubtract7Score();
+      case QType.booleanWithTimer:
+        return (boolResult == true) ? 1 : 0;
+      case QType.delayedRecall:
+        return selectedScore ?? 0;
     }
+  }
+
+  int _calcSubtract7Score() {
+    if (subtract7Inputs == null) return 0;
+    final correctAnswers = [93, 86, 79, 72, 65];
+    int correctMatches = 0;
+    for (int i = 0; i < 5; i++) {
+      if (subtract7Inputs![i] != null && subtract7Inputs![i] == correctAnswers[i]) {
+        correctMatches++;
+      }
+    }
+    if (correctMatches >= 4) return 3;
+    if (correctMatches >= 2) return 2;
+    if (correctMatches >= 1) return 1;
     return 0;
+  }
+
+  bool isCompleted() {
+    switch (type) {
+      case QType.boolean:
+        return boolResult != null;
+      case QType.subTasks:
+        return subTaskResults.isNotEmpty;
+      case QType.scoreSelector:
+        return selectedScore != null;
+      case QType.recordOnly:
+        return recorded == true;
+      case QType.subtract7:
+        return subtract7Inputs != null && subtract7Inputs!.every((v) => v != null);
+      case QType.booleanWithTimer:
+        return boolResult != null;
+      case QType.delayedRecall:
+        return selectedScore != null;
+    }
   }
 }
 
@@ -131,6 +170,7 @@ class MoCAAssessmentPage extends StatefulWidget {
   final bool isInComboMode;
   final bool canBack;
   final void Function(Map<String, dynamic>)? onCompleted;
+
   const MoCAAssessmentPage({
     super.key,
     this.isInComboMode = false,
@@ -143,25 +183,15 @@ class MoCAAssessmentPage extends StatefulWidget {
 }
 
 class _MoCAAssessmentPageState extends State<MoCAAssessmentPage> {
+  // ---------- 准备页状态 ----------
+  bool _hasPrepared = false;
+  final TextEditingController _educationController = TextEditingController();
+  String? _educationError;
+  int _educationYears = 0;
+
+  // ---------- 答题状态 ----------
   late List<MoCAQuestion> questions;
-
-  // 答题记录
-  final Map<int, int> _answers = {}; // 记录每道题的选项index
-  final Map<int, int> _answerTimestamps = {}; // 记录每道题的答题时间戳
-
-  // 词语组数据
-  final List<List<String>> _wordGroupOptions = [
-    ["面孔", "天鹅绒", "教堂", "菊花", "红色"],
-    ["手", "丝绸", "学校", "玫瑰", "蓝色"],
-    ["骆驼", "吉他", "寡妇", "便士", "橘色"],
-  ];
-  final List<String> _fullWordLists = [
-    "面孔、天鹅绒、教堂、菊花、红色",
-    "手、丝绸、学校、玫瑰、蓝色",
-    "骆驼、吉他、寡妇、便士、橘色",
-  ];
-
-  int _selectedGroupIndex = 0;
+  final Map<int, int> _answerTimestamps = {};
 
   @override
   void initState() {
@@ -169,198 +199,898 @@ class _MoCAAssessmentPageState extends State<MoCAAssessmentPage> {
     _initQuestions();
   }
 
-  void _updateWordGroup(int index) {
-    // 保存当前所有题目的答题状态
-    final savedStates = <int, _QuestionState>{};
-    for (var q in questions) {
-      savedStates[q.id] = _QuestionState(
-        boolResult: q.boolResult,
-        selectedScore: q.selectedScore,
-        subTaskResults: Map<int, bool>.from(q.subTaskResults),
-      );
-    }
-
-    setState(() {
-      _selectedGroupIndex = index;
-      _initQuestions();
-      _answerTimestamps[5] = DateTime.now().millisecondsSinceEpoch;
-
-      // 恢复答题状态
-      for (var q in questions) {
-        final saved = savedStates[q.id];
-        if (saved != null) {
-          q.boolResult = saved.boolResult;
-          q.selectedScore = saved.selectedScore;
-          q.subTaskResults = Map<int, bool>.from(saved.subTaskResults);
-        }
-      }
-    });
-  }
-
   void _initQuestions() {
-    String currentWords = _fullWordLists[_selectedGroupIndex];
-
     questions = [
-      // 1. 连线
+      // Q1 交替连线
       MoCAQuestion(
         id: 1,
-        category: "视空间/执行",
-        title: "请按顺序用线连接",
-        description: "1–A–2–B–3–C–4–D–5",
-        toolLabel: "打开连线板 (患者操作)",
-        toolBuilder: (ctx) => const TrailMakingTool(),
+        category: '视空间/执行',
+        title: '请按顺序用线连接',
+        description: '1 – A – 2 – B – 3 – C – 4 – D – 5 – E',
+        toolLabel: '打开连线板',
+        toolBuilder: (_) => const TrailMakingTool(),
       ),
-      // 2. 立方体
+      // Q2 临摹立方体
       MoCAQuestion(
         id: 2,
-        category: "视空间/执行",
-        title: "请照着这个图形，在下面空白处画一个一模一样的",
-        toolLabel: "打开画板",
-        toolBuilder: (ctx) => const BaseDrawingTool(
-          title: "请画一个和左侧的图片中一样的图形",
+        category: '视空间/执行',
+        title: '请照着这个图形，在下面空白处画一个一模一样的',
+        toolLabel: '打开画板',
+        toolBuilder: (_) => const BaseDrawingTool(
+          title: '请画一个和左侧图片中一样的图形',
           leftContent: _CubeWidget(),
         ),
       ),
-      // 3. 画钟
+      // Q3 画钟
       MoCAQuestion(
         id: 3,
-        category: "视空间/执行",
-        title: "请您画一个钟表，标出所有数字，并画出指针，显示时间为 11点10分",
+        category: '视空间/执行',
+        title: '请您画一个钟表，标出所有数字，并画出指针，显示时间为 11点10分',
         type: QType.subTasks,
-        subTaskLabels: ["轮廓完整", "数字正确", "指针正确"],
-        toolLabel: "打开画板",
-        toolBuilder: (ctx) => const BaseDrawingTool(
-          title: "画钟",
+        subTaskLabels: ['轮廓完整', '数字正确', '指针正确'],
+        toolLabel: '打开画板',
+        toolBuilder: (_) => const BaseDrawingTool(
+          title: '画钟',
           leftContent: null,
         ),
       ),
-      // 4. 命名
+      // Q4 命名（狮子、犀牛、骆驼）
       MoCAQuestion(
         id: 4,
-        category: "命名",
-        title: "请说出这些动物的名称",
+        category: '命名',
+        title: '请说出这些动物的名称（每种1分，共3分）',
         type: QType.scoreSelector,
         maxScale: 3,
-        toolLabel: "查看图片",
-        toolBuilder: (ctx) => const AnimalNamingTool(),
+        toolLabel: '查看图片',
+        toolBuilder: (_) => const AnimalNamingTool(),
       ),
-      // 5. 立即回忆
+      // Q5 记忆（不计分，仅记录已施测）
       MoCAQuestion(
         id: 5,
-        category: "记忆",
-        title: "我会读五个词，请您仔细听，稍后要您回忆。我说完后，请您重复一遍",
-        type: QType.wordSelection,
-        description: "请选择一组词语告知受测者，记录第一遍做对数。",
+        category: '记忆',
+        title: '请仔细听以下5个词语，稍后需要您回忆',
+        description: '面孔、天鹅绒、教堂、菊花、红色',
+        type: QType.recordOnly,
       ),
-      // 6-8. 注意力
+      // Q6 数字顺背
       MoCAQuestion(
         id: 6,
-        category: "注意",
-        title: "请听数字，我念完后请您重复",
-        description: "2 - 1 - 8 - 5 - 4",
+        category: '注意',
+        title: '请听数字，我念完后请您重复',
+        description: '2 - 1 - 8 - 5 - 4',
       ),
+      // Q7 数字倒背
       MoCAQuestion(
         id: 7,
-        category: "注意",
-        title: "请听数字，我念完后请您倒序重复",
-        description: "7 - 4 - 2",
+        category: '注意',
+        title: '请听数字，我念完后请您倒序重复',
+        description: '7 - 4 - 2',
       ),
+      // Q8 警觉性
       MoCAQuestion(
         id: 8,
-        category: "注意",
-        title: "我会读一串字母，每当听到‘A’时，请您拍一下手",
-        description: "F B A C M N A A J K L B O P D A，错误 ≤ 2 个通过",
+        category: '注意',
+        title: '我会读一串字母，每当听到"A"时，请您拍一下手',
+        description: 'F B A C M N A A J K L B O P D A，错误 ≤ 2 个通过',
       ),
-      // 9. 连续减 7
+      // Q9 连续减7（逐次录入5次答案）
       MoCAQuestion(
         id: 9,
-        category: "注意",
-        title: "从100开始，每次减7，连续做五次",
-        description: "93, 86, 79, 72, 65\n请选择算对的【个数】 (系统自动转为分数)",
-        type: QType.scoreSelector,
+        category: '注意',
+        title: '从100开始，每次减7，连续做五次',
+        description: '请依次录入患者的每次回答（正确个数自动映射得分）',
+        type: QType.subtract7,
         maxScale: 5,
       ),
-      // 10. 句子复述
+      // Q10 句子复述（0-2分）
       MoCAQuestion(
         id: 10,
-        category: "语言",
-        title: "请跟我重复这句话：‘四十四只石狮子是死的",
-        toolLabel: "查看句子",
-        toolBuilder: (ctx) => const SentenceTool(),
+        category: '语言',
+        title: '请复述以下句子（每句1分，共2分）',
+        description: '① 我只知道今天张亮是来帮过忙的人\n② 狗在房间的时候，猫总是躲在沙发下面',
+        type: QType.scoreSelector,
+        maxScale: 2,
       ),
-      // 11. 词汇流畅性
+      // Q11 词语流畅性（带计时器 + 对/错判定）
       MoCAQuestion(
         id: 11,
-        category: "语言",
-        title: "请说出尽可能多的动物的名称",
+        category: '语言',
+        title: '请说出尽可能多的动物名称（1分钟内≥11个得1分）',
+        description: '点击计时器开始计时，结束后判定是否合格',
+        type: QType.booleanWithTimer,
         showInlineTimer: true,
-        description: "请点击右侧按钮开始计时，记录说出的动物名称数量，1分钟内多于10个算合格。",
       ),
-      // 12-13. 抽象
+      // Q12 抽象
       MoCAQuestion(
         id: 12,
-        category: "抽象",
-        title: "‘火车’和‘自行车’有什么相同的地方？",
-        showInlineTimer: false,
-        description: "正确回答如“都是交通工具”、“都能载人”、“都有轮子”",
+        category: '抽象',
+        title: '请说出以下每对词语的相似之处（每题1分，共2分）',
+        description: '① 火车 - 自行车\n② 手表 - 尺子',
+        type: QType.scoreSelector,
+        maxScale: 2,
       ),
+      // Q13 延迟回忆（固定词表 + 提示标记）
       MoCAQuestion(
         id: 13,
-        category: "抽象",
-        title: "抽象 (手表-尺子)",
-        showInlineTimer: false,
-        description: "正确回答如“都是用来测量的”、“都是工具”",
-      ),
-      // 14. 延迟回忆
-      MoCAQuestion(
-        id: 14,
-        category: "延迟回忆",
-        title: "刚才我让您记了五个词，现在请尽量回忆，说出那些词",
-        description: "请回忆刚才学习的词语，内容如下：\n$currentWords",
-        type: QType.scoreSelector,
+        category: '延迟回忆',
+        title: '请回忆刚才学习的5个词语（未经提示每词1分，共5分）',
+        description: '面孔、天鹅绒、教堂、菊花、红色',
+        type: QType.delayedRecall,
         maxScale: 5,
       ),
-      // 15-20. 定向
-      MoCAQuestion(id: 15, category: "定向", title: "今天是几号?"),
-      MoCAQuestion(id: 16, category: "定向", title: "这个月是几月?"),
-      MoCAQuestion(id: 17, category: "定向", title: "今年是哪一年?"),
-      MoCAQuestion(id: 18, category: "定向", title: "今天是星期几?"),
-      MoCAQuestion(id: 19, category: "定向", title: "这是什么地方?"),
-      MoCAQuestion(id: 20, category: "定向", title: "我们在哪个城市?"),
+      // Q14 定向
+      MoCAQuestion(
+        id: 14,  // 编号顺延，原来Q14是延迟回忆，现在Q14变成定向
+        category: '定向',
+        title: '请回答以下问题（每项1分，共6分）',
+        description: '① 今天是几号？\n② 这个月是几月？\n③ 今年是哪一年？\n④ 今天是星期几？\n⑤ 这是什么地方？\n⑥ 我们在哪个城市？',
+        type: QType.scoreSelector,
+        maxScale: 6,
+      ),
     ];
   }
 
-  int get totalScore {
+  // ==========================================
+  // 3. 计分逻辑
+  // ==========================================
+
+  int get rawTotalScore {
     int s = 0;
     for (var q in questions) {
-      if (q.id != 5) s += q.getScore();
+      s += q.getScore();
     }
     return s > 30 ? 30 : s;
   }
 
-  int get _completedQuestions {
+  int get totalScore {
+    int raw = rawTotalScore;
+    if (_educationYears <= 12) {
+      raw += 1;
+    }
+    return raw > 30 ? 30 : raw;
+  }
+
+  bool get hasEducationCorrection => _educationYears <= 12;
+
+  int get completedItems {
     int count = 0;
     for (var q in questions) {
-      bool isCompleted = false;
-      switch (q.type) {
-        case QType.boolean:
-          isCompleted = q.boolResult != null;
-          break;
-        case QType.subTasks:
-          isCompleted = q.subTaskResults.isNotEmpty;
-          break;
-        case QType.scoreSelector:
-          isCompleted = q.selectedScore != null;
-          break;
-        case QType.wordSelection:
-        // 词语组选择题型，这里假设选择了词语组就算完成
-          isCompleted = true;
-          break;
-      }
-      if (isCompleted) count++;
+      if (q.isCompleted()) count++;
     }
     return count;
   }
+
+  int get totalItems => questions.length;
+
+  String getEvaluationLevel(int score) {
+    if (score >= 26) return '认知功能正常';
+    if (score >= 18) return '提示轻度认知损害（MCI）可能';
+    if (score >= 10) return '提示中度认知障碍可能';
+    return '提示重度认知障碍可能';
+  }
+
+  Color getLevelColor(int score) {
+    if (score >= 26) return const Color(0xFF388E3C);
+    if (score >= 18) return const Color(0xFFFF8F00);
+    if (score >= 10) return const Color(0xFFE65100);
+    return const Color(0xFFD32F2F);
+  }
+
+  // ==========================================
+  // 4. 准备页
+  // ==========================================
+
+  Widget _buildPreparationPage() {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('MoCA 认知评估'),
+        backgroundColor: Colors.white,
+        elevation: 0,
+        foregroundColor: Colors.black87,
+        automaticallyImplyLeading: widget.canBack,
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.grey[50],
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.grey[200]!),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.info_outline, color: Colors.grey[600], size: 18),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text(
+                      '本量表为他评量表，由经过培训的测评者逐项施测并判定计分。',
+                      style: TextStyle(color: Colors.grey, fontSize: 13),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 40),
+            const Text(
+              '患者受教育年限',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _educationController,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      hintText: '请输入受教育年数',
+                      errorText: _educationError,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    ),
+                    onChanged: (_) => setState(() => _educationError = null),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const Text('年', style: TextStyle(fontSize: 16, color: Colors.grey)),
+              ],
+            ),
+            const Spacer(),
+            SizedBox(
+              width: double.infinity,
+              height: 54,
+              child: FilledButton(
+                onPressed: _startAssessment,
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.deepPurple,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: const Text('开始测评', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _startAssessment() {
+    final text = _educationController.text.trim();
+    if (text.isEmpty) {
+      setState(() => _educationError = '请填写患者受教育年限');
+      return;
+    }
+    final years = int.tryParse(text);
+    if (years == null || years < 0 || years > 30) {
+      setState(() => _educationError = '请输入有效年限（0-30）');
+      return;
+    }
+    setState(() {
+      _educationYears = years;
+      _hasPrepared = true;
+    });
+  }
+
+  // ==========================================
+  // 5. build
+  // ==========================================
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_hasPrepared) {
+      return _buildPreparationPage();
+    }
+    return _buildAssessmentPage();
+  }
+
+  // ==========================================
+  // 6. 答题页
+  // ==========================================
+
+  Widget _buildAssessmentPage() {
+    const primaryColor = Colors.deepPurple;
+
+    return Scaffold(
+      appBar: AppBar(
+        automaticallyImplyLeading: widget.canBack,
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: primaryColor.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(Icons.menu_book, color: primaryColor),
+            ),
+            const SizedBox(width: 12),
+            const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'MoCA 认知评估',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                Text(
+                  'Montreal Cognitive Assessment',
+                  style: TextStyle(fontSize: 12, color: Colors.grey),
+                ),
+              ],
+            ),
+          ],
+        ),
+        backgroundColor: Colors.white,
+        elevation: 0,
+        foregroundColor: Colors.black87,
+      ),
+      body: Column(
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+            color: Colors.grey[50],
+            child: Row(
+              children: [
+                Icon(Icons.info_outline, color: Colors.grey[600], size: 16),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '本量表为他评量表，由经过培训的测评者逐项施测并判定计分。'
+                        '${hasEducationCorrection ? ' 受教育年限${_educationYears}年≤12年，总分将+1校正。' : ''}',
+                    style: TextStyle(color: Colors.grey[600], fontSize: 12, height: 1.4),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: ListView.separated(
+              padding: const EdgeInsets.all(16),
+              itemCount: questions.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 12),
+              itemBuilder: (ctx, index) {
+                final q = questions[index];
+                return _buildQuestionCard(q);
+              },
+            ),
+          ),
+        ],
+      ),
+      bottomNavigationBar: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.05),
+              blurRadius: 10,
+              offset: const Offset(0, -4),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '进度: ${completedItems > totalItems ? totalItems : completedItems}/$totalItems',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: completedItems == totalItems ? primaryColor : Colors.grey[700],
+                  ),
+                ),
+                const SizedBox(height: 4),
+                SizedBox(
+                  width: 100,
+                  height: 4,
+                  child: LinearProgressIndicator(
+                    value: (completedItems > totalItems ? totalItems : completedItems) / totalItems,
+                    backgroundColor: Colors.grey[200],
+                    valueColor: AlwaysStoppedAnimation<Color>(primaryColor),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ],
+            ),
+            const Spacer(),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  '${rawTotalScore}分',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: primaryColor,
+                  ),
+                ),
+                if (hasEducationCorrection)
+                  Text(
+                    '校正后 +1',
+                    style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+                  ),
+              ],
+            ),
+            const SizedBox(width: 16),
+            ElevatedButton(
+              onPressed: _submitAssessment,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: primaryColor,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                elevation: 0,
+              ),
+              child: Text(
+                widget.isInComboMode ? '提交' : '查看结果',
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ==========================================
+  // 7. 题目卡片构建
+  // ==========================================
+
+  Widget _buildQuestionCard(MoCAQuestion q) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.grey.withOpacity(0.08),
+            blurRadius: 4,
+            offset: const Offset(0, 2),
+          ),
+        ],
+        border: Border.all(color: Colors.grey[100]!),
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: Colors.deepPurple.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  '${q.id}',
+                  style: TextStyle(
+                    color: Colors.deepPurple,
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      q.category,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Colors.deepPurple[300],
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      q.title,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        height: 1.3,
+                      ),
+                    ),
+                    if (q.description != null && q.type != QType.delayedRecall)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          q.description!,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: q.id == 5 ? Colors.deepPurple : Colors.grey[600],
+                            height: 1.4,
+                            fontWeight: q.id == 5 ? FontWeight.w500 : FontWeight.normal,
+                          ),
+                        ),
+                      ),
+                    if (q.type == QType.delayedRecall)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: Colors.deepPurple.withOpacity(0.06),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: Colors.deepPurple.withOpacity(0.1)),
+                          ),
+                          child: Text(
+                            q.description ?? '',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.deepPurple[700],
+                              letterSpacing: 1,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (q.showInlineTimer && q.type == QType.booleanWithTimer)
+                const InlineTimerWidget(),
+            ],
+          ),
+
+          if (q.toolBuilder != null)
+            Container(
+              margin: const EdgeInsets.only(top: 12),
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => q.toolBuilder!(context)),
+                ),
+                icon: Icon(
+                  q.id == 1 ? Icons.timeline : Icons.draw,
+                  color: Colors.deepPurple,
+                  size: 18,
+                ),
+                label: Text(q.toolLabel ?? '打开工具'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.deepPurple,
+                  side: BorderSide(color: Colors.deepPurple.withOpacity(0.3)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                ),
+              ),
+            ),
+
+          const Divider(height: 20, thickness: 0.5),
+
+          switch (q.type) {
+            QType.boolean => _buildBooleanControls(q),
+            QType.subTasks => _buildSubTasksControls(q),
+            QType.scoreSelector => _buildScoreSelector(q),
+            QType.recordOnly => _buildRecordOnly(q),
+            QType.subtract7 => _buildSubtract7Controls(q),
+            QType.booleanWithTimer => _buildBooleanWithTimer(q),
+            QType.delayedRecall => _buildDelayedRecall(q),
+          },
+        ],
+      ),
+    );
+  }
+
+  // ==========================================
+  // 8. 各题型UI组件
+  // ==========================================
+
+  Widget _buildBooleanControls(MoCAQuestion q) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        const Text('评分:', style: TextStyle(color: Colors.grey, fontSize: 13)),
+        const SizedBox(width: 16),
+        _buildIconBtn(
+          icon: Icons.close,
+          color: Colors.red,
+          isSelected: q.boolResult == false,
+          onTap: () => setState(() {
+            q.boolResult = false;
+            _answerTimestamps[q.id] = DateTime.now().millisecondsSinceEpoch;
+          }),
+        ),
+        const SizedBox(width: 20),
+        _buildIconBtn(
+          icon: Icons.check,
+          color: Colors.deepPurple,
+          isSelected: q.boolResult == true,
+          onTap: () => setState(() {
+            q.boolResult = true;
+            _answerTimestamps[q.id] = DateTime.now().millisecondsSinceEpoch;
+          }),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildBooleanWithTimer(MoCAQuestion q) {
+    return Column(
+      children: [
+        // const InlineTimerWidget(),
+        // const SizedBox(height: 12),
+        _buildBooleanControls(q),
+      ],
+    );
+  }
+
+  Widget _buildSubTasksControls(MoCAQuestion q) {
+    return Column(
+      children: List.generate(q.subTaskLabels!.length, (index) {
+        return CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(q.subTaskLabels![index]),
+          value: q.subTaskResults[index] ?? false,
+          activeColor: Colors.deepPurple,
+          onChanged: (v) => setState(() {
+            q.subTaskResults[index] = v!;
+            _answerTimestamps[q.id] = DateTime.now().millisecondsSinceEpoch;
+          }),
+        );
+      }),
+    );
+  }
+
+  Widget _buildScoreSelector(MoCAQuestion q) {
+    return CircularScoreSelector(
+      maxScore: q.maxScale,
+      currentScore: q.selectedScore,
+      onChanged: (val) => setState(() {
+        q.selectedScore = val;
+        _answerTimestamps[q.id] = DateTime.now().millisecondsSinceEpoch;
+      }),
+    );
+  }
+
+  Widget _buildRecordOnly(MoCAQuestion q) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        Checkbox(
+          value: q.recorded == true,
+          onChanged: (v) => setState(() {
+            q.recorded = v;
+            _answerTimestamps[q.id] = DateTime.now().millisecondsSinceEpoch;
+          }),
+          activeColor: Colors.deepPurple,
+        ),
+        Text(
+          q.recorded == true ? '已施测 ✓' : '标记已施测',
+          style: TextStyle(
+            color: q.recorded == true ? Colors.deepPurple : Colors.grey[500],
+            fontWeight: q.recorded == true ? FontWeight.w600 : FontWeight.normal,
+          ),
+        ),
+        if (q.recorded == true)
+          Container(
+            margin: const EdgeInsets.only(left: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+            decoration: BoxDecoration(
+              color: Colors.grey[200],
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: const Text('不计分', style: TextStyle(fontSize: 11, color: Colors.grey)),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildSubtract7Controls(MoCAQuestion q) {
+    final correctAnswers = [93, 86, 79, 72, 65];
+    q.subtract7Inputs ??= List<int?>.filled(5, null);
+    final inputs = q.subtract7Inputs!;
+
+    int correctMatches = 0;
+    for (int i = 0; i < 5; i++) {
+      if (inputs[i] != null && inputs[i] == correctAnswers[i]) {
+        correctMatches++;
+      }
+    }
+    int score = q.getScore();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ...List.generate(5, (index) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 54,
+                  child: Text(
+                    '第${index + 1}次',
+                    style: TextStyle(fontSize: 13, color: Colors.grey[600]),
+                  ),
+                ),
+                SizedBox(
+                  width: 70,
+                  child: TextField(
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      hintText: '?',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                      isDense: true,
+                    ),
+                    onChanged: (text) => setState(() {
+                      inputs[index] = text.isEmpty ? null : int.tryParse(text);
+                      _answerTimestamps[q.id] = DateTime.now().millisecondsSinceEpoch;
+                    }),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                if (inputs[index] != null)
+                  Icon(
+                    inputs[index] == correctAnswers[index]
+                        ? Icons.check_circle
+                        : Icons.cancel,
+                    color: inputs[index] == correctAnswers[index]
+                        ? Colors.green
+                        : Colors.red,
+                    size: 18,
+                  ),
+                const SizedBox(width: 8),
+                if (inputs[index] != null)
+                  Text(
+                    '(${correctAnswers[index]})',
+                    style: TextStyle(fontSize: 11, color: Colors.grey[400]),
+                  ),
+              ],
+            ),
+          );
+        }),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: Colors.grey[50],
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
+            children: [
+              const Text('答对个数：', style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13)),
+              Text(
+                '$correctMatches / 5',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+              ),
+              const SizedBox(width: 24),
+              const Text('得分：', style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13)),
+              Text(
+                '$score',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                  color: score > 0 ? Colors.deepPurple : Colors.grey[400],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDelayedRecall(MoCAQuestion q) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          '未经提示回忆的词语数（计分）',
+          style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14),
+        ),
+        const SizedBox(height: 8),
+        CircularScoreSelector(
+          maxScore: 5,
+          currentScore: q.selectedScore,
+          onChanged: (val) => setState(() {
+            q.selectedScore = val;
+            _answerTimestamps[q.id] = DateTime.now().millisecondsSinceEpoch;
+          }),
+        ),
+        const SizedBox(height: 16),
+        Divider(color: Colors.grey[200]),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Checkbox(
+              value: q.isPromptUsed == true,
+              onChanged: (v) => setState(() => q.isPromptUsed = v),
+              activeColor: Colors.deepPurple,
+            ),
+            const Text('已使用提示'),
+            if (q.isPromptUsed == true) ...[
+              const SizedBox(width: 16),
+              const Text('提示后回忆数：', style: TextStyle(fontSize: 13)),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 50,
+                child: TextField(
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    isDense: true,
+                  ),
+                  onChanged: (text) => setState(() {
+                    q.promptedRecallCount = int.tryParse(text) ?? 0;
+                  }),
+                ),
+              ),
+            ],
+          ],
+        ),
+        if (q.isPromptUsed == true)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              '提示后回忆不计分，仅记录备查',
+              style: TextStyle(fontSize: 12, color: Colors.grey[500]),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildIconBtn({
+    required IconData icon,
+    required Color color,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(30),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: isSelected ? color : Colors.transparent,
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: isSelected ? color : Colors.grey[300]!,
+            width: 2,
+          ),
+        ),
+        child: Icon(
+          icon,
+          color: isSelected ? Colors.white : Colors.grey[400],
+          size: 24,
+        ),
+      ),
+    );
+  }
+
+  // ==========================================
+  // 9. 提交（保持你原来的样子，只新增了rawScore传参）
+  // ==========================================
 
   String evaluationType = "evaluationClinicalScales";
 
@@ -387,7 +1117,6 @@ class _MoCAAssessmentPageState extends State<MoCAAssessmentPage> {
     };
   }
 
-  // >>>>>> 修改点：跳转到报告页 <<<<<<
   void _submitAssessment() {
     final resultInfo = getResultInterpretation(totalScore);
 
@@ -495,404 +1224,6 @@ class _MoCAAssessmentPageState extends State<MoCAAssessmentPage> {
         ),
       );
     }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    const primaryColor = Colors.deepPurple;
-
-    return Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: widget.canBack,
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: primaryColor.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Icon(Icons.menu_book, color: primaryColor),
-            ),
-            const SizedBox(width: 12),
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'MoCA 认知评估',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
-                Text(
-                  'Montreal Cognitive Assessment',
-                  style: TextStyle(fontSize: 12, color: Colors.grey),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-      body: Column(
-        children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-            color: Colors.white,
-            child: const Text(
-              "请根据患者的实际表现进行评估，确保评估环境安静舒适。",
-              style: TextStyle(color: Colors.grey, height: 1.5),
-            ),
-          ),
-          Expanded(
-            child: ListView.separated(
-              padding: const EdgeInsets.all(16),
-              itemCount: questions.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 12),
-              itemBuilder: (ctx, index) {
-                final q = questions[index];
-                if (q.type == QType.wordSelection) {
-                  return _buildWordSelectionCard(q);
-                }
-                return _buildStandardCard(q);
-              },
-            ),
-          ),
-        ],
-      ),
-      bottomNavigationBar: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 10,
-              offset: const Offset(0, -4),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  "进度: ${_completedQuestions}/${questions.length}",
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: _completedQuestions == questions.length ? primaryColor : Colors.grey,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                SizedBox(
-                  width: 100,
-                  height: 4,
-                  child: LinearProgressIndicator(
-                    value: _completedQuestions / questions.length,
-                    backgroundColor: Colors.grey[200],
-                    valueColor: AlwaysStoppedAnimation<Color>(primaryColor),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                )
-              ],
-            ),
-            const Spacer(),
-            ElevatedButton(
-              onPressed: _submitAssessment,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: primaryColor,
-                foregroundColor: Colors.white,
-                padding:
-                const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                elevation: 0,
-              ),
-              child: Text(
-                widget.isInComboMode ? "提交" : "查看结果",
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStandardCard(MoCAQuestion q) {
-    bool hasToolButton = q.toolBuilder != null;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                "${q.id}.",
-                style: TextStyle(
-                  color: Colors.grey[500],
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      q.category,
-                      style: const TextStyle(
-                        fontSize: 10,
-                        color: Colors.deepPurple,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      q.title,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    if (q.description != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          q.description!,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: q.id == 14
-                                ? Colors.blue[800]
-                                : Colors.grey[600],
-                            height: 1.3,
-                            fontWeight: q.id == 14
-                                ? FontWeight.w500
-                                : FontWeight.normal,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              if (q.showInlineTimer)
-                const InlineTimerWidget()
-              else if (hasToolButton)
-                IconButton(
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (c) => q.toolBuilder!(c)),
-                  ),
-                  icon: const Icon(Icons.open_in_new),
-                  color: Colors.deepPurple,
-                  tooltip: q.toolLabel ?? "打开辅助工具",
-                ),
-            ],
-          ),
-
-          if (hasToolButton && (q.id == 1 || q.id == 2 || q.id == 3))
-            Container(
-              margin: const EdgeInsets.only(top: 12),
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (c) => q.toolBuilder!(c)),
-                ),
-                icon: const Icon(
-                  Icons.touch_app,
-                  color: Colors.deepPurple,
-                ),
-                label: Text(q.toolLabel ?? "打开辅助工具"),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.deepPurple,
-                  side: BorderSide(
-                    color: Colors.deepPurple.withOpacity(0.5),
-                  ),
-                ),
-              ),
-            ),
-
-          const Divider(height: 24, thickness: 0.5),
-
-          if (q.type == QType.boolean) _buildCheckCrossActions(q),
-
-          if (q.type == QType.scoreSelector)
-            CircularScoreSelector(
-              maxScore: q.maxScale,
-              currentScore: q.selectedScore,
-              onChanged: (val) {
-                setState(() {
-                  q.selectedScore = val;
-                  _answerTimestamps[q.id] = DateTime.now().millisecondsSinceEpoch; // 👈 添加时间戳
-                });
-              },
-            ),
-
-          if (q.type == QType.subTasks) _buildSubTasks(q),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCheckCrossActions(MoCAQuestion q) {
-    final isWrong = q.boolResult == false;
-    final isRight = q.boolResult == true;
-
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.end,
-      children: [
-        const Text(
-          "评分:",
-          style: TextStyle(
-            color: Colors.grey,
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        const SizedBox(width: 16),
-        _buildIconBtn(
-          icon: Icons.close,
-          color: Colors.red,
-          isSelected: isWrong,
-          onTap: () {
-            setState(() {
-              q.boolResult = isWrong ? null : false;
-              _answerTimestamps[q.id] = DateTime.now().millisecondsSinceEpoch;
-            });
-          },
-        ),
-        const SizedBox(width: 20),
-        _buildIconBtn(
-          icon: Icons.check,
-          color: Colors.deepPurple,
-          isSelected: isRight,
-          onTap: () {
-            setState(() {
-              q.boolResult = isRight ? null : true;
-              _answerTimestamps[q.id] = DateTime.now().millisecondsSinceEpoch;
-            });
-          },
-        ),
-      ],
-    );
-  }
-
-  Widget _buildIconBtn({
-    required IconData icon,
-    required Color color,
-    required bool isSelected,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(30),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: isSelected ? color : Colors.white,
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: isSelected ? color : Colors.grey[300]!,
-            width: 2,
-          ),
-        ),
-        child: Icon(
-          icon,
-          color: isSelected ? Colors.white : Colors.grey[400],
-          size: 26,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSubTasks(MoCAQuestion q) {
-    return Column(
-      children: List.generate(q.subTaskLabels!.length, (index) {
-        return CheckboxListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(q.subTaskLabels![index]),
-          value: q.subTaskResults[index] ?? false,
-          activeColor: Colors.deepPurple,
-          onChanged: (v) {
-            setState(() {
-              q.subTaskResults[index] = v!;
-              _answerTimestamps[q.id] = DateTime.now().millisecondsSinceEpoch; // 👈 添加时间戳
-            });
-          },
-        );
-      }),
-    );
-  }
-
-  Widget _buildWordSelectionCard(MoCAQuestion q) {
-    const primaryColor = Colors.deepPurple;
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            "${q.id}. ${q.category}",
-            style: TextStyle(
-              color: Colors.grey[500],
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            q.title,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 8),
-          Text(q.description!, style: const TextStyle(fontSize: 14)),
-          const SizedBox(height: 16),
-
-          SegmentedGroupSelector(
-            options: _wordGroupOptions,
-            selectedIndex: _selectedGroupIndex,
-            onChanged: _updateWordGroup, // 关键：更新选择后，触发词表更新
-            activeColor: primaryColor,
-          ),
-          if (q.toolBuilder != null)
-            const SizedBox(height: 20),
-          if (q.toolBuilder != null)
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                icon: const Icon(Icons.visibility),
-                label: Text(q.toolLabel ?? "显示词表"),
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (c) => q.toolBuilder!(c)),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
   }
 }
 
@@ -1121,7 +1452,7 @@ class MoCAReportPage extends StatelessWidget {
 }
 
 // ==========================================
-// 6. 自定义 UI 组件 (保持不变)
+// 6. 自定义 UI 组件
 // ==========================================
 
 class InlineTimerWidget extends StatefulWidget {
@@ -1178,31 +1509,41 @@ class _InlineTimerWidgetState extends State<InlineTimerWidget> {
         children: [
           Icon(
             Icons.timer_outlined,
-            size: 18,
+            size: 16,
             color: _isRunning ? Colors.red : Colors.black87,
           ),
-          const SizedBox(width: 6),
-          Text(
-            "$_seconds s",
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: _isRunning ? Colors.red : Colors.black87,
+          const SizedBox(width: 4),
+          Container(
+            constraints: const BoxConstraints(
+              minWidth: 30,
+            ),
+            child: Center(
+              child: Text(
+                '$_seconds',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: _isRunning ? Colors.red : Colors.black87,
+                ),
+              ),
             ),
           ),
+          const Text('s', style: TextStyle(fontSize: 12, color: Colors.grey)),
           const SizedBox(width: 4),
           if (!_isRunning && _seconds == 60)
             IconButton(
               icon: const Icon(Icons.play_circle_fill, color: Colors.green),
               constraints: const BoxConstraints(),
-              padding: const EdgeInsets.all(4),
+              padding: const EdgeInsets.all(2),
+              iconSize: 20,
               onPressed: _startTimer,
             )
           else
             IconButton(
               icon: const Icon(Icons.refresh, color: Colors.blueGrey),
               constraints: const BoxConstraints(),
-              padding: const EdgeInsets.all(4),
+              padding: const EdgeInsets.all(2),
+              iconSize: 18,
               onPressed: _resetTimer,
             ),
         ],
@@ -1225,118 +1566,36 @@ class CircularScoreSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          "得分:",
-          style: TextStyle(
-            color: Colors.grey,
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        const SizedBox(height: 10),
-        SizedBox(
-          height: 42,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: maxScore + 1,
-            separatorBuilder: (_, __) => const SizedBox(width: 8),
-            itemBuilder: (context, index) {
-              final isSelected = currentScore == index;
-              return GestureDetector(
-                onTap: () => onChanged(index),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: isSelected
-                        ? Colors.deepPurple
-                        : Colors.white,
-                    border: Border.all(
-                      color: isSelected
-                          ? Colors.deepPurple
-                          : Colors.grey[300]!,
-                      width: 1,
-                    ),
-                  ),
-                  child: Center(
-                    child: Text(
-                      "$index",
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: isSelected ? Colors.white : Colors.grey[600],
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class SegmentedGroupSelector extends StatelessWidget {
-  final List<List<String>> options;
-  final int selectedIndex;
-  final Function(int) onChanged;
-  final Color activeColor;
-
-  const SegmentedGroupSelector({
-    super.key,
-    required this.options,
-    required this.selectedIndex,
-    required this.onChanged,
-    required this.activeColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
-        children: List.generate(options.length, (index) {
-          final isSelected = selectedIndex == index;
+        children: List.generate(maxScore + 1, (index) {
+          final isSelected = currentScore == index;
           return Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: InkWell(
+            padding: const EdgeInsets.only(right: 8),
+            child: GestureDetector(
               onTap: () => onChanged(index),
-              borderRadius: BorderRadius.circular(8),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 150),
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
-                  color: isSelected ? activeColor.withOpacity(0.1) : Colors.white,
-                  borderRadius: BorderRadius.circular(8),
+                  shape: BoxShape.circle,
+                  color: isSelected ? Colors.deepPurple : Colors.white,
                   border: Border.all(
-                    color: isSelected ? activeColor : Colors.grey[300]!,
-                    width: isSelected ? 1.5 : 1,
+                    color: isSelected ? Colors.deepPurple : Colors.grey[300]!,
+                    width: isSelected ? 2 : 1,
                   ),
                 ),
-                child: Row(
-                  children: [
-                    if (isSelected)
-                      Icon(Icons.check, size: 16, color: activeColor),
-                    if (isSelected) const SizedBox(width: 8),
-                    Text(
-                      options[index].join(" "),
-                      style: TextStyle(
-                        color: isSelected ? activeColor : Colors.black87,
-                        fontWeight: isSelected
-                            ? FontWeight.w600
-                            : FontWeight.normal,
-                      ),
+                child: Center(
+                  child: Text(
+                    '$index',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      color: isSelected ? Colors.white : Colors.grey[600],
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -1347,10 +1606,6 @@ class SegmentedGroupSelector extends StatelessWidget {
   }
 }
 
-// ==========================================
-// 6. 辅助工具 (Q1 连线板 / 画图 等)
-// ==========================================
-
 class TrailMakingTool extends StatefulWidget {
   const TrailMakingTool({super.key});
 
@@ -1359,7 +1614,7 @@ class TrailMakingTool extends StatefulWidget {
 }
 
 class _TrailMakingToolState extends State<TrailMakingTool> {
-  final List<String> nodes = ["1", "A", "2", "B", "3", "C", "4", "D", "5", "E"];
+  final List<String> nodes = ['1', 'A', '2', 'B', '3', 'C', '4', 'D', '5', 'E'];
   final Random _rnd = Random();
   List<Offset> nodePositions = [];
   bool isLayoutReady = false;
@@ -1367,13 +1622,11 @@ class _TrailMakingToolState extends State<TrailMakingTool> {
   List<Offset> currentStroke = [];
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (!isLayoutReady) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _generateRandomPositions(MediaQuery.of(context).size);
-      });
-    }
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _generateRandomPositions(MediaQuery.of(context).size);
+    });
   }
 
   void _generateRandomPositions(Size size) {
@@ -1410,14 +1663,14 @@ class _TrailMakingToolState extends State<TrailMakingTool> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text(""),
+        title: const Text('交替连线测试'),
         actions: [
           TextButton(
             onPressed: () => setState(() {
               strokes.clear();
               currentStroke.clear();
             }),
-            child: const Text("重画", style: TextStyle(color: Colors.deepPurple)),
+            child: const Text('清除', style: TextStyle(color: Colors.deepPurple)),
           ),
           const SizedBox(width: 8),
           ElevatedButton(
@@ -1426,7 +1679,7 @@ class _TrailMakingToolState extends State<TrailMakingTool> {
               backgroundColor: Colors.deepPurple,
               foregroundColor: Colors.white,
             ),
-            child: const Text("完成"),
+            child: const Text('完成'),
           ),
           const SizedBox(width: 16),
         ],
@@ -1445,21 +1698,15 @@ class _TrailMakingToolState extends State<TrailMakingTool> {
                 decoration: BoxDecoration(
                   color: Colors.grey[100],
                   shape: BoxShape.circle,
-                  border: Border.all(color: Colors.black87),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Colors.black12,
-                      blurRadius: 2,
-                      offset: Offset(1, 1),
-                    ),
-                  ],
+                  border: Border.all(color: Colors.deepPurple, width: 2),
                 ),
                 alignment: Alignment.center,
                 child: Text(
                   nodes[index],
                   style: const TextStyle(
-                    fontSize: 18,
+                    fontSize: 16,
                     fontWeight: FontWeight.bold,
+                    color: Colors.deepPurple,
                   ),
                 ),
               ),
@@ -1475,7 +1722,7 @@ class _TrailMakingToolState extends State<TrailMakingTool> {
                 currentStroke.add(d.localPosition);
               }),
               child: CustomPaint(
-                painter: BoardPainter(strokes),
+                painter: _StrokePainter(strokes),
                 size: Size.infinite,
               ),
             ),
@@ -1490,6 +1737,7 @@ class BaseDrawingTool extends StatefulWidget {
   final Widget? leftContent;
   final String title;
   const BaseDrawingTool({super.key, this.leftContent, required this.title});
+
   @override
   State<BaseDrawingTool> createState() => _BaseDrawingToolState();
 }
@@ -1508,6 +1756,15 @@ class _BaseDrawingToolState extends State<BaseDrawingTool> {
             icon: const Icon(Icons.delete, color: Colors.red),
             onPressed: () => setState(() => strokes.clear()),
           ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.deepPurple,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('完成'),
+          ),
+          const SizedBox(width: 16),
         ],
       ),
       body: Row(
@@ -1528,10 +1785,11 @@ class _BaseDrawingToolState extends State<BaseDrawingTool> {
                 currentStroke = [d.localPosition];
                 strokes.add(currentStroke);
               }),
-              onPanUpdate: (d) =>
-                  setState(() => currentStroke.add(d.localPosition)),
+              onPanUpdate: (d) => setState(() {
+                currentStroke.add(d.localPosition);
+              }),
               child: CustomPaint(
-                painter: BoardPainter(strokes),
+                painter: _StrokePainter(strokes),
                 size: Size.infinite,
               ),
             ),
@@ -1542,153 +1800,97 @@ class _BaseDrawingToolState extends State<BaseDrawingTool> {
   }
 }
 
-class BoardPainter extends CustomPainter {
-  final List<List<Offset>> s;
-  BoardPainter(this.s);
+class _StrokePainter extends CustomPainter {
+  final List<List<Offset>> strokes;
+  _StrokePainter(this.strokes);
+
   @override
-  void paint(Canvas c, Size z) {
-    Paint p = Paint()
-      ..color = Colors.blue[800]!
+  void paint(Canvas canvas, Size size) {
+    final Paint paint = Paint()
+      ..color = Colors.deepPurple
       ..strokeWidth = 3
       ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-    ;
-    for (var l in s) {
-      if (l.length > 1) {
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    for (var stroke in strokes) {
+      if (stroke.length > 1) {
         Path path = Path();
-        path.moveTo(l[0].dx, l[0].dy);
-        for (int i = 1; i < l.length; i++) path.lineTo(l[i].dx, l[i].dy);
-        c.drawPath(path, p);
+        path.moveTo(stroke[0].dx, stroke[0].dy);
+        for (int i = 1; i < stroke.length; i++) {
+          path.lineTo(stroke[i].dx, stroke[i].dy);
+        }
+        canvas.drawPath(path, paint);
       }
     }
   }
 
   @override
-  bool shouldRepaint(old) => true;
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
 }
 
 class AnimalNamingTool extends StatelessWidget {
   const AnimalNamingTool({super.key});
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("命名测试")),
+      appBar: AppBar(
+        title: const Text('命名测试 - 请说出动物名称'),
+        actions: [
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.deepPurple,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('完成'),
+          ),
+          const SizedBox(width: 16),
+        ],
+      ),
       body: Center(
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
-            Column(
-              children: [
-                Container(
-                  width: 150,
-                  height: 150,
-                  decoration: BoxDecoration(
-                    color: Colors.grey[200],
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Center(
-                    child: Image.asset(
-                      "assets/images/lion.jpg",
-                      width: 140,
-                      height: 140,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) {
-                        print('Failed to load lion.jpg: $error');
-                        return Text('图片加载失败', style: TextStyle(fontSize: 12));
-                      },
-                    ),
-                  ),
-                ),
-                SizedBox(height: 8),
-                // Text("狮子"),
-              ],
+            Expanded(
+              child: _buildAnimalImage('', 'assets/images/lion.jpg'),
             ),
-            Column(
-              children: [
-                Container(
-                  width: 150,
-                  height: 150,
-                  decoration: BoxDecoration(
-                    color: Colors.grey[200],
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Center(
-                    child: Image.asset(
-                      "assets/images/camel.jpg",
-                      width: 140,
-                      height: 140,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) {
-                        print('Failed to load camel.jpg: $error');
-                        return const Text('图片加载失败', style: TextStyle(fontSize: 12));
-                      },
-                    ),
-                  ),
-                ),
-                SizedBox(height: 8),
-                // Text("骆驼"),
-              ],
+            Expanded(
+              child: _buildAnimalImage('', 'assets/images/rhinoceros.jpg'),
             ),
-            Column(
-              children: [
-                Container(
-                  width: 150,
-                  height: 150,
-                  decoration: BoxDecoration(
-                    color: Colors.grey[200],
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Center(
-                    child: Image.asset(
-                      "assets/images/tiger.jpg",
-                      width: 140,
-                      height: 140,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) {
-                        print('Failed to load tiger.jpg: $error');
-                        return Text('图片加载失败', style: TextStyle(fontSize: 12));
-                      },
-                    ),
-                  ),
-                ),
-                SizedBox(height: 8),
-                // Text("老虎"),
-              ],
+            Expanded(
+              child: _buildAnimalImage('', 'assets/images/camel.jpg'),
             ),
           ],
         ),
       ),
     );
   }
-}
 
-class SentenceTool extends StatelessWidget {
-  const SentenceTool({super.key});
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(),
-      body: const Center(
-        child: Text("狗在房间里的时候，猫总是躲在沙发下面。", style: TextStyle(fontSize: 24)),
-      ),
-    );
-  }
-}
-
-class WordReadingTool extends StatelessWidget {
-  final String text;
-  const WordReadingTool({super.key, required this.text});
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text("词语学习")),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(30),
-          child: Text(
-            text,
-            style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
-            textAlign: TextAlign.center,
+  Widget _buildAnimalImage(String name, String assetPath) {
+    return Center(
+      child: Container(
+        width: 300,
+        height: 300,
+        decoration: BoxDecoration(
+          color: Colors.grey[100],
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.grey[200]!),
+        ),
+        clipBehavior: Clip.hardEdge,
+        child: Image.asset(
+          assetPath,
+          width: 300,
+          height: 300,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.image_not_supported, size: 40, color: Colors.grey[400]),
+              const SizedBox(height: 4),
+              Text(name, style: TextStyle(color: Colors.grey[500])),
+            ],
           ),
         ),
       ),
@@ -1702,8 +1904,12 @@ class _CubeWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 80,
-      height: 80,
+      width: 100,
+      height: 100,
+      decoration: BoxDecoration(
+        border: Border.all(color: Colors.grey[300]!),
+        borderRadius: BorderRadius.circular(8),
+      ),
       child: CustomPaint(
         painter: _CubePainter(),
         size: Size.infinite,
@@ -1722,64 +1928,52 @@ class _CubePainter extends CustomPainter {
 
     final centerX = size.width / 2;
     final centerY = size.height / 2;
-    final cubeSize = 60.0;
-    final halfSize = cubeSize / 2;
-    final offset = cubeSize * 0.25;
+    final halfSize = 30.0;
+    final offset = 15.0;
 
-    // 定义立方体的8个顶点
     final points = [
-      // 前面
-      Offset(centerX - halfSize, centerY - halfSize),     // 左上
-      Offset(centerX + halfSize, centerY - halfSize),     // 右上
-      Offset(centerX + halfSize, centerY + halfSize),     // 右下
-      Offset(centerX - halfSize, centerY + halfSize),     // 左下
-      // 后面
-      Offset(centerX - halfSize + offset, centerY - halfSize - offset), // 左上
-      Offset(centerX + halfSize + offset, centerY - halfSize - offset), // 右上
-      Offset(centerX + halfSize + offset, centerY + halfSize - offset), // 右下
-      Offset(centerX - halfSize + offset, centerY + halfSize - offset), // 左下
+      Offset(centerX - halfSize, centerY - halfSize),
+      Offset(centerX + halfSize, centerY - halfSize),
+      Offset(centerX + halfSize, centerY + halfSize),
+      Offset(centerX - halfSize, centerY + halfSize),
+      Offset(centerX - halfSize + offset, centerY - halfSize - offset),
+      Offset(centerX + halfSize + offset, centerY - halfSize - offset),
+      Offset(centerX + halfSize + offset, centerY + halfSize - offset),
+      Offset(centerX - halfSize + offset, centerY + halfSize - offset),
     ];
 
-    // 绘制前面（实线）
-    canvas.drawLine(points[0], points[1], paint); // 前面上边
-    canvas.drawLine(points[1], points[2], paint); // 前面右边
-    canvas.drawLine(points[2], points[3], paint); // 前面下边
-    canvas.drawLine(points[3], points[0], paint); // 前面左边
+    canvas.drawLine(points[0], points[1], paint);
+    canvas.drawLine(points[1], points[2], paint);
+    canvas.drawLine(points[2], points[3], paint);
+    canvas.drawLine(points[3], points[0], paint);
+    canvas.drawLine(points[0], points[4], paint);
+    canvas.drawLine(points[4], points[5], paint);
+    canvas.drawLine(points[5], points[1], paint);
+    canvas.drawLine(points[1], points[5], paint);
+    canvas.drawLine(points[5], points[6], paint);
+    canvas.drawLine(points[6], points[2], paint);
 
-    // 绘制上面（实线）
-    canvas.drawLine(points[0], points[4], paint); // 上面左边
-    canvas.drawLine(points[4], points[5], paint); // 上面后边
-    canvas.drawLine(points[5], points[1], paint); // 上面右边
-
-    // 绘制右面（实线）
-    canvas.drawLine(points[1], points[5], paint); // 右面上边
-    canvas.drawLine(points[5], points[6], paint); // 右面后边
-    canvas.drawLine(points[6], points[2], paint); // 右面下边
-
-    // 绘制被遮挡的线（虚线）
-    _drawDashedLine(canvas, points[4], points[7], paint); // 后面左边（被遮挡）
-    _drawDashedLine(canvas, points[7], points[3], paint); // 左边下边（被遮挡）
-    _drawDashedLine(canvas, points[6], points[7], paint); // 后面下边（被遮挡）
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) {
-    return false;
+    _drawDashedLine(canvas, points[4], points[7], paint);
+    _drawDashedLine(canvas, points[7], points[3], paint);
+    _drawDashedLine(canvas, points[6], points[7], paint);
   }
 
   void _drawDashedLine(Canvas canvas, Offset start, Offset end, Paint paint) {
     final path = Path()..moveTo(start.dx, start.dy)..lineTo(end.dx, end.dy);
-    final pathMetrics = path.computeMetrics(forceClosed: false);
-    for (final metric in pathMetrics) {
-      double distance = 0.0;
-      const dashLength = 5.0;
-      const gapLength = 3.0;
+    final metrics = path.computeMetrics(forceClosed: false);
+    for (final metric in metrics) {
+      double distance = 0;
+      const dashLength = 6.0;
+      const gapLength = 4.0;
       while (distance < metric.length) {
-        final endDistance = distance + dashLength;
-        final segmentPath = metric.extractPath(distance, endDistance > metric.length ? metric.length : endDistance);
-        canvas.drawPath(segmentPath, paint);
-        distance = endDistance + gapLength;
+        final endDist = distance + dashLength;
+        final segment = metric.extractPath(distance, endDist > metric.length ? metric.length : endDist);
+        canvas.drawPath(segment, paint);
+        distance = endDist + gapLength;
       }
     }
   }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
