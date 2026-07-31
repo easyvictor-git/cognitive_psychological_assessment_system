@@ -107,7 +107,7 @@ const List<MMSEItem> mmseQuestions = [
   // --- 注意力 (5分) ---
   MMSEItem(
     category: "注意力与计算",
-    prompt: "100连续减7 (93, 86, 79, 72, 65)",
+    prompt: "请患者从 100 连续减 7，共减 5 次；若患者不能计算，可切换为倒背\"瑞雪兆丰年\"。",
     maxScore: 5,
     type: QuestionType.countSelection,
     domain: CognitiveDomain.attention,
@@ -201,6 +201,9 @@ class _MMSEAssessmentPageState extends State<MMSEAssessmentPage> {
   final Map<int, int> _answerTimestamps = {}; // 记录每道题的答题时间戳
   int _selectedWordGroupIndex = 0;
   final ScrollController _scrollController = ScrollController();
+
+  // Q12 专用状态
+  int _q12Mode = 0; // 0: 连减7, 1: 倒背
 
   int get totalScore {
     int sum = 0;
@@ -423,6 +426,12 @@ class _MMSEAssessmentPageState extends State<MMSEAssessmentPage> {
                   onScoreSelect: (s) => setState(() {
                     _scores[index] = s;
                     _answerTimestamps[index] = DateTime.now().millisecondsSinceEpoch;
+                  }),
+                  q12Mode: _q12Mode,
+                  onQ12ModeChanged: (mode) => setState(() {
+                    _q12Mode = mode;
+                    _scores.remove(index);
+                    _answerTimestamps.remove(index);
                   }),
                 );
               },
@@ -733,11 +742,26 @@ class MMSERichCard extends StatelessWidget {
   final Function(int) onScoreSelect;
   final int selectedGroupIndex;
   final Function(int)? onGroupChanged;
+  final int q12Mode; // 0: 连减7, 1: 倒背
+  final Function(int)? onQ12ModeChanged;
 
-  const MMSERichCard({super.key, required this.index, required this.item, required this.currentScore, required this.activeColor, required this.onScoreSelect, required this.selectedGroupIndex, this.onGroupChanged});
+  const MMSERichCard({
+    super.key,
+    required this.index,
+    required this.item,
+    required this.currentScore,
+    required this.activeColor,
+    required this.onScoreSelect,
+    required this.selectedGroupIndex,
+    this.onGroupChanged,
+    this.q12Mode = 0,
+    this.onQ12ModeChanged,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final isQ12 = index == 11;
+
     return Container(
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2))]),
       padding: const EdgeInsets.all(16),
@@ -760,26 +784,154 @@ class MMSERichCard extends StatelessWidget {
           if (item.type == QuestionType.memoryGroup)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Wrap(spacing: 8, children: List.generate(item.wordGroups!.length, (i) => ChoiceChip(label: Text(item.wordGroups![i].join(" ")), selected: selectedGroupIndex == i, onSelected: (v) => onGroupChanged?.call(i), selectedColor: activeColor.withOpacity(0.15), labelStyle: TextStyle(color: selectedGroupIndex == i ? activeColor : Colors.black)))),
+              child: Wrap(
+                spacing: 8,
+                children: List.generate(
+                  item.wordGroups!.length,
+                      (i) => ChoiceChip(
+                    label: Text(item.wordGroups![i].join(" ")),
+                    selected: selectedGroupIndex == i,
+                    onSelected: (v) => onGroupChanged?.call(i),
+                    selectedColor: activeColor.withOpacity(0.15),
+                    labelStyle: TextStyle(
+                      color: selectedGroupIndex == i ? activeColor : Colors.black,
+                    ),
+                  ),
+                ),
+              ),
             ),
 
+          // ===== Q12 特殊区域：模式切换 =====
+          if (isQ12) ...[
+            const Divider(height: 24),
+            Row(
+              children: [
+                _buildModeChip("100连续减7 (93, 86, 79, 72, 65)", 0, Icons.calculate),
+                const SizedBox(width: 8),
+                _buildModeChip("倒背「瑞雪兆丰年」", 1, Icons.record_voice_over),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  q12Mode == 0 ? "从100连续减7，共减5次，记录答对次数" : "倒背「瑞雪兆丰年」，记录正确字数",
+                  style: const TextStyle(fontSize: 13,),
+                ),
+                const SizedBox(height: 12),
+              ],
+            ),
+          ],
+
+          // 视觉辅助（非 Q12）
           if (item.visualAidType != VisualAidType.none)
             Container(
               margin: const EdgeInsets.symmetric(vertical: 16),
               width: double.infinity,
               child: OutlinedButton.icon(
-                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (c) => InteractiveTaskPage(item: item))),
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (c) => InteractiveTaskPage(item: item),
+                  ),
+                ),
                 icon: Icon(_getIconForAid(item.visualAidType), size: 18),
-                label: Text(item.visualAidType == VisualAidType.canvasDrawing ? "打开绘图板 (PAD给患者)" : item.visualAidType == VisualAidType.canvasWriting ? "打开书写板 (PAD给患者)" : "展示题目卡片 (PAD给患者)"),
-                style: OutlinedButton.styleFrom(foregroundColor: activeColor, side: BorderSide(color: activeColor), padding: const EdgeInsets.symmetric(vertical: 12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
+                label: Text(
+                  item.visualAidType == VisualAidType.canvasDrawing
+                      ? "打开绘图板 (PAD给患者)"
+                      : item.visualAidType == VisualAidType.canvasWriting
+                      ? "打开书写板 (PAD给患者)"
+                      : "展示题目卡片 (PAD给患者)",
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: activeColor,
+                  side: BorderSide(color: activeColor),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                ),
               ),
             ),
 
           const Divider(height: 24),
           Text("得分:", style: TextStyle(fontSize: 12, color: Colors.grey[600])),
           const SizedBox(height: 8),
-          Wrap(spacing: 12, runSpacing: 8, children: List.generate(item.maxScore + 1, (val) => GestureDetector(onTap: () => onScoreSelect(val), child: Container(width: 44, height: 44, decoration: BoxDecoration(color: currentScore == val ? activeColor : Colors.white, shape: BoxShape.circle, border: Border.all(color: currentScore == val ? activeColor : Colors.grey[300]!, width: 2)), alignment: Alignment.center, child: Text("$val", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: currentScore == val ? Colors.white : Colors.grey[600]))))))
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            children: List.generate(
+              item.maxScore + 1,
+                  (val) => _buildScoreChip(val, currentScore == val),
+            ),
+          ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildModeChip(String label, int mode, IconData icon) {
+    final isSelected = q12Mode == mode;
+    return GestureDetector(
+      onTap: () {
+        if (currentScore != null) {
+          onScoreSelect(-1); // 清空分数
+        }
+        onQ12ModeChanged?.call(mode);
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? activeColor : Colors.grey[100],
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isSelected ? activeColor : Colors.grey[300]!,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16, color: isSelected ? Colors.white : Colors.grey[600]),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                color: isSelected ? Colors.white : Colors.grey[700],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildScoreChip(int val, bool isSelected) {
+    return GestureDetector(
+      onTap: () {
+        onScoreSelect(val);
+      },
+      child: Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          color: isSelected ? activeColor : Colors.white,
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: isSelected ? activeColor : Colors.grey[300]!,
+            width: 2,
+          ),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          "$val",
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: isSelected ? Colors.white : Colors.grey[600],
+          ),
+        ),
       ),
     );
   }
