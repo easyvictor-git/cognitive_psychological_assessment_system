@@ -8,6 +8,8 @@ import '../../Common/Algorithms/paradigm_analyzer.dart';
 import '../../Model/report_model.dart';
 import 'Components/ScaleReportContent/scale_report_content.dart';
 
+const int optionMaxScore = 5;
+
 void main() {
   runApp(const MMSEApp());
 }
@@ -49,7 +51,24 @@ class MMSEApp extends StatelessWidget {
 enum QuestionType { binary, countSelection }
 enum VisualAidType { none, images, text, canvasWriting, canvasDrawing }
 enum CognitiveDomain { orientation, registration, attention, recall, language }
-enum EducationLevel { illiterate, primary, secondary }
+enum EducationLevel {
+  illiterate('文盲'),
+  primary('小学'),
+  secondary('初中及以上');
+
+  final String label;
+
+  const EducationLevel(this.label);
+
+  String getLabel() => label;
+
+  static EducationLevel fromLabel(String label) {
+    return EducationLevel.values.firstWhere(
+          (e) => e.label == label,
+      orElse: () => throw ArgumentError('未知的教育水平: $label'),
+    );
+  }
+}
 
 class MMSEItem {
   final String category;
@@ -429,10 +448,11 @@ class _MMSEAssessmentPageState extends State<MMSEAssessmentPage> {
                             'level': reportModel.severityLevel,
                             'color': reportModel.color,
                             'maxScore': 30,
-                            // 'optionMaxScore': optionMaxScore,
+                            'optionMaxScore': optionMaxScore,
                             'scaleName': name,
                             'completedAt': DateTime.now().toIso8601String(),
                             'answerTimestamps': _answerTimestamps,
+                            'educationLevel': _educationLevel?.label,
                           });
                         } else {
                           Navigator.of(context).pop(true);
@@ -1071,7 +1091,7 @@ class MMSEReportContent extends StatelessWidget {
         ScaleReportContent(
           score: totalScore,
           maxScore: maxScore,
-          optionMaxScore: 5,
+          optionMaxScore: optionMaxScore,
           resultData: resultData,
           questionScores: questionScores,
           id: id ?? '',

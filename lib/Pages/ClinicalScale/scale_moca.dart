@@ -1201,6 +1201,7 @@ class _MoCAAssessmentPageState extends State<MoCAAssessmentPage> {
                             'scaleName': name,
                             'completedAt': DateTime.now().toIso8601String(),
                             'answerTimestamps': _answerTimestamps,
+                            'educationYears': _educationYears,
                           });
                         } else {
                           Navigator.of(context).pop(true);

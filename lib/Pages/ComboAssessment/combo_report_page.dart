@@ -425,6 +425,8 @@ class _ComboReportPageState extends State<ComboReportPage> {
         'scoreBasDrive': result.data['scoreBasDrive'],
         'scoreBasFun': result.data['scoreBasFun'],
         'scoreBasReward': result.data['scoreBasReward'],
+        'educationLevel': result.data['educationLevel'],
+        'educationYears': result.data['educationYears'],
       };
 
       String scaleName = result.data['scaleName'] ?? '';

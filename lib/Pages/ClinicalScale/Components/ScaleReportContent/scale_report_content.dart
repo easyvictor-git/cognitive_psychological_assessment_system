@@ -98,6 +98,8 @@ class _ScaleReportContentState extends State<ScaleReportContent> {
           'scoreBasDrive': widget.resultData['scoreBasDrive'],
           'scoreBasFun': widget.resultData['scoreBasFun'],
           'scoreBasReward': widget.resultData['scoreBasReward'],
+          'educationLevel': widget.resultData['educationLevel'],
+          'educationYears': widget.resultData['educationYears'],
         },
         participantInfo: '',
         clinicalContext: '',
