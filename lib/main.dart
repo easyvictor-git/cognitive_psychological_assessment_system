@@ -620,8 +620,12 @@ class _MainDashboardState extends State<MainDashboard> {
                       // 患者显示胶囊
                       GestureDetector(
                         onTap: () {
-                          if(_currentPatient != null) setState(()=>_currentPatient=null);
-                          else _showPatientDialog();
+                          if(_currentPatient != null) {
+                            GuineaPigCtl.instance.setCurrentGuineaPigCache(null);
+                            setState(() {
+                              _currentPatient = null;
+                            });
+                          } else _showPatientDialog();
                         },
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 200),
