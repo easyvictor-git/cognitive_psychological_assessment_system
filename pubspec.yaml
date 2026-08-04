@@ -56,7 +56,10 @@ dependencies:
 #      url: http://10.10.10.27/backendsoftware/epstudio_sdk_flutter.git
 #      ref: dev
   epstudio_ctl_flutter:
-    path: ../epstudio_sdk/epstudio_ctl_flutter
+    git:
+      url: http://10.10.10.27/backendsoftware/epstudio_ctl_flutter.git
+      ref: dev-supabase
+#    path: ../epstudio_sdk/epstudio_ctl_flutter
   scidart: ^0.0.2-dev.12
   fl_chart: ^0.66.2
 
