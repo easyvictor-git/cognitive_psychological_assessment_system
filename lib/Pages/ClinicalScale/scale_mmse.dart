@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 
 import '../../Common/Algorithms/paradigm_analyzer.dart';
 import '../../Model/report_model.dart';
+import '../../main.dart';
 import 'Components/ScaleReportContent/scale_report_content.dart';
 
 const int optionMaxScore = 5;
@@ -368,7 +369,7 @@ class _MMSEAssessmentPageState extends State<MMSEAssessmentPage> {
     var nowTime = base.DateUtils.dateToStr();
     String id = StringUtil.uuid();
     String name = "MMSE 认知功能检查";
-    Map map = {"sub": "认知评估"};
+    Map map = scaleItems.where((element) => element["title"] == "MMSE").first;
     ReportModel reportModel = ReportModel(
         id: id,
         name: name,

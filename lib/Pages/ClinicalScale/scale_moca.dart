@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'dart:async';
 import 'dart:math';
 import 'package:cognitive_psychological_assessment_system/Model/report_model.dart';
+import '../../main.dart';
 import 'Components/ScaleReportContent/scale_report_content.dart';
 
 const int optionMaxScore = 6;
@@ -1130,7 +1131,7 @@ class _MoCAAssessmentPageState extends State<MoCAAssessmentPage> {
     var nowTime = base.DateUtils.dateToStr();
     String id = StringUtil.uuid();
     String name = "MoCA 认知评估";
-    Map map = {"sub": "认知评估"};
+    Map map = scaleItems.where((element) => element["title"] == "MoCA").first;
     ReportModel reportModel = ReportModel(
         id: id,
         name: name,
