@@ -320,7 +320,7 @@ class _MoCAAssessmentPageState extends State<MoCAAssessmentPage> {
       ),
       // Q14 定向
       MoCAQuestion(
-        id: 14,  // 编号顺延，原来Q14是延迟回忆，现在Q14变成定向
+        id: 14,
         category: '定向',
         title: '请回答以下问题（每项1分，共6分）',
         description: '① 今天是几号？\n② 这个月是几月？\n③ 今年是哪一年？\n④ 今天是星期几？\n⑤ 这是什么地方？\n⑥ 我们在哪个城市？',
@@ -1261,15 +1261,9 @@ class MoCAReportContent extends StatelessWidget {
     (category: '注意', max: 3),          // Q9 连续减7 (4-5 correct → 3 pts)
     (category: '语言', max: 1),          // Q10 句子复述
     (category: '语言', max: 1),          // Q11 词汇流畅性
-    (category: '抽象', max: 1),          // Q12 抽象(火车-自行车)
-    (category: '抽象', max: 1),          // Q13 抽象(手表-尺子)
-    (category: '延迟回忆', max: 5),      // Q14 延迟回忆
-    (category: '定向', max: 1),          // Q15-20 定向
-    (category: '定向', max: 1),
-    (category: '定向', max: 1),
-    (category: '定向', max: 1),
-    (category: '定向', max: 1),
-    (category: '定向', max: 1),
+    (category: '抽象', max: 2),          // Q12 抽象
+    (category: '延迟回忆', max: 5),      // Q13 延迟回忆
+    (category: '定向', max: 6),          // Q14 定向
   ];
 
   Map<String, ({int score, int max})> _getDomainScores() {
