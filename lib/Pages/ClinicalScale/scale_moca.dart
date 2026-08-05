@@ -626,7 +626,7 @@ class _MoCAAssessmentPageState extends State<MoCAAssessmentPage> {
             ),
             const SizedBox(width: 16),
             ElevatedButton(
-              onPressed: _submitAssessment,
+              onPressed: _allRequiredCompleted ? _submitAssessment : null,
               style: ElevatedButton.styleFrom(
                 backgroundColor: primaryColor,
                 foregroundColor: Colors.white,
@@ -1225,6 +1225,15 @@ class _MoCAAssessmentPageState extends State<MoCAAssessmentPage> {
         ),
       );
     }
+  }
+
+  // 判断是否所有题目已完成
+  bool get _allRequiredCompleted {
+    return questions.every((q) {
+      // Q5 记忆题不计分，不强制完成
+      if (q.id == 5) return true;
+      return q.isCompleted();
+    });
   }
 }
 
