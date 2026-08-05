@@ -7,7 +7,7 @@ import 'dart:math';
 import 'package:cognitive_psychological_assessment_system/Model/report_model.dart';
 import 'Components/ScaleReportContent/scale_report_content.dart';
 
-const int optionMaxScore = 5;
+const int optionMaxScore = 6;
 
 // 用于在切换词组时保存/恢复题目状态
 class _QuestionState {
@@ -1268,7 +1268,7 @@ class MoCAReportContent extends StatelessWidget {
     (category: '注意', max: 1),          // Q7 数字倒背
     (category: '注意', max: 1),          // Q8 字母A
     (category: '注意', max: 3),          // Q9 连续减7 (4-5 correct → 3 pts)
-    (category: '语言', max: 1),          // Q10 句子复述
+    (category: '语言', max: 2),          // Q10 句子复述
     (category: '语言', max: 1),          // Q11 词汇流畅性
     (category: '抽象', max: 2),          // Q12 抽象
     (category: '延迟回忆', max: 5),      // Q13 延迟回忆
