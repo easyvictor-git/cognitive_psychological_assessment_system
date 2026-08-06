@@ -236,8 +236,6 @@ class _DashboardLevel1State extends State<DashboardLevel1> {
     // TODO: implement initState
     super.initState();
     guineapig_dbListModel();
-    // 监听GlobalState的变化
-    GlobalState.getInstance().addListener(_onGlobalStateChanged);
   }
 
   void _onGlobalStateChanged() {
@@ -506,8 +504,6 @@ class _DashboardLevel1State extends State<DashboardLevel1> {
 
   @override
   void dispose() {
-    // 移除 GlobalState 的监听器，防止内存泄漏和 setState() called after dispose() 错误
-    GlobalState.getInstance().removeListener(_onGlobalStateChanged);
     super.dispose();
   }
 
@@ -773,8 +769,6 @@ class _PatientDetailLevel2State extends State<PatientDetailLevel2> {
     super.initState();
     // 加载初始全局参数
     _loadGlobalParams();
-    // 监听全局参数变化
-    _globalState.addListener(_onGlobalStateChanged);
 
     // 初始化编辑控制器
     _nameController.text = widget.patient.name;
@@ -808,8 +802,6 @@ class _PatientDetailLevel2State extends State<PatientDetailLevel2> {
 
   @override
   void dispose() {
-    // 移除监听器
-    _globalState.removeListener(_onGlobalStateChanged);
     super.dispose();
   }
 
@@ -1153,14 +1145,6 @@ class _PatientDetailLevel2State extends State<PatientDetailLevel2> {
                                     builder: (BuildContext context, StateSetter setState) {
                                       // 使用类级别的_totalGameTimeSeconds变量
                                       int totalGameTimeSeconds = _totalGameTimeSeconds;
-
-                                      // 监听全局参数变化
-                                      GlobalState globalState = GlobalState.getInstance();
-                                      globalState.addListener(() {
-                                        setState(() {
-                                          totalGameTimeSeconds = _totalGameTimeSeconds;
-                                        });
-                                      });
 
                                       return SingleChildScrollView(
                                         child: Container(
@@ -1797,14 +1781,10 @@ class _PrescriptionCardWithMiniCalendarState extends State<PrescriptionCardWithM
     _selectedDate = DateTime.now().copyWith(hour: 0, minute: 0, second: 0, millisecond: 0);
     // 加载初始全局参数
     _loadGlobalParams();
-    // 监听全局参数变化
-    _globalState.addListener(_onGlobalStateChanged);
   }
 
   @override
   void dispose() {
-    // 移除监听器
-    _globalState.removeListener(_onGlobalStateChanged);
     super.dispose();
   }
 
