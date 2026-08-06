@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:cognitive_psychological_assessment_system/Enums/Scale/scale.dart';
 import 'package:cognitive_psychological_assessment_system/main.dart';
 import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:epstudio_base_flutter/epstudio_base_flutter.dart' as base;
@@ -173,13 +174,12 @@ class _GAD7AssessmentPageState extends State<GAD7AssessmentPage> {
     var nowTime = base.DateUtils.dateToStr();
     String id = StringUtil.uuid();
     String name = "GAD-7 焦虑筛查";
-    Map map = {"sub": "焦虑症筛查"};
     ReportModel reportModel = ReportModel(
         id: id,
         name: name,
         totalScore: totalScore,
         maxScore: 21,
-        type: map["sub"],
+        type: Scale.gad7.toString(),
         severityLevel: resultData['level'],
         updateTime: nowTime,
         color: resultData['color'],

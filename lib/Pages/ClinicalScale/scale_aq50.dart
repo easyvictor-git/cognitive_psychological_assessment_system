@@ -1,3 +1,4 @@
+import 'package:cognitive_psychological_assessment_system/Enums/Scale/scale.dart';
 import 'package:cognitive_psychological_assessment_system/main.dart';
 import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:epstudio_base_flutter/epstudio_base_flutter.dart' as base;
@@ -275,13 +276,12 @@ class _AQ50AssessmentPageState extends State<AQ50AssessmentPage> {
     var nowTime = base.DateUtils.dateToStr();
     String id = StringUtil.uuid();
     String name = "AQ50 孤独症谱系评估(完整版)";
-    Map map = {"sub": "孤独症谱系(完整版)"};
     ReportModel reportModel = ReportModel(
         id: id,
         name: name,
         totalScore: totalScore,
         maxScore: 50,
-        type: map["sub"],
+        type: Scale.aq50.toString(),
         severityLevel: resultData['level'],
         updateTime: nowTime,
         color: resultData['color'],

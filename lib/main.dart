@@ -341,7 +341,7 @@ class _MainDashboardState extends State<MainDashboard> {
       TrainingPage(onCheckPatient: _ensurePatientSelected),
       AdminPage(
           currentPlayer: _currentPatient,
-          onPatientChanged: (p) => setState(() => _currentPatient = p)
+          onPatientChanged: (p) => setCurrentPatient(p)
       ),
       const DashboardLevel1(),
       const BluetoothPage(),
@@ -371,9 +371,6 @@ class _MainDashboardState extends State<MainDashboard> {
     String searchKeyword = '';
     // 输入框是否获得焦点
     bool isSearchFocused = false;
-
-    // 保存外部的 setState 引用
-    final mainSetState = setState;
 
     showDialog(
       context: context,
@@ -540,15 +537,7 @@ class _MainDashboardState extends State<MainDashboard> {
                   TextButton(
                     onPressed: () async {
                       // 点击确定后，更新当前患者
-                      if (selectedPatient != null) {
-                        await GuineaPigCtl.instance.setCurrentGuineaPigCache(selectedPatient!.id);
-                        // 使用外部的 setState
-                        mainSetState(() {
-                          _currentPatient = selectedPatient;
-                        });
-                      } else {
-                        await GuineaPigCtl.instance.setCurrentGuineaPigCache(null);
-                      }
+                      setCurrentPatient(selectedPatient);
                       Navigator.pop(ctx);
                     },
                     child: const Text('确定'),
@@ -560,6 +549,14 @@ class _MainDashboardState extends State<MainDashboard> {
         );
       },
     );
+  }
+
+  void setCurrentPatient(Patient? patient) {
+    GuineaPigCtl.instance.setCurrentGuineaPigCache(patient?.id);
+    GlobalState.getInstance().currentPatient = patient;
+    setState(() {
+      _currentPatient = patient;
+    });
   }
 
   @override
@@ -621,10 +618,7 @@ class _MainDashboardState extends State<MainDashboard> {
                       GestureDetector(
                         onTap: () {
                           if(_currentPatient != null) {
-                            GuineaPigCtl.instance.setCurrentGuineaPigCache(null);
-                            setState(() {
-                              _currentPatient = null;
-                            });
+                            setCurrentPatient(null);
                           } else _showPatientDialog();
                         },
                         child: AnimatedContainer(
@@ -907,12 +901,8 @@ class _AssessmentPageState extends State<AssessmentPage> {
   Widget _buildScaleItemTile(Scale item, GlobalState globalState, {required BuildContext context}) {
     return GestureDetector(
       onTap: () async {
-        var res = GuineaPigCtl.instance.getCurrentGuineaPig();
-        // print("res getCurrentGuineaPig : ${res}");
-        GuineaPig? guineaPig;
-        if (res.data != null) {
-          guineaPig = res.data;
-        }
+        Patient? guineaPig = GlobalState.getInstance().currentPatient;
+
         if (guineaPig == null) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('请选择当前患者')),
@@ -982,12 +972,8 @@ class _AssessmentPageState extends State<AssessmentPage> {
 
         var exists = scaleItems.any((map) => map["title"] == title);
         if (exists) {
-          var res = GuineaPigCtl.instance.getCurrentGuineaPig();
-          // print("res getCurrentGuineaPig : ${res}");
-          GuineaPig? guineaPig;
-          if (res.data != null) {
-            guineaPig = res.data;
-          }
+          Patient? guineaPig = GlobalState.getInstance().currentPatient;
+
           if (guineaPig == null) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(content: Text('请选择当前患者')),
@@ -1534,11 +1520,6 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
                       TextButton(
                         onPressed: () async {
                           // 点击确定后，更新当前患者
-                          if (selectedPatient != null) {
-                            await GuineaPigCtl.instance.setCurrentGuineaPigCache(selectedPatient!.id);
-                          } else {
-                            await GuineaPigCtl.instance.setCurrentGuineaPigCache(null);
-                          }
                           widget.onPatientChanged(selectedPatient);
                           Navigator.pop(ctx);
                         },

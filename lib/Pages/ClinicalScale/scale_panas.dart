@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:cognitive_psychological_assessment_system/Enums/Scale/scale.dart';
 import 'package:cognitive_psychological_assessment_system/main.dart';
 import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:epstudio_base_flutter/epstudio_base_flutter.dart' as base;
@@ -192,13 +193,14 @@ class _PANASAssessmentPageState extends State<PANASAssessmentPage> {
     var nowTime = base.DateUtils.dateToStr();
     String id = StringUtil.uuid();
     String name = "PANAS 情感量表";
-    Map map = {"sub": "情感量表"};
     ReportModel reportModel = ReportModel(
         id: id,
         name: name,
+        paScore: paScore,
+        naScore: naScore,
         totalScore: paScore + naScore,
         maxScore: 100,
-        type: map["sub"],
+        type: Scale.panas.toString(),
         severityLevel: resultInfo['text'],
         updateTime: nowTime,
         color: resultInfo['color'],
@@ -478,30 +480,10 @@ class _PANASReportContentState extends State<PANASReportContent> {
   }
 
   Future<void> _initEEG() async {
-    if (widget.answerTimestamps == null || widget.answerTimestamps!.isEmpty) {
-      print('=== PANAS量表报告 answerTimestamps 为空，跳过EEG算法分析 ===');
-      return;
-    }
 
     try {
       String recordId = globalState.recordId ?? "";
       print('=== globalState.recordId: $recordId ===');
-
-      List<EEGTrial> trials = [];
-      for (int i = 0; i < widget.questionScores.length; i++) {
-        trials.add(EEGTrial(
-          timestamp: widget.answerTimestamps![i] ?? DateTime.now().millisecondsSinceEpoch,
-          isCorrect: true,
-          isMatchColor: true,
-        ));
-      }
-
-      List<Map<String, dynamic>> trialsJson = trials.map((t) => {
-        'timestamp': t.timestamp,
-        'isCorrect': t.isCorrect,
-        'isMatchColor': t.isMatchColor,
-      }).toList();
-      SDKLogger.instance.i('转换后的 EEGTrial: $trialsJson');
 
       if (mounted) {
         setState(() {
@@ -509,6 +491,27 @@ class _PANASReportContentState extends State<PANASReportContent> {
           if (eegResult != null) {
             _eegResult = StroopEEGResult.fromJson(eegResult);
           } else {
+            if (widget.answerTimestamps == null || widget.answerTimestamps!.isEmpty) {
+              print('=== PANAS量表报告 answerTimestamps 为空，跳过EEG算法分析 ===');
+              return;
+            }
+
+            List<EEGTrial> trials = [];
+            for (int i = 0; i < widget.questionScores.length; i++) {
+              trials.add(EEGTrial(
+                timestamp: widget.answerTimestamps![i] ?? DateTime.now().millisecondsSinceEpoch,
+                isCorrect: true,
+                isMatchColor: true,
+              ));
+            }
+
+            List<Map<String, dynamic>> trialsJson = trials.map((t) => {
+              'timestamp': t.timestamp,
+              'isCorrect': t.isCorrect,
+              'isMatchColor': t.isMatchColor,
+            }).toList();
+            SDKLogger.instance.i('转换后的 EEGTrial: $trialsJson');
+
             _initEEGAnalysis();
           }
           _showEEGCharts = true;
@@ -530,6 +533,16 @@ class _PANASReportContentState extends State<PANASReportContent> {
   }
 
   Future<void> _fetchAnalysisResult() async {
+    String? AIDesc = widget.resultData['AIDesc'] as String?;
+    if (AIDesc != null && AIDesc.isNotEmpty) {
+      setState(() {
+        description = AIDesc;
+        isLoading = false;
+      });
+
+      return;
+    }
+
     if (widget.id == null) {
       if (mounted) {
         setState(() {
@@ -607,12 +620,26 @@ class _PANASReportContentState extends State<PANASReportContent> {
       }).toList();
 
       final result = await EEGAnalyzer().calculateEEG(recordId, trials);
+      await _updateReportData({'eegResult': result.toJson()});
 
       if (mounted) {
         setState(() => _eegResult = result);
       }
     } catch (e) {
       print('EEG分析失败: $e');
+    }
+  }
+
+  // 更新数据
+  Future<void> _updateReportData(Map<String, dynamic> data) async {
+    try {
+      final recordsVO = EvaluationRecordsVO(
+        id: widget.id,
+        reportData: data,
+      );
+      await EPStudioCtl.instance.supabaseCtl.updateEvaluationRecord(recordsVO);
+    } catch (e) {
+      print('更新 PANAS 数据失败: $e');
     }
   }
 

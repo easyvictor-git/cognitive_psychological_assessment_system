@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:cognitive_psychological_assessment_system/Enums/Scale/scale.dart';
 import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:epstudio_base_flutter/epstudio_base_flutter.dart' as base;
 import 'package:flutter/material.dart';
@@ -231,7 +232,6 @@ class _BisBasAssessmentPageState extends State<BisBasAssessmentPage> {
     var nowTime = base.DateUtils.dateToStr();
     String id = StringUtil.uuid();
     String name = "BIS/BAS 行为抑制激活量表";
-    Map map = {"sub": "行为抑制激活"};
 
     // 计算总分（仅BIS+BAS维度）
     int totalScore = scores['bis']! + scores['basDrive']! + scores['basFun']! + scores['basReward']!;
@@ -241,7 +241,7 @@ class _BisBasAssessmentPageState extends State<BisBasAssessmentPage> {
         name: name,
         totalScore: totalScore,
         maxScore: 72, // 7+4+4+5=20题 × 4分 = 80，但填充项不计分，有效题18题=72
-        type: map["sub"],
+        type: Scale.bisBas.toString(),
         severityLevel: "",
         updateTime: nowTime,
         color: const Color(0xFF26A69A),

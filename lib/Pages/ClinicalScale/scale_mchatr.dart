@@ -1,3 +1,4 @@
+import 'package:cognitive_psychological_assessment_system/Enums/Scale/scale.dart';
 import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:epstudio_base_flutter/epstudio_base_flutter.dart' as base;
 import 'package:flutter/material.dart';
@@ -166,13 +167,12 @@ class _MChatAssessmentPageState extends State<MChatAssessmentPage> {
     var nowTime = base.DateUtils.dateToStr();
     String id = StringUtil.uuid();
     String name = "M-CHAT 婴幼儿孤独症筛查";
-    Map map = scaleItems.where((element) => element["title"] == "M-CHAT").first;
     ReportModel reportModel = ReportModel(
         id: id,
         name: name,
         totalScore: totalScore,
         maxScore: 27,
-        type: map["sub"],
+        type: Scale.mchat.toString(),
         severityLevel: resultData['level'],
         updateTime: nowTime,
         color: resultData['color'],

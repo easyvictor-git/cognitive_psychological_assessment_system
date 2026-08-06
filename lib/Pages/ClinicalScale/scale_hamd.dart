@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'package:cognitive_psychological_assessment_system/Enums/Scale/scale.dart';
 import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:epstudio_base_flutter/epstudio_base_flutter.dart' as base;
 import 'package:flutter/material.dart';
@@ -1074,13 +1075,12 @@ class _HAMDAssessmentPageState extends State<HAMDAssessmentPage> {
     var nowTime = base.DateUtils.dateToStr();
     String id = StringUtil.uuid();
     String name = "HAMD 汉密尔顿抑郁量表";
-    Map map = {"sub": "汉密尔顿抑郁"};
     ReportModel reportModel = ReportModel(
         id: id,
         name: name,
         totalScore: totalScore,
         maxScore: maxScore,
-        type: map["sub"],
+        type: Scale.hamd.toString(),
         severityLevel: resultData['level'],
         updateTime: nowTime,
         color: resultData['color'],

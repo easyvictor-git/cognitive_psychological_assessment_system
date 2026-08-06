@@ -7,7 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:epstudio_sdk_flutter/epstudio_sdk_flutter.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 
-import '../main.dart' show MockDataEvent, MockMsgEvent;
+import '../main.dart' show MockDataEvent, MockMsgEvent, Patient;
 
 bool _eqDeviceId(String a, String b) {
   return a.toUpperCase().replaceAll('-', ':') ==
@@ -18,6 +18,14 @@ class GlobalState with ChangeNotifier {
   static final GlobalState _instance = GlobalState._();
   GlobalState._();
   static GlobalState getInstance() => _instance;
+
+  //当前选中的患者
+  Patient? _currentPatient;
+  Patient? get currentPatient => _currentPatient;
+  set currentPatient(Patient? patient) {
+    _currentPatient = patient;
+    notifyListeners();
+  }
 
   // ================= Mock Mode 状态管理 =================
   bool _isMockMode = false;
@@ -397,7 +405,7 @@ class GlobalState with ChangeNotifier {
       final jsonString = prefs.getString(gameName);
       if (jsonString != null && jsonString.isNotEmpty) {
         final params = jsonDecode(jsonString) as Map<String, dynamic>;
-        debugPrint('加载游戏参数成功: $gameName = $jsonString');
+        // debugPrint('加载游戏参数成功: $gameName = $jsonString');
         return params;
       } else {
         return defaultParams;

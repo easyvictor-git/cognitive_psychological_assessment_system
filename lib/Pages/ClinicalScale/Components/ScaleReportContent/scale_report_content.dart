@@ -162,12 +162,9 @@ class _ScaleReportContentState extends State<ScaleReportContent> {
   // 更新数据
   Future<void> _updateReportData(Map<String, dynamic> data) async {
     try {
-      final existingData = widget.resultData ?? {};
-      final mergedData = {...existingData, ...data};
-
       final recordsVO = EvaluationRecordsVO(
         id: widget.id,
-        reportData: mergedData,
+        reportData: data,
       );
       await EPStudioCtl.instance.supabaseCtl.updateEvaluationRecord(recordsVO);
     } catch (e) {

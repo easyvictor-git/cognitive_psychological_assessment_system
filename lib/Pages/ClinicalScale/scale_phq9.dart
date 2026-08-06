@@ -1,3 +1,4 @@
+import 'package:cognitive_psychological_assessment_system/Enums/Scale/scale.dart';
 import 'package:cognitive_psychological_assessment_system/main.dart';
 import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:epstudio_base_flutter/epstudio_base_flutter.dart' as base;
@@ -163,13 +164,12 @@ class _PHQ9AssessmentPageState extends State<PHQ9AssessmentPage> {
     var nowTime = base.DateUtils.dateToStr();
     String id = StringUtil.uuid();
     String name = "PHQ-9 抑郁症筛查";
-    Map map = scaleItems.where((element) => element["title"] == "PHQ-9").first;
     ReportModel reportModel = ReportModel(
         id: id,
         name: name,
         totalScore: totalScore,
         maxScore: 27,
-        type: map["sub"],
+        type: Scale.phq9.toString(),
         severityLevel: resultData['level'],
         updateTime: nowTime,
         color: resultData['color'],

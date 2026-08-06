@@ -1,3 +1,4 @@
+import 'package:cognitive_psychological_assessment_system/Enums/Scale/scale.dart';
 import 'package:epstudio_ctl_flutter/controller/guinea_pig_controller.dart';
 import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:epstudio_base_flutter/epstudio_base_flutter.dart' as base;
@@ -369,13 +370,12 @@ class _MMSEAssessmentPageState extends State<MMSEAssessmentPage> {
     var nowTime = base.DateUtils.dateToStr();
     String id = StringUtil.uuid();
     String name = "MMSE 认知功能检查";
-    Map map = scaleItems.where((element) => element["title"] == "MMSE").first;
     ReportModel reportModel = ReportModel(
         id: id,
         name: name,
         totalScore: totalScore,
         maxScore: 30,
-        type: map["sub"],
+        type: Scale.mmse.toString(),
         severityLevel: resultInfo['text'],
         updateTime: nowTime,
         color: resultInfo['color'],

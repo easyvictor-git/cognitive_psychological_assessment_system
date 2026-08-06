@@ -1,3 +1,4 @@
+import 'package:cognitive_psychological_assessment_system/Enums/Scale/scale.dart';
 import 'package:cognitive_psychological_assessment_system/main.dart';
 import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:epstudio_base_flutter/epstudio_base_flutter.dart' as base;
@@ -179,13 +180,12 @@ class _AD8AssessmentPageState extends State<AD8AssessmentPage> {
     var nowTime = base.DateUtils.dateToStr();
     String id = StringUtil.uuid();
     String name = "AD8 早期痴呆量表";
-    Map map = {"sub": "早期痴呆"};
     ReportModel reportModel = ReportModel(
         id: id,
         name: name,
         totalScore: totalScore,
         maxScore: 8,
-        type: map["sub"],
+        type: Scale.ad8.toString(),
         severityLevel: resultData['level'],
         updateTime: nowTime,
         color: resultData['color'],

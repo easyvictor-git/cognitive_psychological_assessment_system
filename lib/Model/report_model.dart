@@ -14,6 +14,9 @@ class ReportModel {
   String desc;
   List<dynamic> questionScores;
   String AIDesc;
+  Map<String, dynamic>? eegResult;
+  int paScore;
+  int naScore;
 
   ReportModel({
     required this.id,
@@ -26,7 +29,10 @@ class ReportModel {
     required this.color,
     required this.desc,
     required this.questionScores,
-    required this.AIDesc
+    required this.AIDesc,
+    this.eegResult,
+    this.paScore = 0,
+    this.naScore = 0,
   });
 
   factory ReportModel.fromJson(Map<String, dynamic> json) {
@@ -41,7 +47,10 @@ class ReportModel {
       color: json['color'] is int ? Color(json['color']) : Colors.blue,
       desc: json['desc'] ?? '',
       questionScores : json['questionScores'] ?? [],
-      AIDesc : json['AIDesc'] ?? ''
+      AIDesc : json['AIDesc'] ?? '',
+      eegResult : json['eegResult'],
+      paScore: json['paScore'] ?? 0,
+      naScore: json['naScore'] ?? 0,
     );
   }
 
@@ -57,7 +66,10 @@ class ReportModel {
       'color' : color.value,
       'desc' : desc,
       'questionScores' : questionScores,
-      'AIDesc' : AIDesc
+      'AIDesc' : AIDesc,
+      'eegResult': eegResult,
+      'paScore': paScore,
+      'naScore': naScore,
     };
   }
 
@@ -78,6 +90,8 @@ class ReportModel {
     String? desc,
     List<dynamic>? questionScores,
     String? AIDesc,
+    int? paScore,
+    int? naScore,
   }) {
     return ReportModel(
       id: id ?? this.id,
@@ -90,7 +104,9 @@ class ReportModel {
       color : color ?? this.color,
       desc: desc ?? this.desc,
       questionScores : questionScores ?? this.questionScores,
-      AIDesc : AIDesc ?? this.AIDesc
+      AIDesc : AIDesc ?? this.AIDesc,
+      paScore: paScore ?? this.paScore,
+      naScore: naScore ?? this.naScore,
     );
   }
 }

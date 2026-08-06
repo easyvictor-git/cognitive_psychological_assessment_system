@@ -1,3 +1,4 @@
+import 'package:cognitive_psychological_assessment_system/Enums/Scale/scale.dart';
 import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:epstudio_base_flutter/epstudio_base_flutter.dart' as base;
 import 'package:flutter/cupertino.dart';
@@ -1131,13 +1132,12 @@ class _MoCAAssessmentPageState extends State<MoCAAssessmentPage> {
     var nowTime = base.DateUtils.dateToStr();
     String id = StringUtil.uuid();
     String name = "MoCA 认知评估";
-    Map map = scaleItems.where((element) => element["title"] == "MoCA").first;
     ReportModel reportModel = ReportModel(
         id: id,
         name: name,
         totalScore: totalScore,
         maxScore: 30,
-        type: map["sub"],
+        type: Scale.moca.toString(),
         severityLevel: resultInfo['level'],
         updateTime: nowTime,
         color: resultInfo['color'],

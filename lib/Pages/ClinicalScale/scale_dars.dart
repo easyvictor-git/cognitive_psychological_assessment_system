@@ -1,4 +1,5 @@
 import 'dart:ui';
+import 'package:cognitive_psychological_assessment_system/Enums/Scale/scale.dart';
 import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:epstudio_base_flutter/epstudio_base_flutter.dart' as base;
 import 'package:flutter/material.dart';
@@ -261,13 +262,12 @@ class _DARSAssessmentPageState extends State<DARSAssessmentPage> {
     var nowTime = base.DateUtils.dateToStr();
     String id = StringUtil.uuid();
     String name = "DARS 快感缺失评定量表";
-    Map map = {"sub": "快感缺失评定"};
     ReportModel reportModel = ReportModel(
         id: id,
         name: name,
         totalScore: totalScore,
         maxScore: maxScore,
-        type: map["sub"],
+        type: Scale.dars.toString(),
         severityLevel: resultData['level'],
         updateTime: nowTime,
         color: resultData['color'],
