@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../Common/Algorithms/paradigm_display_eeg.dart';
 import '../Common/Utils/paradigm_insight_copy.dart';
 import '../Controller/tmt_behavior_controller.dart';
-import 'paradigm_display_report.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/paradigm_display_report.dart';
 
 ParadigmDisplayReportModel buildTmtReportModel({
   required TmtReportData report,
@@ -26,10 +26,15 @@ ParadigmDisplayReportModel buildTmtReportModel({
 
   final aSpl = secondsPerLink(partA);
   final bSpl = secondsPerLink(partB);
-  final switchCost = (partA.isEmpty || partB.isEmpty)
+  final meanA = partA.isEmpty
       ? 0.0
-      : meanOf(partB.map((t) => t.totalDurationMs.toDouble()).toList()) -
-          meanOf(partA.map((t) => t.totalDurationMs.toDouble()).toList());
+      : meanOf(partA.map((t) => t.totalDurationMs.toDouble()).toList());
+  final meanB = partB.isEmpty
+      ? 0.0
+      : meanOf(partB.map((t) => t.totalDurationMs.toDouble()).toList());
+  final switchCost =
+      (partA.isEmpty || partB.isEmpty) ? 0.0 : meanB - meanA;
+  final baRatio = meanA <= 0 ? 0.0 : meanB / meanA;
   final totalClicks = formal.fold<int>(0, (a, t) => a + t.clicks.length);
   final totalErrors = formal.fold<int>(0, (a, t) => a + t.errorCount);
   final errorRate = totalClicks == 0 ? 0.0 : totalErrors / totalClicks;
@@ -149,6 +154,7 @@ ParadigmDisplayReportModel buildTmtReportModel({
       ('A 速度', '${aSpl.toStringAsFixed(2)} s/连'),
       ('B 速度', '${bSpl.toStringAsFixed(2)} s/连'),
       ('B−A', '${(switchCost / 1000).toStringAsFixed(1)} s'),
+      ('B/A', baRatio.toStringAsFixed(2)),
     ],
     rtTrendTitle: '正确点击间隔过程',
     rtTrendLegend: '绿：Part A　青：Part B　橙菱形：错误点击（无间隔）',

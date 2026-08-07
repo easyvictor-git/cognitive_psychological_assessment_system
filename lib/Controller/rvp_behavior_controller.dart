@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math';
 import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -85,26 +84,23 @@ class RvpBehaviorController {
   static const _cloudTable = 't_behavioral_records';
   static const _localDir = 'rvp_behavioral_records';
 
-  /// 非参数灵敏度 A'（Stanislaw & Todorov, 1999 近似）
+  /// 非参数灵敏度 A′（Stanislaw & Todorov, 1999）
   static double? computeAPrime(int hits, int misses, int fa, int cr) {
     final n = hits + misses;
     final f = fa + cr;
     if (n == 0 || f == 0) return null;
-    var hitRate = hits / n;
-    var faRate = fa / f;
-    hitRate = hitRate.clamp(0.01, 0.99);
-    faRate = faRate.clamp(0.01, 0.99);
-    final zHit = _z(hitRate);
-    final zFa = _z(faRate);
-    return (zHit - zFa) / sqrt(2 * 2);
-  }
-
-  static double _z(double p) {
-    // 简单 probit 近似
-    final t = p < 0.5 ? p : 1 - p;
-    final sign = p < 0.5 ? -1.0 : 1.0;
-    final ln = log(t * t * (1 - t * t));
-    return sign * sqrt(-2 * ln);
+    final h = (hits / n).clamp(0.0, 1.0);
+    final falseAlarm = (fa / f).clamp(0.0, 1.0);
+    if (h >= falseAlarm) {
+      final denom = 4 * h * (1 - falseAlarm);
+      if (denom <= 0) return h == falseAlarm ? 0.5 : 1.0;
+      return (0.5 + ((h - falseAlarm) * (1 + h - falseAlarm)) / denom)
+          .clamp(0.0, 1.0);
+    }
+    final denom = 4 * falseAlarm * (1 - h);
+    if (denom <= 0) return 0.0;
+    return (0.5 - ((falseAlarm - h) * (1 + falseAlarm - h)) / denom)
+        .clamp(0.0, 1.0);
   }
 
   RvpReportData buildReport({

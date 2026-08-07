@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../Common/Algorithms/paradigm_display_eeg.dart';
 import '../Common/Utils/paradigm_insight_copy.dart';
 import '../Controller/wcst_behavior_controller.dart';
-import 'paradigm_display_report.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/paradigm_display_report.dart';
 
 ParadigmDisplayReportModel buildWcstReportModel({
   required WcstReportData report,
@@ -43,6 +43,19 @@ ParadigmDisplayReportModel buildWcstReportModel({
     }
   }
 
+  // FMS: streak >= 5 and < 10 then error (Failure to Maintain Set).
+  var fmsCount = 0;
+  streak = 0;
+  for (final trial in formal) {
+    if (trial.isCorrect) {
+      streak++;
+    } else {
+      if (streak >= 5 && streak < 10) fmsCount++;
+      streak = 0;
+    }
+  }
+  final fmsRate = formal.isEmpty ? 0.0 : fmsCount / formal.length;
+
   final axes = [
     DisplayRadarAxis(
       label: '规则达成',
@@ -68,7 +81,12 @@ ParadigmDisplayReportModel buildWcstReportModel({
     ),
     DisplayRadarAxis(
       label: '定势维持',
-      score: referencePercentile(accuracy, mean: 0.78, sd: 0.10),
+      score: referencePercentile(
+        fmsRate,
+        mean: 0.05,
+        sd: 0.04,
+        higherIsBetter: false,
+      ),
     ),
     DisplayRadarAxis(
       label: '学习效率',
@@ -92,7 +110,7 @@ ParadigmDisplayReportModel buildWcstReportModel({
         '规则达成': '规则习得能力',
         '转换灵活': '认知转换灵活性',
         '概念形成': '概念形成速度',
-        '定势维持': '正确定势维持',
+        '定势维持': '定势维持失败控制',
         '学习效率': '非固着学习效率',
       },
       behaviorName: '固着错误率',
@@ -120,7 +138,7 @@ ParadigmDisplayReportModel buildWcstReportModel({
         goodColor: const Color(0xFF16A34A),
       ),
       DisplayOutcomeRow(
-        label: '固着',
+        label: '固着错误',
         goodLabel: '非固着错误 $nonPerseErrors',
         badLabel: '固着错误 $perse',
         goodRate: (1 - perseRate).clamp(0.0, 1.0),
@@ -129,23 +147,32 @@ ParadigmDisplayReportModel buildWcstReportModel({
     ],
     miniMetrics: [
       ('类别数', '${report.categoriesCompleted}'),
+      ('FMS', '$fmsCount'),
       ('正确率', '${(accuracy * 100).toStringAsFixed(1)}%'),
       ('正确 RT', '${medianRt.toStringAsFixed(0)} ms'),
     ],
-    rtTrendTitle: '分类反应速度与规则转换',
-    rtTrendLegend: '绿：正确　橙：非固着错误　红：固着错误',
-    rtPoints: [
-      for (var i = 0; i < formal.length; i++)
-        DisplayRtPoint(
-          index: i,
-          rt: formal[i].rt?.toDouble(),
-          color: formal[i].isCorrect
-              ? const Color(0xFF16A34A)
-              : formal[i].isPerseverative
-                  ? const Color(0xFFDC2626)
-                  : const Color(0xFFF97316),
-        ),
-    ],
+    behaviorChart2: () {
+      const window = 10;
+      final pts = <DisplayChartPoint>[];
+      for (var i = 0; i < formal.length; i++) {
+        final start = i - window + 1;
+        final slice = formal.sublist(start < 0 ? 0 : start, i + 1);
+        final acc = slice.where((t) => t.isCorrect).length / slice.length;
+        pts.add(DisplayChartPoint(i.toDouble(), acc * 100));
+      }
+      return DisplayLineSeriesChart(
+        title: '滚动正确率（窗口 10）',
+        legend: '绿：近 10 试次正确率',
+        yLabel: '%',
+        series: [
+          DisplayChartSeries(
+            name: '滚动正确率',
+            color: const Color(0xFF16A34A),
+            points: pts,
+          ),
+        ],
+      );
+    }(),
     focusErpLabel: '错误反馈',
     controlErpLabel: '正确反馈',
     eegResult: eegResult,

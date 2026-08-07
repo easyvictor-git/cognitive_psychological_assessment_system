@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../Colors/app_style.dart';
+import '../Common/Algorithms/paradigm_display_eeg.dart';
 import '../Common/Utils/paradigm_eeg_session_tracker.dart';
 import '../Common/Utils/paradigm_game_helpers.dart';
 import '../Common/Utils/paradigm_tutorial_copy.dart';
@@ -15,9 +16,9 @@ import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
 import '../Widget/paradigm_config_widgets.dart';
 import '../Widget/paradigm_tutorial_page.dart';
-import '../Widget/paradigm_participant_report.dart';
 import '../Controller/motor_behavior_controller.dart';
 import '../States/global_state.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/motor_combined_rpt.dart';
 import 'motor_task_config.dart';
 
 export 'motor_task_config.dart'
@@ -485,6 +486,9 @@ class _MotorGameEngineState extends State<MotorGameEngine> with SingleTickerProv
       meanSpatialErrorPx: MotorBehaviorController.meanSpatialErrorPx(_trials),
     );
     final pid = report.guineaPigId;
+    final eegBlocks = ParadigmEegSessionTracker.instance.blocks
+        .map((block) => Map<String, dynamic>.from(block))
+        .toList();
     final eegMeta = ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
     if (pid != null && pid.isNotEmpty) {
       ParadigmEegSessionTracker.instance.setBehavioralRecordId(report.recordId);
@@ -496,50 +500,35 @@ class _MotorGameEngineState extends State<MotorGameEngine> with SingleTickerProv
       }
       await _ctrl.uploadToCloud(localId, eegSessionMeta: eegMeta);
     }
+
+    ParadigmDisplayEegResult? eegResult;
+    String? eegProcessingError;
+    try {
+      final eegInput = await ParadigmEegCsvLoader.load(
+        blocks: eegBlocks,
+        trials: motorTrialsToOnsets(report.trials),
+        recordingPath: recPath,
+        paradigmLabel: 'Motor',
+      );
+      eegResult = await ParadigmDisplayEegProcessor.processForReport(
+        eegInput.eeg,
+        eegInput.epochs,
+        ParadigmDisplayEegProfile.motor,
+      );
+    } catch (error) {
+      eegProcessingError = error.toString();
+    }
+
     ParadigmEegSessionTracker.instance.clear();
     if (mounted) {
-      final nav = Navigator.of(context);
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (_) => ParadigmParticipantReportPage(
-            taskTitle: widget.config.isScreening ? '运动筛查 Motor' : '运动控制 Motor',
-            domainLine: widget.config.isScreening
-                ? 'CANTAB 感觉运动基线：确认看清屏幕、理解点击指令，供后续认知任务对照'
-                : 'Fitts 式指向精度（进阶模式，非标准筛查）',
+          builder: (_) => MotorCombinedReportView(
+            report: report,
+            eegResult: eegResult,
+            eegProcessingError: eegProcessingError,
             endReason: reason,
-            accentStart: const Color(0xFF14B8A6),
-            accentEnd: const Color(0xFF0F766E),
-            heroLabel: report.rtMeanMs != null ? '平均反应时' : null,
-            heroValue: report.rtMeanMs != null ? '${report.rtMeanMs!.toStringAsFixed(0)} ms' : null,
-            heroHint: report.rtMeanMs != null
-                ? ParadigmParticipantReportPage.rtEncouragement(report.rtMeanMs!)
-                : null,
-            summaryMetrics: [
-              ParadigmReportMetric(label: '完成试次', value: '${report.totalTrials}', icon: Icons.gps_fixed),
-              if (report.meanSpatialErrorPx != null)
-                ParadigmReportMetric(
-                  label: '平均空间误差',
-                  value: '${report.meanSpatialErrorPx!.toStringAsFixed(1)} px',
-                  hint: '触控点与目标中心的距离，越小越准',
-                  icon: Icons.center_focus_strong,
-                ),
-              if (!widget.config.isScreening && report.hitRate != null)
-                ParadigmReportMetric(
-                  label: '圆内命中率',
-                  value: '${(report.hitRate! * 100).toStringAsFixed(0)}%',
-                  icon: Icons.my_location,
-                ),
-            ],
-            insightLines: widget.config.isScreening
-                ? const [
-                    '本任务无认知负荷，仅测量视觉-运动速度与手眼协调。',
-                    '数据用于排除后续测验中因视力、震颤等造成的纯操作困难。',
-                  ]
-                : const [
-                    '快速准确指向目标反映手眼协调与运动执行效率。',
-                  ],
-            onDone: () => nav.pop(),
           ),
         ),
       );

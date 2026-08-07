@@ -44,6 +44,136 @@ class DisplayRtPoint {
   });
 }
 
+abstract class DisplayBehaviorChart2 {
+  const DisplayBehaviorChart2();
+  String get title;
+  String get legend;
+}
+
+class DisplayRtTrendChart extends DisplayBehaviorChart2 {
+  @override
+  final String title;
+  @override
+  final String legend;
+  final List<DisplayRtPoint> points;
+
+  const DisplayRtTrendChart({
+    required this.title,
+    required this.legend,
+    required this.points,
+  });
+}
+
+class DisplayChartPoint {
+  final double x;
+  final double y;
+
+  const DisplayChartPoint(this.x, this.y);
+}
+
+class DisplayChartSeries {
+  final String name;
+  final Color color;
+  final List<DisplayChartPoint> points;
+  final bool useRightAxis;
+
+  const DisplayChartSeries({
+    required this.name,
+    required this.color,
+    required this.points,
+    this.useRightAxis = false,
+  });
+}
+
+/// Multi-series line (optional dual Y). X can be category indices with [categoryLabels].
+class DisplayLineSeriesChart extends DisplayBehaviorChart2 {
+  @override
+  final String title;
+  @override
+  final String legend;
+  final String yLabel;
+  final String? y2Label;
+  final List<String>? categoryLabels;
+  final List<DisplayChartSeries> series;
+
+  const DisplayLineSeriesChart({
+    required this.title,
+    required this.legend,
+    required this.yLabel,
+    this.y2Label,
+    this.categoryLabels,
+    required this.series,
+  });
+}
+
+/// Simplified box/violin stand-in: median + IQR bar per category.
+class DisplayCategoryStat {
+  final String label;
+  final double median;
+  final double q1;
+  final double q3;
+  final Color color;
+
+  const DisplayCategoryStat({
+    required this.label,
+    required this.median,
+    required this.q1,
+    required this.q3,
+    required this.color,
+  });
+}
+
+class DisplayCategoryStatChart extends DisplayBehaviorChart2 {
+  @override
+  final String title;
+  @override
+  final String legend;
+  final String yLabel;
+  final List<DisplayCategoryStat> categories;
+
+  const DisplayCategoryStatChart({
+    required this.title,
+    required this.legend,
+    required this.yLabel,
+    required this.categories,
+  });
+}
+
+class DisplaySequencePoint {
+  final int index;
+  final int categoryIndex;
+  final Color color;
+  final double size;
+
+  const DisplaySequencePoint({
+    required this.index,
+    required this.categoryIndex,
+    required this.color,
+    this.size = 1.0,
+  });
+}
+
+/// Sequence / bubble track with optional continuous overlay (e.g. balance line on right axis).
+class DisplaySequenceChart extends DisplayBehaviorChart2 {
+  @override
+  final String title;
+  @override
+  final String legend;
+  final List<String> categoryLabels;
+  final List<DisplaySequencePoint> points;
+  final List<DisplayChartPoint>? overlayLine;
+  final String? overlayLabel;
+
+  const DisplaySequenceChart({
+    required this.title,
+    required this.legend,
+    required this.categoryLabels,
+    required this.points,
+    this.overlayLine,
+    this.overlayLabel,
+  });
+}
+
 class ParadigmDisplayReportModel {
   final String title;
   final String appBarTitle;
@@ -55,6 +185,7 @@ class ParadigmDisplayReportModel {
   final String outcomeTitle;
   final List<DisplayOutcomeRow> outcomes;
   final List<(String, String)> miniMetrics;
+  final DisplayBehaviorChart2 behaviorChart2;
   final String rtTrendTitle;
   final String rtTrendLegend;
   final List<DisplayRtPoint> rtPoints;
@@ -63,7 +194,7 @@ class ParadigmDisplayReportModel {
   final ParadigmDisplayEegResult? eegResult;
   final String? eegProcessingError;
 
-  const ParadigmDisplayReportModel({
+  ParadigmDisplayReportModel({
     required this.title,
     required this.appBarTitle,
     required this.startTimeMs,
@@ -74,14 +205,20 @@ class ParadigmDisplayReportModel {
     required this.outcomeTitle,
     required this.outcomes,
     required this.miniMetrics,
-    required this.rtTrendTitle,
-    required this.rtTrendLegend,
-    required this.rtPoints,
+    DisplayBehaviorChart2? behaviorChart2,
+    this.rtTrendTitle = '',
+    this.rtTrendLegend = '',
+    this.rtPoints = const [],
     required this.focusErpLabel,
     required this.controlErpLabel,
     required this.eegResult,
     required this.eegProcessingError,
-  });
+  }) : behaviorChart2 = behaviorChart2 ??
+            DisplayRtTrendChart(
+              title: rtTrendTitle,
+              legend: rtTrendLegend,
+              points: rtPoints,
+            );
 
   int get overallScore {
     if (radarAxes.isEmpty) return 0;
@@ -122,6 +259,21 @@ double medianOf(List<double> values) {
   return sorted.length.isOdd
       ? sorted[middle]
       : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
+(double q1, double med, double q3) quartiles(List<double> xs) {
+  if (xs.isEmpty) return (0.0, 0.0, 0.0);
+  final sorted = List<double>.from(xs)..sort();
+  double at(double p) {
+    if (sorted.length == 1) return sorted.first;
+    final i = (sorted.length - 1) * p;
+    final lo = i.floor();
+    final hi = i.ceil();
+    if (lo == hi) return sorted[lo];
+    return sorted[lo] + (sorted[hi] - sorted[lo]) * (i - lo);
+  }
+
+  return (at(0.25), at(0.5), at(0.75));
 }
 
 double meanOf(List<double> values) {
@@ -188,7 +340,7 @@ class ParadigmDisplayReportContent extends StatelessWidget {
               const SizedBox(height: 12),
               _OutcomeCard(model: model),
               const SizedBox(height: 12),
-              _RtTrendCard(model: model),
+              _BehaviorChart2Card(chart: model.behaviorChart2),
               const SizedBox(height: 12),
               _TopographyCard(result: model.eegResult),
               const SizedBox(height: 12),
@@ -259,7 +411,7 @@ class ParadigmDisplayReportContent extends StatelessWidget {
                           children: [
                             _OutcomeCard(model: model),
                             const SizedBox(height: 12),
-                            _RtTrendCard(model: model),
+                            _BehaviorChart2Card(chart: model.behaviorChart2),
                             const SizedBox(height: 12),
                             _TopographyCard(result: model.eegResult),
                           ],
@@ -676,32 +828,42 @@ class _OutcomeBar extends StatelessWidget {
   }
 }
 
-class _RtTrendCard extends StatelessWidget {
-  final ParadigmDisplayReportModel model;
-  const _RtTrendCard({required this.model});
+class _BehaviorChart2Card extends StatelessWidget {
+  final DisplayBehaviorChart2 chart;
+  const _BehaviorChart2Card({required this.chart});
 
   @override
-  Widget build(BuildContext context) => _ReportCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              model.rtTrendTitle,
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              height: 200,
-              width: double.infinity,
-              child: CustomPaint(painter: _RtTrendPainter(model.rtPoints)),
-            ),
-            Text(
-              model.rtTrendLegend,
-              style: const TextStyle(fontSize: 10, color: Colors.black54),
-            ),
-          ],
-        ),
-      );
+  Widget build(BuildContext context) {
+    final painter = switch (chart) {
+      DisplayRtTrendChart c => _RtTrendPainter(c.points),
+      DisplayLineSeriesChart c => _LineSeriesPainter(c),
+      DisplayCategoryStatChart c => _CategoryStatPainter(c),
+      DisplaySequenceChart c => _SequencePainter(c),
+      _ => _RtTrendPainter(const []),
+    };
+    return _ReportCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            chart.title,
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 220,
+            width: double.infinity,
+            child: CustomPaint(painter: painter),
+          ),
+          Text(
+            chart.legend,
+            softWrap: true,
+            style: const TextStyle(fontSize: 10, color: Colors.black54, height: 1.35),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _RtTrendPainter extends CustomPainter {
@@ -735,25 +897,19 @@ class _RtTrendPainter extends CustomPainter {
     );
 
     if (points.isEmpty) {
-      final empty = TextPainter(
-        text: const TextSpan(
-          text: '暂无试次数据',
-          style: TextStyle(fontSize: 11, color: Colors.black38),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      empty.paint(
-        canvas,
-        Offset(
-          plot.center.dx - empty.width / 2,
-          plot.center.dy - empty.height / 2,
-        ),
-      );
+      _chartDrawEmpty(canvas, plot);
       return;
     }
 
-    final rts = points.where((p) => p.rt != null).map((p) => p.rt!).toList();
+    final rts = points
+        .where((p) => p.rt != null && p.rt!.isFinite && p.rt! >= 0)
+        .map((p) => p.rt!)
+        .toList();
     final maxRt = rts.isEmpty ? 800.0 : max(400.0, rts.reduce(max) * 1.12);
+    if (!maxRt.isFinite || maxRt <= 0) {
+      _chartDrawEmpty(canvas, plot);
+      return;
+    }
     final yTicks = _niceTicks(maxRt);
 
     for (final tick in yTicks) {
@@ -795,8 +951,9 @@ class _RtTrendPainter extends CustomPainter {
     final linePts = <Offset>[];
     for (var i = 0; i < n; i++) {
       final p = points[i];
-      if (p.rt == null) continue;
-      linePts.add(Offset(_xFor(i, n, plot), _yForRt(p.rt!, maxRt, plot)));
+      final rt = p.rt;
+      if (rt == null || !rt.isFinite || rt < 0) continue;
+      linePts.add(Offset(_xFor(i, n, plot), _yForRt(rt, maxRt, plot)));
     }
     if (linePts.length >= 2) {
       final path = Path()..moveTo(linePts.first.dx, linePts.first.dy);
@@ -815,12 +972,13 @@ class _RtTrendPainter extends CustomPainter {
     for (var i = 0; i < n; i++) {
       final point = points[i];
       final x = _xFor(i, n, plot);
-      if (point.rt == null) {
+      final rt = point.rt;
+      if (rt == null || !rt.isFinite || rt < 0) {
         final y = plot.bottom - point.nullBand.clamp(0.0, 1.0) * plot.height;
         _drawDiamond(canvas, Offset(x, y), 4.2, point.color);
         continue;
       }
-      final y = _yForRt(point.rt!, maxRt, plot);
+      final y = _yForRt(rt, maxRt, plot);
       canvas.drawCircle(Offset(x, y), 3.2, Paint()..color = point.color);
       canvas.drawCircle(
         Offset(x, y),
@@ -887,6 +1045,495 @@ class _RtTrendPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _RtTrendPainter oldDelegate) =>
       oldDelegate.points != points;
+}
+
+class _LineSeriesPainter extends CustomPainter {
+  final DisplayLineSeriesChart chart;
+  const _LineSeriesPainter(this.chart);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final hasRight = chart.series.any((s) => s.useRightAxis);
+    const leftPad = 40.0;
+    final rightPad = hasRight ? 40.0 : 12.0;
+    const topPad = 12.0;
+    const bottomPad = 28.0;
+    final plot = Rect.fromLTRB(
+      leftPad,
+      topPad,
+      size.width - rightPad,
+      size.height - bottomPad,
+    );
+    _chartFillPlot(canvas, plot);
+
+    final allPts = chart.series
+        .expand((s) => s.points)
+        .where((p) => p.x.isFinite && p.y.isFinite)
+        .toList();
+    if (allPts.isEmpty) {
+      _chartDrawEmpty(canvas, plot);
+      return;
+    }
+
+    final leftSeries = chart.series.where((s) => !s.useRightAxis).toList();
+    final rightSeries = chart.series.where((s) => s.useRightAxis).toList();
+    final leftYs = leftSeries
+        .expand((s) => s.points.map((p) => p.y))
+        .where((y) => y.isFinite)
+        .toList();
+    final rightYs = rightSeries
+        .expand((s) => s.points.map((p) => p.y))
+        .where((y) => y.isFinite)
+        .toList();
+    final xs = allPts.map((p) => p.x).toList();
+    final minX = xs.reduce(min);
+    final maxX = xs.reduce(max);
+
+    // Left/right scales stay independent; empty side gets a sane placeholder.
+    final leftRange = _chartAxisRange(leftYs.isEmpty ? const [0.0, 1.0] : leftYs);
+    final rightRange =
+        _chartAxisRange(rightYs.isEmpty ? const [0.0, 1.0] : rightYs);
+
+    for (final tick in _chartTicks(leftRange.$1, leftRange.$2)) {
+      final y = _chartMapY(tick, leftRange.$1, leftRange.$2, plot);
+      _chartDashH(canvas, Offset(plot.left, y), Offset(plot.right, y));
+      _chartAxisLabel(
+        canvas,
+        _chartFmt(tick),
+        Offset(plot.left - 4, y),
+        alignRight: true,
+      );
+    }
+    if (hasRight && rightYs.isNotEmpty) {
+      for (final tick in _chartTicks(rightRange.$1, rightRange.$2)) {
+        final y = _chartMapY(tick, rightRange.$1, rightRange.$2, plot);
+        _chartAxisLabel(
+          canvas,
+          _chartFmt(tick),
+          Offset(plot.right + 4, y),
+          alignRight: false,
+        );
+      }
+    }
+
+    final labels = chart.categoryLabels;
+    if (labels != null && labels.isNotEmpty) {
+      for (var i = 0; i < labels.length; i++) {
+        final x = _chartMapX(
+          i.toDouble(),
+          0,
+          max(1, labels.length - 1).toDouble(),
+          plot,
+        );
+        _chartAxisLabel(
+          canvas,
+          labels[i],
+          Offset(x, plot.bottom + 6),
+          center: true,
+        );
+      }
+    } else {
+      for (final tick in _chartTicks(minX, maxX)) {
+        final x = _chartMapX(tick, minX, maxX, plot);
+        _chartAxisLabel(
+          canvas,
+          _chartFmt(tick),
+          Offset(x, plot.bottom + 6),
+          center: true,
+        );
+      }
+    }
+
+    _chartAxisLabel(canvas, chart.yLabel, Offset(4, topPad - 2));
+    if (chart.y2Label != null && rightYs.isNotEmpty) {
+      _chartAxisLabel(
+        canvas,
+        chart.y2Label!,
+        Offset(size.width - 4, topPad - 2),
+        alignRight: true,
+      );
+    }
+
+    for (final series in chart.series) {
+      if (series.points.isEmpty) continue;
+      final range = series.useRightAxis ? rightRange : leftRange;
+      final path = Path();
+      var started = false;
+      for (final p in series.points) {
+        if (!p.x.isFinite || !p.y.isFinite) {
+          started = false;
+          continue;
+        }
+        final o = Offset(
+          _chartMapX(p.x, minX, maxX, plot),
+          _chartMapY(p.y, range.$1, range.$2, plot),
+        );
+        if (!started) {
+          path.moveTo(o.dx, o.dy);
+          started = true;
+        } else {
+          path.lineTo(o.dx, o.dy);
+        }
+      }
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = series.color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2,
+      );
+      for (final p in series.points) {
+        if (!p.x.isFinite || !p.y.isFinite) continue;
+        final o = Offset(
+          _chartMapX(p.x, minX, maxX, plot),
+          _chartMapY(p.y, range.$1, range.$2, plot),
+        );
+        canvas.drawCircle(o, 3.0, Paint()..color = series.color);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _LineSeriesPainter oldDelegate) =>
+      oldDelegate.chart != chart;
+}
+
+class _CategoryStatPainter extends CustomPainter {
+  final DisplayCategoryStatChart chart;
+  const _CategoryStatPainter(this.chart);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const leftPad = 40.0;
+    const rightPad = 12.0;
+    const topPad = 12.0;
+    const bottomPad = 28.0;
+    final plot = Rect.fromLTRB(
+      leftPad,
+      topPad,
+      size.width - rightPad,
+      size.height - bottomPad,
+    );
+    _chartFillPlot(canvas, plot);
+    if (chart.categories.isEmpty) {
+      _chartDrawEmpty(canvas, plot);
+      return;
+    }
+
+    final ys = <double>[];
+    for (final c in chart.categories) {
+      final q1 = min(c.q1, c.q3);
+      final q3 = max(c.q1, c.q3);
+      final med = c.median;
+      for (final v in [q1, med, q3]) {
+        if (v.isFinite) ys.add(v);
+      }
+    }
+    if (ys.isEmpty) {
+      _chartDrawEmpty(canvas, plot);
+      return;
+    }
+    final range = _chartAxisRange(ys);
+    for (final tick in _chartTicks(range.$1, range.$2)) {
+      final y = _chartMapY(tick, range.$1, range.$2, plot);
+      _chartDashH(canvas, Offset(plot.left, y), Offset(plot.right, y));
+      _chartAxisLabel(
+        canvas,
+        _chartFmt(tick),
+        Offset(plot.left - 4, y),
+        alignRight: true,
+      );
+    }
+    _chartAxisLabel(canvas, chart.yLabel, Offset(4, topPad - 2));
+
+    final n = chart.categories.length;
+    for (var i = 0; i < n; i++) {
+      final c = chart.categories[i];
+      var q1 = c.q1.isFinite ? c.q1 : 0.0;
+      var q3 = c.q3.isFinite ? c.q3 : 0.0;
+      var med = c.median.isFinite ? c.median : 0.0;
+      if (q1 > q3) {
+        final tmp = q1;
+        q1 = q3;
+        q3 = tmp;
+      }
+      med = med.clamp(q1, q3);
+      final x = plot.left + plot.width * ((i + 0.5) / n);
+      final y1 = _chartMapY(q1, range.$1, range.$2, plot);
+      final y3 = _chartMapY(q3, range.$1, range.$2, plot);
+      final yMed = _chartMapY(med, range.$1, range.$2, plot);
+      canvas.drawLine(
+        Offset(x, y1),
+        Offset(x, y3),
+        Paint()
+          ..color = c.color.withOpacity(0.85)
+          ..strokeWidth = 10
+          ..strokeCap = StrokeCap.round,
+      );
+      canvas.drawLine(
+        Offset(x - 10, yMed),
+        Offset(x + 10, yMed),
+        Paint()
+          ..color = c.color
+          ..strokeWidth = 2.5
+          ..strokeCap = StrokeCap.round,
+      );
+      _chartAxisLabel(canvas, c.label, Offset(x, plot.bottom + 6), center: true);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CategoryStatPainter oldDelegate) =>
+      oldDelegate.chart != chart;
+}
+
+class _SequencePainter extends CustomPainter {
+  final DisplaySequenceChart chart;
+  const _SequencePainter(this.chart);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final hasOverlay = chart.overlayLine != null &&
+        chart.overlayLine!.any((p) => p.x.isFinite && p.y.isFinite);
+    const leftPad = 44.0;
+    final rightPad = hasOverlay ? 40.0 : 12.0;
+    const topPad = 12.0;
+    const bottomPad = 28.0;
+    final plot = Rect.fromLTRB(
+      leftPad,
+      topPad,
+      size.width - rightPad,
+      size.height - bottomPad,
+    );
+    _chartFillPlot(canvas, plot);
+
+    final cats = chart.categoryLabels;
+    if (cats.isEmpty || chart.points.isEmpty) {
+      _chartDrawEmpty(canvas, plot);
+      return;
+    }
+
+    final nCat = cats.length;
+    for (var i = 0; i < nCat; i++) {
+      final y = plot.top + plot.height * ((i + 0.5) / nCat);
+      _chartDashH(canvas, Offset(plot.left, y), Offset(plot.right, y));
+      _chartAxisLabel(
+        canvas,
+        cats[i],
+        Offset(plot.left - 4, y),
+        alignRight: true,
+      );
+    }
+
+    final maxIndex = chart.points.map((p) => p.index).reduce(max);
+    final xMax = max(1, maxIndex).toDouble();
+    final xStep = max(1, maxIndex ~/ 5);
+    for (var i = 0; i <= maxIndex; i += xStep) {
+      final x = _chartMapX(i.toDouble(), 0, xMax, plot);
+      _chartAxisLabel(
+        canvas,
+        '${i + 1}',
+        Offset(x, plot.bottom + 6),
+        center: true,
+      );
+    }
+
+    if (hasOverlay) {
+      final overlay = chart.overlayLine!
+          .where((p) => p.x.isFinite && p.y.isFinite)
+          .toList();
+      if (overlay.isEmpty) {
+        // Keep category track; skip broken overlay.
+      } else {
+        final ys = overlay.map((p) => p.y).toList();
+        final range = _chartAxisRange(ys);
+        for (final tick in _chartTicks(range.$1, range.$2)) {
+          final y = _chartMapY(tick, range.$1, range.$2, plot);
+          _chartAxisLabel(
+            canvas,
+            _chartFmt(tick),
+            Offset(plot.right + 4, y),
+            alignRight: false,
+          );
+        }
+        final path = Path();
+        for (var i = 0; i < overlay.length; i++) {
+          final p = overlay[i];
+          final o = Offset(
+            _chartMapX(p.x, 0, xMax, plot),
+            _chartMapY(p.y, range.$1, range.$2, plot),
+          );
+          if (i == 0) {
+            path.moveTo(o.dx, o.dy);
+          } else {
+            path.lineTo(o.dx, o.dy);
+          }
+        }
+        canvas.drawPath(
+          path,
+          Paint()
+            ..color = const Color(0xFF64748B)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.6,
+        );
+        if (chart.overlayLabel != null) {
+          _chartAxisLabel(
+            canvas,
+            chart.overlayLabel!,
+            Offset(size.width - 4, topPad - 2),
+            alignRight: true,
+          );
+        }
+      }
+    }
+
+    for (final p in chart.points) {
+      final cat = p.categoryIndex.clamp(0, nCat - 1);
+      final x = _chartMapX(p.index.toDouble(), 0, xMax, plot);
+      final y = plot.top + plot.height * ((cat + 0.5) / nCat);
+      final r = 3.2 * p.size.clamp(0.5, 1.5);
+      canvas.drawCircle(Offset(x, y), r, Paint()..color = p.color);
+      canvas.drawCircle(
+        Offset(x, y),
+        r,
+        Paint()
+          ..color = Colors.white.withOpacity(0.35)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.8,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SequencePainter oldDelegate) =>
+      oldDelegate.chart != chart;
+}
+
+void _chartFillPlot(Canvas canvas, Rect plot) {
+  canvas.drawRect(
+    plot,
+    Paint()
+      ..color = const Color(0xFFF8FAFC)
+      ..style = PaintingStyle.fill,
+  );
+  canvas.drawRect(
+    plot,
+    Paint()
+      ..color = Colors.black12
+      ..style = PaintingStyle.stroke,
+  );
+}
+
+void _chartDrawEmpty(Canvas canvas, Rect plot) {
+  final empty = TextPainter(
+    text: const TextSpan(
+      text: '暂无数据',
+      style: TextStyle(fontSize: 11, color: Colors.black38),
+    ),
+    textDirection: TextDirection.ltr,
+  )..layout();
+  empty.paint(
+    canvas,
+    Offset(
+      plot.center.dx - empty.width / 2,
+      plot.center.dy - empty.height / 2,
+    ),
+  );
+}
+
+(double, double) _chartAxisRange(List<double> ys) {
+  final finite = ys.where((y) => y.isFinite).toList();
+  if (finite.isEmpty) return (0.0, 1.0);
+  var lo = finite.reduce(min);
+  var hi = finite.reduce(max);
+  if ((hi - lo).abs() < 1e-9) {
+    final pad = max(1.0, lo.abs() * 0.08);
+    lo -= pad;
+    hi += pad;
+  } else {
+    final pad = (hi - lo) * 0.08;
+    lo -= pad;
+    hi += pad;
+  }
+  if (!lo.isFinite || !hi.isFinite || hi <= lo) return (0.0, 1.0);
+  return (lo, hi);
+}
+
+List<double> _chartTicks(double lo, double hi) {
+  if (!lo.isFinite || !hi.isFinite) return const [0.0, 1.0];
+  final span = hi - lo;
+  if (span <= 0) return [lo.isFinite ? lo : 0.0];
+  final rough = span / 4;
+  if (!rough.isFinite || rough <= 0) return [(lo + hi) / 2];
+  final mag = pow(10, (log(rough) / ln10).floor()).toDouble();
+  if (!mag.isFinite || mag <= 0) return [(lo + hi) / 2];
+  var step = mag;
+  if (rough / mag >= 5) {
+    step = 5 * mag;
+  } else if (rough / mag >= 2) {
+    step = 2 * mag;
+  }
+  final start = (lo / step).ceil() * step;
+  final ticks = <double>[];
+  for (var v = start; v <= hi + 1e-9; v += step) {
+    if (v.isFinite) ticks.add(v);
+    if (ticks.length > 12) break;
+  }
+  if (ticks.isEmpty) ticks.add((lo + hi) / 2);
+  return ticks;
+}
+
+double _chartMapX(double x, double minX, double maxX, Rect plot) {
+  final span = max(1e-9, maxX - minX);
+  return plot.left + plot.width * ((x - minX) / span);
+}
+
+double _chartMapY(double y, double minY, double maxY, Rect plot) {
+  final span = max(1e-9, maxY - minY);
+  return plot.bottom - plot.height * ((y - minY) / span);
+}
+
+String _chartFmt(double v) {
+  if (v.abs() >= 1000) return v.toStringAsFixed(0);
+  if (v.abs() >= 10) return v.toStringAsFixed(v == v.roundToDouble() ? 0 : 1);
+  return v.toStringAsFixed(v.abs() >= 1 ? 1 : 2);
+}
+
+void _chartAxisLabel(
+  Canvas canvas,
+  String text,
+  Offset anchor, {
+  bool alignRight = false,
+  bool center = false,
+}) {
+  final tp = TextPainter(
+    text: TextSpan(
+      text: text,
+      style: const TextStyle(fontSize: 8, color: Colors.black45),
+    ),
+    textDirection: TextDirection.ltr,
+  )..layout();
+  var dx = anchor.dx;
+  if (alignRight) dx -= tp.width;
+  if (center) dx -= tp.width / 2;
+  tp.paint(canvas, Offset(dx, anchor.dy - (center || alignRight ? 5 : 0)));
+}
+
+void _chartDashH(Canvas canvas, Offset a, Offset b) {
+  const dash = 4.0;
+  const gap = 3.0;
+  var x = a.dx;
+  final paint = Paint()
+    ..color = const Color(0xFFE2E8F0)
+    ..strokeWidth = 1;
+  while (x < b.dx) {
+    canvas.drawLine(
+      Offset(x, a.dy),
+      Offset(min(x + dash, b.dx), a.dy),
+      paint,
+    );
+    x += dash + gap;
+  }
 }
 
 class _TopographyCard extends StatelessWidget {

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../Common/Algorithms/paradigm_display_eeg.dart';
 import '../Common/Utils/paradigm_insight_copy.dart';
 import '../Controller/rt_behavior_controller.dart';
-import 'paradigm_display_report.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/paradigm_display_report.dart';
 
 bool _rtIsCorrect(RtTrialData t) {
   if (t.isMiss || t.isPremature) return false;
@@ -83,10 +83,9 @@ ParadigmDisplayReportModel buildRtReportModel({
     DisplayRadarAxis(
       label: '等待控制',
       score: referencePercentile(
-        prematureRate,
-        mean: 0.05,
+        1 - prematureRate,
+        mean: 0.95,
         sd: 0.04,
-        higherIsBetter: false,
       ),
     ),
   ];
@@ -149,6 +148,11 @@ ParadigmDisplayReportModel buildRtReportModel({
         DisplayRtPoint(
           index: i,
           rt: formal[i].rt?.toDouble(),
+          nullBand: (formal[i].isMiss ||
+                  formal[i].isPremature ||
+                  formal[i].rt == null)
+              ? 0.42
+              : 0.08,
           color: !_rtIsCorrect(formal[i])
               ? const Color(0xFFF97316)
               : formal[i].difficultyLevel >= 2

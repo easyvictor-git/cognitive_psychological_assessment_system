@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../Common/Algorithms/paradigm_display_eeg.dart';
 import '../Common/Utils/paradigm_insight_copy.dart';
 import '../Controller/stroop_behavior_controller.dart';
-import 'paradigm_display_report.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/paradigm_display_report.dart';
 
 ParadigmDisplayReportModel buildStroopReportModel({
   required StroopReportData report,

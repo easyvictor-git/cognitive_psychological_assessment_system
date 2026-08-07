@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../Common/Algorithms/paradigm_display_eeg.dart';
 import '../Common/Utils/paradigm_insight_copy.dart';
 import '../Controller/swm_behavior_controller.dart';
-import 'paradigm_display_report.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/paradigm_display_report.dart';
 
 ParadigmDisplayReportModel buildSwmReportModel({
   required SwmReportData report,
@@ -31,12 +31,16 @@ ParadigmDisplayReportModel buildSwmReportModel({
           ? 0.0
           : formal.map((t) => t.strategyScore).reduce((a, b) => a + b) /
               formal.length);
-  final excessTouches = formal.isEmpty
+  final totalTouches = formal.fold<int>(0, (a, t) => a + t.touches.length);
+  final minTouches = formal.fold<int>(0, (a, t) => a + t.tokensRequired);
+  final excessRatio = totalTouches <= 0
       ? 0.0
-      : formal
-              .map((t) => (t.touches.length - t.tokensRequired).clamp(0, 99))
-              .reduce((a, b) => a + b) /
-          formal.length;
+      : ((totalTouches - minTouches).clamp(0, totalTouches)) / totalTouches;
+  final tokensFound = formal.fold<int>(0, (a, t) => a + t.tokensFound);
+  final totalMs = formal.fold<int>(0, (a, t) => a + (t.durationMs ?? 0));
+  final tokensPerMin =
+      totalMs <= 0 ? 0.0 : tokensFound / (totalMs / 60000.0);
+  final completionEff = completion * tokensPerMin;
   final durations = formal
       .where((t) => t.durationMs != null)
       .map((t) => t.durationMs!.toDouble())
@@ -74,15 +78,15 @@ ParadigmDisplayReportModel buildSwmReportModel({
     DisplayRadarAxis(
       label: '搜索效率',
       score: referencePercentile(
-        excessTouches,
-        mean: 3.0,
-        sd: 2.0,
+        excessRatio,
+        mean: 0.25,
+        sd: 0.15,
         higherIsBetter: false,
       ),
     ),
     DisplayRadarAxis(
       label: '完成效能',
-      score: referencePercentile(completion, mean: 0.90, sd: 0.10),
+      score: referencePercentile(completionEff, mean: 8.0, sd: 3.0),
     ),
   ];
   return ParadigmDisplayReportModel(
@@ -136,25 +140,48 @@ ParadigmDisplayReportModel buildSwmReportModel({
       ),
     ],
     miniMetrics: [
-      ('策略分', meanStrategy.toStringAsFixed(1)),
+      ('多余点击比', excessRatio.toStringAsFixed(2)),
+      ('完成效能', completionEff.toStringAsFixed(1)),
       ('Within', meanWithin.toStringAsFixed(1)),
       ('Between', meanBetween.toStringAsFixed(1)),
       ('题时', '${medianDur.toStringAsFixed(0)} ms'),
     ],
-    rtTrendTitle: '题目完成时间与负荷',
-    rtTrendLegend: '绿：低负荷完成　青：高负荷完成　橙：超时/未完成',
-    rtPoints: [
-      for (var i = 0; i < formal.length; i++)
-        DisplayRtPoint(
-          index: i,
-          rt: formal[i].durationMs?.toDouble(),
-          color: formal[i].completed
-              ? (formal[i].boxCount >= 6
-                  ? const Color(0xFF0891B2)
-                  : const Color(0xFF16A34A))
-              : const Color(0xFFF97316),
-        ),
-    ],
+    behaviorChart2: () {
+      final boxes = formal.map((t) => t.boxCount).toSet().toList()..sort();
+      final betweenPts = <DisplayChartPoint>[];
+      final withinPts = <DisplayChartPoint>[];
+      for (var i = 0; i < boxes.length; i++) {
+        final group = formal.where((t) => t.boxCount == boxes[i]).toList();
+        final b = group.isEmpty
+            ? 0.0
+            : group.map((t) => t.betweenErrors.toDouble()).reduce((a, c) => a + c) /
+                group.length;
+        final w = group.isEmpty
+            ? 0.0
+            : group.map((t) => t.withinErrors.toDouble()).reduce((a, c) => a + c) /
+                group.length;
+        betweenPts.add(DisplayChartPoint(i.toDouble(), b));
+        withinPts.add(DisplayChartPoint(i.toDouble(), w));
+      }
+      return DisplayLineSeriesChart(
+        title: '盒子数与错误结构',
+        legend: '绿：平均 Between　青：平均 Within',
+        yLabel: '次',
+        categoryLabels: [for (final b in boxes) '$b'],
+        series: [
+          DisplayChartSeries(
+            name: 'Between',
+            color: const Color(0xFF16A34A),
+            points: betweenPts,
+          ),
+          DisplayChartSeries(
+            name: 'Within',
+            color: const Color(0xFF0891B2),
+            points: withinPts,
+          ),
+        ],
+      );
+    }(),
     focusErpLabel: '高负荷完成',
     controlErpLabel: '低负荷完成',
     eegResult: eegResult,

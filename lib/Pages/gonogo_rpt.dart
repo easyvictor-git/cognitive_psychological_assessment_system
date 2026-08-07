@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../Common/Algorithms/gonogo_eeg_processor.dart';
 import '../Common/Utils/paradigm_insight_copy.dart';
 import '../Controller/gonogo_behavior_controller.dart';
-import 'paradigm_display_report.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/paradigm_display_report.dart';
 
 class GonogoCombinedReportView extends StatelessWidget {
   final GonogoReportData report;
@@ -812,6 +812,8 @@ class _MiniMetric extends StatelessWidget {
       );
 }
 
+// Go/NoGo uses a bespoke report shell (not ParadigmDisplayReportModel).
+// Chart2 dual-axis goAcc/nogoAcc-by-block is deferred; keep local RT trend UI.
 class _RtTrendCard extends StatelessWidget {
   final List<GonogoTrialData> trials;
 

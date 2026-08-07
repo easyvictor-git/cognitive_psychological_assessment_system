@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../Common/Algorithms/paradigm_display_eeg.dart';
 import '../Common/Utils/paradigm_insight_copy.dart';
 import '../Controller/rvp_behavior_controller.dart';
-import 'paradigm_display_report.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/paradigm_display_report.dart';
 
 ParadigmDisplayReportModel buildRvpReportModel({
   required RvpReportData report,
@@ -127,20 +127,31 @@ ParadigmDisplayReportModel buildRvpReportModel({
       ('命中 RT', '${medianRt.toStringAsFixed(0)} ms'),
       ('数字流', '${report.totalDigits}'),
     ],
-    rtTrendTitle: '命中反应速度与过程',
-    rtTrendLegend: '绿：命中　橙：漏报　红：虚报',
-    rtPoints: [
-      for (var i = 0; i < formal.length; i++)
-        DisplayRtPoint(
-          index: i,
-          rt: formal[i].rt?.toDouble(),
-          color: formal[i].trialType == 'hit'
-              ? const Color(0xFF16A34A)
-              : formal[i].trialType == 'miss'
-                  ? const Color(0xFFF97316)
-                  : const Color(0xFFDC2626),
-        ),
-    ],
+    behaviorChart2: () {
+      final blocks = formal.map((t) => t.blockIndex).toSet().toList()..sort();
+      final pts = <DisplayChartPoint>[];
+      for (var i = 0; i < blocks.length; i++) {
+        final group = formal.where((t) => t.blockIndex == blocks[i]).toList();
+        final hitN = group.where((t) => t.trialType == 'hit').length;
+        final missN = group.where((t) => t.trialType == 'miss').length;
+        final anchors = hitN + missN;
+        final rate = anchors == 0 ? 0.0 : hitN / anchors;
+        pts.add(DisplayChartPoint(i.toDouble(), rate * 100));
+      }
+      return DisplayLineSeriesChart(
+        title: '区块命中率',
+        legend: '绿：各 block 命中率（hit/(hit+miss)）',
+        yLabel: '%',
+        categoryLabels: [for (final b in blocks) 'B$b'],
+        series: [
+          DisplayChartSeries(
+            name: '命中率',
+            color: const Color(0xFF16A34A),
+            points: pts,
+          ),
+        ],
+      );
+    }(),
     focusErpLabel: '命中',
     controlErpLabel: '虚报',
     eegResult: eegResult,

@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../Common/Algorithms/paradigm_display_eeg.dart';
 import '../Common/Utils/paradigm_insight_copy.dart';
 import '../Controller/nback_behavior_controller.dart';
-import 'paradigm_display_report.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/paradigm_display_report.dart';
 
 ParadigmDisplayReportModel buildNbackReportModel({
   required NbackReportData report,
@@ -123,21 +123,75 @@ ParadigmDisplayReportModel buildNbackReportModel({
       ('d′', dPrime.toStringAsFixed(2)),
       ('目标 RT', '${medianRt.toStringAsFixed(0)} ms'),
     ],
-    rtTrendTitle: '目标反应速度与更新过程',
-    rtTrendLegend: '绿：目标命中　青菱形：非目标正确拒斥　橙：漏报/虚报',
-    rtPoints: [
-      for (var i = 0; i < formal.length; i++)
-        DisplayRtPoint(
-          index: i,
-          rt: formal[i].rt?.toDouble(),
-          nullBand: formal[i].isCorrect && !formal[i].isTarget ? 0.42 : 0.08,
-          color: !formal[i].isCorrect
-              ? const Color(0xFFF97316)
-              : formal[i].isTarget
-                  ? const Color(0xFF16A34A)
-                  : const Color(0xFF0891B2),
-        ),
-    ],
+    behaviorChart2: () {
+      final levels = formal.map((t) => t.nLevel).toSet().toList()..sort();
+      final cats = <DisplayCategoryStat>[];
+      const palette = [
+        Color(0xFF16A34A),
+        Color(0xFF0891B2),
+        Color(0xFF6366F1),
+        Color(0xFFF59E0B),
+      ];
+
+      void addCat(String label, List<double> rts, Color color) {
+        if (rts.isEmpty) return;
+        final q = quartiles(rts);
+        cats.add(DisplayCategoryStat(
+          label: label,
+          median: q.$2,
+          q1: q.$1,
+          q3: q.$3,
+          color: color,
+        ));
+      }
+
+      if (formal.isEmpty) {
+        // leave empty → painter shows 暂无数据
+      } else if (levels.length >= 2) {
+        for (var i = 0; i < levels.length; i++) {
+          final rts = formal
+              .where((t) =>
+                  t.nLevel == levels[i] &&
+                  t.isTarget &&
+                  t.isCorrect &&
+                  t.rt != null)
+              .map((t) => t.rt!.toDouble())
+              .where((v) => v.isFinite && v >= 0)
+              .toList();
+          addCat('${levels[i]}-back', rts, palette[i % palette.length]);
+        }
+      } else if (formal.length < 2) {
+        final rts = formal
+            .where((t) => t.isTarget && t.isCorrect && t.rt != null)
+            .map((t) => t.rt!.toDouble())
+            .where((v) => v.isFinite && v >= 0)
+            .toList();
+        final label =
+            levels.isEmpty ? '总体' : '${levels.first}-back';
+        addCat(label, rts, palette[0]);
+      } else {
+        final mid = formal.length ~/ 2;
+        final halves = [
+          ('前半', formal.sublist(0, mid)),
+          ('后半', formal.sublist(mid)),
+        ];
+        for (var i = 0; i < halves.length; i++) {
+          final rts = halves[i]
+              .$2
+              .where((t) => t.isTarget && t.isCorrect && t.rt != null)
+              .map((t) => t.rt!.toDouble())
+              .where((v) => v.isFinite && v >= 0)
+              .toList();
+          addCat(halves[i].$1, rts, palette[i % palette.length]);
+        }
+      }
+      return DisplayCategoryStatChart(
+        title: '目标正确 RT 分布',
+        legend: '粗条：IQR　横线：中位数',
+        yLabel: 'ms',
+        categories: cats,
+      );
+    }(),
     focusErpLabel: '目标正确',
     controlErpLabel: '非目标正确',
     eegResult: eegResult,

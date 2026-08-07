@@ -2,13 +2,12 @@ import 'dart:math';
 
 import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../Colors/app_style.dart';
+import '../Common/Algorithms/paradigm_display_eeg.dart';
 import '../Common/Utils/paradigm_eeg_session_tracker.dart';
-import '../Common/Utils/paradigm_tutorial_copy.dart';
 import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
 import '../Widget/paradigm_config_widgets.dart';
@@ -16,6 +15,7 @@ import '../Widget/paradigm_tutorial_page.dart';
 import '../Widget/paradigm_participant_report.dart';
 import '../Controller/igt_behavior_controller.dart';
 import '../States/global_state.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/igt_combined_rpt.dart';
 import 'igt_task_config.dart';
 
 export 'igt_task_config.dart';
@@ -308,20 +308,51 @@ class _IgtGameEngineState extends State<IgtGameEngine> {
       sessionMeta: {'presetLabel': widget.config.presetLabel, 'endReason': reason},
       trials: trials,
     );
+    final eegBlocks = ParadigmEegSessionTracker.instance.blocks
+        .map((block) => Map<String, dynamic>.from(block))
+        .toList();
     final patientName = GuineaPigCtl.instance.getCurrentGuineaPig().data?.name;
     final eegMeta = ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
     if (report.guineaPigId != null && report.guineaPigId!.isNotEmpty) {
+      ParadigmEegSessionTracker.instance.setBehavioralRecordId(report.recordId);
       final localId = await _controller.saveToLocal(report);
       if (recordingPath != null && patientName != null) {
+        await ParadigmEegSessionTracker.instance.writeSessionManifestTo(recordingPath);
         await _controller.saveToRecordingFolder(report, recordingPath, patientName, eegSessionMeta: eegMeta);
       }
       await _controller.uploadToCloud(localId, eegSessionMeta: eegMeta);
     }
+
+    ParadigmDisplayEegResult? eegResult;
+    String? eegProcessingError;
+    try {
+      final eegInput = await ParadigmEegCsvLoader.load(
+        blocks: eegBlocks,
+        trials: igtTrialsToOnsets(report.trials),
+        recordingPath: recordingPath,
+        paradigmLabel: 'IGT',
+      );
+      eegResult = await ParadigmDisplayEegProcessor.processForReport(
+        eegInput.eeg,
+        eegInput.epochs,
+        ParadigmDisplayEegProfile.igt,
+      );
+    } catch (error) {
+      eegProcessingError = error.toString();
+    }
+
     ParadigmEegSessionTracker.instance.clear();
     if (mounted) {
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => IgtReportView(report: report, endReason: reason)),
+        MaterialPageRoute(
+          builder: (_) => IgtCombinedReportView(
+            report: report,
+            eegResult: eegResult,
+            eegProcessingError: eegProcessingError,
+            endReason: reason,
+          ),
+        ),
       );
     }
   }

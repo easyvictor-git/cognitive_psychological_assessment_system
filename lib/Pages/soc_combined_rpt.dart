@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../Common/Algorithms/paradigm_display_eeg.dart';
 import '../Common/Utils/paradigm_insight_copy.dart';
 import '../Controller/soc_behavior_controller.dart';
-import 'paradigm_display_report.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/paradigm_display_report.dart';
 
 ParadigmDisplayReportModel buildSocReportModel({
   required SocReportData report,
@@ -17,11 +17,18 @@ ParadigmDisplayReportModel buildSocReportModel({
       formal.isEmpty ? 0.0 : solved.length / formal.length;
   final optimal = solved.where((t) => t.excessMoves == 0).length;
   final optimalRate = solved.isEmpty ? 0.0 : optimal / solved.length;
+  final planningEff = solved.isEmpty
+      ? 0.0
+      : solved
+              .map((t) => t.moveCount <= 0
+                  ? 0.0
+                  : (t.minMoves / t.moveCount).clamp(0.0, 1.0))
+              .reduce((a, b) => a + b) /
+          solved.length;
   final illegal = formal.fold<int>(0, (a, t) => a + t.illegalMoveAttempts);
-  final moveAttempts =
-      formal.fold<int>(0, (a, t) => a + t.moveCount + t.illegalMoveAttempts);
+  final validMoves = formal.fold<int>(0, (a, t) => a + t.moveCount);
   final illegalInhib =
-      moveAttempts == 0 ? 1.0 : 1 - (illegal / moveAttempts);
+      validMoves == 0 ? 1.0 : 1 / (1 + illegal / validMoves);
   final meanExcess = report.meanExcessMoves ??
       (solved.isEmpty
           ? 0.0
@@ -44,7 +51,7 @@ ParadigmDisplayReportModel buildSocReportModel({
     ),
     DisplayRadarAxis(
       label: '规划效率',
-      score: referencePercentile(optimalRate, mean: 0.45, sd: 0.18),
+      score: referencePercentile(planningEff, mean: 0.70, sd: 0.15),
     ),
     DisplayRadarAxis(
       label: '规则控制',
@@ -112,24 +119,48 @@ ParadigmDisplayReportModel buildSocReportModel({
       ),
     ],
     miniMetrics: [
+      ('规划效率', '${(planningEff * 100).toStringAsFixed(0)}%'),
       ('额外步', meanExcess.toStringAsFixed(1)),
       ('非法抑制', '${(illegalInhib * 100).toStringAsFixed(0)}%'),
       ('难题解决', '${(hardSolve * 100).toStringAsFixed(0)}%'),
     ],
-    rtTrendTitle: '解决时间与难度过程',
-    rtTrendLegend: '绿：易题解决　青：难题解决　橙：未解/超时',
-    rtPoints: [
-      for (var i = 0; i < formal.length; i++)
-        DisplayRtPoint(
-          index: i,
-          rt: formal[i].solveTimeMs?.toDouble(),
-          color: !(formal[i].solved && !formal[i].timedOut)
-              ? const Color(0xFFF97316)
-              : formal[i].minMoves >= 4
-                  ? const Color(0xFF0891B2)
-                  : const Color(0xFF16A34A),
-        ),
-    ],
+    behaviorChart2: () {
+      final keys = formal.map((t) => t.minMoves).toSet().toList()..sort();
+      final solvePts = <DisplayChartPoint>[];
+      final excessPts = <DisplayChartPoint>[];
+      for (var i = 0; i < keys.length; i++) {
+        final group = formal.where((t) => t.minMoves == keys[i]).toList();
+        final solvedG =
+            group.where((t) => t.solved && !t.timedOut).toList();
+        final rate = group.isEmpty ? 0.0 : solvedG.length / group.length;
+        final excess = solvedG.isEmpty
+            ? 0.0
+            : solvedG.map((t) => t.excessMoves.toDouble()).reduce((a, b) => a + b) /
+                solvedG.length;
+        solvePts.add(DisplayChartPoint(i.toDouble(), rate * 100));
+        excessPts.add(DisplayChartPoint(i.toDouble(), excess));
+      }
+      return DisplayLineSeriesChart(
+        title: '难度（minMoves）与解题/额外步',
+        legend: '绿：解题率　青：平均额外步（右轴）',
+        yLabel: '%',
+        y2Label: '步',
+        categoryLabels: [for (final k in keys) '$k'],
+        series: [
+          DisplayChartSeries(
+            name: '解题率',
+            color: const Color(0xFF16A34A),
+            points: solvePts,
+          ),
+          DisplayChartSeries(
+            name: '额外步',
+            color: const Color(0xFF0891B2),
+            points: excessPts,
+            useRightAxis: true,
+          ),
+        ],
+      );
+    }(),
     focusErpLabel: '难题 (minMoves≥4)',
     controlErpLabel: '易题',
     eegResult: eegResult,

@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../Common/Algorithms/paradigm_display_eeg.dart';
 import '../Common/Utils/paradigm_insight_copy.dart';
 import '../Controller/dms_behavior_controller.dart';
-import 'paradigm_display_report.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/paradigm_display_report.dart';
 
 ParadigmDisplayReportModel buildDmsReportModel({
   required DmsReportData report,
@@ -28,7 +28,6 @@ ParadigmDisplayReportModel buildDmsReportModel({
       .map((t) => t.rt!.toDouble())
       .toList();
   final medianRt = medianOf(correctRts);
-  final rtCv = cvOf(correctRts);
   final longDelay = formal.where((t) => t.delaySec >= 4).toList();
   final shortDelay = formal.where((t) => t.delaySec < 4).toList();
   final longAcc = longDelay.isEmpty
@@ -38,6 +37,18 @@ ParadigmDisplayReportModel buildDmsReportModel({
       ? overallAcc
       : shortDelay.where((t) => t.isCorrect && !t.isMiss).length / shortDelay.length;
   final retentionGap = shortAcc - longAcc;
+
+  // Error recovery after previous error; reset across blocks.
+  var afterErr = 0;
+  var recoverOk = 0;
+  for (var i = 1; i < formal.length; i++) {
+    if (formal[i].blockIndex != formal[i - 1].blockIndex) continue;
+    final prevErr = !(formal[i - 1].isCorrect && !formal[i - 1].isMiss);
+    if (!prevErr) continue;
+    afterErr++;
+    if (formal[i].isCorrect && !formal[i].isMiss) recoverOk++;
+  }
+  final errorRecovery = afterErr == 0 ? 0.8 : recoverOk / afterErr;
 
   final hit = (matchOk + 0.5) / (match.length + 1);
   final fa = ((nonMatch.length - nonMatchOk) + 0.5) / (nonMatch.length + 1);
@@ -73,13 +84,8 @@ ParadigmDisplayReportModel buildDmsReportModel({
       ),
     ),
     DisplayRadarAxis(
-      label: '表现稳定',
-      score: referencePercentile(
-        rtCv <= 0 ? 0.25 : rtCv,
-        mean: 0.25,
-        sd: 0.08,
-        higherIsBetter: false,
-      ),
+      label: '错误恢复',
+      score: referencePercentile(errorRecovery, mean: 0.75, sd: 0.12),
     ),
   ];
   return ParadigmDisplayReportModel(
@@ -95,7 +101,7 @@ ParadigmDisplayReportModel buildDmsReportModel({
         '记忆保持': '延迟记忆保持',
         '辨别能力': '信号辨别能力',
         '判断速度': '判断反应速度',
-        '表现稳定': '反应稳定性',
+        '错误恢复': '错误后恢复能力',
       },
       behaviorName: '辨别指数 d′',
       behaviorRaw: dPrime,
@@ -132,22 +138,34 @@ ParadigmDisplayReportModel buildDmsReportModel({
     miniMetrics: [
       ('总正确率', '${(overallAcc * 100).toStringAsFixed(1)}%'),
       ('d′', dPrime.toStringAsFixed(2)),
+      ('保持差', '${(retentionGap * 100).toStringAsFixed(1)}%'),
+      ('错误恢复', '${(errorRecovery * 100).toStringAsFixed(0)}%'),
       ('测试 RT', '${medianRt.toStringAsFixed(0)} ms'),
     ],
-    rtTrendTitle: '测试阶段反应速度',
-    rtTrendLegend: '绿：匹配正确　青：非匹配正确　橙：错误/漏答',
-    rtPoints: [
-      for (var i = 0; i < formal.length; i++)
-        DisplayRtPoint(
-          index: i,
-          rt: formal[i].rt?.toDouble(),
-          color: !(formal[i].isCorrect && !formal[i].isMiss)
-              ? const Color(0xFFF97316)
-              : formal[i].isMatch
-                  ? const Color(0xFF16A34A)
-                  : const Color(0xFF0891B2),
-        ),
-    ],
+    behaviorChart2: () {
+      final delays = formal.map((t) => t.delaySec).toSet().toList()..sort();
+      final pts = <DisplayChartPoint>[];
+      for (var i = 0; i < delays.length; i++) {
+        final group = formal.where((t) => t.delaySec == delays[i]).toList();
+        final acc = group.isEmpty
+            ? 0.0
+            : group.where((t) => t.isCorrect && !t.isMiss).length / group.length;
+        pts.add(DisplayChartPoint(i.toDouble(), acc * 100));
+      }
+      return DisplayLineSeriesChart(
+        title: '延迟时长与正确率',
+        legend: '绿：各 delaySec 组正确率',
+        yLabel: '%',
+        categoryLabels: [for (final d in delays) '${d}s'],
+        series: [
+          DisplayChartSeries(
+            name: '正确率',
+            color: const Color(0xFF16A34A),
+            points: pts,
+          ),
+        ],
+      );
+    }(),
     focusErpLabel: '非匹配正确',
     controlErpLabel: '匹配正确',
     eegResult: eegResult,

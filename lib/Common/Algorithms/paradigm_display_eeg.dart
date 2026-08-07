@@ -376,6 +376,83 @@ class ParadigmDisplayEegProfile {
     n2CenterMs: 400,
     p3CenterMs: 700,
   );
+
+  /// IGT：反馈相关 FRN / P3 + Theta
+  static const igt = ParadigmDisplayEegProfile(
+    earlyTopoLabel: 'FRN · 230–350 ms',
+    lateTopoLabel: 'P3 · 300–500 ms',
+    powerBandLabel: '反馈 Theta · Fz 3–7 Hz',
+    earlyStartMs: 230,
+    earlyEndMs: 350,
+    lateStartMs: 300,
+    lateEndMs: 500,
+    focusN2Amp: -8.8,
+    controlN2Amp: -3.2,
+    focusP3Amp: 7.2,
+    controlP3Amp: 5.2,
+    bandLowHz: 3,
+    bandHighHz: 7,
+    n2CenterMs: 280,
+    p3CenterMs: 400,
+  );
+
+  /// CGT：结果反馈 FRN / P3（同 WCST 风格）
+  static const cgt = ParadigmDisplayEegProfile(
+    earlyTopoLabel: 'FRN · 250–350 ms',
+    lateTopoLabel: 'P3 · 350–550 ms',
+    powerBandLabel: '反馈 Theta · Fz 4–7 Hz',
+    earlyStartMs: 250,
+    earlyEndMs: 350,
+    lateStartMs: 350,
+    lateEndMs: 550,
+    focusN2Amp: -8.5,
+    controlN2Amp: -3.0,
+    focusP3Amp: 7.0,
+    controlP3Amp: 5.5,
+    bandLowHz: 4,
+    bandHighHz: 7,
+    n2CenterMs: 280,
+    p3CenterMs: 420,
+  );
+
+  /// Raven：错误相关 / 晚期正波
+  static const raven = ParadigmDisplayEegProfile(
+    earlyTopoLabel: 'ERN · 50–150 ms',
+    lateTopoLabel: 'Pe/P3 · 200–500 ms',
+    powerBandLabel: '推理 Theta · Fz 4–7 Hz',
+    earlyStartMs: 50,
+    earlyEndMs: 150,
+    lateStartMs: 200,
+    lateEndMs: 500,
+    focusN2Amp: -7.5,
+    controlN2Amp: -2.8,
+    focusP3Amp: 9.0,
+    controlP3Amp: 5.0,
+    bandLowHz: 4,
+    bandHighHz: 7,
+    n2CenterMs: 80,
+    p3CenterMs: 320,
+    lateUseAbsolute: false,
+  );
+
+  /// Motor：反应锁定 MRCP / P3-like
+  static const motor = ParadigmDisplayEegProfile(
+    earlyTopoLabel: 'MRCP · −100–100 ms',
+    lateTopoLabel: 'P3-like · 200–400 ms',
+    powerBandLabel: '运动 Beta · Fz 13–20 Hz',
+    earlyStartMs: 0,
+    earlyEndMs: 150,
+    lateStartMs: 200,
+    lateEndMs: 400,
+    focusN2Amp: -4.5,
+    controlN2Amp: -3.5,
+    focusP3Amp: 8.0,
+    controlP3Amp: 7.0,
+    bandLowHz: 13,
+    bandHighHz: 20,
+    n2CenterMs: 50,
+    p3CenterMs: 280,
+  );
 }
 
 class _BiquadFilter {

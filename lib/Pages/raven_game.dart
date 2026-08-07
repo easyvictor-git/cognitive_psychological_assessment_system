@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../Colors/app_style.dart';
+import '../Common/Algorithms/paradigm_display_eeg.dart';
 import '../Common/Utils/paradigm_eeg_session_tracker.dart';
 import '../Common/Utils/paradigm_game_helpers.dart';
 import '../Common/Utils/paradigm_tutorial_copy.dart';
@@ -14,9 +15,9 @@ import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
 import '../Widget/paradigm_config_widgets.dart';
 import '../Widget/paradigm_tutorial_page.dart';
-import '../Widget/paradigm_participant_report.dart';
 import '../Controller/raven_behavior_controller.dart';
 import '../States/global_state.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/raven_combined_rpt.dart';
 import 'raven_task_config.dart';
 
 export 'raven_task_config.dart' show RavenTaskConfig, RavenPresets, RavenItemSpecFixed;
@@ -404,6 +405,9 @@ class _RavenGameEngineState extends State<RavenGameEngine> {
       accuracy: RavenBehaviorController.computeAccuracy(_trials),
     );
     final pid = report.guineaPigId;
+    final eegBlocks = ParadigmEegSessionTracker.instance.blocks
+        .map((block) => Map<String, dynamic>.from(block))
+        .toList();
     final eegMeta = ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
     if (pid != null && pid.isNotEmpty) {
       ParadigmEegSessionTracker.instance.setBehavioralRecordId(report.recordId);
@@ -415,33 +419,36 @@ class _RavenGameEngineState extends State<RavenGameEngine> {
       }
       await _ctrl.uploadToCloud(localId, eegSessionMeta: eegMeta);
     }
+
+    ParadigmDisplayEegResult? eegResult;
+    String? eegProcessingError;
+    try {
+      final eegInput = await ParadigmEegCsvLoader.load(
+        blocks: eegBlocks,
+        trials: ravenTrialsToOnsets(report.trials),
+        recordingPath: recPath,
+        paradigmLabel: 'Raven',
+      );
+      eegResult = await ParadigmDisplayEegProcessor.processForReport(
+        eegInput.eeg,
+        eegInput.epochs,
+        ParadigmDisplayEegProfile.raven,
+      );
+    } catch (error) {
+      eegProcessingError = error.toString();
+    }
+
     ParadigmEegSessionTracker.instance.clear();
     if (mounted) {
-    final nav = Navigator.of(context);
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(
-        builder: (_) {
-          final acc = report.accuracy != null ? report.accuracy! * 100 : null;
-          return ParadigmParticipantReportPage(
-            taskTitle: '瑞文推理 Raven',
-            domainLine: '测量流体智力与抽象推理，是国际通用的非言语智力测验',
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => RavenCombinedReportView(
+            report: report,
+            eegResult: eegResult,
+            eegProcessingError: eegProcessingError,
             endReason: reason,
-            accentStart: const Color(0xFF64748B),
-            accentEnd: const Color(0xFF475569),
-            heroLabel: acc != null ? '推理正确率' : null,
-            heroValue: acc != null ? '${acc.toStringAsFixed(1)}%' : null,
-            heroHint: acc != null ? ParadigmParticipantReportPage.accuracyEncouragement(acc) : null,
-            summaryMetrics: [
-              ParadigmReportMetric(label: '完成题目', value: '${report.totalTrials}', icon: Icons.extension_outlined),
-            ],
-            insightLines: const [
-              '在图案规律中发现关系，体现归纳推理与问题解决能力。',
-              '瑞文测验广泛应用于发展心理学与认知能力基线评估。',
-            ],
-            onDone: () => nav.pop(),
-          );
-          },
+          ),
         ),
       );
     }

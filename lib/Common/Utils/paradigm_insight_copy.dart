@@ -1,4 +1,5 @@
-import '../../Pages/paradigm_display_report.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/paradigm_display_report.dart';
+
 import '../Algorithms/paradigm_display_eeg.dart';
 
 /// 相对普通人的方向

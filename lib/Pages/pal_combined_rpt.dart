@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../Common/Algorithms/paradigm_display_eeg.dart';
 import '../Common/Utils/paradigm_insight_copy.dart';
 import '../Controller/pal_behavior_controller.dart';
-import 'paradigm_display_report.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/paradigm_display_report.dart';
 
 ParadigmDisplayReportModel buildPalReportModel({
   required PalReportData report,
@@ -50,7 +50,12 @@ ParadigmDisplayReportModel buildPalReportModel({
     ),
     DisplayRadarAxis(
       label: '学习效率',
-      score: referencePercentile(stages.toDouble(), mean: 4, sd: 1.5),
+      score: referencePercentile(
+        stages.toDouble(),
+        mean: 4,
+        sd: 1.5,
+        higherIsBetter: false,
+      ),
     ),
     DisplayRadarAxis(
       label: '记忆容量',
@@ -126,18 +131,30 @@ ParadigmDisplayReportModel buildPalReportModel({
       ('回忆 RT', '${medianRt.toStringAsFixed(0)} ms'),
       ('RT 变异', rtCv.toStringAsFixed(2)),
     ],
-    rtTrendTitle: '回忆反应速度与学习过程',
-    rtTrendLegend: '绿：正确回忆　橙：错误/漏答',
-    rtPoints: [
-      for (var i = 0; i < formal.length; i++)
-        DisplayRtPoint(
-          index: i,
-          rt: formal[i].rt?.toDouble(),
-          color: formal[i].isCorrect && !formal[i].isMiss
-              ? const Color(0xFF16A34A)
-              : const Color(0xFFF97316),
-        ),
-    ],
+    behaviorChart2: () {
+      final loadKeys = formal.map((t) => t.pairCount).toSet().toList()..sort();
+      final accPts = <DisplayChartPoint>[];
+      for (var i = 0; i < loadKeys.length; i++) {
+        final group = formal.where((t) => t.pairCount == loadKeys[i]).toList();
+        final acc = group.isEmpty
+            ? 0.0
+            : group.where((t) => t.isCorrect && !t.isMiss).length / group.length;
+        accPts.add(DisplayChartPoint(i.toDouble(), acc * 100));
+      }
+      return DisplayLineSeriesChart(
+        title: '加荷（配对数）与正确率',
+        legend: '绿：各配对数下正确率（热力图待补）',
+        yLabel: '%',
+        categoryLabels: [for (final k in loadKeys) '$k'],
+        series: [
+          DisplayChartSeries(
+            name: '正确率',
+            color: const Color(0xFF16A34A),
+            points: accPts,
+          ),
+        ],
+      );
+    }(),
     focusErpLabel: '正确回忆',
     controlErpLabel: '错误回忆',
     eegResult: eegResult,

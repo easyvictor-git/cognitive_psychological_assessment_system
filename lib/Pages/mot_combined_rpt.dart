@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../Common/Algorithms/paradigm_display_eeg.dart';
 import '../Common/Utils/paradigm_insight_copy.dart';
 import '../Controller/mot_behavior_controller.dart';
-import 'paradigm_display_report.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/paradigm_display_report.dart';
 
 ParadigmDisplayReportModel buildMotReportModel({
   required MOTReportData report,
@@ -115,48 +115,72 @@ ParadigmDisplayReportModel buildMotReportModel({
       higherIsBetter: true,
       ability: '动态注意分配神经应答',
     ),
-    outcomeTitle: '负荷表现概览',
-    outcomes: [
-      for (final s in report.summaryByLoad.take(2))
+    outcomeTitle: '低负荷 / 高负荷 表现',
+    outcomes: () {
+      final byLoad = List.of(report.summaryByLoad)
+        ..sort((a, b) => a.targetLoad.compareTo(b.targetLoad));
+      if (byLoad.isEmpty) {
+        return [
+          DisplayOutcomeRow(
+            label: '总体',
+            goodLabel: 'F1 ${(f1Mean * 100).toStringAsFixed(0)}%',
+            badLabel:
+                '损失 ${((1 - f1Mean).clamp(0.0, 1.0) * 100).toStringAsFixed(0)}%',
+            goodRate: f1Mean,
+            goodColor: const Color(0xFF16A34A),
+          ),
+        ];
+      }
+      final low = byLoad.first;
+      final high = byLoad.last;
+      return [
         DisplayOutcomeRow(
-          label: '负荷${s.targetLoad}',
-          goodLabel: 'F1 ${(s.accuracyMean * 100).toStringAsFixed(0)}%',
+          label: '低负荷${low.targetLoad}',
+          goodLabel: 'F1 ${(low.accuracyMean * 100).toStringAsFixed(0)}%',
           badLabel:
-              '损失 ${((1 - s.accuracyMean).clamp(0.0, 1.0) * 100).toStringAsFixed(0)}%',
-          goodRate: s.accuracyMean.clamp(0.0, 1.0),
-          goodColor: s.targetLoad >= 4
-              ? const Color(0xFF0891B2)
-              : const Color(0xFF16A34A),
-        ),
-      if (report.summaryByLoad.isEmpty)
-        DisplayOutcomeRow(
-          label: '总体',
-          goodLabel: 'F1 ${(f1Mean * 100).toStringAsFixed(0)}%',
-          badLabel:
-              '损失 ${((1 - f1Mean).clamp(0.0, 1.0) * 100).toStringAsFixed(0)}%',
-          goodRate: f1Mean,
+              '损失 ${((1 - low.accuracyMean).clamp(0.0, 1.0) * 100).toStringAsFixed(0)}%',
+          goodRate: low.accuracyMean.clamp(0.0, 1.0),
           goodColor: const Color(0xFF16A34A),
         ),
-    ],
+        DisplayOutcomeRow(
+          label: '高负荷${high.targetLoad}',
+          goodLabel: 'F1 ${(high.accuracyMean * 100).toStringAsFixed(0)}%',
+          badLabel:
+              '损失 ${((1 - high.accuracyMean).clamp(0.0, 1.0) * 100).toStringAsFixed(0)}%',
+          goodRate: high.accuracyMean.clamp(0.0, 1.0),
+          goodColor: const Color(0xFF0891B2),
+        ),
+      ];
+    }(),
     miniMetrics: [
       ('F1', '${(f1Mean * 100).toStringAsFixed(1)}%'),
-      ('Recall', '${(recallMean * 100).toStringAsFixed(1)}%'),
+      ('负荷斜率', loadSlope.toStringAsFixed(2)),
       ('确认 RT', '${medianRt.toStringAsFixed(0)} ms'),
     ],
-    rtTrendTitle: '确认潜伏期与负荷过程',
-    rtTrendLegend: '绿：低负荷　青：高负荷　橙：低 F1',
-    rtPoints: [
-      for (var i = 0; i < formal.length; i++)
-        DisplayRtPoint(
-          index: i,
-          rt: formal[i].rt?.toDouble(),
-          color: formal[i].accuracy < 0.5
-              ? const Color(0xFFF97316)
-              : formal[i].targetLoad >= 4
-                  ? const Color(0xFF0891B2)
-                  : const Color(0xFF16A34A),
-        ),
-    ],
+    behaviorChart2: () {
+      final loadKeys = formal.map((t) => t.targetLoad).toSet().toList()..sort();
+      final pts = <DisplayChartPoint>[];
+      for (var i = 0; i < loadKeys.length; i++) {
+        final group = formal.where((t) => t.targetLoad == loadKeys[i]).toList();
+        final f1 = group.isEmpty
+            ? 0.0
+            : group.map((t) => t.accuracy).reduce((a, b) => a + b) / group.length;
+        pts.add(DisplayChartPoint(i.toDouble(), f1 * 100));
+      }
+      return DisplayLineSeriesChart(
+        title: '目标负荷与 F1',
+        legend: '绿：各 targetLoad 下平均 F1',
+        yLabel: '%',
+        categoryLabels: [for (final k in loadKeys) '$k'],
+        series: [
+          DisplayChartSeries(
+            name: 'F1',
+            color: const Color(0xFF16A34A),
+            points: pts,
+          ),
+        ],
+      );
+    }(),
     focusErpLabel: '高负荷',
     controlErpLabel: '低负荷',
     eegResult: eegResult,

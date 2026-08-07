@@ -7,15 +7,16 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../Colors/app_style.dart';
+import '../Common/Algorithms/paradigm_display_eeg.dart';
 import '../Common/Utils/paradigm_eeg_session_tracker.dart';
 import '../Common/Utils/paradigm_game_helpers.dart';
 import '../Common/Utils/paradigm_tutorial_copy.dart';
 import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
 import '../Widget/paradigm_tutorial_page.dart';
-import '../Widget/paradigm_participant_report.dart';
 import '../Controller/cgt_behavior_controller.dart';
 import '../States/global_state.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/cgt_combined_rpt.dart';
 import 'cgt_task_config.dart';
 
 export 'cgt_task_config.dart' show CgtTaskConfig, CgtPresets, CgtTrialSpec;
@@ -367,6 +368,9 @@ class _CgtGameEngineState extends State<CgtGameEngine> {
       finalPoints: _points,
     );
     final pid = report.guineaPigId;
+    final eegBlocks = ParadigmEegSessionTracker.instance.blocks
+        .map((block) => Map<String, dynamic>.from(block))
+        .toList();
     final eegMeta = ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
     if (pid != null && pid.isNotEmpty) {
       ParadigmEegSessionTracker.instance.setBehavioralRecordId(report.recordId);
@@ -378,29 +382,35 @@ class _CgtGameEngineState extends State<CgtGameEngine> {
       }
       await _ctrl.uploadToCloud(localId, eegSessionMeta: eegMeta);
     }
+
+    ParadigmDisplayEegResult? eegResult;
+    String? eegProcessingError;
+    try {
+      final eegInput = await ParadigmEegCsvLoader.load(
+        blocks: eegBlocks,
+        trials: cgtTrialsToOnsets(report.trials),
+        recordingPath: recPath,
+        paradigmLabel: 'CGT',
+      );
+      eegResult = await ParadigmDisplayEegProcessor.processForReport(
+        eegInput.eeg,
+        eegInput.epochs,
+        ParadigmDisplayEegProfile.cgt,
+      );
+    } catch (error) {
+      eegProcessingError = error.toString();
+    }
+
     ParadigmEegSessionTracker.instance.clear();
     if (mounted) {
-      final nav = Navigator.of(context);
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (_) => ParadigmParticipantReportPage(
-            taskTitle: '剑桥赌博 CGT',
-            domainLine: '在风险与收益间做选择，评估冲动性与冒险决策倾向',
+          builder: (_) => CgtCombinedReportView(
+            report: report,
+            eegResult: eegResult,
+            eegProcessingError: eegProcessingError,
             endReason: reason,
-            accentStart: const Color(0xFFF59E0B),
-            accentEnd: const Color(0xFFD97706),
-            heroLabel: '最终得分',
-            heroValue: '${report.finalPoints}',
-            heroHint: '综合下注与开奖结果',
-            summaryMetrics: [
-              ParadigmReportMetric(label: '决策轮次', value: '${report.totalTrials}', icon: Icons.casino_outlined),
-            ],
-            insightLines: const [
-              '在不确定情境下权衡风险，与 IGT 同属决策神经科学范式家族。',
-              'CGT 常用于成瘾、双相障碍等冒险行为研究。',
-            ],
-            onDone: () => nav.pop(),
           ),
         ),
       );

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../Common/Algorithms/paradigm_display_eeg.dart';
 import '../Common/Utils/paradigm_insight_copy.dart';
 import '../Controller/dotprobe_behavior_controller.dart';
-import 'paradigm_display_report.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/paradigm_display_report.dart';
 
 ParadigmDisplayReportModel buildDotProbeReportModel({
   required DotProbeReportData report,
@@ -45,7 +45,7 @@ ParadigmDisplayReportModel buildDotProbeReportModel({
 
   final axes = [
     DisplayRadarAxis(
-      label: '偏向幅度',
+      label: '偏向方向',
       score: referencePercentile(
         bias.abs() <= 0 ? 12 : bias.abs(),
         mean: 25,
@@ -94,20 +94,20 @@ ParadigmDisplayReportModel buildDotProbeReportModel({
     radarAxes: axes,
     insightPrimary: ParadigmInsightCopy.primary(
       axes: axes,
-      radarAbility: const {
-        '偏向幅度': '注意偏向程度',
+      radarAbility: {
+        '偏向方向': bias >= 0 ? '情绪趋向偏向' : '情绪回避偏向',
         '定位准确': '探针定位准确性',
         '反应速度': '信息加工速度',
         '注意稳定': '注意稳定性',
         '漏答控制': '漏答控制能力',
       },
-      behaviorName: '注意偏向',
-      behaviorRaw: bias.abs() <= 0 ? 12 : bias.abs(),
-      behaviorMean: 25,
-      behaviorSd: 20,
+      behaviorName: '偏向方向',
+      behaviorRaw: bias,
+      behaviorMean: 0,
+      behaviorSd: 25,
       behaviorHigherIsBetter: false,
-      behaviorAbility: '情绪注意偏向控制',
-      avoidRadarLabels: const {'偏向幅度'},
+      behaviorAbility: bias >= 0 ? '情绪趋向注意偏向' : '情绪回避注意偏向',
+      avoidRadarLabels: const {'偏向方向'},
     ),
     insightEeg: ParadigmInsightCopy.eeg(
       hasEeg: eegResult != null,
@@ -134,7 +134,7 @@ ParadigmDisplayReportModel buildDotProbeReportModel({
       ),
     ],
     miniMetrics: [
-      ('偏向分', '${bias.toStringAsFixed(0)} ms'),
+      ('偏向方向', '${bias >= 0 ? '+' : ''}${bias.toStringAsFixed(0)} ms'),
       ('正确率', '${(overallAcc * 100).toStringAsFixed(1)}%'),
       ('探针 RT', '${medianRt.toStringAsFixed(0)} ms'),
     ],
@@ -145,6 +145,7 @@ ParadigmDisplayReportModel buildDotProbeReportModel({
         DisplayRtPoint(
           index: i,
           rt: formal[i].rt?.toDouble(),
+          nullBand: (formal[i].isMiss || formal[i].rt == null) ? 0.42 : 0.08,
           color: !(formal[i].isCorrect && !formal[i].isMiss)
               ? const Color(0xFFF97316)
               : formal[i].condition == 'incongruent'

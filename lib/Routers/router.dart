@@ -18,6 +18,10 @@ import 'package:cognitive_psychological_assessment_system/Pages/swm_combined_rpt
 import 'package:cognitive_psychological_assessment_system/Pages/mot_combined_rpt.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/tmt_combined_rpt.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/soc_combined_rpt.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/igt_combined_rpt.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/cgt_combined_rpt.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/raven_combined_rpt.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/motor_combined_rpt.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/pal_game.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/swm_game.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/cgt_game.dart';
@@ -354,6 +358,26 @@ final GoRouter router = GoRouter(
       path: '/soc_rpt_debug',
       builder: (BuildContext context, GoRouterState state) =>
           const SocReportDebugView(),
+    ),
+    GoRoute(
+      path: '/igt_rpt_debug',
+      builder: (BuildContext context, GoRouterState state) =>
+          const IgtReportDebugView(),
+    ),
+    GoRoute(
+      path: '/cgt_rpt_debug',
+      builder: (BuildContext context, GoRouterState state) =>
+          const CgtReportDebugView(),
+    ),
+    GoRoute(
+      path: '/raven_rpt_debug',
+      builder: (BuildContext context, GoRouterState state) =>
+          const RavenReportDebugView(),
+    ),
+    GoRoute(
+      path: '/motor_rpt_debug',
+      builder: (BuildContext context, GoRouterState state) =>
+          const MotorReportDebugView(),
     ),
     // N-back 工作记忆
     GoRoute(
