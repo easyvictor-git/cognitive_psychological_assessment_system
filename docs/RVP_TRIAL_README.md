@@ -114,3 +114,17 @@ for block = 1 .. totalBlocks:
 - [PARADIGM_BUILD_GUIDE.md](PARADIGM_BUILD_GUIDE.md) §1.2 Block×阶梯
 - [EEG_TRIAL_ALIGNMENT_README.md](EEG_TRIAL_ALIGNMENT_README.md)
 - 暑研交付：`D:\暑研分夹\范式调研\最终集合\RVP_最终范式说明.md`
+
+
+---
+
+## 综合报告（行为 + 脑电）
+
+> **更新**：2026-08-16 · 总览见 [PARADIGM_REPORT_README.md](PARADIGM_REPORT_README.md)
+
+- 任务正常结束后进入对应 `*CombinedReportView`（Go/No-Go 为独立 `gonogo_rpt.dart`）。
+- 共享壳：雷达 5 维、口语化智能解读、结局条、**可切换行为图表2**、前额 EEG。
+- 参数/图表设计依据：[范式报告参数设计表.md](范式报告参数设计表.md)；原始调研备份：[参考资料.md](参考资料.md)。
+
+- 本范式报告构建：`lib/Pages/rvp_combined_rpt.dart`（`RvpCombinedReportView`）
+- 行为图表2类型：LineSeries Block 命中率

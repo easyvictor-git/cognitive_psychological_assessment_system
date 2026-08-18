@@ -314,3 +314,17 @@ EEG 相关指标 **不在 App 内计算**。
 | [DATA_STORAGE_README.md](DATA_STORAGE_README.md) | 路径、云端表 |
 | [SST_TRIAL_README.md](SST_TRIAL_README.md) | 帧补偿与打标范例 |
 | [PARADIGM_COPY_CHECKLIST.md](PARADIGM_COPY_CHECKLIST.md) | 新范式复制步骤 |
+
+
+---
+
+## 综合报告（行为 + 脑电）
+
+> **更新**：2026-08-16 · 总览见 [PARADIGM_REPORT_README.md](PARADIGM_REPORT_README.md)
+
+- 任务正常结束后进入对应 `*CombinedReportView`（Go/No-Go 为独立 `gonogo_rpt.dart`）。
+- 共享壳：雷达 5 维、口语化智能解读、结局条、**可切换行为图表2**、前额 EEG。
+- 参数/图表设计依据：[范式报告参数设计表.md](范式报告参数设计表.md)；原始调研备份：[参考资料.md](参考资料.md)。
+
+- 本范式报告构建：`lib/Pages/mot_combined_rpt.dart`（`MotCombinedReportView`）
+- 行为图表2类型：LineSeries 负荷 F1

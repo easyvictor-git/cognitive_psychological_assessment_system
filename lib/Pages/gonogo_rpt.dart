@@ -3,9 +3,102 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../Common/Algorithms/gonogo_eeg_processor.dart';
+import '../Common/Algorithms/paradigm_display_eeg.dart';
 import '../Common/Utils/paradigm_insight_copy.dart';
 import '../Controller/gonogo_behavior_controller.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/paradigm_display_report.dart';
+
+ParadigmDisplayReportModel buildGonogoReportModel({
+  required GonogoReportData report,
+  required String endReason,
+  String? eegProcessingError,
+  ParadigmDisplayEegResult? eegResult,
+}) {
+  final metrics = _GonogoMetrics.fromReport(report);
+  const radarLabels = ['抑制控制', '执行可靠', '辨别能力', '反应速度', '持续稳定'];
+  final axes = List.generate(
+    metrics.radarScores.length,
+    (i) => DisplayRadarAxis(
+      label: radarLabels[i],
+      score: metrics.radarScores[i],
+    ),
+  );
+  return ParadigmDisplayReportModel(
+    title: 'Go/No-Go 评估报告',
+    appBarTitle: 'Go/No-Go 行为与脑电报告',
+    startTimeMs: report.startTime,
+    endReason: endReason,
+    radarAxes: axes,
+    insightPrimary: ParadigmInsightCopy.primary(
+      axes: axes,
+      radarAbility: const {
+        '抑制控制': '冲动抑制能力',
+        '执行可靠': '执行准确性',
+        '辨别能力': '刺激辨别能力',
+        '反应速度': '反应加工速度',
+        '持续稳定': '表现稳定性',
+      },
+      behaviorName: '辨别指数 d′',
+      behaviorRaw: metrics.dPrime,
+      behaviorMean: 2.2,
+      behaviorSd: 0.7,
+      behaviorHigherIsBetter: true,
+      behaviorAbility: '刺激辨别能力',
+      avoidRadarLabels: const {'辨别能力'},
+    ),
+    insightEeg: ParadigmInsightCopy.eeg(
+      hasEeg: eegResult != null,
+      markerName: 'N2窗前额激活',
+      side: ParadigmInsightCopy.eegSideFromResult(eegResult),
+      higherIsBetter: true,
+      ability: '抑制相关神经应答',
+    ),
+    outcomeTitle: 'Go / No-Go 反应结局',
+    outcomes: [
+      DisplayOutcomeRow(
+        label: 'Go',
+        goodLabel: '命中 ${metrics.goHits}',
+        badLabel: '遗漏 ${metrics.goMisses}',
+        goodRate: metrics.goHitRate,
+        goodColor: const Color(0xFF16A34A),
+      ),
+      DisplayOutcomeRow(
+        label: 'No-Go',
+        goodLabel: '正确抑制 ${metrics.noGoCorrect}',
+        badLabel: '冲动错误 ${metrics.noGoFalseAlarms}',
+        goodRate: metrics.noGoCorrectRate,
+        goodColor: const Color(0xFF0891B2),
+      ),
+    ],
+    miniMetrics: [
+      ('辨别指数 d′', metrics.dPrime.toStringAsFixed(2)),
+      ('Go RT 中位数', '${metrics.medianGoRt.toStringAsFixed(0)} ms'),
+      ('RT 变异系数', metrics.rtCv.toStringAsFixed(2)),
+    ],
+    rtTrendTitle: '反应速度与抑制过程',
+    rtTrendLegend: '绿：Go 命中　青：No-Go 正确抑制　橙：遗漏/冲动错误',
+    rtPoints: [
+      for (var i = 0; i < metrics.formalTrials.length; i++)
+        DisplayRtPoint(
+          index: i,
+          rt: metrics.formalTrials[i].rt?.toDouble(),
+          nullBand: !metrics.formalTrials[i].isGo &&
+                  metrics.formalTrials[i].isCorrect
+              ? 0.55
+              : 0.08,
+          color: !metrics.formalTrials[i].isCorrect
+              ? const Color(0xFFF97316)
+              : metrics.formalTrials[i].isGo
+                  ? const Color(0xFF16A34A)
+                  : const Color(0xFF0891B2),
+        ),
+    ],
+    focusErpLabel: 'No-Go 正确抑制',
+    controlErpLabel: 'Go 命中',
+    eegResult: eegResult,
+    eegProcessingError: eegProcessingError,
+  );
+}
 
 class GonogoCombinedReportView extends StatelessWidget {
   final GonogoReportData report;
@@ -374,6 +467,7 @@ class _ReportHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final date = DateTime.fromMillisecondsSinceEpoch(report.startTime);
     String two(int value) => value.toString().padLeft(2, '0');
+    final subject = currentReportSubjectName();
     return Wrap(
       spacing: 10,
       runSpacing: 8,
@@ -383,6 +477,10 @@ class _ReportHeader extends StatelessWidget {
         const Text(
           'Go/No-Go 评估报告',
           style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+        ),
+        Chip(
+          avatar: const Icon(Icons.person_outline, size: 16),
+          label: Text('被试：$subject'),
         ),
         Text(
           '${date.year}-${two(date.month)}-${two(date.day)} '

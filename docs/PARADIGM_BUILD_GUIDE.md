@@ -1,5 +1,7 @@
 # 认知范式建立指南（规划 → 脚手架 → 实现）
 
+> **报告接线**：结束页综合报告见 [PARADIGM_REPORT_README.md](PARADIGM_REPORT_README.md)；参数金标准见 [参考资料.md](参考资料.md)。
+
 > **目标**：用一份文档 + 一条命令，把「经典范式进系统」拆成可重复步骤。  
 > **金标准代码**：`SST`（多 Block + 离散试次）、`MOT`（丰富配置 + 多阶段时间戳）、`FearImage`（连续刺激）。  
 > **勾选清单**：[PARADIGM_COPY_CHECKLIST.md](PARADIGM_COPY_CHECKLIST.md)

@@ -1,21 +1,24 @@
 # 认知范式总手册（19 项 · C 组 · 前额 ERP）
 
 > **读者**：医生、研究负责人、开发联调  
-> **参数金标准**：`D:\暑研分夹\范式调研\最终集合\范式参数表.xlsx`  
+> **更新**：2026-08-16  
+> **参数金标准（本地备份）**：[参考资料.md](参考资料.md) → `references/暑研最终集合/范式参数表.xlsx`  
+> **原路径（可选）**：`D:\暑研分夹\范式调研\最终集合\范式参数表.xlsx`  
 > **单项技术文档**：`docs/{ID}_TRIAL_README.md`  
 > **单项医生指南**：`docs/{ID}_CLINICIAN_GUIDE.md`  
-> **暑研说明**：`D:\暑研分夹\范式调研\最终集合\*_最终范式说明.md`
+> **综合报告总览**：[PARADIGM_REPORT_README.md](PARADIGM_REPORT_README.md)
 
 ---
 
 ## 1. 统一流程
 
 1. 评估中心选范式 → `*_configuration_view`  
-2. 预设：**行为学标准(C组)** 或 **ERP前额探索**  
+2. 预设：**行为学标准(C组)** 或 **ERP前额探索**（部分范式评估中心可跳过配置直达说明）  
 3. 说明页 → 连接设备 → **开始测评**（Block 录制）  
-4. 行为 JSON + EEG CSV 同文件夹；ERP 在 PC 离线叠加  
+4. 行为 JSON + EEG CSV 同文件夹  
+5. 任务结束 → **行为 + 脑电综合报告**（雷达 / 行为图 / 前额 EEG）
 
-详见 [PARADIGM_BUILD_GUIDE.md](PARADIGM_BUILD_GUIDE.md)、[EEG_TRIAL_ALIGNMENT_README.md](EEG_TRIAL_ALIGNMENT_README.md)。
+详见 [PARADIGM_BUILD_GUIDE.md](PARADIGM_BUILD_GUIDE.md)、[EEG_TRIAL_ALIGNMENT_README.md](EEG_TRIAL_ALIGNMENT_README.md)、[PARADIGM_REPORT_README.md](PARADIGM_REPORT_README.md)。
 
 ---
 
@@ -23,25 +26,25 @@
 
 | # | 范式 | 路由 | Trial | 医生指南 | 状态 |
 |---|------|------|-------|----------|------|
-| 1 | 色词干扰 | `/stroop_configuration_view` | [STROOP_TRIAL_README.md](STROOP_TRIAL_README.md) | [STROOP_CLINICIAN_GUIDE.md](STROOP_CLINICIAN_GUIDE.md) | 可初步测试 |
-| 2 | 快速刹车 | `/gonogo_configuration_view` | [GONOGO_TRIAL_README.md](GONOGO_TRIAL_README.md) | [GONOGO_CLINICIAN_GUIDE.md](GONOGO_CLINICIAN_GUIDE.md) | 可初步测试 |
-| 3 | 停止信号 | `/sst_configuration_view` | [SST_TRIAL_README.md](SST_TRIAL_README.md) | [SST_CLINICIAN_GUIDE.md](SST_CLINICIAN_GUIDE.md) | 可初步测试 |
-| 4 | 箭头冲突 | `/flanker_configuration_view` | [FLANKER_TRIAL_README.md](FLANKER_TRIAL_README.md) | [FLANKER_CLINICIAN_GUIDE.md](FLANKER_CLINICIAN_GUIDE.md) | 可初步测试 |
-| 5 | 威斯康星分类 | `/wcst_configuration_view` | [WCST_TRIAL_README.md](WCST_TRIAL_README.md) | [WCST_CLINICIAN_GUIDE.md](WCST_CLINICIAN_GUIDE.md) | 可初步测试 |
-| 6 | 工作记忆 | `/nback_configuration_view` | [NBACK_TRIAL_README.md](NBACK_TRIAL_README.md) | [NBACK_CLINICIAN_GUIDE.md](NBACK_CLINICIAN_GUIDE.md) | 可初步测试 |
-| 7 | 空间工作记忆 | `/swm_configuration_view` | [SWM_TRIAL_README.md](SWM_TRIAL_README.md) | [SWM_CLINICIAN_GUIDE.md](SWM_CLINICIAN_GUIDE.md) | CANTAB C 组 v1 |
-| 8 | 配对联结学习 | `/pal_configuration_view` | [PAL_TRIAL_README.md](PAL_TRIAL_README.md) | [PAL_CLINICIAN_GUIDE.md](PAL_CLINICIAN_GUIDE.md) | CANTAB C 组 v1 |
-| 9 | 延迟匹配 | `/dms_configuration_view` | [DMS_TRIAL_README.md](DMS_TRIAL_README.md) | [DMS_CLINICIAN_GUIDE.md](DMS_CLINICIAN_GUIDE.md) | 可初步测试 |
-| 10 | 数字哨兵 | `/rvp_configuration_view` | [RVP_TRIAL_README.md](RVP_TRIAL_README.md) | [RVP_CLINICIAN_GUIDE.md](RVP_CLINICIAN_GUIDE.md) | 可初步测试 |
-| 11 | 多目标追踪 | `/mot_configuration_view` | [MOT_TRIAL_README.md](MOT_TRIAL_README.md) | [MOT_CLINICIAN_GUIDE.md](MOT_CLINICIAN_GUIDE.md) | 可初步测试 |
-| 12 | 点探测 | `/dot_probe_configuration_view` | [DOTPROBE_TRIAL_README.md](DOTPROBE_TRIAL_README.md) | [DOTPROBE_CLINICIAN_GUIDE.md](DOTPROBE_CLINICIAN_GUIDE.md) | 可初步测试 |
-| 13 | 连线任务 | `/tmt_configuration_view` | [TMT_TRIAL_README.md](TMT_TRIAL_README.md) | [TMT_CLINICIAN_GUIDE.md](TMT_CLINICIAN_GUIDE.md) | 可初步测试 |
-| 14 | 爱荷华赌博 | `/igt_configuration_view` | [IGT_TRIAL_README.md](IGT_TRIAL_README.md) | [IGT_CLINICIAN_GUIDE.md](IGT_CLINICIAN_GUIDE.md) | 可初步测试 |
-| 15 | 剑桥赌博 | `/cgt_configuration_view` | [CGT_TRIAL_README.md](CGT_TRIAL_README.md) | [CGT_CLINICIAN_GUIDE.md](CGT_CLINICIAN_GUIDE.md) | CANTAB C 组 v1 |
-| 16 | 反应时间 | `/rt_configuration_view` | [RT_TRIAL_README.md](RT_TRIAL_README.md) | [RT_CLINICIAN_GUIDE.md](RT_CLINICIAN_GUIDE.md) | CANTAB C 组 v1 |
-| 17 | 运动控制 | `/motor_configuration_view` | [MOTOR_TRIAL_README.md](MOTOR_TRIAL_README.md) | [MOTOR_CLINICIAN_GUIDE.md](MOTOR_CLINICIAN_GUIDE.md) | CANTAB C 组 v1 |
-| 18 | 剑桥袜袋 | `/soc_configuration_view` | [SOC_TRIAL_README.md](SOC_TRIAL_README.md) | [SOC_CLINICIAN_GUIDE.md](SOC_CLINICIAN_GUIDE.md) | CANTAB C 组 v1 |
-| 19 | 瑞文矩阵 | `/raven_configuration_view` | [RAVEN_TRIAL_README.md](RAVEN_TRIAL_README.md) | [RAVEN_CLINICIAN_GUIDE.md](RAVEN_CLINICIAN_GUIDE.md) | CANTAB C 组 v1 |
+| 1 | 色词干扰 | `/stroop_configuration_view` | [STROOP_TRIAL_README.md](STROOP_TRIAL_README.md) | [STROOP_CLINICIAN_GUIDE.md](STROOP_CLINICIAN_GUIDE.md) | 行为+EEG综合报告已接线 |
+| 2 | 快速刹车 | `/gonogo_configuration_view` | [GONOGO_TRIAL_README.md](GONOGO_TRIAL_README.md) | [GONOGO_CLINICIAN_GUIDE.md](GONOGO_CLINICIAN_GUIDE.md) | 行为+EEG综合报告已接线 |
+| 3 | 停止信号 | `/sst_configuration_view` | [SST_TRIAL_README.md](SST_TRIAL_README.md) | [SST_CLINICIAN_GUIDE.md](SST_CLINICIAN_GUIDE.md) | 行为+EEG综合报告已接线 |
+| 4 | 箭头冲突 | `/flanker_configuration_view` | [FLANKER_TRIAL_README.md](FLANKER_TRIAL_README.md) | [FLANKER_CLINICIAN_GUIDE.md](FLANKER_CLINICIAN_GUIDE.md) | 行为+EEG综合报告已接线 |
+| 5 | 威斯康星分类 | `/wcst_configuration_view` | [WCST_TRIAL_README.md](WCST_TRIAL_README.md) | [WCST_CLINICIAN_GUIDE.md](WCST_CLINICIAN_GUIDE.md) | 行为+EEG综合报告已接线 |
+| 6 | 工作记忆 | `/nback_configuration_view` | [NBACK_TRIAL_README.md](NBACK_TRIAL_README.md) | [NBACK_CLINICIAN_GUIDE.md](NBACK_CLINICIAN_GUIDE.md) | 行为+EEG综合报告已接线 |
+| 7 | 空间工作记忆 | `/swm_configuration_view` | [SWM_TRIAL_README.md](SWM_TRIAL_README.md) | [SWM_CLINICIAN_GUIDE.md](SWM_CLINICIAN_GUIDE.md) | 行为+EEG综合报告已接线 |
+| 8 | 配对联结学习 | `/pal_configuration_view` | [PAL_TRIAL_README.md](PAL_TRIAL_README.md) | [PAL_CLINICIAN_GUIDE.md](PAL_CLINICIAN_GUIDE.md) | 行为+EEG综合报告已接线 |
+| 9 | 延迟匹配 | `/dms_configuration_view` | [DMS_TRIAL_README.md](DMS_TRIAL_README.md) | [DMS_CLINICIAN_GUIDE.md](DMS_CLINICIAN_GUIDE.md) | 行为+EEG综合报告已接线 |
+| 10 | 数字哨兵 | `/rvp_configuration_view` | [RVP_TRIAL_README.md](RVP_TRIAL_README.md) | [RVP_CLINICIAN_GUIDE.md](RVP_CLINICIAN_GUIDE.md) | 行为+EEG综合报告已接线 |
+| 11 | 多目标追踪 | `/mot_configuration_view` | [MOT_TRIAL_README.md](MOT_TRIAL_README.md) | [MOT_CLINICIAN_GUIDE.md](MOT_CLINICIAN_GUIDE.md) | 行为+EEG综合报告已接线 |
+| 12 | 点探测 | `/dot_probe_configuration_view` | [DOTPROBE_TRIAL_README.md](DOTPROBE_TRIAL_README.md) | [DOTPROBE_CLINICIAN_GUIDE.md](DOTPROBE_CLINICIAN_GUIDE.md) | 行为+EEG综合报告已接线 |
+| 13 | 连线任务 | `/tmt_configuration_view` | [TMT_TRIAL_README.md](TMT_TRIAL_README.md) | [TMT_CLINICIAN_GUIDE.md](TMT_CLINICIAN_GUIDE.md) | 行为+EEG综合报告已接线 |
+| 14 | 爱荷华赌博 | `/igt_configuration_view` | [IGT_TRIAL_README.md](IGT_TRIAL_README.md) | [IGT_CLINICIAN_GUIDE.md](IGT_CLINICIAN_GUIDE.md) | 行为+EEG综合报告已接线 |
+| 15 | 剑桥赌博 | `/cgt_configuration_view` | [CGT_TRIAL_README.md](CGT_TRIAL_README.md) | [CGT_CLINICIAN_GUIDE.md](CGT_CLINICIAN_GUIDE.md) | 行为+EEG综合报告已接线 |
+| 16 | 反应时间 | `/rt_configuration_view` | [RT_TRIAL_README.md](RT_TRIAL_README.md) | [RT_CLINICIAN_GUIDE.md](RT_CLINICIAN_GUIDE.md) | 行为+EEG综合报告已接线 |
+| 17 | 运动控制 | `/motor_configuration_view` | [MOTOR_TRIAL_README.md](MOTOR_TRIAL_README.md) | [MOTOR_CLINICIAN_GUIDE.md](MOTOR_CLINICIAN_GUIDE.md) | 行为+EEG综合报告已接线 |
+| 18 | 剑桥袜袋 | `/soc_configuration_view` | [SOC_TRIAL_README.md](SOC_TRIAL_README.md) | [SOC_CLINICIAN_GUIDE.md](SOC_CLINICIAN_GUIDE.md) | 行为+EEG综合报告已接线 |
+| 19 | 瑞文矩阵 | `/raven_configuration_view` | [RAVEN_TRIAL_README.md](RAVEN_TRIAL_README.md) | [RAVEN_CLINICIAN_GUIDE.md](RAVEN_CLINICIAN_GUIDE.md) | 行为+EEG综合报告已接线 |
 
 ---
 
@@ -49,7 +52,6 @@
 
 | 范式 | 主要对齐点 | 行为学预设要点 | ERP 预设差异（相对 C 组） |
 |------|------------|----------------|---------------------------|
-
 | 色词干扰 | 词 onset | 4 色；不一致 50%；反应窗 1500 ms；梯度试次见配置。 | 试次 ×1.2 |
 | 快速刹车 | Go/No-Go 刺激 onset | 刺激 300 ms；ISI 700 ms；反应截止 500 ms。 | No-Go 比例不变，试次 +30% |
 | 停止信号 | Go onset；Stop 信号 onset | Go 75%；SSD 追踪；200 试 / 2 Block。 | 同 C 组，Block 2 |
@@ -65,7 +67,7 @@
 | 连线任务 | 节点点击 onset | A/B 或 B-A；限时 C 组。 | 节点数同 C 组 |
 | 爱荷华赌博 | 选牌 onset | 4 副牌；100 选；起始 $2000。 | 选择数 +20 |
 | 剑桥赌博 | 决策/结果 onset | 红蓝盒；赌注比例 C 组。 | 轮数 +25% |
-| 反应时间 | 刺激 onset | 简单反应；随机 foreperiod。 | 试次 80→120 |
+| 反应时间 | 刺激 onset | 简单/选择反应；随机 foreperiod。 | 试次 80→120 |
 | 运动控制 | 目标出现 onset | 触屏点击目标；RT 分布。 | 试次 +30% |
 | 剑桥袜袋 | 问题呈现 onset | 球塔最少步；时限 C 组。 | 问题数 +2 |
 | 瑞文矩阵 | 矩阵 onset | 矩阵推理；逐级难度。 | 题量 +20% |
@@ -74,18 +76,28 @@
 
 ---
 
-## 4. 额外任务（不在 19 项）
+## 4. 额外任务（不在 19 项正式报告设计表）
 
-- 恐惧图片 `/fear_image`  
-- 情绪识别 `/fert`  
-
----
-
-## 5. 回来后联调顺序建议
-
-Flanker → N-back → Go/No-Go → Dot-Probe → PAL → 其余。
+- 恐惧图片 `/fear_image`
+- 闭眼/睁眼静息、四角眼动等基线范式（评估中心有入口；**不在**报告参数设计表 19 项内）
 
 ---
 
-*生成：`dart run tool/generate_paradigm_deliverables.dart`*
+## 5. 联调 / 冒烟建议
 
+1. 综合报告路径：IGT（序列图）→ N-back（分类 RT）→ Flanker（RT 趋势回归）
+2. 再抽 DMS / CGT / Stroop 看折线与遗漏着色
+3. Go/No-Go 仍为独立报告页（见报告总览）
+
+---
+
+## 6. 文档与备份
+
+| 文档 | 用途 |
+|------|------|
+| [README.md](README.md) | docs 分区索引 |
+| [参考资料.md](参考资料.md) | 暑研 xlsx/docx **本地备份**索引 |
+| [PARADIGM_REPORT_README.md](PARADIGM_REPORT_README.md) | 综合报告实现 |
+| [EEG_TRIAL_ALIGNMENT_README.md](EEG_TRIAL_ALIGNMENT_README.md) | Trial–CSV 对齐 |
+
+*上次结构生成：`dart run tool/generate_paradigm_deliverables.dart`（若脚本仍存在）· 本文手工同步于 2026-08-16*

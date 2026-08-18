@@ -47,21 +47,17 @@ dependencies:
   package_info_plus: ^8.0.2
   # 如果你还需要处理JSON或HTTP请求，可以取消下面行的注释
   # http: ^1.2.0
+# 内网 Git（10.10.10.27）不通时用本地 path；需要切远程时再改回 git。
 #  epstudio_ctl_flutter:
 #    git:
 #      url: http://10.10.10.27/backendsoftware/epstudio_ctl_flutter.git
-#      ref: test-main
-#  epstudio_sdk_flutter:
-#    git:
-#      url: http://10.10.10.27/backendsoftware/epstudio_sdk_flutter.git
-#      ref: dev
+#      ref: dev-supabase
   epstudio_ctl_flutter:
-    git:
-      url: http://10.10.10.27/backendsoftware/epstudio_ctl_flutter.git
-      ref: dev-supabase
-#    path: ../epstudio_sdk/epstudio_ctl_flutter
+    path: ../epstudio_sdk/epstudio_ctl_flutter
   scidart: ^0.0.2-dev.12
   fl_chart: ^0.66.2
+  pdf: ^3.10.8
+  screenshot: ^2.5.0
 
 dev_dependencies:
   flutter_test:

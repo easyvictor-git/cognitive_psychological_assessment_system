@@ -53,4 +53,18 @@
 - [ ] 匹配试次：仅位置变化，图形集合一致  
 - [ ] 非匹配：肉眼可见 1～2 格不同  
 - [ ] Tutorial → Game 跑通；Block 停录 / manifest  
-- [ ] JSON `sampleCells`/`testCells` 与 CSV 抽检  
+- [ ] JSON `sampleCells`/`testCells` 与 CSV 抽检
+
+
+---
+
+## 综合报告（行为 + 脑电）
+
+> **更新**：2026-08-16 · 总览见 [PARADIGM_REPORT_README.md](PARADIGM_REPORT_README.md)
+
+- 任务正常结束后进入对应 `*CombinedReportView`（Go/No-Go 为独立 `gonogo_rpt.dart`）。
+- 共享壳：雷达 5 维、口语化智能解读、结局条、**可切换行为图表2**、前额 EEG。
+- 参数/图表设计依据：[范式报告参数设计表.md](范式报告参数设计表.md)；原始调研备份：[参考资料.md](参考资料.md)。
+
+- 本范式报告构建：`lib/Pages/dms_combined_rpt.dart`（`DmsCombinedReportView`）
+- 行为图表2类型：LineSeries 延迟准确率

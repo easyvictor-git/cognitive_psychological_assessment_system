@@ -1,6 +1,9 @@
 # 项目文档索引
 
-按用途分区；**Trial 级 EEG 对齐的通用说明**以 [EEG_TRIAL_ALIGNMENT_README.md](EEG_TRIAL_ALIGNMENT_README.md) 为准，单范式文档只写本任务字段与流程。
+> **更新**：2026-08-16  
+> 按用途分区；**Trial 级 EEG 对齐**以 [EEG_TRIAL_ALIGNMENT_README.md](EEG_TRIAL_ALIGNMENT_README.md) 为准。  
+> **综合报告**以 [PARADIGM_REPORT_README.md](PARADIGM_REPORT_README.md) 为准。  
+> **暑研/设计表备份**见 [参考资料.md](参考资料.md)。
 
 ---
 
@@ -13,14 +16,23 @@
 
 ---
 
-## 新范式
+## 数据管理
 
 | 文件 | 何时读 |
 |------|--------|
-| **[PARADIGMS_MASTER_README.md](PARADIGMS_MASTER_README.md)** | **19 范式总手册**（医生指南索引 + 前额 ERP 对比 + 路由） |
-| **[PARADIGM_BUILD_GUIDE.md](PARADIGM_BUILD_GUIDE.md)** | 规划 → 脚手架 → 实现（主文档） |
+| [SESSION_DATA_MANAGER_README.md](SESSION_DATA_MANAGER_README.md) | 本地会话列表 / 导出 / 文件在哪 |
+
+## 范式总览与构建
+
+| 文件 | 何时读 |
+|------|--------|
+| **[PARADIGMS_MASTER_README.md](PARADIGMS_MASTER_README.md)** | **19 范式总手册**（路由、医生指南、ERP 对比、报告状态） |
+| **[PARADIGM_REPORT_README.md](PARADIGM_REPORT_README.md)** | **行为+脑电综合报告**（共享壳、图表2、各范式入口） |
+| **[参考资料.md](参考资料.md)** | 参数表 xlsx / 报告设计表 / 暑研说明 **本地备份** |
+| [PARADIGM_BUILD_GUIDE.md](PARADIGM_BUILD_GUIDE.md) | 规划 → 脚手架 → 实现 |
 | [PARADIGM_COPY_CHECKLIST.md](PARADIGM_COPY_CHECKLIST.md) | 实现时逐项勾选 |
-| [tool/README.md](../tool/README.md) | `dart run tool/new_paradigm.dart` 参数与生成物 |
+| [PARADIGM_ROLLOUT_PLAN.md](PARADIGM_ROLLOUT_PLAN.md) | 上线/联调计划（历史） |
+| [tool/README.md](../tool/README.md) | 脚手架与报告设计脚本 |
 
 ---
 
@@ -28,23 +40,45 @@
 
 | 文件 | 何时读 |
 |------|--------|
-| **[EEG_TRIAL_ALIGNMENT_README.md](EEG_TRIAL_ALIGNMENT_README.md)** | **JSON + CSV 对齐、不用 event.edf、帧补偿、多 Block 索引（权威）** |
-| [DATA_STORAGE_README.md](DATA_STORAGE_README.md) | 本地/云端/录制目录、文件格式、上传路径；§11–§12 与对齐文档交叉引用 |
+| **[EEG_TRIAL_ALIGNMENT_README.md](EEG_TRIAL_ALIGNMENT_README.md)** | JSON + CSV 对齐、多 Block 索引 |
+| [DATA_STORAGE_README.md](DATA_STORAGE_README.md) | 本地/云端/录制目录、上传路径 |
 
 ---
 
-## 单范式（实现契约）
+## 报告设计
+
+| 文件 | 何时读 |
+|------|--------|
+| [范式报告参数设计表.md](范式报告参数设计表.md) | 设计表说明与生成脚本 |
+| `范式报告参数设计表_完整版.xlsx` | 19 范式雷达/行为图/EEG 设计（亦备份于 references） |
+| [stroop_report.md](stroop_report.md) | Stroop EEG 报告历史移植笔记（部分过时） |
+
+---
+
+## 单范式（实现契约 + 医生指南）
 
 | 文件 | 范式 |
 |------|------|
-| [SST_TRIAL_README.md](SST_TRIAL_README.md) | Stop-Signal Task |
-| [STROOP_TRIAL_README.md](STROOP_TRIAL_README.md) | Stroop 色词干扰 |
-| [RVP_TRIAL_README.md](RVP_TRIAL_README.md) | RVP 数字哨兵（持续注意） |
-| [MOT_TRIAL_README.md](MOT_TRIAL_README.md) | 多目标追踪 (MOT) |
-| [MOT_PRESETS.csv](MOT_PRESETS.csv) | MOT 预设参数表（Excel 可打开） |
-| [MOT_CLINICIAN_GUIDE.md](MOT_CLINICIAN_GUIDE.md) | MOT 临床操作（可选，后期统一维护） |
-
-新范式脚手架会生成 `docs/{ID}_TRIAL_README.md` 模板。
+| [STROOP_TRIAL_README.md](STROOP_TRIAL_README.md) / [STROOP_CLINICIAN_GUIDE.md](STROOP_CLINICIAN_GUIDE.md) | 色词干扰 |
+| [GONOGO_TRIAL_README.md](GONOGO_TRIAL_README.md) / [GONOGO_CLINICIAN_GUIDE.md](GONOGO_CLINICIAN_GUIDE.md) | 快速刹车 |
+| [SST_TRIAL_README.md](SST_TRIAL_README.md) / [SST_CLINICIAN_GUIDE.md](SST_CLINICIAN_GUIDE.md) | 停止信号 |
+| [FLANKER_TRIAL_README.md](FLANKER_TRIAL_README.md) / [FLANKER_CLINICIAN_GUIDE.md](FLANKER_CLINICIAN_GUIDE.md) | 箭头冲突 |
+| [WCST_TRIAL_README.md](WCST_TRIAL_README.md) / [WCST_CLINICIAN_GUIDE.md](WCST_CLINICIAN_GUIDE.md) | 威斯康星分类 |
+| [NBACK_TRIAL_README.md](NBACK_TRIAL_README.md) / [NBACK_CLINICIAN_GUIDE.md](NBACK_CLINICIAN_GUIDE.md) | 工作记忆 |
+| [SWM_TRIAL_README.md](SWM_TRIAL_README.md) / [SWM_CLINICIAN_GUIDE.md](SWM_CLINICIAN_GUIDE.md) | 空间工作记忆 |
+| [PAL_TRIAL_README.md](PAL_TRIAL_README.md) / [PAL_CLINICIAN_GUIDE.md](PAL_CLINICIAN_GUIDE.md) | 配对联结学习 |
+| [DMS_TRIAL_README.md](DMS_TRIAL_README.md) / [DMS_CLINICIAN_GUIDE.md](DMS_CLINICIAN_GUIDE.md) | 延迟匹配 |
+| [RVP_TRIAL_README.md](RVP_TRIAL_README.md) / [RVP_CLINICIAN_GUIDE.md](RVP_CLINICIAN_GUIDE.md) | 数字哨兵 |
+| [MOT_TRIAL_README.md](MOT_TRIAL_README.md) / [MOT_CLINICIAN_GUIDE.md](MOT_CLINICIAN_GUIDE.md) | 多目标追踪 |
+| [DOTPROBE_TRIAL_README.md](DOTPROBE_TRIAL_README.md) / [DOTPROBE_CLINICIAN_GUIDE.md](DOTPROBE_CLINICIAN_GUIDE.md) | 点探测 |
+| [TMT_TRIAL_README.md](TMT_TRIAL_README.md) / [TMT_CLINICIAN_GUIDE.md](TMT_CLINICIAN_GUIDE.md) | 连线任务 |
+| [IGT_TRIAL_README.md](IGT_TRIAL_README.md) / [IGT_CLINICIAN_GUIDE.md](IGT_CLINICIAN_GUIDE.md) | 爱荷华赌博 |
+| [CGT_TRIAL_README.md](CGT_TRIAL_README.md) / [CGT_CLINICIAN_GUIDE.md](CGT_CLINICIAN_GUIDE.md) | 剑桥赌博 |
+| [RT_TRIAL_README.md](RT_TRIAL_README.md) / [RT_CLINICIAN_GUIDE.md](RT_CLINICIAN_GUIDE.md) | 反应时间 |
+| [MOTOR_TRIAL_README.md](MOTOR_TRIAL_README.md) / [MOTOR_CLINICIAN_GUIDE.md](MOTOR_CLINICIAN_GUIDE.md) | 运动控制 |
+| [SOC_TRIAL_README.md](SOC_TRIAL_README.md) / [SOC_CLINICIAN_GUIDE.md](SOC_CLINICIAN_GUIDE.md) | 剑桥袜袋 |
+| [RAVEN_TRIAL_README.md](RAVEN_TRIAL_README.md) / [RAVEN_CLINICIAN_GUIDE.md](RAVEN_CLINICIAN_GUIDE.md) | 瑞文矩阵 |
+| [MOT_PRESETS.csv](MOT_PRESETS.csv) | MOT 预设参数表 |
 
 ---
 
@@ -52,9 +86,7 @@
 
 | 文件 | 何时读 |
 |------|--------|
-| [OSCILLOSCOPE_README.md](OSCILLOSCOPE_README.md) | 蓝牙页示波器、实时波形、Mock、信号缓冲 |
-
----
+| [OSCILLOSCOPE_README.md](OSCILLOSCOPE_README.md) | 蓝牙页示波器、实时波形、Mock |
 
 ---
 
@@ -62,9 +94,11 @@
 
 | 我想… | 读 |
 |--------|-----|
-| 新建认知范式 | [PARADIGM_BUILD_GUIDE](PARADIGM_BUILD_GUIDE.md) → 脚手架 → [CHECKLIST](PARADIGM_COPY_CHECKLIST.md) |
-| 改 SST / MOT / Stroop / RVP 试次或时间戳 | 对应 `*_TRIAL_README.md` |
-| 数据存哪、怎么上传 | [DATA_STORAGE_README](DATA_STORAGE_README.md) |
-| EEG 与行为 trial 怎么对齐 | **[EEG_TRIAL_ALIGNMENT_README](EEG_TRIAL_ALIGNMENT_README.md)**（勿从 SST §8 复制长文） |
-| 改 UI | [UI_STRUCTURE_README](UI_STRUCTURE_README.md) |
-| 看实时脑电波形 | [OSCILLOSCOPE_README](OSCILLOSCOPE_README.md) |
+| 查 19 范式总表 | [PARADIGMS_MASTER_README](PARADIGMS_MASTER_README.md) |
+| 查综合报告 / 图表2 | [PARADIGM_REPORT_README](PARADIGM_REPORT_README.md) |
+| 找暑研 xlsx 备份 | [参考资料](参考资料.md) |
+| 新建认知范式 | [PARADIGM_BUILD_GUIDE](PARADIGM_BUILD_GUIDE.md) → Checklist |
+| EEG 与 trial 对齐 | [EEG_TRIAL_ALIGNMENT_README](EEG_TRIAL_ALIGNMENT_README.md) |
+| 数据存哪 | [DATA_STORAGE_README](DATA_STORAGE_README.md) |
+
+*索引更新：2026-08-16*

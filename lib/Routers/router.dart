@@ -1,3 +1,4 @@
+import 'package:cognitive_psychological_assessment_system/Pages/session_data_manager_page.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/ComboAssessment/combo_assessment_config_page.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/Setings/task_settings.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/config.dart';
@@ -81,6 +82,12 @@ final GoRouter router = GoRouter(
       path: '/task_settings',
       builder: (BuildContext context, GoRouterState state) =>
           const TaskSettings(),
+    ),
+    // 本地测评数据管理
+    GoRoute(
+      path: '/session_data_manager',
+      builder: (BuildContext context, GoRouterState state) =>
+          const SessionDataManagerPage(),
     ),
     // 测评总控台
     GoRoute(

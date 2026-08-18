@@ -1,8 +1,19 @@
 import 'dart:math';
 
+import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:flutter/material.dart';
 
 import '../Common/Algorithms/paradigm_display_eeg.dart';
+
+/// 报告抬头用的当前被试姓名；未选则为「未选择被试」。
+String currentReportSubjectName() {
+  try {
+    final name = GuineaPigCtl.instance.getCurrentGuineaPig().data?.name;
+    final text = name?.toString().trim() ?? '';
+    if (text.isNotEmpty) return text;
+  } catch (_) {}
+  return '未选择被试';
+}
 
 /// 雷达图单维：前端显示名 + 原始指标分（0–100 百分位）
 class DisplayRadarAxis {
@@ -179,6 +190,7 @@ class ParadigmDisplayReportModel {
   final String appBarTitle;
   final int startTimeMs;
   final String endReason;
+  final String subjectName;
   final List<DisplayRadarAxis> radarAxes;
   final String insightPrimary;
   final String insightEeg;
@@ -199,6 +211,7 @@ class ParadigmDisplayReportModel {
     required this.appBarTitle,
     required this.startTimeMs,
     required this.endReason,
+    this.subjectName = '',
     required this.radarAxes,
     required this.insightPrimary,
     required this.insightEeg,
@@ -461,6 +474,9 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final date = DateTime.fromMillisecondsSinceEpoch(model.startTimeMs);
     String two(int v) => v.toString().padLeft(2, '0');
+    final subject = model.subjectName.trim().isNotEmpty
+        ? model.subjectName.trim()
+        : currentReportSubjectName();
     return Wrap(
       spacing: 10,
       runSpacing: 8,
@@ -470,6 +486,10 @@ class _Header extends StatelessWidget {
         Text(
           model.title,
           style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+        ),
+        Chip(
+          avatar: const Icon(Icons.person_outline, size: 16),
+          label: Text('被试：$subject'),
         ),
         Text(
           '${date.year}-${two(date.month)}-${two(date.day)} '
@@ -534,7 +554,7 @@ class _RadarCard extends StatelessWidget {
             height: 270,
             width: double.infinity,
             child: CustomPaint(
-              painter: _RadarPainter(
+              painter: DisplayRadarPainter(
                 scores: model.radarAxes.map((a) => a.score).toList(),
                 labels: model.radarAxes.map((a) => a.label).toList(),
                 totalScore: model.overallScore,
@@ -551,12 +571,12 @@ class _RadarCard extends StatelessWidget {
   }
 }
 
-class _RadarPainter extends CustomPainter {
+class DisplayRadarPainter extends CustomPainter {
   final List<double> scores;
   final List<String> labels;
   final int totalScore;
 
-  const _RadarPainter({
+  const DisplayRadarPainter({
     required this.scores,
     required this.labels,
     required this.totalScore,
@@ -624,13 +644,16 @@ class _RadarPainter extends CustomPainter {
         point - Offset(labelPainter.width / 2, labelPainter.height / 2),
       );
     }
+    // Keep the center score inside the innermost pentagon so it does not
+    // cover the five-axis plot. Innermost grid radius is radius/4.
+    final scoreSize = (radius * 0.18).clamp(13.0, 20.0);
     final scorePainter = TextPainter(
       text: TextSpan(
         text: '$totalScore',
-        style: const TextStyle(
-          fontSize: 42,
-          fontWeight: FontWeight.w900,
-          color: Color(0xFF0E7490),
+        style: TextStyle(
+          fontSize: scoreSize,
+          fontWeight: FontWeight.w800,
+          color: const Color(0xFF0E7490),
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -663,7 +686,7 @@ class _RadarPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _RadarPainter oldDelegate) =>
+  bool shouldRepaint(covariant DisplayRadarPainter oldDelegate) =>
       oldDelegate.totalScore != totalScore || oldDelegate.scores != scores;
 }
 
@@ -834,13 +857,7 @@ class _BehaviorChart2Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final painter = switch (chart) {
-      DisplayRtTrendChart c => _RtTrendPainter(c.points),
-      DisplayLineSeriesChart c => _LineSeriesPainter(c),
-      DisplayCategoryStatChart c => _CategoryStatPainter(c),
-      DisplaySequenceChart c => _SequencePainter(c),
-      _ => _RtTrendPainter(const []),
-    };
+    final painter = displayBehaviorChartPainter(chart);
     return _ReportCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -866,9 +883,19 @@ class _BehaviorChart2Card extends StatelessWidget {
   }
 }
 
-class _RtTrendPainter extends CustomPainter {
+CustomPainter displayBehaviorChartPainter(DisplayBehaviorChart2 chart) {
+  return switch (chart) {
+    DisplayRtTrendChart c => DisplayRtTrendPainter(c.points),
+    DisplayLineSeriesChart c => DisplayLineSeriesPainter(c),
+    DisplayCategoryStatChart c => DisplayCategoryStatPainter(c),
+    DisplaySequenceChart c => DisplaySequencePainter(c),
+    _ => DisplayRtTrendPainter(const []),
+  };
+}
+
+class DisplayRtTrendPainter extends CustomPainter {
   final List<DisplayRtPoint> points;
-  const _RtTrendPainter(this.points);
+  const DisplayRtTrendPainter(this.points);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1043,13 +1070,13 @@ class _RtTrendPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _RtTrendPainter oldDelegate) =>
+  bool shouldRepaint(covariant DisplayRtTrendPainter oldDelegate) =>
       oldDelegate.points != points;
 }
 
-class _LineSeriesPainter extends CustomPainter {
+class DisplayLineSeriesPainter extends CustomPainter {
   final DisplayLineSeriesChart chart;
-  const _LineSeriesPainter(this.chart);
+  const DisplayLineSeriesPainter(this.chart);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1194,13 +1221,13 @@ class _LineSeriesPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _LineSeriesPainter oldDelegate) =>
+  bool shouldRepaint(covariant DisplayLineSeriesPainter oldDelegate) =>
       oldDelegate.chart != chart;
 }
 
-class _CategoryStatPainter extends CustomPainter {
+class DisplayCategoryStatPainter extends CustomPainter {
   final DisplayCategoryStatChart chart;
-  const _CategoryStatPainter(this.chart);
+  const DisplayCategoryStatPainter(this.chart);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1283,13 +1310,13 @@ class _CategoryStatPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _CategoryStatPainter oldDelegate) =>
+  bool shouldRepaint(covariant DisplayCategoryStatPainter oldDelegate) =>
       oldDelegate.chart != chart;
 }
 
-class _SequencePainter extends CustomPainter {
+class DisplaySequencePainter extends CustomPainter {
   final DisplaySequenceChart chart;
-  const _SequencePainter(this.chart);
+  const DisplaySequencePainter(this.chart);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1405,7 +1432,7 @@ class _SequencePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _SequencePainter oldDelegate) =>
+  bool shouldRepaint(covariant DisplaySequencePainter oldDelegate) =>
       oldDelegate.chart != chart;
 }
 
@@ -1628,7 +1655,7 @@ class _EEGTopography extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CustomPaint(
         size: Size.infinite,
-        painter: _EEGTopographyPainter(channelIntensity: channelIntensity),
+        painter: DisplayEegTopographyPainter(channelIntensity: channelIntensity),
       );
 }
 
@@ -1679,10 +1706,10 @@ const Map<String, double> _kFallbackIntensity = {
   'O2': 0.50,
 };
 
-class _EEGTopographyPainter extends CustomPainter {
+class DisplayEegTopographyPainter extends CustomPainter {
   final Map<String, double>? channelIntensity;
 
-  _EEGTopographyPainter({this.channelIntensity});
+  DisplayEegTopographyPainter({this.channelIntensity});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1808,7 +1835,7 @@ class _EEGTopographyPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _EEGTopographyPainter oldDelegate) =>
+  bool shouldRepaint(covariant DisplayEegTopographyPainter oldDelegate) =>
       oldDelegate.channelIntensity != channelIntensity;
 }
 
@@ -1818,11 +1845,12 @@ class _ColorScale extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CustomPaint(
         size: const Size(42, double.infinity),
-        painter: _ColorScalePainter(),
+        painter: DisplayEegColorScalePainter(),
       );
 }
 
-class _ColorScalePainter extends CustomPainter {
+class DisplayEegColorScalePainter extends CustomPainter {
+  const DisplayEegColorScalePainter();
   Color _heatColor(double t) {
     if (t < 0.33) {
       return Color.lerp(Colors.blue, Colors.green, t / 0.33)!;
@@ -1957,7 +1985,7 @@ class _ErpCard extends StatelessWidget {
           SizedBox(
             height: 180,
             width: double.infinity,
-            child: CustomPaint(painter: _ErpPainter(result!)),
+            child: CustomPaint(painter: DisplayErpPainter(result!)),
           ),
           Text(
             '红：$focusLabel　蓝：$controlLabel　阴影：关注窗口',
@@ -1969,9 +1997,9 @@ class _ErpCard extends StatelessWidget {
   }
 }
 
-class _ErpPainter extends CustomPainter {
+class DisplayErpPainter extends CustomPainter {
   final ParadigmDisplayEegResult result;
-  const _ErpPainter(this.result);
+  const DisplayErpPainter(this.result);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -2031,7 +2059,7 @@ class _ErpPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _ErpPainter oldDelegate) =>
+  bool shouldRepaint(covariant DisplayErpPainter oldDelegate) =>
       oldDelegate.result != result;
 }
 
@@ -2059,7 +2087,7 @@ class _PowerStackCard extends StatelessWidget {
             height: 160,
             width: double.infinity,
             child: CustomPaint(
-              painter: _PowerStackPainter(result!.powerStrips),
+              painter: DisplayPowerStackPainter(result!.powerStrips),
             ),
           ),
         ],
@@ -2068,9 +2096,9 @@ class _PowerStackCard extends StatelessWidget {
   }
 }
 
-class _PowerStackPainter extends CustomPainter {
+class DisplayPowerStackPainter extends CustomPainter {
   final List<ParadigmPowerStripData> strips;
-  const _PowerStackPainter(this.strips);
+  const DisplayPowerStackPainter(this.strips);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -2110,6 +2138,6 @@ class _PowerStackPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _PowerStackPainter oldDelegate) =>
+  bool shouldRepaint(covariant DisplayPowerStackPainter oldDelegate) =>
       oldDelegate.strips != strips;
 }

@@ -1,5 +1,7 @@
 # UI 结构说明文档
 
+> **综合报告页**：见 [PARADIGM_REPORT_README.md](PARADIGM_REPORT_README.md)。
+
 > **面向 Agent / 后续开发者**
 >
 > 本文档描述 App 的完整界面层级、每个界面的功能职责，以及 UI 与功能逻辑的耦合点（Controller / GlobalState / SDK 调用位置）。

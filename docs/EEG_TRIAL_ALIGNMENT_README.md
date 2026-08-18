@@ -1,5 +1,7 @@
 # Trial 级 EEG 对齐说明（JSON + CSV，非 event.edf）
 
+> **综合报告如何消费对齐后的 CSV**：[PARADIGM_REPORT_README.md](PARADIGM_REPORT_README.md)
+
 > 面向 Agent / 数据分析：说明本 App 如何将认知范式试次与脑电对齐，以及为何**不依赖** SDK `event.edf` 做 trial ERP。
 
 ---

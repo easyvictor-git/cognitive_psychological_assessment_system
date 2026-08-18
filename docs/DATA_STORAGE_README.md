@@ -1,5 +1,8 @@
 # 数据存储架构说明（面向 Agent / 研究者）
 
+> **报告读数**：任务结束页综合报告读取同目录行为 JSON + EEG CSV，见 [PARADIGM_REPORT_README.md](PARADIGM_REPORT_README.md)。
+> **数据管理**：本地会话浏览与导出见 [SESSION_DATA_MANAGER_README.md](SESSION_DATA_MANAGER_README.md)。
+
 > 本文档描述 App 在真实蓝牙与 Mock 模式下：本地保存什么、云端上传什么、格式是什么，以及 EEG 与行为学如何对齐。  
 > Trial 级对齐与 `event.edf` 说明见 [EEG_TRIAL_ALIGNMENT_README.md](EEG_TRIAL_ALIGNMENT_README.md)。
 
@@ -45,7 +48,9 @@
 [应用 Documents]/
 ├── sst_behavioral_records/<epochMs>.json
 ├── fear_image_records/<epochMs>.json
-└── …（其它范式 *_behavioral_records/）
+├── …（其它范式 *_behavioral_records/）
+├── eeg_session_index/<sessionId>.json   ← 数据管理用 EEG 路径索引
+└── session_exports/…                   ← 用户导出的数据包
 
 [SDK 录制目录]/  ← GlobalStates.instance.currentRecord?.storagePath
 ├── info.txt                          ← SDK；范式可追加 PARADIGM_EEG_* 行（会上传）

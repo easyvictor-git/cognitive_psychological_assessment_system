@@ -1361,7 +1361,15 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
           decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.withOpacity(0.1))),
           child: Column(
             children: [
-              _buildSettingItem(icon: CupertinoIcons.doc_chart, title: "Export to CSV", isFirst: true, context: context),
+              _buildSettingItem(
+                icon: CupertinoIcons.folder,
+                title: "数据管理",
+                value: "查看 / 导出",
+                isFirst: true,
+                context: context,
+              ),
+              Padding(padding: const EdgeInsets.only(left: 56), child: Divider(height: 1, color: Colors.grey[100])),
+              _buildSettingItem(icon: CupertinoIcons.doc_chart, title: "Export to CSV", context: context),
               Padding(padding: const EdgeInsets.only(left: 56), child: Divider(height: 1, color: Colors.grey[100])),
               _buildSettingItem(icon: CupertinoIcons.share, title: "Share Report", context: context),
               Padding(padding: const EdgeInsets.only(left: 56), child: Divider(height: 1, color: Colors.grey[100])),
@@ -1400,6 +1408,8 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
       onTap: (){
         if (title == "Task Settings") {
           context.push("/task_settings");
+        } else if (title == "数据管理") {
+          context.push("/session_data_manager");
         } else if (title == "Active Patient") {
           // 显示患者选择对话框
           // 从 GlobalStates 获取患者列表

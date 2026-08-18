@@ -447,10 +447,13 @@ class RvpGameEngine extends StatefulWidget {
   State<RvpGameEngine> createState() => _RvpGameEngineState();
 }
 
-class _RvpGameEngineState extends State<RvpGameEngine> with SingleTickerProviderStateMixin {
-  static const _bg = Color(0xFF0F1419);
-  static const _panel = Color(0xFF1A2332);
-  static const _accent = Color(0xFF29B6F6);
+class _RvpGameEngineState extends State<RvpGameEngine> {
+  static const _bg = Colors.white;
+  static const _panel = Color(0xFFF7F8FA);
+  static const _ink = Color(0xFF1A202C);
+  static const _muted = Color(0xFF718096);
+  static const _accent = Color(0xFF0066CC);
+  static const _fixBorder = Color(0xFFE2E8F0);
 
   late final List<RvpDigitEvent> _stream;
   final _controller = RvpBehaviorController();
@@ -472,15 +475,11 @@ class _RvpGameEngineState extends State<RvpGameEngine> with SingleTickerProvider
   Timer? _isiTimer;
   Timer? _anchorTimer;
 
-  late AnimationController _pulseCtrl;
-
   @override
   void initState() {
     super.initState();
     _stream = widget.config.buildFullDigitStream();
     _sessionStart = DateTime.now();
-    _pulseCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 700))
-      ..repeat(reverse: true);
     _detectRefreshRate();
     ParadigmEegSessionTracker.instance.startSession(
       paradigmName: 'RVP',
@@ -497,7 +496,6 @@ class _RvpGameEngineState extends State<RvpGameEngine> with SingleTickerProvider
     _digitTimer?.cancel();
     _isiTimer?.cancel();
     _anchorTimer?.cancel();
-    _pulseCtrl.dispose();
     super.dispose();
   }
 
@@ -759,7 +757,9 @@ class _RvpGameEngineState extends State<RvpGameEngine> with SingleTickerProvider
     if (_phase == _RvpUiPhase.blockRest) {
       return const Scaffold(
         backgroundColor: _bg,
-        body: Center(child: Text('Block 休息…', style: TextStyle(color: Colors.white70, fontSize: 18))),
+        body: Center(
+          child: Text('Block 休息…', style: TextStyle(color: _muted, fontSize: 18)),
+        ),
       );
     }
 
@@ -770,7 +770,6 @@ class _RvpGameEngineState extends State<RvpGameEngine> with SingleTickerProvider
         : e.isPractice
             ? '练习'
             : 'Block ${e.blockIndex} · SOA ${e.soaMs}ms';
-    final anchorActive = _openAnchor != null && !_anchorResponded;
 
     return PopScope(
       canPop: false,
@@ -778,8 +777,9 @@ class _RvpGameEngineState extends State<RvpGameEngine> with SingleTickerProvider
         backgroundColor: _bg,
         appBar: AppBar(
           backgroundColor: _panel,
-          foregroundColor: Colors.white,
-          title: Text(label, style: const TextStyle(fontSize: 14)),
+          foregroundColor: _ink,
+          elevation: 0,
+          title: Text(label, style: const TextStyle(fontSize: 14, color: _ink)),
           leading: IconButton(
             icon: const Icon(Icons.close),
             onPressed: () => _finishGame(),
@@ -789,108 +789,105 @@ class _RvpGameEngineState extends State<RvpGameEngine> with SingleTickerProvider
           children: [
             LinearProgressIndicator(
               value: progress,
-              backgroundColor: Colors.white12,
+              backgroundColor: const Color(0xFFEDF2F7),
               color: _accent,
-              minHeight: 4,
+              minHeight: 3,
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: Row(
-                children: widget.config.activeTargetSequences().map((seq) {
-                  return Container(
-                    margin: const EdgeInsets.only(right: 8),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.08),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: _accent.withOpacity(0.5)),
-                    ),
-                    child: Text(
-                      seq.join(' '),
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, letterSpacing: 2),
-                    ),
-                  );
-                }).toList(),
+            // 上方说明区
+            Container(
+              width: double.infinity,
+              color: _panel,
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    '目标序列（看到完整三连序后点击下方）',
+                    style: TextStyle(fontSize: 12, color: _muted),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: widget.config.activeTargetSequences().map((seq) {
+                      return Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: _fixBorder),
+                        ),
+                        child: Text(
+                          seq.join(' '),
+                          style: const TextStyle(
+                            color: _ink,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 2,
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ],
               ),
             ),
+            // 中间刺激区：数字 / 十字注视点
             Expanded(
-              child: Center(
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 80),
-                  child: _phase == _RvpUiPhase.digit && _shownDigit != null
-                      ? Container(
-                          key: ValueKey<int>(_shownDigit!),
-                          width: 200,
-                          height: 200,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(24),
-                            boxShadow: [
-                              BoxShadow(
-                                color: _accent.withOpacity(0.35),
-                                blurRadius: 32,
-                                spreadRadius: 4,
-                              ),
-                            ],
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
+              child: ColoredBox(
+                color: _bg,
+                child: Center(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 60),
+                    child: _phase == _RvpUiPhase.digit && _shownDigit != null
+                        ? Text(
                             '$_shownDigit',
+                            key: ValueKey<int>(_shownDigit!),
                             style: const TextStyle(
-                              fontSize: 96,
+                              fontSize: 108,
                               fontWeight: FontWeight.w800,
-                              color: Color(0xFF1565C0),
+                              color: _ink,
                               height: 1,
                             ),
-                          ),
-                        )
-                      : const SizedBox(
-                          key: ValueKey<String>('blank'),
-                          width: 200,
-                          height: 200,
-                        ),
+                          )
+                        : const _RvpFixationCross(key: ValueKey<String>('fix')),
+                  ),
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
-              child: ScaleTransition(
-                scale: Tween(begin: 1.0, end: 1.0).animate(
-                  CurvedAnimation(parent: _pulseCtrl, curve: Curves.easeInOut),
-                ),
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: _onResponse,
-                    customBorder: const CircleBorder(),
-                    child: Ink(
-                      width: double.infinity,
-                      height: 72,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(36),
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF37474F), Color(0xFF263238)],
+            // 下方点击区
+            Container(
+              width: double.infinity,
+              color: _panel,
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 28),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: _onResponse,
+                  borderRadius: BorderRadius.circular(16),
+                  child: Ink(
+                    height: 64,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: _accent, width: 1.5),
+                    ),
+                    child: const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.touch_app_outlined, color: _accent, size: 26),
+                        SizedBox(width: 10),
+                        Text(
+                          '点击反应',
+                          style: TextStyle(
+                            color: _ink,
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
-                        boxShadow: [],
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.touch_app_outlined,
-                            color: Colors.white,
-                            size: 28,
-                          ),
-                          const SizedBox(width: 10),
-                          const Text(
-                            '按住反应（见完整三连序）',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 17,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
+                      ],
                     ),
                   ),
                 ),
@@ -898,6 +895,28 @@ class _RvpGameEngineState extends State<RvpGameEngine> with SingleTickerProvider
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// ISI 空屏时的十字注视点（白底中央）
+class _RvpFixationCross extends StatelessWidget {
+  const _RvpFixationCross({super.key});
+
+  static const _color = Color(0xFF2D3748);
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 56,
+      height: 56,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Container(width: 40, height: 3, color: _color),
+          Container(width: 3, height: 40, color: _color),
+        ],
       ),
     );
   }

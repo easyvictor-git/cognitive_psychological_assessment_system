@@ -1,5 +1,7 @@
 # 认知心理评估系统 - 代码框架与架构说明文档
 
+> **相关文档**：[docs/README.md](README.md) · [PARADIGMS_MASTER_README.md](PARADIGMS_MASTER_README.md) · [PARADIGM_REPORT_README.md](PARADIGM_REPORT_README.md) · [参考资料.md](参考资料.md)
+
 ## 1. 项目概述
 
 **核心功能**：本系统是一个面向临床心理学和认知神经科学领域的数字化评估平台，集成认知心理范式测评、临床量表评估、脑电信号同步采集与AI智能分析功能。
