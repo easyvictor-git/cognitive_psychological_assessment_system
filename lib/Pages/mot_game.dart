@@ -9,7 +9,6 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../Colors/app_style.dart';
-import '../Common/Utils/paradigm_tutorial_copy.dart';
 import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
 import '../Widget/paradigm_tutorial_page.dart';
@@ -81,6 +80,7 @@ class _MotTrialResult {
   final DateTime? confirmOnset;
   final DateTime trialEnd;
   final List<MOTTrialClickData> clicks;
+  final List<MOTTrajectoryFrameData> trajectory;
 
   _MotTrialResult({
     required this.trialIndex,
@@ -100,6 +100,7 @@ class _MotTrialResult {
     this.confirmOnset,
     required this.trialEnd,
     required this.clicks,
+    required this.trajectory,
   });
 }
 
@@ -129,7 +130,8 @@ class _MOTConfigViewState extends State<MOTConfigView> {
   @override
   void initState() {
     super.initState();
-    _customLoadsCtrl = TextEditingController(text: _config.customTargetLoads.join(','));
+    _customLoadsCtrl =
+        TextEditingController(text: _config.customTargetLoads.join(','));
     _loadParams();
   }
 
@@ -140,7 +142,8 @@ class _MOTConfigViewState extends State<MOTConfigView> {
   }
 
   Future<void> _loadParams() async {
-    final params = await GlobalState.getInstance().loadGameParams(_paramsKey, _config.toJson());
+    final params = await GlobalState.getInstance()
+        .loadGameParams(_paramsKey, _config.toJson());
     if (!mounted) return;
     setState(() {
       _applyConfig(MOTTaskConfig.fromJson(params));
@@ -176,7 +179,8 @@ class _MOTConfigViewState extends State<MOTConfigView> {
           children: [
             _summaryCard(),
             const SizedBox(height: 16),
-            const Text('推荐预设', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+            const Text('推荐预设',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -192,7 +196,8 @@ class _MOTConfigViewState extends State<MOTConfigView> {
             ),
             const SizedBox(height: 12),
             ExpansionTile(
-              title: const Text('难度梯度与试次', style: TextStyle(fontWeight: FontWeight.bold)),
+              title: const Text('难度梯度与试次',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
               initiallyExpanded: true,
               children: [
                 _dropdown<MOTLoadScheduleMode>(
@@ -209,14 +214,17 @@ class _MOTConfigViewState extends State<MOTConfigView> {
                     _config.presetLabel = '';
                   }),
                 ),
-                if (_config.loadScheduleMode == MOTLoadScheduleMode.gradient) ...[
-                  _intSlider('最少追踪目标数', _config.minTargetLoad, 1, _config.totalBalls - 1, (v) {
+                if (_config.loadScheduleMode ==
+                    MOTLoadScheduleMode.gradient) ...[
+                  _intSlider('最少追踪目标数', _config.minTargetLoad, 1,
+                      _config.totalBalls - 1, (v) {
                     setState(() {
                       _config.minTargetLoad = v;
                       _config.presetLabel = '';
                     });
                   }),
-                  _intSlider('最多追踪目标数', _config.maxTargetLoad, 1, _config.totalBalls - 1, (v) {
+                  _intSlider('最多追踪目标数', _config.maxTargetLoad, 1,
+                      _config.totalBalls - 1, (v) {
                     setState(() {
                       _config.maxTargetLoad = v;
                       _config.presetLabel = '';
@@ -236,7 +244,8 @@ class _MOTConfigViewState extends State<MOTConfigView> {
                   }),
                 ],
                 if (_config.loadScheduleMode == MOTLoadScheduleMode.single) ...[
-                  _intSlider('追踪目标数', _config.singleTargetLoad, 1, _config.totalBalls - 1, (v) {
+                  _intSlider('追踪目标数', _config.singleTargetLoad, 1,
+                      _config.totalBalls - 1, (v) {
                     setState(() {
                       _config.singleTargetLoad = v;
                       _config.presetLabel = '';
@@ -249,9 +258,11 @@ class _MOTConfigViewState extends State<MOTConfigView> {
                     });
                   }),
                 ],
-                if (_config.loadScheduleMode == MOTLoadScheduleMode.customList) ...[
+                if (_config.loadScheduleMode ==
+                    MOTLoadScheduleMode.customList) ...[
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                     child: TextField(
                       controller: _customLoadsCtrl,
                       decoration: const InputDecoration(
@@ -262,11 +273,13 @@ class _MOTConfigViewState extends State<MOTConfigView> {
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.only(left: 16, right: 16, bottom: 8),
+                    padding:
+                        const EdgeInsets.only(left: 16, right: 16, bottom: 8),
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: TextButton(
-                        onPressed: () => _parseCustomLoads(_customLoadsCtrl.text),
+                        onPressed: () =>
+                            _parseCustomLoads(_customLoadsCtrl.text),
                         child: const Text('应用自定义列表'),
                       ),
                     ),
@@ -296,13 +309,15 @@ class _MOTConfigViewState extends State<MOTConfigView> {
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                   child: Text(
                     '当前：${_config.loadScheduleSummary} → 共 ${_config.formalTrialCount} 正式试',
-                    style: const TextStyle(fontSize: 12, color: AppStyle.textSub),
+                    style:
+                        const TextStyle(fontSize: 12, color: AppStyle.textSub),
                   ),
                 ),
               ],
             ),
             ExpansionTile(
-              title: const Text('练习与反馈', style: TextStyle(fontWeight: FontWeight.bold)),
+              title: const Text('练习与反馈',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
               children: [
                 SwitchListTile(
                   title: const Text('启用练习'),
@@ -313,7 +328,8 @@ class _MOTConfigViewState extends State<MOTConfigView> {
                   }),
                 ),
                 if (_config.enablePractice) ...[
-                  _intSlider('练习目标数', _config.practiceTargetLoad, 1, _config.totalBalls - 1, (v) {
+                  _intSlider('练习目标数', _config.practiceTargetLoad, 1,
+                      _config.totalBalls - 1, (v) {
                     setState(() {
                       _config.practiceTargetLoad = v;
                       _config.presetLabel = '';
@@ -328,18 +344,21 @@ class _MOTConfigViewState extends State<MOTConfigView> {
                   SwitchListTile(
                     title: const Text('练习试次显示反馈'),
                     value: _config.practiceShowFeedback,
-                    onChanged: (v) => setState(() => _config.practiceShowFeedback = v),
+                    onChanged: (v) =>
+                        setState(() => _config.practiceShowFeedback = v),
                   ),
                 ],
                 SwitchListTile(
                   title: const Text('正式试次显示反馈（不推荐 ERP）'),
                   value: _config.formalShowFeedback,
-                  onChanged: (v) => setState(() => _config.formalShowFeedback = v),
+                  onChanged: (v) =>
+                      setState(() => _config.formalShowFeedback = v),
                 ),
               ],
             ),
             ExpansionTile(
-              title: const Text('时间与刺激', style: TextStyle(fontWeight: FontWeight.bold)),
+              title: const Text('时间与刺激',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
               children: [
                 _intSlider('总球数', _config.totalBalls, 6, 12, (v) {
                   setState(() {
@@ -350,23 +369,31 @@ class _MOTConfigViewState extends State<MOTConfigView> {
                 _intSlider('标记时长 (ms)', _config.cueDurationMs, 500, 4000, (v) {
                   setState(() => _config.cueDurationMs = (v ~/ 100) * 100);
                 }),
-                _intSlider('追踪时长 (ms)', _config.trackingDurationMs, 3000, 15000, (v) {
+                _intSlider('追踪时长 (ms)', _config.trackingDurationMs, 3000, 15000,
+                    (v) {
                   setState(() => _config.trackingDurationMs = (v ~/ 500) * 500);
                 }),
-                _intSlider('注视 (ms)', _config.fixationDurationMs, 300, 2000, (v) {
+                _intSlider('注视 (ms)', _config.fixationDurationMs, 300, 2000,
+                    (v) {
                   setState(() => _config.fixationDurationMs = (v ~/ 100) * 100);
                 }),
-                _intSlider('试次间隔 ITI (ms)', _config.itiDurationMs, 500, 4000, (v) {
+                _intSlider('试次间隔 ITI (ms)', _config.itiDurationMs, 500, 4000,
+                    (v) {
                   setState(() => _config.itiDurationMs = (v ~/ 100) * 100);
                 }),
                 _slider('球速 (°/s)', _config.ballSpeedDegPerSec, 4, 12, 16, (v) {
-                  setState(() => _config.ballSpeedDegPerSec = double.parse(v.toStringAsFixed(1)));
+                  setState(() => _config.ballSpeedDegPerSec =
+                      double.parse(v.toStringAsFixed(1)));
                 }),
                 _slider('球径 (°)', _config.ballDiameterDeg, 0.8, 2.5, 17, (v) {
-                  setState(() => _config.ballDiameterDeg = double.parse(v.toStringAsFixed(1)));
+                  setState(() => _config.ballDiameterDeg =
+                      double.parse(v.toStringAsFixed(1)));
                 }),
-                _slider('最小球间距 (×球径)', _config.minSeparationDiameter, 1.5, 3.5, 20, (v) {
-                  setState(() => _config.minSeparationDiameter = double.parse(v.toStringAsFixed(1)));
+                _slider(
+                    '最小球间距 (×球径)', _config.minSeparationDiameter, 1.5, 3.5, 20,
+                    (v) {
+                  setState(() => _config.minSeparationDiameter =
+                      double.parse(v.toStringAsFixed(1)));
                 }),
               ],
             ),
@@ -386,9 +413,11 @@ class _MOTConfigViewState extends State<MOTConfigView> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppStyle.primaryBlue,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
                 ),
-                child: Text(fromSetting ? '保存配置' : '下一步：说明', style: const TextStyle(fontSize: 16)),
+                child: Text(fromSetting ? '保存配置' : '下一步：说明',
+                    style: const TextStyle(fontSize: 16)),
               ),
             ),
             const SizedBox(height: 24),
@@ -411,7 +440,8 @@ class _MOTConfigViewState extends State<MOTConfigView> {
             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
           ),
           const SizedBox(height: 8),
-          Text(_config.loadScheduleSummary, style: const TextStyle(color: AppStyle.textSub)),
+          Text(_config.loadScheduleSummary,
+              style: const TextStyle(color: AppStyle.textSub)),
           Text(
             '正式 ${_config.formalTrialCount} 试'
             '${_config.enablePractice ? " + 练习 ${_config.practiceTrials} 试" : ""}'
@@ -430,7 +460,8 @@ class _MOTConfigViewState extends State<MOTConfigView> {
 
   void _parseCustomLoads(String text) {
     final parts = text.split(RegExp(r'[,，\s]+')).where((s) => s.isNotEmpty);
-    final loads = parts.map((s) => int.tryParse(s.trim())).whereType<int>().toList();
+    final loads =
+        parts.map((s) => int.tryParse(s.trim())).whereType<int>().toList();
     if (loads.isEmpty) return;
     setState(() {
       _config.customTargetLoads = loads;
@@ -449,8 +480,11 @@ class _MOTConfigViewState extends State<MOTConfigView> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: DropdownButtonFormField<T>(
         value: value,
-        decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
-        items: items.map((e) => DropdownMenuItem(value: e, child: Text(labelOf(e)))).toList(),
+        decoration: InputDecoration(
+            labelText: label, border: const OutlineInputBorder()),
+        items: items
+            .map((e) => DropdownMenuItem(value: e, child: Text(labelOf(e))))
+            .toList(),
         onChanged: (v) {
           if (v != null) onChanged(v);
         },
@@ -458,8 +492,11 @@ class _MOTConfigViewState extends State<MOTConfigView> {
     );
   }
 
-  Widget _intSlider(String label, int value, int min, int max, ValueChanged<int> onChanged) {
-    return _slider(label, value.toDouble(), min.toDouble(), max.toDouble(), max - min, (v) {
+  Widget _intSlider(
+      String label, int value, int min, int max, ValueChanged<int> onChanged) {
+    return _slider(
+        label, value.toDouble(), min.toDouble(), max.toDouble(), max - min,
+        (v) {
       onChanged(v.round());
     });
   }
@@ -505,7 +542,8 @@ class MOTTutorialView extends StatelessWidget {
   const MOTTutorialView({super.key, required this.config});
 
   Future<void> _start(BuildContext context) async {
-    await startParadigmFromTutorial(context, gamePage: MOTGameEngine(config: config));
+    await startParadigmFromTutorial(context,
+        gamePage: MOTGameEngine(config: config));
   }
 
   @override
@@ -539,7 +577,10 @@ class MOTGameEngine extends StatefulWidget {
   State<MOTGameEngine> createState() => _MOTGameEngineState();
 }
 
-class _MOTGameEngineState extends State<MOTGameEngine> with SingleTickerProviderStateMixin {
+class _MOTGameEngineState extends State<MOTGameEngine>
+    with SingleTickerProviderStateMixin {
+  static const int _trajectorySampleIntervalMs = 50;
+  static const String _physicsVersion = 'mot_elastic_2d_v1';
   bool _isRunning = true;
   _MotPhase _phase = _MotPhase.fixation;
   int _scheduleIndex = 0;
@@ -551,6 +592,8 @@ class _MOTGameEngineState extends State<MOTGameEngine> with SingleTickerProvider
   List<_MotBall> _balls = [];
   final List<_MotTrialResult> _completedTrials = [];
   final List<MOTTrialClickData> _currentClicks = [];
+  final List<MOTTrajectoryFrameData> _currentTrajectory = [];
+  int _lastTrajectorySampleMs = -1;
 
   DateTime? _sessionStartTime;
   DateTime? _fixationOnset;
@@ -617,16 +660,19 @@ class _MOTGameEngineState extends State<MOTGameEngine> with SingleTickerProvider
       (size.height - top - bottomReserve).clamp(120.0, size.height),
     );
 
-  // 假设水平可视约 30°，用于 °→px 换算（写入 meta 供离线分析）
+    // 假设水平可视约 30°，用于 °→px 换算（写入 meta 供离线分析）
     final pxPerDeg = _playArea.width / 30.0;
     _ballRadiusPx = (widget.config.ballDiameterDeg * pxPerDeg) / 2;
     _ballRadiusPx = _ballRadiusPx.clamp(8.0, 28.0);
     _speedPxPerSec = widget.config.ballSpeedDegPerSec * pxPerDeg;
-    _minSepPx = widget.config.minSeparationDiameter * widget.config.ballDiameterDeg * pxPerDeg;
+    _minSepPx = widget.config.minSeparationDiameter *
+        widget.config.ballDiameterDeg *
+        pxPerDeg;
 
     _sessionMeta = {
       'paradigmName': 'MOT',
-      'paradigmVersion': '1.1',
+      'paradigmVersion': MOTBehaviorController.paradigmVersion,
+      'schemaVersion': MOTBehaviorController.schemaVersion,
       'presetLabel': widget.config.presetLabel,
       'loadScheduleMode': widget.config.loadScheduleMode.name,
       'loadScheduleSummary': widget.config.loadScheduleSummary,
@@ -647,12 +693,17 @@ class _MOTGameEngineState extends State<MOTGameEngine> with SingleTickerProvider
       'devicePixelRatio': mq.devicePixelRatio,
       'eegChannelCount': 5,
       'pxPerDeg': pxPerDeg,
+      'physicsVersion': _physicsVersion,
+      'trajectorySampleIntervalMs': _trajectorySampleIntervalMs,
+      'trajectoryCoordinates': 'play_area_normalized',
     };
 
     final guineaPigId = GuineaPigCtl.instance.getCurrentGuineaPig().data?.id;
     ParadigmEegSessionTracker.instance.startSession(
       paradigmName: 'MOT',
-      sessionId: (_sessionStartTime ?? DateTime.now()).millisecondsSinceEpoch.toString(),
+      sessionId: (_sessionStartTime ?? DateTime.now())
+          .millisecondsSinceEpoch
+          .toString(),
       totalBlocks: 1,
       guineaPigId: guineaPigId,
     );
@@ -671,8 +722,12 @@ class _MOTGameEngineState extends State<MOTGameEngine> with SingleTickerProvider
         ));
       }
     }
-    for (final load in cfg.buildFormalLoadSequence(shuffleSeed: rng.nextInt(1 << 31))) {
-      list.add(_TrialSpec(targetLoad: load, isPractice: false, trialSeed: rng.nextInt(1 << 31)));
+    for (final load
+        in cfg.buildFormalLoadSequence(shuffleSeed: rng.nextInt(1 << 31))) {
+      list.add(_TrialSpec(
+          targetLoad: load,
+          isPractice: false,
+          trialSeed: rng.nextInt(1 << 31)));
     }
     return list;
   }
@@ -686,6 +741,8 @@ class _MOTGameEngineState extends State<MOTGameEngine> with SingleTickerProvider
     }
 
     _currentClicks.clear();
+    _currentTrajectory.clear();
+    _lastTrajectorySampleMs = -1;
     _firstClickOnset = null;
     _confirmOnset = null;
     _fixationOnset = null;
@@ -731,8 +788,10 @@ class _MOTGameEngineState extends State<MOTGameEngine> with SingleTickerProvider
     for (var i = 0; i < widget.config.totalBalls; i++) {
       Offset? chosen;
       for (var attempt = 0; attempt < maxAttempts; attempt++) {
-        final x = _playArea.left + r + rng.nextDouble() * (_playArea.width - 2 * r);
-        final y = _playArea.top + r + rng.nextDouble() * (_playArea.height - 2 * r);
+        final x =
+            _playArea.left + r + rng.nextDouble() * (_playArea.width - 2 * r);
+        final y =
+            _playArea.top + r + rng.nextDouble() * (_playArea.height - 2 * r);
         final candidate = Offset(x, y);
         if (positions.every((p) => (p - candidate).distance >= minDist)) {
           chosen = candidate;
@@ -749,7 +808,8 @@ class _MOTGameEngineState extends State<MOTGameEngine> with SingleTickerProvider
     _ticker.stop();
     setState(() => _phase = _MotPhase.fixation);
     _markPhaseOnset((t) => _fixationOnset = t);
-    _phaseTimer = Timer(Duration(milliseconds: widget.config.fixationDurationMs), () {
+    _phaseTimer =
+        Timer(Duration(milliseconds: widget.config.fixationDurationMs), () {
       _fixationOffset = DateTime.now();
       _enterCue();
     });
@@ -762,7 +822,8 @@ class _MOTGameEngineState extends State<MOTGameEngine> with SingleTickerProvider
     }
     setState(() => _phase = _MotPhase.cue);
     _markPhaseOnset((t) => _cueOnset = t);
-    _phaseTimer = Timer(Duration(milliseconds: widget.config.cueDurationMs), () {
+    _phaseTimer =
+        Timer(Duration(milliseconds: widget.config.cueDurationMs), () {
       for (final b in _balls) {
         b.cueHighlight = false;
       }
@@ -778,10 +839,12 @@ class _MOTGameEngineState extends State<MOTGameEngine> with SingleTickerProvider
     _markPhaseOnset((t) {
       _cueOffset = t;
       _motionOnset = t;
+      _captureTrajectory(t, force: true);
     });
     _lastTick = Duration.zero;
     _ticker.start();
-    _phaseTimer = Timer(Duration(milliseconds: widget.config.trackingDurationMs), () {
+    _phaseTimer =
+        Timer(Duration(milliseconds: widget.config.trackingDurationMs), () {
       _ticker.stop();
       _enterResponse();
     });
@@ -790,14 +853,18 @@ class _MOTGameEngineState extends State<MOTGameEngine> with SingleTickerProvider
   void _enterResponse() {
     _motionOffset = DateTime.now();
     setState(() => _phase = _MotPhase.response);
-    _markPhaseOnset((t) => _motionOffset = t);
+    _markPhaseOnset((t) {
+      _motionOffset = t;
+      _captureTrajectory(t, force: true);
+    });
   }
 
   void _enterIti() {
     _phaseTimer?.cancel();
     _ticker.stop();
     setState(() => _phase = _MotPhase.iti);
-    _phaseTimer = Timer(Duration(milliseconds: widget.config.itiDurationMs), () {
+    _phaseTimer =
+        Timer(Duration(milliseconds: widget.config.itiDurationMs), () {
       _scheduleIndex++;
       _beginTrial();
     });
@@ -820,7 +887,42 @@ class _MOTGameEngineState extends State<MOTGameEngine> with SingleTickerProvider
     if (dt <= 0 || dt > 0.05) return;
 
     _stepPhysics(dt);
+    _captureTrajectory(DateTime.now());
     if (mounted) setState(() {});
+  }
+
+  void _captureTrajectory(DateTime timestamp, {bool force = false}) {
+    final motionOnset = _motionOnset;
+    if (motionOnset == null || _playArea.width <= 0 || _playArea.height <= 0) {
+      return;
+    }
+    final elapsedMs =
+        timestamp.difference(motionOnset).inMilliseconds.clamp(0, 999999);
+    if (!force &&
+        _lastTrajectorySampleMs >= 0 &&
+        elapsedMs - _lastTrajectorySampleMs < _trajectorySampleIntervalMs) {
+      return;
+    }
+    if (_currentTrajectory.isNotEmpty &&
+        _currentTrajectory.last.timeFromMotionOnsetMs == elapsedMs) {
+      return;
+    }
+    _lastTrajectorySampleMs = elapsedMs;
+    _currentTrajectory.add(MOTTrajectoryFrameData(
+      epochMs: timestamp.millisecondsSinceEpoch + _frameCompensationMs.round(),
+      timeFromMotionOnsetMs: elapsedMs,
+      balls: _balls
+          .map((b) => MOTBallStateData(
+                ballId: b.id,
+                xNorm:
+                    ((b.x - _playArea.left) / _playArea.width).clamp(0.0, 1.0),
+                yNorm:
+                    ((b.y - _playArea.top) / _playArea.height).clamp(0.0, 1.0),
+                vxNormPerSec: b.vx / _playArea.width,
+                vyNormPerSec: b.vy / _playArea.height,
+              ))
+          .toList(growable: false),
+    ));
   }
 
   void _stepPhysics(double dt) {
@@ -912,14 +1014,16 @@ class _MOTGameEngineState extends State<MOTGameEngine> with SingleTickerProvider
     if (_phase != _MotPhase.response) return;
     _confirmOnset = DateTime.now();
     final spec = _currentSpec;
-    final targets = _balls.where((b) => b.isTarget).map((b) => b.id).toList()..sort();
-    final selected = _balls.where((b) => b.selected).map((b) => b.id).toList()..sort();
+    final targets = _balls.where((b) => b.isTarget).map((b) => b.id).toList()
+      ..sort();
+    final selected = _balls.where((b) => b.selected).map((b) => b.id).toList()
+      ..sort();
     final correct = selected.where(targets.contains).length;
-    final miss = targets.where((t) => !selected.contains(t)).length;
-    final falsePos = selected.where((s) => !targets.contains(s)).length;
     final recall = spec.targetLoad == 0 ? 0.0 : correct / spec.targetLoad;
     final precision = selected.isEmpty ? 0.0 : correct / selected.length;
-    final f1 = (precision + recall == 0) ? 0.0 : 2 * precision * recall / (precision + recall);
+    final f1 = (precision + recall == 0)
+        ? 0.0
+        : 2 * precision * recall / (precision + recall);
 
     final result = _MotTrialResult(
       trialIndex: _scheduleIndex + 1,
@@ -939,12 +1043,14 @@ class _MOTGameEngineState extends State<MOTGameEngine> with SingleTickerProvider
       confirmOnset: _confirmOnset,
       trialEnd: DateTime.now(),
       clicks: List.from(_currentClicks),
+      trajectory: List.unmodifiable(_currentTrajectory),
     );
 
     _completedTrials.add(result);
 
     if (spec.isPractice && widget.config.practiceShowFeedback) {
-      EasyLoading.showToast('练习：$correct/${spec.targetLoad} 正确 · F1 ${(f1 * 100).toStringAsFixed(0)}%');
+      EasyLoading.showToast(
+          '练习：$correct/${spec.targetLoad} 正确 · F1 ${(f1 * 100).toStringAsFixed(0)}%');
     } else if (!spec.isPractice && widget.config.formalShowFeedback) {
       EasyLoading.showToast('F1 ${(f1 * 100).toStringAsFixed(0)}%');
     }
@@ -954,12 +1060,14 @@ class _MOTGameEngineState extends State<MOTGameEngine> with SingleTickerProvider
 
   MOTTrialData _exportTrial(_MotTrialResult r) {
     final comp = _frameCompensationMs.round();
-    int? compOnset(DateTime? t) => t == null ? null : t.millisecondsSinceEpoch + comp;
+    int? compOnset(DateTime? t) =>
+        t == null ? null : t.millisecondsSinceEpoch + comp;
     int compOnsetReq(DateTime t) => t.millisecondsSinceEpoch + comp;
 
     int? rt;
     if (r.confirmOnset != null) {
-      final raw = r.confirmOnset!.millisecondsSinceEpoch - r.motionOnset.millisecondsSinceEpoch;
+      final raw = r.confirmOnset!.millisecondsSinceEpoch -
+          r.motionOnset.millisecondsSinceEpoch;
       rt = (raw - comp).clamp(0, 999999);
     }
 
@@ -967,7 +1075,9 @@ class _MOTGameEngineState extends State<MOTGameEngine> with SingleTickerProvider
     final recall = load == 0 ? 0.0 : r.correctCount / load;
     final selectN = r.selectedBallIds.length;
     final precision = selectN == 0 ? 0.0 : r.correctCount / selectN;
-    final accuracy = (precision + recall == 0) ? 0.0 : 2 * precision * recall / (precision + recall);
+    final accuracy = (precision + recall == 0)
+        ? 0.0
+        : 2 * precision * recall / (precision + recall);
 
     return MOTTrialData(
       trialIndex: r.trialIndex,
@@ -989,6 +1099,16 @@ class _MOTGameEngineState extends State<MOTGameEngine> with SingleTickerProvider
       rt: rt,
       trialSeed: r.trialSeed,
       clicks: r.clicks,
+      trajectorySampleIntervalMs: _trajectorySampleIntervalMs,
+      physicsVersion: _physicsVersion,
+      playArea: {
+        'leftPx': _playArea.left,
+        'topPx': _playArea.top,
+        'widthPx': _playArea.width,
+        'heightPx': _playArea.height,
+        'coordinateSystem': 'play_area_normalized',
+      },
+      trajectory: r.trajectory,
     );
   }
 
@@ -1003,9 +1123,11 @@ class _MOTGameEngineState extends State<MOTGameEngine> with SingleTickerProvider
     final recordingPath = GlobalStates.instance.currentRecord?.storagePath;
     final patientName = GuineaPigCtl.instance.getCurrentGuineaPig().data?.name;
 
-    await ParadigmEegSessionTracker.instance.recordBlockEndAndWriteManifest(blockIndex: 1);
+    await ParadigmEegSessionTracker.instance
+        .recordBlockEndAndWriteManifest(blockIndex: 1);
     await RecordManager.instance.safeStopRecord();
     await Future.delayed(const Duration(seconds: 1));
+    EasyLoading.show(status: '报告生成中...');
 
     final report = _buildReportData();
     final eegBlocks = ParadigmEegSessionTracker.instance.blocks
@@ -1017,10 +1139,15 @@ class _MOTGameEngineState extends State<MOTGameEngine> with SingleTickerProvider
       ParadigmEegSessionTracker.instance.setBehavioralRecordId(report.recordId);
       final localId = await _controller.saveToLocal(report);
       if (recordingPath != null && patientName != null) {
-        await ParadigmEegSessionTracker.instance.writeSessionManifestTo(recordingPath);
-        await _controller.saveToRecordingFolder(report, recordingPath, patientName);
+        await ParadigmEegSessionTracker.instance
+            .writeSessionManifestTo(recordingPath);
+        await _controller.saveToRecordingFolder(
+            report, recordingPath, patientName);
       }
-      final ok = await _controller.uploadToCloud(localId);
+      final eegMeta =
+          ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
+      final ok =
+          await _controller.uploadToCloud(localId, eegSessionMeta: eegMeta);
       if (!ok) print('⚠️ [MOT] 上传失败，已存本地');
     } else {
       print('⚠️ [MOT] 未选被试，跳过保存');
@@ -1046,6 +1173,7 @@ class _MOTGameEngineState extends State<MOTGameEngine> with SingleTickerProvider
 
     ParadigmEegSessionTracker.instance.clear();
 
+    if (EasyLoading.isShow) EasyLoading.dismiss();
     if (mounted) {
       Navigator.pushReplacement(
         context,
@@ -1063,7 +1191,8 @@ class _MOTGameEngineState extends State<MOTGameEngine> with SingleTickerProvider
 
   MOTReportData _buildReportData() {
     final patientId = GuineaPigCtl.instance.getCurrentGuineaPig().data?.id;
-    final startMs = _sessionStartTime?.millisecondsSinceEpoch ?? DateTime.now().millisecondsSinceEpoch;
+    final startMs = _sessionStartTime?.millisecondsSinceEpoch ??
+        DateTime.now().millisecondsSinceEpoch;
     final trials = _completedTrials.map(_exportTrial).toList();
     final formal = trials.where((t) => !t.isPractice).length;
     final practice = trials.where((t) => t.isPractice).length;
@@ -1108,8 +1237,11 @@ class _MOTGameEngineState extends State<MOTGameEngine> with SingleTickerProvider
         ),
         body: Stack(
           children: [
-            if (_phase == _MotPhase.fixation || _phase == _MotPhase.iti) _buildFixationInPlayArea(),
-            if (_phase == _MotPhase.cue || _phase == _MotPhase.tracking || _phase == _MotPhase.response)
+            if (_phase == _MotPhase.fixation || _phase == _MotPhase.iti)
+              _buildFixationInPlayArea(),
+            if (_phase == _MotPhase.cue ||
+                _phase == _MotPhase.tracking ||
+                _phase == _MotPhase.response)
               ..._balls.map((b) => _buildBall(b)),
             if (_phase == _MotPhase.response) _buildConfirmBar(),
             if (_phase == _MotPhase.tracking)
@@ -1118,7 +1250,8 @@ class _MOTGameEngineState extends State<MOTGameEngine> with SingleTickerProvider
                 left: 0,
                 right: 0,
                 child: Center(
-                  child: Text('盯住目标，不要点击', style: TextStyle(color: Colors.white70, fontSize: 13)),
+                  child: Text('盯住目标，不要点击',
+                      style: TextStyle(color: Colors.white70, fontSize: 13)),
                 ),
               ),
           ],
@@ -1133,7 +1266,10 @@ class _MOTGameEngineState extends State<MOTGameEngine> with SingleTickerProvider
       return Center(
         child: Text(
           '+',
-          style: TextStyle(color: Colors.white.withOpacity(0.9), fontSize: 48, fontWeight: FontWeight.w300),
+          style: TextStyle(
+              color: Colors.white.withOpacity(0.9),
+              fontSize: 48,
+              fontWeight: FontWeight.w300),
         ),
       );
     }
@@ -1145,7 +1281,10 @@ class _MOTGameEngineState extends State<MOTGameEngine> with SingleTickerProvider
       child: Center(
         child: Text(
           '+',
-          style: TextStyle(color: Colors.white.withOpacity(0.9), fontSize: 48, fontWeight: FontWeight.w300),
+          style: TextStyle(
+              color: Colors.white.withOpacity(0.9),
+              fontSize: 48,
+              fontWeight: FontWeight.w300),
         ),
       ),
     );
@@ -1173,7 +1312,10 @@ class _MOTGameEngineState extends State<MOTGameEngine> with SingleTickerProvider
             shape: BoxShape.circle,
             boxShadow: [
               if (ball.cueHighlight)
-                BoxShadow(color: Colors.orange.withOpacity(0.6), blurRadius: 8, spreadRadius: 1),
+                BoxShadow(
+                    color: Colors.orange.withOpacity(0.6),
+                    blurRadius: 8,
+                    spreadRadius: 1),
             ],
           ),
         ),
@@ -1193,9 +1335,11 @@ class _MOTGameEngineState extends State<MOTGameEngine> with SingleTickerProvider
           backgroundColor: AppStyle.primaryBlue,
           foregroundColor: Colors.white,
           minimumSize: const Size(double.infinity, 52),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
-        child: Text('完成选择（已选 $selectedCount 个）', style: const TextStyle(fontSize: 16)),
+        child: Text('完成选择（已选 $selectedCount 个）',
+            style: const TextStyle(fontSize: 16)),
       ),
     );
   }
@@ -1209,25 +1353,25 @@ class MOTReportView extends StatelessWidget {
   final MOTReportData reportData;
   final String endReason;
 
-  const MOTReportView({super.key, required this.reportData, required this.endReason});
+  const MOTReportView(
+      {super.key, required this.reportData, required this.endReason});
 
   @override
   Widget build(BuildContext context) {
-    final durationSec = ((reportData.endTime - reportData.startTime) / 1000).round();
+    final durationSec =
+        ((reportData.endTime - reportData.startTime) / 1000).round();
 
-    final loadMetrics = reportData.summaryByLoad
-        .map((s) {
-          final pct = s.accuracyMean * 100;
-          return ParadigmReportMetric(
-            label: '${s.targetLoad} 个目标追踪',
-            value: '${pct.toStringAsFixed(1)}%',
-            hint: s.rtMean != null
-                ? '${ParadigmParticipantReportPage.accuracyEncouragement(pct)} · RT ${s.rtMean!.round()} ms'
-                : ParadigmParticipantReportPage.accuracyEncouragement(pct),
-            icon: Icons.blur_on,
-          );
-        })
-        .toList();
+    final loadMetrics = reportData.summaryByLoad.map((s) {
+      final pct = s.accuracyMean * 100;
+      return ParadigmReportMetric(
+        label: '${s.targetLoad} 个目标追踪',
+        value: '${pct.toStringAsFixed(1)}%',
+        hint: s.rtMean != null
+            ? '${ParadigmParticipantReportPage.accuracyEncouragement(pct)} · RT ${s.rtMean!.round()} ms'
+            : ParadigmParticipantReportPage.accuracyEncouragement(pct),
+        icon: Icons.blur_on,
+      );
+    }).toList();
 
     return ParadigmParticipantReportPage(
       taskTitle: '多目标追踪 MOT',
@@ -1239,7 +1383,8 @@ class MOTReportView extends StatelessWidget {
         ParadigmReportMetric(
           label: '完成试次',
           value: '${reportData.totalTrials}',
-          hint: '正式 ${reportData.formalTrials} · 练习 ${reportData.practiceTrials} · 约 $durationSec 秒',
+          hint:
+              '正式 ${reportData.formalTrials} · 练习 ${reportData.practiceTrials} · 约 $durationSec 秒',
           icon: Icons.sports_esports_outlined,
         ),
       ],

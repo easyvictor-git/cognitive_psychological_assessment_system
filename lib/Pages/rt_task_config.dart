@@ -286,6 +286,24 @@ class RtTaskConfig {
 class RtPresets {
   RtPresets._();
 
+  /// 基础组合中的辅助校准项；不计入六个核心认知范式预算。
+  static RtTaskConfig basicBattery() => RtTaskConfig(
+        presetLabel: '基础版（辅助项）',
+        difficultyScheduleMode: RtDifficultyScheduleMode.gradient,
+        minDifficultyLevel: 1,
+        maxDifficultyLevel: 2,
+        difficultyStep: 1,
+        trialsPerDifficultyLevel: 20,
+        totalBlocks: 1,
+        practiceTrials: 4,
+        foreperiodMinMs: 1000,
+        foreperiodMaxMs: 2500,
+        responseWindowMs: 1500,
+        fixationDurationMs: 300,
+        isiDurationMs: 500,
+        formalShowFeedback: false,
+      );
+
   static RtTaskConfig behavioralStandard() => RtTaskConfig(
         presetLabel: '行为学标准(C组)',
         difficultyScheduleMode: RtDifficultyScheduleMode.customList,
@@ -322,5 +340,10 @@ class RtPresets {
 
   static RtTaskConfig erpFrontal5ch() => erpFrontal();
 
-  static List<RtTaskConfig> all() => [behavioralStandard(), erpFrontal(), quickDebug()];
+  static List<RtTaskConfig> all() => [
+        basicBattery(),
+        behavioralStandard(),
+        erpFrontal(),
+        quickDebug(),
+      ];
 }

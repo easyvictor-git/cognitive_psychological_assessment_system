@@ -44,6 +44,9 @@ class GonogoTaskConfig {
   int stimulusDisplayMs;
   int responseWindowMs;
 
+  /// 防止偶然形成过长 No-Go 连串，维持 Go 反应的优势倾向。
+  int maxConsecutiveNoGo;
+
   String presetLabel;
 
   GonogoTaskConfig({
@@ -65,6 +68,7 @@ class GonogoTaskConfig {
     this.isiDurationMs = 700,
     this.stimulusDisplayMs = 300,
     this.responseWindowMs = 500,
+    this.maxConsecutiveNoGo = 2,
     this.presetLabel = '',
   }) : customNoGoPercents = customNoGoPercents ?? [20, 25, 30];
 
@@ -74,7 +78,8 @@ class GonogoTaskConfig {
         return [singleNoGoPercent.clamp(10, 50)];
       case GonogoDifficultyScheduleMode.customList:
         if (customNoGoPercents.isEmpty) return [25];
-        return customNoGoPercents.map((e) => e.clamp(10, 50)).toSet().toList()..sort();
+        return customNoGoPercents.map((e) => e.clamp(10, 50)).toSet().toList()
+          ..sort();
       case GonogoDifficultyScheduleMode.gradient:
         var minP = minNoGoPercent;
         var maxP = maxNoGoPercent;
@@ -183,8 +188,33 @@ class GonogoTaskConfig {
         trialSeed: rng.nextInt(1 << 31),
       ));
     }
-    specs.shuffle(rng);
+    final cap = maxConsecutiveNoGo.clamp(1, 5);
+    for (var attempt = 0; attempt < 300; attempt++) {
+      specs.shuffle(rng);
+      if (specs.first.isGo && _maxNoGoRun(specs) <= cap) return specs;
+    }
+    final gos = specs.where((s) => s.isGo).toList()..shuffle(rng);
+    final nogos = specs.where((s) => !s.isGo).toList()..shuffle(rng);
+    specs.clear();
+    while (gos.isNotEmpty || nogos.isNotEmpty) {
+      if (gos.isNotEmpty) specs.add(gos.removeLast());
+      if (nogos.isNotEmpty) specs.add(nogos.removeLast());
+    }
     return specs;
+  }
+
+  static int _maxNoGoRun(List<GonogoTrialSpec> specs) {
+    var run = 0;
+    var maxRun = 0;
+    for (final spec in specs) {
+      if (spec.isGo) {
+        run = 0;
+      } else {
+        run++;
+        maxRun = max(maxRun, run);
+      }
+    }
+    return maxRun;
   }
 
   Map<String, dynamic> toJson() => {
@@ -206,6 +236,7 @@ class GonogoTaskConfig {
         'isiDurationMs': isiDurationMs,
         'stimulusDisplayMs': stimulusDisplayMs,
         'responseWindowMs': responseWindowMs,
+        'maxConsecutiveNoGo': maxConsecutiveNoGo,
         'presetLabel': presetLabel,
       };
 
@@ -222,9 +253,11 @@ class GonogoTaskConfig {
       minNoGoPercent: (json['minNoGoPercent'] as num?)?.toInt() ?? 20,
       maxNoGoPercent: (json['maxNoGoPercent'] as num?)?.toInt() ?? 30,
       noGoPercentStep: (json['noGoPercentStep'] as num?)?.toInt() ?? 5,
-      trialsPerDifficultyLevel: (json['trialsPerDifficultyLevel'] as num?)?.toInt() ?? 27,
+      trialsPerDifficultyLevel:
+          (json['trialsPerDifficultyLevel'] as num?)?.toInt() ?? 27,
       singleNoGoPercent: (json['singleNoGoPercent'] as num?)?.toInt() ?? 25,
-      singleTrialCountPerBlock: (json['singleTrialCountPerBlock'] as num?)?.toInt() ?? 80,
+      singleTrialCountPerBlock:
+          (json['singleTrialCountPerBlock'] as num?)?.toInt() ?? 80,
       customNoGoPercents: (json['customNoGoPercents'] as List?)
               ?.map((e) => (e as num).toInt())
               .toList() ??
@@ -239,6 +272,7 @@ class GonogoTaskConfig {
       isiDurationMs: (json['isiDurationMs'] as num?)?.toInt() ?? 700,
       stimulusDisplayMs: (json['stimulusDisplayMs'] as num?)?.toInt() ?? 300,
       responseWindowMs: (json['responseWindowMs'] as num?)?.toInt() ?? 500,
+      maxConsecutiveNoGo: (json['maxConsecutiveNoGo'] as num?)?.toInt() ?? 2,
       presetLabel: json['presetLabel'] as String? ?? '',
     );
   }
@@ -263,6 +297,7 @@ class GonogoTaskConfig {
     isiDurationMs = c.isiDurationMs;
     stimulusDisplayMs = c.stimulusDisplayMs;
     responseWindowMs = c.responseWindowMs;
+    maxConsecutiveNoGo = c.maxConsecutiveNoGo;
     presetLabel = preset.presetLabel;
   }
 }
@@ -277,9 +312,11 @@ class GonogoPresets {
         singleTrialCountPerBlock: 80,
         totalBlocks: 1,
         practiceTrials: 10,
+        fixationDurationMs: 0,
         stimulusDisplayMs: 300,
         isiDurationMs: 700,
         responseWindowMs: 500,
+        maxConsecutiveNoGo: 2,
       );
 
   static GonogoTaskConfig erpFrontal5ch() => GonogoTaskConfig(
@@ -291,9 +328,11 @@ class GonogoPresets {
         trialsPerDifficultyLevel: 40,
         totalBlocks: 2,
         practiceTrials: 12,
+        fixationDurationMs: 0,
         stimulusDisplayMs: 300,
         isiDurationMs: 500,
         responseWindowMs: 500,
+        maxConsecutiveNoGo: 2,
       );
 
   static GonogoTaskConfig quickDebug() => GonogoTaskConfig(

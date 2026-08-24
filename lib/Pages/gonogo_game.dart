@@ -94,7 +94,7 @@ class _GonogoConfigViewState extends State<GonogoConfigView> {
 
   double _estimatedDurationMinutes() {
     final perTrial = _config.fixationDurationMs +
-        _config.responseWindowMs +
+        _config.stimulusDisplayMs +
         _config.isiDurationMs;
     return (perTrial * _config.totalTrialCount) / 60000.0;
   }
@@ -306,8 +306,7 @@ class _GonogoConfigViewState extends State<GonogoConfigView> {
                 _intSlider('ISI (ms)', _config.isiDurationMs, 300, 2000, (v) {
                   setState(() => _config.isiDurationMs = (v ~/ 100) * 100);
                 }),
-                _intSlider('注视 (ms)', _config.fixationDurationMs, 300, 1200,
-                    (v) {
+                _intSlider('注视 (ms)', _config.fixationDurationMs, 0, 1200, (v) {
                   setState(() => _config.fixationDurationMs = (v ~/ 100) * 100);
                 }),
               ],
@@ -508,6 +507,7 @@ class _GonogoGameEngineState extends State<GonogoGameEngine> {
   static const _noGoColor = Color(0xFFC62828);
 
   late final List<GonogoTrialSpec> _schedule;
+  late final int _scheduleSeed;
   int _scheduleIndex = 0;
   bool _isRunning = true;
   _GonogoPhase _phase = _GonogoPhase.fixation;
@@ -518,6 +518,9 @@ class _GonogoGameEngineState extends State<GonogoGameEngine> {
   DateTime? _stimulusOnset;
   DateTime? _stimulusOffsetTime;
   DateTime? _responseOnset;
+  DateTime? _previousStimulusOnset;
+  int? _onsetToOnsetMs;
+  final List<GonogoPhaseMarker> _phaseMarkers = [];
   Timer? _phaseTimer;
   Timer? _hideStimulusTimer;
 
@@ -532,7 +535,8 @@ class _GonogoGameEngineState extends State<GonogoGameEngine> {
   void initState() {
     super.initState();
     _sessionStart = DateTime.now();
-    _schedule = widget.config.buildFullSchedule();
+    _scheduleSeed = _sessionStart!.millisecondsSinceEpoch;
+    _schedule = widget.config.buildFullSchedule(shuffleSeed: _scheduleSeed);
     _detectRefreshRate();
 
     final guineaPigId = GuineaPigCtl.instance.getCurrentGuineaPig().data?.id;
@@ -545,7 +549,8 @@ class _GonogoGameEngineState extends State<GonogoGameEngine> {
 
     _sessionMeta = {
       'paradigmName': 'GONOGO',
-      'paradigmVersion': '1.0',
+      'paradigmVersion': '2.0',
+      'schemaVersion': 2,
       'presetLabel': widget.config.presetLabel,
       'scheduleSummary': widget.config.scheduleSummary,
       'difficultyScheduleSummary': widget.config.difficultyScheduleSummary,
@@ -558,6 +563,11 @@ class _GonogoGameEngineState extends State<GonogoGameEngine> {
       'isiDurationMs': widget.config.isiDurationMs,
       'stimulusDisplayMs': widget.config.stimulusDisplayMs,
       'responseWindowMs': widget.config.responseWindowMs,
+      'plannedStimulusOnsetIntervalMs': widget.config.fixationDurationMs +
+          widget.config.stimulusDisplayMs +
+          widget.config.isiDurationMs,
+      'maxConsecutiveNoGo': widget.config.maxConsecutiveNoGo,
+      'scheduleSeed': _scheduleSeed,
       'displayRefreshRateHz': 1000.0 / _frameCompensationMs,
       'frameCompensationMs': _frameCompensationMs,
       'eegChannelCount': 5,
@@ -611,15 +621,27 @@ class _GonogoGameEngineState extends State<GonogoGameEngine> {
     _stimulusOnset = null;
     _stimulusOffsetTime = null;
     _responseOnset = null;
+    _onsetToOnsetMs = null;
+    _phaseMarkers.clear();
     _enterFixation();
   }
 
   void _enterFixation() {
     _phaseTimer?.cancel();
     _hideStimulusTimer?.cancel();
+    if (widget.config.fixationDurationMs <= 0) {
+      _fixationOnset = null;
+      _enterStimulus();
+      return;
+    }
     setState(() => _phase = _GonogoPhase.fixation);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _fixationOnset = DateTime.now();
+      if (!mounted || !_isRunning) return;
+      _fixationOnset = DateTime.now();
+      _phaseMarkers.add(GonogoPhaseMarker(
+        phase: 'fixation_onset',
+        onsetMs: _compensatedEpoch(_fixationOnset),
+      ));
     });
     _phaseTimer = Timer(
         Duration(milliseconds: widget.config.fixationDurationMs),
@@ -631,16 +653,35 @@ class _GonogoGameEngineState extends State<GonogoGameEngine> {
     _hideStimulusTimer?.cancel();
     setState(() => _phase = _GonogoPhase.stimulusVisible);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _stimulusOnset = DateTime.now();
-    });
+      if (!mounted || !_isRunning || _phase != _GonogoPhase.stimulusVisible) {
+        return;
+      }
+      final onset = DateTime.now();
+      _stimulusOnset = onset;
+      if (_previousStimulusOnset != null) {
+        _onsetToOnsetMs =
+            onset.difference(_previousStimulusOnset!).inMilliseconds;
+      }
+      _previousStimulusOnset = onset;
+      _phaseMarkers.add(GonogoPhaseMarker(
+        phase: 'stimulus_onset',
+        onsetMs: _compensatedEpoch(onset),
+        meta: {
+          'condition': _currentSpec?.condition,
+          'noGoPercent': _currentSpec?.noGoPercent,
+        },
+      ));
 
-    final displayMs = widget.config.stimulusDisplayMs;
-    _hideStimulusTimer =
-        Timer(Duration(milliseconds: displayMs), _hideStimulus);
-
-    _phaseTimer =
-        Timer(Duration(milliseconds: widget.config.responseWindowMs), () {
-      _finalizeTrial(userResponded: false, fromTimeout: true);
+      _hideStimulusTimer?.cancel();
+      _hideStimulusTimer = Timer(
+        Duration(milliseconds: widget.config.stimulusDisplayMs),
+        _hideStimulus,
+      );
+      _phaseTimer?.cancel();
+      _phaseTimer = Timer(
+        Duration(milliseconds: widget.config.responseWindowMs),
+        _finalizeTrial,
+      );
     });
   }
 
@@ -649,35 +690,45 @@ class _GonogoGameEngineState extends State<GonogoGameEngine> {
     if (_phase != _GonogoPhase.stimulusVisible &&
         _phase != _GonogoPhase.respond) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _stimulusOffsetTime = DateTime.now();
+      if (!mounted || !_isRunning) return;
+      _stimulusOffsetTime = DateTime.now();
+      _phaseMarkers.add(GonogoPhaseMarker(
+        phase: 'stimulus_offset',
+        onsetMs: _compensatedEpoch(_stimulusOffsetTime),
+      ));
     });
     setState(() => _phase = _GonogoPhase.respond);
   }
 
   bool get _canRespond =>
-      _phase == _GonogoPhase.stimulusVisible || _phase == _GonogoPhase.respond;
+      _stimulusOnset != null &&
+      (_phase == _GonogoPhase.stimulusVisible ||
+          _phase == _GonogoPhase.respond);
 
   void _onScreenTap() {
-    if (!_isRunning || !_canRespond) return;
+    if (!_isRunning || !_canRespond || _responseOnset != null) return;
     _responseOnset = DateTime.now();
-    _phaseTimer?.cancel();
-    _hideStimulusTimer?.cancel();
-    _finalizeTrial(userResponded: true, fromTimeout: false);
+    _phaseMarkers.add(GonogoPhaseMarker(
+      phase: 'response_onset',
+      onsetMs: _responseOnset!.millisecondsSinceEpoch,
+      meta: {'condition': _currentSpec?.condition},
+    ));
   }
 
-  void _finalizeTrial(
-      {required bool userResponded, required bool fromTimeout}) {
+  void _finalizeTrial() {
+    if (!_isRunning || _currentSpec == null) return;
     final spec = _currentSpec!;
     final isGo = spec.isGo;
+    final userResponded = _responseOnset != null;
 
     final bool isMiss;
     final bool isCorrect;
     if (isGo) {
-      isMiss = fromTimeout || !userResponded;
-      isCorrect = userResponded && !fromTimeout;
+      isMiss = !userResponded;
+      isCorrect = userResponded;
     } else {
       isMiss = false;
-      isCorrect = !userResponded || fromTimeout;
+      isCorrect = !userResponded;
     }
 
     final trialEnd = DateTime.now();
@@ -685,7 +736,6 @@ class _GonogoGameEngineState extends State<GonogoGameEngine> {
     int? rt;
     if (isGo &&
         userResponded &&
-        !fromTimeout &&
         _stimulusOnset != null &&
         _responseOnset != null) {
       final raw = _responseOnset!.millisecondsSinceEpoch -
@@ -700,7 +750,7 @@ class _GonogoGameEngineState extends State<GonogoGameEngine> {
       noGoPercent: spec.noGoPercent,
       condition: spec.condition,
       isGo: isGo,
-      userResponded: userResponded && !fromTimeout,
+      userResponded: userResponded,
       isCorrect: isCorrect,
       isMiss: isMiss,
       fixationOnset:
@@ -712,10 +762,34 @@ class _GonogoGameEngineState extends State<GonogoGameEngine> {
               ? _compensatedEpoch(_stimulusOnset) +
                   widget.config.stimulusDisplayMs.round()
               : null),
+      stimulusOffsetSource: _stimulusOffsetTime != null
+          ? 'post_frame_actual'
+          : 'planned_fallback',
       responseOnset: _responseOnset?.millisecondsSinceEpoch,
       trialEnd: _compensatedEpoch(trialEnd),
       rt: rt,
       trialSeed: spec.trialSeed,
+      outcomeLabel: isGo
+          ? (isCorrect ? 'go_hit' : 'go_miss')
+          : (isCorrect ? 'nogo_correct_rejection' : 'nogo_false_alarm'),
+      responseCount: userResponded ? 1 : 0,
+      actualStimulusDurationMs:
+          _stimulusOnset != null && _stimulusOffsetTime != null
+              ? _stimulusOffsetTime!.difference(_stimulusOnset!).inMilliseconds
+              : null,
+      onsetToOnsetMs: _onsetToOnsetMs,
+      phaseMarkers: [
+        ..._phaseMarkers,
+        GonogoPhaseMarker(
+          phase: 'trial_outcome',
+          onsetMs: _compensatedEpoch(trialEnd),
+          meta: {
+            'outcome': isGo
+                ? (isCorrect ? 'go_hit' : 'go_miss')
+                : (isCorrect ? 'nogo_correct_rejection' : 'nogo_false_alarm'),
+          },
+        ),
+      ],
     ));
 
     final showFb = spec.isPractice
@@ -724,7 +798,7 @@ class _GonogoGameEngineState extends State<GonogoGameEngine> {
     if (showFb) {
       if (isGo && isMiss) {
         EasyLoading.showToast('漏报');
-      } else if (!isGo && userResponded && !fromTimeout) {
+      } else if (!isGo && userResponded) {
         EasyLoading.showToast('冲动错误');
       } else {
         EasyLoading.showToast(isCorrect ? '正确' : '错误');
@@ -740,10 +814,13 @@ class _GonogoGameEngineState extends State<GonogoGameEngine> {
   }
 
   void _enterIti() {
-    _hideStimulusTimer?.cancel();
     setState(() => _phase = _GonogoPhase.iti);
-    _phaseTimer =
-        Timer(Duration(milliseconds: widget.config.isiDurationMs), () {
+    final plannedOnsetIntervalMs =
+        widget.config.stimulusDisplayMs + widget.config.isiDurationMs;
+    final remainingMs =
+        (plannedOnsetIntervalMs - widget.config.responseWindowMs)
+            .clamp(0, 60000);
+    _phaseTimer = Timer(Duration(milliseconds: remainingMs), () {
       if (_isRunning) _beginTrial();
     });
   }

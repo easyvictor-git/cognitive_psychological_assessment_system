@@ -12,19 +12,15 @@ String? _majorityColor(CgtTrialData t) {
   return t.redCount > t.blueCount ? 'red' : 'blue';
 }
 
-double _majorityProb(CgtTrialData t) {
-  final total = t.redCount + t.blueCount;
-  if (total <= 0) return 0.5;
-  return math.max(t.redCount, t.blueCount) / total;
-}
-
 /// 近似下注前积分：赢则 pointsAfter − bet，输则 pointsAfter + bet
 int? _pointsBefore(CgtTrialData t) {
+  if (t.pointsBefore > 0) return t.pointsBefore;
   if (t.betAmount == null || t.won == null) return null;
   return t.won! ? t.pointsAfter - t.betAmount! : t.pointsAfter + t.betAmount!;
 }
 
 double? _betRatio(CgtTrialData t) {
+  if (t.betPercent != null) return t.betPercent! / 100.0;
   final before = _pointsBefore(t);
   final bet = t.betAmount;
   if (bet == null || bet <= 0) return null;
@@ -49,33 +45,53 @@ ParadigmDisplayReportModel buildCgtReportModel({
 
   final majBetRatios =
       majorityChoices.map(_betRatio).whereType<double>().toList();
-  final riskTaking =
-      majBetRatios.isEmpty ? 0.25 : meanOf(majBetRatios);
+  final riskTaking = majBetRatios.isEmpty ? 0.25 : meanOf(majBetRatios);
 
-  // 风险调节：高多数概率 vs 低多数概率下注比差（更高更好）
-  final withRatio = majorityChoices
-      .map((t) => (_majorityProb(t), _betRatio(t)))
-      .where((e) => e.$2 != null)
-      .map((e) => (e.$1, e.$2!))
-      .toList();
-  double riskAdjust = 0.05;
-  if (withRatio.length >= 4) {
-    final sorted = List<(double, double)>.from(withRatio)
-      ..sort((a, b) => a.$1.compareTo(b.$1));
-    final mid = sorted.length ~/ 2;
-    final low = meanOf(sorted.sublist(0, mid).map((e) => e.$2).toList());
-    final high = meanOf(sorted.sublist(mid).map((e) => e.$2).toList());
-    riskAdjust = high - low;
+  // Rogers/公开 CGT 口径：[(2×9:1)+(8:2)−(7:3)−(2×6:4)] / 平均下注。
+  double meanBetForMajorityCount(int majorityCount) {
+    final values = majorityChoices
+        .where((t) => math.max(t.redCount, t.blueCount) == majorityCount)
+        .map(_betRatio)
+        .whereType<double>()
+        .toList();
+    return values.isEmpty ? double.nan : meanOf(values);
   }
 
+  final bet91 = meanBetForMajorityCount(9);
+  final bet82 = meanBetForMajorityCount(8);
+  final bet73 = meanBetForMajorityCount(7);
+  final bet64 = meanBetForMajorityCount(6);
+  var riskAdjust = 0.0;
+  if (![bet91, bet82, bet73, bet64].any((v) => v.isNaN)) {
+    final averageBet = meanOf([bet91, bet82, bet73, bet64]);
+    if (averageBet > 0) {
+      riskAdjust = (2 * bet91 + bet82 - bet73 - 2 * bet64) / averageBet;
+    }
+  }
+
+  final ascendingBets = majorityChoices
+      .where((t) => t.betAscending)
+      .map(_betRatio)
+      .whereType<double>()
+      .toList();
+  final descendingBets = majorityChoices
+      .where((t) => !t.betAscending)
+      .map(_betRatio)
+      .whereType<double>()
+      .toList();
+  final delayAversion = ascendingBets.isEmpty || descendingBets.isEmpty
+      ? 0.0
+      : meanOf(descendingBets) - meanOf(ascendingBets);
+
   final majRts = majorityChoices
-      .where((t) => t.rt != null)
-      .map((t) => t.rt!.toDouble())
+      .where((t) => (t.colorDecisionRt ?? t.rt) != null)
+      .map((t) => (t.colorDecisionRt ?? t.rt)!.toDouble())
       .toList();
   final medianRt = medianOf(majRts);
 
-  final missRate =
-      formal.isEmpty ? 0.0 : formal.where((t) => t.isMiss).length / formal.length;
+  final missRate = formal.isEmpty
+      ? 0.0
+      : formal.where((t) => t.isMiss).length / formal.length;
   final impulseControl = 1.0 - missRate;
 
   final wonTrials = formal.where((t) => t.won == true).length;
@@ -161,7 +177,8 @@ ParadigmDisplayReportModel buildCgtReportModel({
     miniMetrics: [
       ('最终得分', '${report.finalPoints}'),
       ('多数正确率', '${(decisionQuality * 100).toStringAsFixed(0)}%'),
-      ('遗漏率', '${(missRate * 100).toStringAsFixed(0)}%'),
+      ('风险调节', riskAdjust.toStringAsFixed(2)),
+      ('延迟厌恶', delayAversion.toStringAsFixed(2)),
     ],
     behaviorChart2: () {
       final bets = formal
@@ -171,8 +188,7 @@ ParadigmDisplayReportModel buildCgtReportModel({
       final maxBet = bets.isEmpty ? 1.0 : bets.reduce((a, b) => a > b ? a : b);
       return DisplaySequenceChart(
         title: '得分过程与输赢序列',
-        legend:
-            '点：试次结局（绿赢/橙输/灰遗漏）大小~下注　线：积分',
+        legend: '点：试次结局（绿赢/橙输/灰遗漏）大小~下注　线：积分',
         categoryLabels: const ['赢', '输', '遗漏'],
         points: [
           for (var i = 0; i < formal.length; i++)
@@ -187,8 +203,7 @@ ParadigmDisplayReportModel buildCgtReportModel({
                       ? const Color(0xFF16A34A)
                       : const Color(0xFFF97316),
               size: 0.6 +
-                  0.9 *
-                      ((formal[i].betAmount ?? 0) / maxBet).clamp(0.0, 1.0),
+                  0.9 * ((formal[i].betAmount ?? 0) / maxBet).clamp(0.0, 1.0),
             ),
         ],
         overlayLine: [
@@ -269,7 +284,8 @@ class _CgtReportDebugViewState extends State<CgtReportDebugView> {
       final maj = red >= blue ? 'red' : 'blue';
       final miss = i % 11 == 0;
       final choseMaj = i % 4 != 0;
-      final chosen = miss ? null : (choseMaj ? maj : (maj == 'red' ? 'blue' : 'red'));
+      final chosen =
+          miss ? null : (choseMaj ? maj : (maj == 'red' ? 'blue' : 'red'));
       final bet = miss ? null : 10 + (i % 5) * 5;
       final won = miss || chosen == null
           ? null

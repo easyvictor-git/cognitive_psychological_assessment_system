@@ -17,24 +17,24 @@ ParadigmDisplayReportModel buildRvpReportModel({
   final hits = formal.where((t) => t.trialType == 'hit').toList();
   final misses = formal.where((t) => t.trialType == 'miss').toList();
   final fas = formal.where((t) => t.trialType == 'false_alarm').toList();
+  final crs = formal.where((t) => t.trialType == 'correct_rejection').toList();
   final hitCount = hits.length;
   final missCount = misses.length;
   final faCount = fas.length;
   final anchors = hitCount + missCount;
   final hitRate = anchors == 0 ? 0.0 : hitCount / anchors;
-  final nonTargetsApprox = math.max(1, report.totalDigits - anchors);
-  final faRate = faCount / nonTargetsApprox;
+  final correctRejectionCount = crs.length;
+  final nonTargets = math.max(1, correctRejectionCount + faCount);
+  final faRate = faCount / nonTargets;
   final aPrime = RvpBehaviorController.computeAPrime(
         hitCount,
         missCount,
         faCount,
-        math.max(0, nonTargetsApprox - faCount),
+        correctRejectionCount,
       ) ??
       0.5;
-  final hitRts = hits
-      .where((t) => t.rt != null)
-      .map((t) => t.rt!.toDouble())
-      .toList();
+  final hitRts =
+      hits.where((t) => t.rt != null).map((t) => t.rt!.toDouble()).toList();
   final medianRt = medianOf(hitRts);
   final rtCv = cvOf(hitRts);
 
@@ -116,7 +116,7 @@ ParadigmDisplayReportModel buildRvpReportModel({
       ),
       DisplayOutcomeRow(
         label: '抑制',
-        goodLabel: '正确抑制 ${math.max(0, nonTargetsApprox - faCount)}',
+        goodLabel: '正确抑制 $correctRejectionCount',
         badLabel: '虚报 $faCount',
         goodRate: (1 - faRate).clamp(0.0, 1.0),
         goodColor: const Color(0xFF0891B2),
@@ -152,8 +152,8 @@ ParadigmDisplayReportModel buildRvpReportModel({
         ],
       );
     }(),
-    focusErpLabel: '命中',
-    controlErpLabel: '虚报',
+    focusErpLabel: '目标锚点',
+    controlErpLabel: '非目标数字',
     eegResult: eegResult,
     eegProcessingError: eegProcessingError,
   );
@@ -163,13 +163,13 @@ List<ParadigmTrialOnset> rvpTrialsToOnsets(List<RvpTrialData> trials) {
   return trials
       .where((t) =>
           t.digitOnset != null &&
-          (t.trialType == 'hit' || t.trialType == 'false_alarm'))
+          (t.isTargetAnchor || t.trialType == 'correct_rejection'))
       .map(
         (t) => ParadigmTrialOnset(
           blockIndex: t.blockIndex,
           stimulusOnset: t.digitOnset!,
-          isFocus: t.trialType == 'hit',
-          isCorrect: true,
+          isFocus: t.isTargetAnchor,
+          isCorrect: t.trialType == 'hit' || t.trialType == 'correct_rejection',
           isPractice: t.isPractice,
         ),
       )
@@ -234,7 +234,9 @@ class _RvpReportDebugViewState extends State<RvpReportDebugView> {
         anchorDigit: 7,
         digitOnset: now + i * 900,
         responseOnset: type == 'miss' ? null : now + i * 900 + 380,
-        rt: type == 'hit' ? 360 + i % 100 : (type == 'false_alarm' ? 280 : null),
+        rt: type == 'hit'
+            ? 360 + i % 100
+            : (type == 'false_alarm' ? 280 : null),
         globalDigitIndex: i * 3 + 2,
       ));
     }

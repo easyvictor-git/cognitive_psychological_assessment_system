@@ -4,6 +4,21 @@ import 'dart:io';
 import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:path_provider/path_provider.dart';
 
+class StroopPhaseMarker {
+  final String phase;
+  final int onsetMs;
+  final Map<String, dynamic>? meta;
+
+  const StroopPhaseMarker(
+      {required this.phase, required this.onsetMs, this.meta});
+
+  Map<String, dynamic> toJson() => {
+        'phase': phase,
+        'onsetMs': onsetMs,
+        if (meta != null && meta!.isNotEmpty) 'meta': meta,
+      };
+}
+
 class StroopTrialData {
   final int trialIndex;
   final int blockIndex;
@@ -23,6 +38,10 @@ class StroopTrialData {
   final int trialEnd;
   final int? rt;
   final int trialSeed;
+  final String outcomeLabel;
+  final String stimulusOffsetSource;
+  final int? actualStimulusDurationMs;
+  final List<StroopPhaseMarker> phaseMarkers;
 
   StroopTrialData({
     required this.trialIndex,
@@ -43,6 +62,10 @@ class StroopTrialData {
     required this.trialEnd,
     this.rt,
     required this.trialSeed,
+    this.outcomeLabel = '',
+    this.stimulusOffsetSource = 'legacy_unknown',
+    this.actualStimulusDurationMs,
+    this.phaseMarkers = const [],
   });
 
   Map<String, dynamic> toJson() => {
@@ -64,6 +87,13 @@ class StroopTrialData {
         'trialEnd': trialEnd,
         if (rt != null) 'rt': rt,
         'trialSeed': trialSeed,
+        'outcomeLabel': outcomeLabel.isEmpty
+            ? (isMiss ? 'miss' : (isCorrect ? 'correct' : 'error'))
+            : outcomeLabel,
+        'stimulusOffsetSource': stimulusOffsetSource,
+        if (actualStimulusDurationMs != null)
+          'actualStimulusDurationMs': actualStimulusDurationMs,
+        'phaseMarkers': phaseMarkers.map((m) => m.toJson()).toList(),
       };
 }
 
@@ -119,12 +149,15 @@ class StroopReportData {
 }
 
 class StroopBehaviorController {
-  static final StroopBehaviorController _instance = StroopBehaviorController._internal();
+  static final StroopBehaviorController _instance =
+      StroopBehaviorController._internal();
   factory StroopBehaviorController() => _instance;
   StroopBehaviorController._internal();
 
   static const String _tableName = 'stroop_behavioral_records';
   static const String _cloudTableName = 't_behavioral_records';
+  static const String paradigmVersion = '2.0';
+  static const int schemaVersion = 2;
 
   Future<String> _getStoragePath() async {
     final directory = await getApplicationDocumentsDirectory();
@@ -133,11 +166,14 @@ class StroopBehaviorController {
     return dir.path;
   }
 
-  static List<StroopConditionSummary> computeSummaryByCondition(List<StroopTrialData> trials) {
-    final formal = trials.where((t) => !t.isPractice && !t.isMiss).toList();
+  static List<StroopConditionSummary> computeSummaryByCondition(
+      List<StroopTrialData> trials) {
+    final formal = trials.where((t) => !t.isPractice).toList();
     final conditions = ['congruent', 'incongruent'];
     return conditions.map((cond) {
-      final group = formal.where((t) => t.condition == cond && t.rt != null).toList();
+      final group = formal
+          .where((t) => t.condition == cond && t.isCorrect && t.rt != null)
+          .toList();
       final allCond = formal.where((t) => t.condition == cond).toList();
       final acc = allCond.isEmpty
           ? 0.0
@@ -155,7 +191,8 @@ class StroopBehaviorController {
   static double? computeInterferenceRt(List<StroopTrialData> trials) {
     final summary = computeSummaryByCondition(trials);
     final congList = summary.where((s) => s.condition == 'congruent').toList();
-    final incongList = summary.where((s) => s.condition == 'incongruent').toList();
+    final incongList =
+        summary.where((s) => s.condition == 'incongruent').toList();
     if (congList.isEmpty || incongList.isEmpty) return null;
     final congRt = congList.first.rtMean;
     final incongRt = incongList.first.rtMean;
@@ -169,6 +206,8 @@ class StroopBehaviorController {
     final nowMs = DateTime.now().millisecondsSinceEpoch;
 
     final data = {
+      'schema_version': schemaVersion,
+      'paradigm_version': paradigmVersion,
       'id': id,
       'record_id': report.recordId,
       'guinea_pig_id': report.guineaPigId,
@@ -180,8 +219,10 @@ class StroopBehaviorController {
       'practice_trials': report.practiceTrials,
       'session_meta': report.sessionMeta,
       'trial_data': report.trials.map((t) => t.toJson()).toList(),
-      'summary_by_condition': report.summaryByCondition.map((s) => s.toJson()).toList(),
-      if (report.interferenceRtMs != null) 'interference_rt_ms': report.interferenceRtMs,
+      'summary_by_condition':
+          report.summaryByCondition.map((s) => s.toJson()).toList(),
+      if (report.interferenceRtMs != null)
+        'interference_rt_ms': report.interferenceRtMs,
       'sync_status': 0,
       'create_time': nowMs,
       'update_time': nowMs,
@@ -204,7 +245,8 @@ class StroopBehaviorController {
 
       final data = {
         'paradigm': 'STROOP',
-        'version': '1.0',
+        'version': paradigmVersion,
+        'schemaVersion': schemaVersion,
         'subject': patientName,
         'meta': {
           ...report.sessionMeta,
@@ -215,10 +257,12 @@ class StroopBehaviorController {
           'recordId': report.recordId,
           'guineaPigId': report.guineaPigId,
           'sessionId': report.sessionId,
-          if (report.interferenceRtMs != null) 'interferenceRtMs': report.interferenceRtMs,
+          if (report.interferenceRtMs != null)
+            'interferenceRtMs': report.interferenceRtMs,
           if (eegSessionMeta != null) ...eegSessionMeta,
         },
-        'summaryByCondition': report.summaryByCondition.map((s) => s.toJson()).toList(),
+        'summaryByCondition':
+            report.summaryByCondition.map((s) => s.toJson()).toList(),
         'trials': report.trials.map((t) => t.toJson()).toList(),
       };
 
@@ -229,13 +273,15 @@ class StroopBehaviorController {
     }
   }
 
-  Future<bool> uploadToCloud(String localId, {Map<String, dynamic>? eegSessionMeta}) async {
+  Future<bool> uploadToCloud(String localId,
+      {Map<String, dynamic>? eegSessionMeta}) async {
     try {
       final dirPath = await _getStoragePath();
       final file = File('$dirPath/$localId.json');
       if (!await file.exists()) return false;
 
-      final localData = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+      final localData =
+          jsonDecode(await file.readAsString()) as Map<String, dynamic>;
 
       final result = await EPStudioCtl.instance.supabaseCtl.dbInsert(
         _cloudTableName,
@@ -243,13 +289,14 @@ class StroopBehaviorController {
           'subjectId': localData['guinea_pig_id']?.toString() ?? '',
           'sessionId': localData['session_id']?.toString() ?? '',
           'paradigmName': 'STROOP',
-          'paradigmVersion': '1.0',
+          'paradigmVersion': paradigmVersion,
           'trialsData': {
             'meta': {
               ...?localData['session_meta'] as Map<String, dynamic>?,
               'totalTrials': localData['total_trials'],
               'formalTrials': localData['formal_trials'],
               'recordId': localData['record_id'],
+              'schemaVersion': schemaVersion,
               if (eegSessionMeta != null) ...eegSessionMeta,
             },
             'summaryByCondition': localData['summary_by_condition'],

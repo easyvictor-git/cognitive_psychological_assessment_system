@@ -58,8 +58,10 @@ class _NbackConfigViewState extends State<NbackConfigView> {
   @override
   void initState() {
     super.initState();
-    _customNLevelsCtrl = TextEditingController(text: _config.customNLevels.join(','));
-    _zeroBackLetterCtrl = TextEditingController(text: _config.zeroBackTargetLetter);
+    _customNLevelsCtrl =
+        TextEditingController(text: _config.customNLevels.join(','));
+    _zeroBackLetterCtrl =
+        TextEditingController(text: _config.zeroBackTargetLetter);
     _loadParams();
   }
 
@@ -72,7 +74,8 @@ class _NbackConfigViewState extends State<NbackConfigView> {
 
   void _parseCustomNLevels(String text) {
     final parts = text.split(RegExp(r'[,，\s]+')).where((s) => s.isNotEmpty);
-    final list = parts.map((s) => int.tryParse(s.trim())).whereType<int>().toList();
+    final list =
+        parts.map((s) => int.tryParse(s.trim())).whereType<int>().toList();
     if (list.isEmpty) return;
     setState(() {
       _config.customNLevels = list;
@@ -81,7 +84,8 @@ class _NbackConfigViewState extends State<NbackConfigView> {
   }
 
   Future<void> _loadParams() async {
-    final m = await GlobalState.getInstance().loadGameParams(_paramsKey, _config.toJson());
+    final m = await GlobalState.getInstance()
+        .loadGameParams(_paramsKey, _config.toJson());
     if (!mounted) return;
     setState(() {
       _config.applyPreset(NbackTaskConfig.fromJson(m));
@@ -103,7 +107,9 @@ class _NbackConfigViewState extends State<NbackConfigView> {
   }
 
   double _estimatedDurationMinutes() {
-    final perTrial = _config.fixationDurationMs + _config.responseWindowMs + _config.isiDurationMs;
+    final perTrial = _config.fixationDurationMs +
+        _config.responseWindowMs +
+        _config.isiDurationMs;
     return (perTrial * _config.totalTrialCount) / 60000.0;
   }
 
@@ -120,7 +126,8 @@ class _NbackConfigViewState extends State<NbackConfigView> {
           children: [
             _summaryCard(),
             const SizedBox(height: 16),
-            const Text('推荐预设', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+            const Text('推荐预设',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -135,7 +142,8 @@ class _NbackConfigViewState extends State<NbackConfigView> {
             ),
             const SizedBox(height: 12),
             ExpansionTile(
-              title: const Text('N 阶梯与 Block', style: TextStyle(fontWeight: FontWeight.bold)),
+              title: const Text('N 阶梯与 Block',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
               initiallyExpanded: true,
               children: [
                 _dropdown<NbackDifficultyScheduleMode>(
@@ -152,7 +160,8 @@ class _NbackConfigViewState extends State<NbackConfigView> {
                     _config.presetLabel = '';
                   }),
                 ),
-                if (_config.difficultyScheduleMode == NbackDifficultyScheduleMode.gradient) ...[
+                if (_config.difficultyScheduleMode ==
+                    NbackDifficultyScheduleMode.gradient) ...[
                   _intSlider('最小 N', _config.minNLevel, 0, 4, (v) {
                     setState(() {
                       _config.minNLevel = v;
@@ -171,30 +180,37 @@ class _NbackConfigViewState extends State<NbackConfigView> {
                       _config.presetLabel = '';
                     });
                   }),
-                  _intSlider('每个 N 试次数', _config.trialsPerDifficultyLevel, 10, 80, (v) {
+                  _intSlider(
+                      '每个 N 试次数', _config.trialsPerDifficultyLevel, 10, 80,
+                      (v) {
                     setState(() {
                       _config.trialsPerDifficultyLevel = v;
                       _config.presetLabel = '';
                     });
                   }),
                 ],
-                if (_config.difficultyScheduleMode == NbackDifficultyScheduleMode.single) ...[
+                if (_config.difficultyScheduleMode ==
+                    NbackDifficultyScheduleMode.single) ...[
                   _intSlider('固定 N', _config.singleNLevel, 0, 4, (v) {
                     setState(() {
                       _config.singleNLevel = v;
                       _config.presetLabel = '';
                     });
                   }),
-                  _intSlider('每 Block 试次数', _config.singleTrialCountPerBlock, 10, 120, (v) {
+                  _intSlider(
+                      '每 Block 试次数', _config.singleTrialCountPerBlock, 10, 120,
+                      (v) {
                     setState(() {
                       _config.singleTrialCountPerBlock = v;
                       _config.presetLabel = '';
                     });
                   }),
                 ],
-                if (_config.difficultyScheduleMode == NbackDifficultyScheduleMode.customList) ...[
+                if (_config.difficultyScheduleMode ==
+                    NbackDifficultyScheduleMode.customList) ...[
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                     child: TextField(
                       controller: _customNLevelsCtrl,
                       decoration: const InputDecoration(
@@ -205,16 +221,20 @@ class _NbackConfigViewState extends State<NbackConfigView> {
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.only(left: 16, right: 16, bottom: 8),
+                    padding:
+                        const EdgeInsets.only(left: 16, right: 16, bottom: 8),
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: TextButton(
-                        onPressed: () => _parseCustomNLevels(_customNLevelsCtrl.text),
+                        onPressed: () =>
+                            _parseCustomNLevels(_customNLevelsCtrl.text),
                         child: const Text('应用自定义列表'),
                       ),
                     ),
                   ),
-                  _intSlider('每个 N 试次数', _config.trialsPerDifficultyLevel, 10, 80, (v) {
+                  _intSlider(
+                      '每个 N 试次数', _config.trialsPerDifficultyLevel, 10, 80,
+                      (v) {
                     setState(() {
                       _config.trialsPerDifficultyLevel = v;
                       _config.presetLabel = '';
@@ -234,7 +254,8 @@ class _NbackConfigViewState extends State<NbackConfigView> {
                     ' · 正式合计 ${_config.formalTrialCount} 试'
                     ' · 约 ${_config.estimatedFormalTargetCount} 次目标'
                     ' · SOA≈${_config.trialSoaMs} ms',
-                    style: const TextStyle(fontSize: 12, color: AppStyle.textSub, height: 1.45),
+                    style: const TextStyle(
+                        fontSize: 12, color: AppStyle.textSub, height: 1.45),
                   ),
                 ),
                 const Padding(
@@ -242,13 +263,15 @@ class _NbackConfigViewState extends State<NbackConfigView> {
                   child: Text(
                     'C 组文献：0-back + 2-back（dlPFC 负荷）；目标率 25–33%；'
                     'SOA 2000 ms（500 ms 字母 + 1500 ms ISI）。ERP 预设含 1-back 并增加每级试次。',
-                    style: TextStyle(fontSize: 12, color: AppStyle.textSub, height: 1.45),
+                    style: TextStyle(
+                        fontSize: 12, color: AppStyle.textSub, height: 1.45),
                   ),
                 ),
               ],
             ),
             ExpansionTile(
-              title: const Text('目标与 0-back', style: TextStyle(fontWeight: FontWeight.bold)),
+              title: const Text('目标与 0-back',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
               children: [
                 _slider('目标试次比例', _config.targetRatio, 0.2, 0.5, 6, (v) {
                   setState(() {
@@ -257,7 +280,8 @@ class _NbackConfigViewState extends State<NbackConfigView> {
                   });
                 }),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                   child: TextField(
                     controller: _zeroBackLetterCtrl,
                     maxLength: 1,
@@ -270,7 +294,8 @@ class _NbackConfigViewState extends State<NbackConfigView> {
                     onChanged: (v) {
                       if (v.isEmpty) return;
                       setState(() {
-                        _config.zeroBackTargetLetter = v.substring(0, 1).toUpperCase();
+                        _config.zeroBackTargetLetter =
+                            v.substring(0, 1).toUpperCase();
                         _config.presetLabel = '';
                       });
                     },
@@ -279,7 +304,8 @@ class _NbackConfigViewState extends State<NbackConfigView> {
               ],
             ),
             ExpansionTile(
-              title: const Text('练习与反馈', style: TextStyle(fontWeight: FontWeight.bold)),
+              title: const Text('练习与反馈',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
               children: [
                 SwitchListTile(
                   title: const Text('启用练习'),
@@ -306,19 +332,23 @@ class _NbackConfigViewState extends State<NbackConfigView> {
                 SwitchListTile(
                   title: const Text('练习显示反馈'),
                   value: _config.practiceShowFeedback,
-                  onChanged: (v) => setState(() => _config.practiceShowFeedback = v),
+                  onChanged: (v) =>
+                      setState(() => _config.practiceShowFeedback = v),
                 ),
                 SwitchListTile(
                   title: const Text('正式试次显示反馈'),
                   value: _config.formalShowFeedback,
-                  onChanged: (v) => setState(() => _config.formalShowFeedback = v),
+                  onChanged: (v) =>
+                      setState(() => _config.formalShowFeedback = v),
                 ),
               ],
             ),
             ExpansionTile(
-              title: const Text('刺激与反应', style: TextStyle(fontWeight: FontWeight.bold)),
+              title: const Text('刺激与反应',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
               children: [
-                _intSlider('字母呈现 (ms)', _config.stimulusDisplayMs, 200, 800, (v) {
+                _intSlider('字母呈现 (ms)', _config.stimulusDisplayMs, 200, 800,
+                    (v) {
                   setState(() {
                     _config.stimulusDisplayMs = (v ~/ 50) * 50;
                     _config.presetLabel = '';
@@ -329,19 +359,23 @@ class _NbackConfigViewState extends State<NbackConfigView> {
                   child: Text(
                     '字母约 $_effectiveStimulusDisplayMs ms 后消失；'
                     '空屏期间仍可按「匹配」至反应窗结束',
-                    style: const TextStyle(fontSize: 12, color: AppStyle.textSub),
+                    style:
+                        const TextStyle(fontSize: 12, color: AppStyle.textSub),
                   ),
                 ),
-                _intSlider('反应窗 (ms)', _config.responseWindowMs, 800, 3000, (v) {
+                _intSlider('反应窗 (ms)', _config.responseWindowMs, 800, 3000,
+                    (v) {
                   setState(() {
                     _config.responseWindowMs = (v ~/ 100) * 100;
                     _config.presetLabel = '';
                   });
                 }),
-                _intSlider('试次间 ITI (ms)', _config.isiDurationMs, 300, 2500, (v) {
+                _intSlider('试次间 ITI (ms)', _config.isiDurationMs, 300, 2500,
+                    (v) {
                   setState(() => _config.isiDurationMs = (v ~/ 100) * 100);
                 }),
-                _intSlider('注视 (ms)', _config.fixationDurationMs, 300, 1200, (v) {
+                _intSlider('注视 (ms)', _config.fixationDurationMs, 300, 1200,
+                    (v) {
                   setState(() => _config.fixationDurationMs = (v ~/ 100) * 100);
                 }),
               ],
@@ -362,7 +396,8 @@ class _NbackConfigViewState extends State<NbackConfigView> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppStyle.primaryBlue,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
                 ),
                 child: Text(fromSetting ? '保存配置' : '下一步：说明'),
               ),
@@ -376,7 +411,8 @@ class _NbackConfigViewState extends State<NbackConfigView> {
 
   int get _effectiveStimulusDisplayMs {
     final maxDisplay = _config.responseWindowMs - 100;
-    return _config.stimulusDisplayMs.clamp(150, maxDisplay > 150 ? maxDisplay : 150);
+    return _config.stimulusDisplayMs
+        .clamp(150, maxDisplay > 150 ? maxDisplay : 150);
   }
 
   Widget _summaryCard() {
@@ -392,7 +428,8 @@ class _NbackConfigViewState extends State<NbackConfigView> {
             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
           ),
           const SizedBox(height: 8),
-          Text(_config.scheduleSummary, style: const TextStyle(color: AppStyle.textSub)),
+          Text(_config.scheduleSummary,
+              style: const TextStyle(color: AppStyle.textSub)),
           Text(
             '≈ ${_estimatedDurationMinutes().toStringAsFixed(1)} 分钟 · '
             '正式目标约 ${_config.estimatedFormalTargetCount} 次',
@@ -403,8 +440,11 @@ class _NbackConfigViewState extends State<NbackConfigView> {
     );
   }
 
-  Widget _intSlider(String label, int value, int min, int max, ValueChanged<int> onChanged) {
-    return _slider(label, value.toDouble(), min.toDouble(), max.toDouble(), max - min, (v) {
+  Widget _intSlider(
+      String label, int value, int min, int max, ValueChanged<int> onChanged) {
+    return _slider(
+        label, value.toDouble(), min.toDouble(), max.toDouble(), max - min,
+        (v) {
       onChanged(v.round());
     });
   }
@@ -420,8 +460,11 @@ class _NbackConfigViewState extends State<NbackConfigView> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: DropdownButtonFormField<T>(
         value: value,
-        decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
-        items: items.map((e) => DropdownMenuItem(value: e, child: Text(labelOf(e)))).toList(),
+        decoration: InputDecoration(
+            labelText: label, border: const OutlineInputBorder()),
+        items: items
+            .map((e) => DropdownMenuItem(value: e, child: Text(labelOf(e))))
+            .toList(),
         onChanged: (v) {
           if (v != null) onChanged(v);
         },
@@ -482,6 +525,7 @@ class NbackTutorialView extends StatelessWidget {
     final matchRules = ParadigmTutorialCopy.nbackMatchRules(
       levels: levels,
       zeroBackTargetLetter: config.zeroBackTargetLetter,
+      practiceNLevel: config.enablePractice ? config.practiceNLevel : null,
     );
     return ParadigmTutorialPage(
       title: '字母记忆匹配',
@@ -492,8 +536,7 @@ class NbackTutorialView extends StatelessWidget {
         '随后出现一个大写英文字母，约 ${ParadigmTutorialCopy.durationMs(config.stimulusDisplayMs)} 后消失。',
         ...matchRules,
         ParadigmTutorialCopy.respondWithin(config.responseWindowMs),
-        if (config.enablePractice)
-          '练习阶段会提示对错，帮助熟悉【匹配】键；正式测试一般不再提示。',
+        if (config.enablePractice) '练习阶段会提示对错，帮助熟悉【匹配】键；正式测试一般不再提示。',
         ParadigmTutorialCopy.practiceThenFormal(
           enablePractice: config.enablePractice,
           practiceCount: config.practiceTrials,
@@ -541,8 +584,12 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
   DateTime? _stimulusOnset;
   DateTime? _stimulusOffsetTime;
   DateTime? _responseOnset;
+  DateTime? _previousStimulusOnset;
+  int? _soaFromPreviousMs;
+  bool _hasResponded = false;
   Timer? _phaseTimer;
   Timer? _hideStimulusTimer;
+  String? _itiFeedback;
 
   double _frameCompensationMs = 16.67;
   int _lastRecordedFormalBlock = 0;
@@ -553,7 +600,8 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
 
   int get _effectiveStimulusDisplayMs {
     final maxDisplay = widget.config.responseWindowMs - 100;
-    return widget.config.stimulusDisplayMs.clamp(150, maxDisplay > 150 ? maxDisplay : 150);
+    return widget.config.stimulusDisplayMs
+        .clamp(150, maxDisplay > 150 ? maxDisplay : 150);
   }
 
   @override
@@ -573,7 +621,8 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
 
     _sessionMeta = {
       'paradigmName': 'NBACK',
-      'paradigmVersion': '1.0',
+      'paradigmVersion': NbackBehaviorController.paradigmVersion,
+      'schemaVersion': NbackBehaviorController.schemaVersion,
       'presetLabel': widget.config.presetLabel,
       'scheduleSummary': widget.config.scheduleSummary,
       'difficultyScheduleSummary': widget.config.difficultyScheduleSummary,
@@ -588,6 +637,10 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
       'isiDurationMs': widget.config.isiDurationMs,
       'stimulusDisplayMs': _effectiveStimulusDisplayMs,
       'responseWindowMs': widget.config.responseWindowMs,
+      'scheduledStimulusOnsetIntervalMs': widget.config.fixationDurationMs +
+          widget.config.responseWindowMs +
+          widget.config.isiDurationMs,
+      'responseTerminatesTrial': false,
       'displayRefreshRateHz': 1000.0 / _frameCompensationMs,
       'frameCompensationMs': _frameCompensationMs,
       'eegChannelCount': 5,
@@ -629,7 +682,9 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
     final spec = _schedule[_scheduleIndex];
     if (_scheduleIndex > 0) {
       final prev = _schedule[_scheduleIndex - 1];
-      if (!prev.isPractice && !spec.isPractice && spec.blockIndex > prev.blockIndex) {
+      if (!prev.isPractice &&
+          !spec.isPractice &&
+          spec.blockIndex > prev.blockIndex) {
         await _onFormalBlockBoundary(prev.blockIndex);
       }
     }
@@ -639,6 +694,8 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
     _stimulusOnset = null;
     _stimulusOffsetTime = null;
     _responseOnset = null;
+    _soaFromPreviousMs = null;
+    _hasResponded = false;
     _enterFixation();
   }
 
@@ -649,7 +706,9 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _fixationOnset = DateTime.now();
     });
-    _phaseTimer = Timer(Duration(milliseconds: widget.config.fixationDurationMs), _enterStimulus);
+    _phaseTimer = Timer(
+        Duration(milliseconds: widget.config.fixationDurationMs),
+        _enterStimulus);
   }
 
   void _enterStimulus() {
@@ -657,14 +716,26 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
     _hideStimulusTimer?.cancel();
     setState(() => _phase = _NbackPhase.stimulus);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _stimulusOnset = DateTime.now();
+      if (mounted) {
+        final now = DateTime.now();
+        _soaFromPreviousMs = _previousStimulusOnset == null
+            ? null
+            : now.difference(_previousStimulusOnset!).inMilliseconds;
+        _previousStimulusOnset = now;
+        _stimulusOnset = now;
+      }
     });
 
     final displayMs = _effectiveStimulusDisplayMs;
-    _hideStimulusTimer = Timer(Duration(milliseconds: displayMs), _enterRespond);
+    _hideStimulusTimer =
+        Timer(Duration(milliseconds: displayMs), _enterRespond);
 
-    _phaseTimer = Timer(Duration(milliseconds: widget.config.responseWindowMs), () {
-      _finalizeTrial(userResponded: false, fromTimeout: true);
+    _phaseTimer =
+        Timer(Duration(milliseconds: widget.config.responseWindowMs), () {
+      _finalizeTrial(
+        userResponded: _hasResponded,
+        fromTimeout: !_hasResponded,
+      );
     });
   }
 
@@ -677,30 +748,78 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
     setState(() => _phase = _NbackPhase.respond);
   }
 
-  bool get _canRespond => _phase == _NbackPhase.stimulus || _phase == _NbackPhase.respond;
+  bool get _canRespond =>
+      !_hasResponded &&
+      (_phase == _NbackPhase.stimulus || _phase == _NbackPhase.respond);
 
   void _onMatchPress() {
     if (!_isRunning || !_canRespond) return;
     HapticFeedback.lightImpact();
     _responseOnset = DateTime.now();
-    _phaseTimer?.cancel();
-    _hideStimulusTimer?.cancel();
-    _finalizeTrial(userResponded: true, fromTimeout: false);
+    _hasResponded = true;
+    setState(() {});
   }
 
-  void _finalizeTrial({required bool userResponded, required bool fromTimeout}) {
+  void _finalizeTrial(
+      {required bool userResponded, required bool fromTimeout}) {
     final spec = _currentSpec!;
     final isTarget = spec.nLevel == 0
         ? spec.letter == widget.config.zeroBackTargetLetter
         : spec.isTarget;
     final isCorrect = isTarget == userResponded;
     final trialEnd = DateTime.now();
+    final actualOffset = _stimulusOffsetTime ?? trialEnd;
 
     int? rt;
     if (userResponded && _stimulusOnset != null && _responseOnset != null) {
-      final raw = _responseOnset!.millisecondsSinceEpoch - _stimulusOnset!.millisecondsSinceEpoch;
+      final raw = _responseOnset!.millisecondsSinceEpoch -
+          _stimulusOnset!.millisecondsSinceEpoch;
       rt = (raw - _frameCompensationMs.round()).clamp(0, 999999);
     }
+
+    final outcomeLabel = isTarget
+        ? (userResponded ? 'hit' : 'miss')
+        : (userResponded ? 'false_alarm' : 'correct_rejection');
+    final stimulusOnsetMs = _compensatedEpoch(_stimulusOnset);
+    final stimulusOffsetMs = _compensatedEpoch(actualOffset);
+    final responseOnsetMs =
+        _responseOnset == null ? null : _compensatedEpoch(_responseOnset);
+    final markers = <NbackPhaseMarker>[
+      if (_fixationOnset != null)
+        NbackPhaseMarker(
+          phase: 'fixation_onset',
+          onsetMs: _compensatedEpoch(_fixationOnset),
+        ),
+      NbackPhaseMarker(
+        phase: 'stimulus_onset',
+        onsetMs: stimulusOnsetMs,
+        meta: {
+          'nLevel': spec.nLevel,
+          'segmentIndex': spec.segmentIndex,
+          'positionInSegment': spec.positionInSegment,
+          'lureType': spec.lureType,
+          'isTarget': isTarget,
+        },
+      ),
+      NbackPhaseMarker(
+        phase: 'stimulus_offset',
+        onsetMs: stimulusOffsetMs,
+      ),
+      if (responseOnsetMs != null)
+        NbackPhaseMarker(
+          phase: 'response_onset',
+          onsetMs: responseOnsetMs,
+          meta: {'outcomeLabel': outcomeLabel},
+        ),
+      NbackPhaseMarker(
+        phase: outcomeLabel,
+        onsetMs: responseOnsetMs ?? _compensatedEpoch(trialEnd),
+      ),
+      NbackPhaseMarker(
+        phase: 'trial_end',
+        onsetMs: _compensatedEpoch(trialEnd),
+      ),
+    ];
 
     _completed.add(NbackTrialData(
       trialIndex: _completed.length,
@@ -713,30 +832,46 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
       userResponded: userResponded,
       isCorrect: isCorrect,
       fixationOnset: _compensatedEpoch(_fixationOnset),
-      stimulusOnset: _compensatedEpoch(_stimulusOnset),
-      stimulusOffset: _stimulusOffsetTime != null
-          ? _compensatedEpoch(_stimulusOffsetTime)
-          : (_stimulusOnset != null
-              ? _compensatedEpoch(_stimulusOnset) + _effectiveStimulusDisplayMs.round()
-              : null),
-      responseOnset: _responseOnset?.millisecondsSinceEpoch,
+      stimulusOnset: stimulusOnsetMs,
+      stimulusOffset: stimulusOffsetMs,
+      responseOnset: responseOnsetMs,
       trialEnd: _compensatedEpoch(trialEnd),
       rt: rt,
       trialSeed: spec.trialSeed,
+      segmentIndex: spec.segmentIndex,
+      positionInSegment: spec.positionInSegment,
+      lureType: spec.lureType,
+      lureDistance: spec.lureDistance,
+      comparisonLetter: spec.comparisonLetter,
+      outcomeLabel: outcomeLabel,
+      soaFromPreviousMs: _soaFromPreviousMs,
+      scheduledStimulusOnsetIntervalMs: widget.config.fixationDurationMs +
+          widget.config.responseWindowMs +
+          widget.config.isiDurationMs,
+      actualStimulusDurationMs: _stimulusOnset == null
+          ? null
+          : actualOffset.difference(_stimulusOnset!).inMilliseconds,
+      responseTerminatedTrial: false,
+      phaseMarkers: markers,
     ));
 
-    final showFb = spec.isPractice ? widget.config.practiceShowFeedback : widget.config.formalShowFeedback;
+    final showFb = spec.isPractice
+        ? widget.config.practiceShowFeedback
+        : widget.config.formalShowFeedback;
+    String? fb;
     if (showFb) {
       if (fromTimeout && isTarget) {
-        EasyLoading.showToast('漏报');
+        fb = '漏报';
       } else if (userResponded && isTarget) {
-        EasyLoading.showToast('命中');
+        fb = '命中';
       } else if (userResponded && !isTarget) {
-        EasyLoading.showToast('虚报');
+        fb = '虚报';
       } else if (!userResponded && !isTarget) {
-        EasyLoading.showToast('正确抑制');
+        fb = '正确抑制';
       }
     }
+    // 反馈放到 ISI，避免 EasyLoading 遮住中央字母。
+    _itiFeedback = fb;
 
     if (!spec.isPractice && spec.blockIndex > _lastRecordedFormalBlock) {
       _lastRecordedFormalBlock = spec.blockIndex;
@@ -749,7 +884,9 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
   void _enterIti() {
     _hideStimulusTimer?.cancel();
     setState(() => _phase = _NbackPhase.iti);
-    _phaseTimer = Timer(Duration(milliseconds: widget.config.isiDurationMs), () {
+    _phaseTimer =
+        Timer(Duration(milliseconds: widget.config.isiDurationMs), () {
+      _itiFeedback = null;
       if (_isRunning) _beginTrial();
     });
   }
@@ -770,9 +907,11 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
         title: const Text('休息片刻'),
-        content: Text('Block $completedBlockIndex 已完成，准备进入 Block ${completedBlockIndex + 1}。'),
+        content: Text(
+            'Block $completedBlockIndex 已完成，准备进入 Block ${completedBlockIndex + 1}。'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('继续')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('继续')),
         ],
       ),
     );
@@ -794,12 +933,14 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
         blockIndex: _lastRecordedFormalBlock,
       );
     } else if (lastFormalBlock == 1 && _completed.any((t) => !t.isPractice)) {
-      await ParadigmEegSessionTracker.instance.recordBlockEndAndWriteManifest(blockIndex: 1);
+      await ParadigmEegSessionTracker.instance
+          .recordBlockEndAndWriteManifest(blockIndex: 1);
     }
 
     final recordingPath = GlobalStates.instance.currentRecord?.storagePath;
     await RecordManager.instance.safeStopRecord();
     await Future.delayed(const Duration(milliseconds: 500));
+    EasyLoading.show(status: '报告生成中...');
 
     final report = _buildReport();
     final eegBlocks = ParadigmEegSessionTracker.instance.blocks
@@ -807,13 +948,15 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
         .toList();
     final patientName = GuineaPigCtl.instance.getCurrentGuineaPig().data?.name;
     final patientId = report.guineaPigId;
-    final eegMeta = ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
+    final eegMeta =
+        ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
 
     if (patientId != null && patientId.isNotEmpty) {
       ParadigmEegSessionTracker.instance.setBehavioralRecordId(report.recordId);
       final localId = await _controller.saveToLocal(report);
       if (recordingPath != null && patientName != null) {
-        await ParadigmEegSessionTracker.instance.writeSessionManifestTo(recordingPath);
+        await ParadigmEegSessionTracker.instance
+            .writeSessionManifestTo(recordingPath);
         await _controller.saveToRecordingFolder(
           report,
           recordingPath,
@@ -844,6 +987,7 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
 
     ParadigmEegSessionTracker.instance.clear();
 
+    if (EasyLoading.isShow) EasyLoading.dismiss();
     if (mounted) {
       if (widget.isInComboMode && widget.onCompleted != null) {
         final summary = report.summaryByCondition;
@@ -892,7 +1036,8 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
       practiceTrials: trials.where((t) => t.isPractice).length,
       sessionMeta: Map<String, dynamic>.from(_sessionMeta),
       trials: trials,
-      summaryByCondition: NbackBehaviorController.computeSummaryByCondition(trials),
+      summaryByCondition:
+          NbackBehaviorController.computeSummaryByCondition(trials),
     );
   }
 
@@ -917,7 +1062,8 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
-      title: Text(_blockLabel(spec), style: const TextStyle(fontSize: 14, color: AppStyle.textMain)),
+      title: Text(_blockLabel(spec),
+          style: const TextStyle(fontSize: 14, color: AppStyle.textMain)),
       iconTheme: const IconThemeData(color: AppStyle.textMain),
       leading: IconButton(
         icon: const Icon(Icons.close),
@@ -974,7 +1120,8 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
         backgroundColor: _stageBg,
         appBar: _buildStageAppBar(spec),
         body: const Center(
-          child: Text('Block 休息…', style: TextStyle(fontSize: 20, color: AppStyle.textMain)),
+          child: Text('Block 休息…',
+              style: TextStyle(fontSize: 20, color: AppStyle.textMain)),
         ),
       );
     }
@@ -990,6 +1137,22 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
             fit: StackFit.expand,
             children: [
               _buildAnchoredStimulus(context, spec),
+              if (_phase == _NbackPhase.iti &&
+                  (_itiFeedback?.isNotEmpty ?? false))
+                Positioned(
+                  left: 24,
+                  right: 24,
+                  bottom: 88,
+                  child: Text(
+                    _itiFeedback!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                      color: AppStyle.textMain,
+                    ),
+                  ),
+                ),
               if (_canRespond)
                 Positioned(
                   left: 24,
@@ -1002,11 +1165,14 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
                       child: ElevatedButton.icon(
                         onPressed: _onMatchPress,
                         icon: const Icon(Icons.check_circle_outline),
-                        label: const Text('匹配', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                        label: const Text('匹配',
+                            style: TextStyle(
+                                fontSize: 20, fontWeight: FontWeight.bold)),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppStyle.primaryBlue,
                           foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14)),
                         ),
                       ),
                     ),
@@ -1028,13 +1194,17 @@ class NbackReportView extends StatelessWidget {
   final NbackReportData report;
   final String endReason;
 
-  const NbackReportView({super.key, required this.report, required this.endReason});
+  const NbackReportView(
+      {super.key, required this.report, required this.endReason});
 
   @override
   Widget build(BuildContext context) {
-    final targetSummary = report.summaryByCondition.where((s) => s.condition == 'target').toList();
+    final targetSummary = report.summaryByCondition
+        .where((s) => s.condition == 'target')
+        .toList();
     final targetRt = targetSummary.isEmpty ? null : targetSummary.first.rtMean;
-    final targetAcc = targetSummary.isEmpty ? null : targetSummary.first.accuracyMean * 100;
+    final targetAcc =
+        targetSummary.isEmpty ? null : targetSummary.first.accuracyMean * 100;
 
     return ParadigmParticipantReportPage(
       taskTitle: 'N-back 工作记忆',
@@ -1044,7 +1214,9 @@ class NbackReportView extends StatelessWidget {
       accentEnd: const Color(0xFF3730A3),
       heroLabel: targetRt != null ? '目标试次平均反应时' : null,
       heroValue: targetRt != null ? '${targetRt.toStringAsFixed(0)} ms' : null,
-      heroHint: targetRt != null ? ParadigmParticipantReportPage.rtEncouragement(targetRt) : null,
+      heroHint: targetRt != null
+          ? ParadigmParticipantReportPage.rtEncouragement(targetRt)
+          : null,
       summaryMetrics: [
         ParadigmReportMetric(
           label: '完成试次',
@@ -1056,7 +1228,8 @@ class NbackReportView extends StatelessWidget {
           ParadigmReportMetric(
             label: '目标判断正确率',
             value: '${targetAcc.toStringAsFixed(1)}%',
-            hint: ParadigmParticipantReportPage.accuracyEncouragement(targetAcc),
+            hint:
+                ParadigmParticipantReportPage.accuracyEncouragement(targetAcc),
             icon: Icons.memory_outlined,
             accent: const Color(0xFF4F46E5),
           ),

@@ -150,18 +150,58 @@ timestamp_ms , sample_index , value_μV
 | `fixationOnset` / `stimulusOnset` | 注视点 / 图片 onset（epoch ms，已补偿）|
 | `category` | `jointFear` \| `generalFear` \| `neutral` |
 
+### 5.3 PAL（schema 3）
+
+目录：`pal_behavioral_records/<id>.json`
+
+| 顶层字段 | 说明 |
+|---|---|
+| `summary` | 首次记忆、原始总错误、阶段呈现总数、完成阶段、最高负荷、平均达标尝试 |
+| `stage_attempt_data[]` | 每次整阶段学习—回忆循环；含完整布局、编码事件和重学结局 |
+| `trial_data[]` | 每个中央提示一行；含图形、正确位置、选择位置及 EEG onset |
+
+PAL 2.1 的云端 `trialsData` 同步包含 `summary`、`stageAttempts`、`trials`；详情见 [PAL_TRIAL_README.md](PAL_TRIAL_README.md)。
+
+### 5.4 ERP/复现字段升级（2026-08-19）
+
+以下字段同时进入应用文档目录 JSON、EEG 录制目录副本和云端 `trialsData`。历史记录读取器对旧 schema 使用空值或 `legacy_unknown`，不会把估算值伪装成实测值。
+
+| 范式 | 版本 / schema | 新增的最小分析单元与关键字段 |
+|---|---|---|
+| Stroop | 2.0 / 2 | 实际 `stimulusOffset`、`stimulusOffsetSource`、`actualStimulusDurationMs`、`outcomeLabel`、`phaseMarkers`；RT 汇总只纳入正确反应 |
+| N-back | 2.0 / 2 | `segmentIndex`、`positionInSegment`、`lureType`/`lureDistance`、hit/miss/FA/CR、实际 SOA；按键不再提前结束试次 |
+| PAL | 2.1 / 3 | 完整盒位布局、每个图案的可视参数、编码顺序/回忆顺序、实际绘制确认、阶段 retry/discontinue 结局 |
+| WCST | 2.0 / 2 | 实际反馈 onset/offset、规则切换前后、类别与连续正确状态、反应卡/参照卡属性、全部匹配维度、`deckSeed` |
+| MOT | 2.0 / 2 | 每 50 ms 保存一次归一化球位置与速度；同时保存 play area、physics version 和 seed |
+| SWM | 2.2 / 2 | 每题保存实际箱位、ARGB 颜色、代币箱序列、逐次触摸、每轮搜索首箱、within/between/double/total errors 与实际阶段 onset |
+| RVP | 2.1 / 3 | **每个实际呈现数字一行**；含段内位置、完整三数字窗、可计分标记、计划/实际 SOA、digit onset/offset、目标锚点、hit/miss/FA/CR/premature 和响应列表 |
+| Raven | 2.1.0 / 3 | 每题保存完整 `itemSpecification`（矩阵格、选项、规则、答案）；ERP 默认锁定矩阵 `stimulusOnset` |
+| Go/No-Go | 2.0 / 2 | 固定 onset 间隔；实际刺激 onset/offset、实际可见时长、Go/No-Go 显式结局、反应数、计划/实际 SOA、阶段 markers 与 schedule seed |
+| CGT | 2.1 / 3 | 颜色决策、逐档下注与结果阶段 onset；8×9 区块、token box、概率/下注/积分上下文、区块低积分终止记录与全部 phase markers |
+
+`phaseMarkers[]` 的统一结构为 `{phase, onsetMs, meta?}`。`onsetMs` 是 Unix epoch 毫秒；`meta` 保存该事件发生时的条件快照，不能用 session 结束时的最终状态反推。
+
 ---
 
-## 6. 行为学数据——录制目录副本
+## 6. 行为学数据——录制目录副本（仅本地）
 
-任务结束时写入 **当前** `storagePath`（`stopRecord` 前捕获路径）。
+任务结束时，在 **`safeStopRecord()` 之后** 写入当次捕获的 `storagePath`（路径在 stop 前读取）。
 
-| 范式 | 文件名 |
+| 范式 | 文件名模式 |
 |---|---|
 | SST | `SST_<被试姓名>.json` |
 | FearImage | `FearImage_<ankle\|knee>_<被试姓名>.json` |
+| Stroop / N-back / WCST / MOT / … | `<PARADIGM>_<被试姓名>.json`（如 `STROOP_张三.json`） |
+| EEG 基线 | `<paradigmCode>_<被试姓名>.json`（如 `EEG_EyesClosed_张三.json`） |
+| 眼电校准 | `EOG_CALIB_<被试姓名>.json` |
 
-用于与当次 EEG 文件夹一起做离线对齐。多 Block SST 时，完整行为学仍以 `Documents/sst_behavioral_records/` 与云端 `t_behavioral_records` 为准；最后一格录制目录另有 `paradigm_eeg_session.json`。
+**云端不会自动包含这些 JSON**：SDK 在 `stopRecord()` 时扫描并上传录制目录内已有文件；行为学副本与会话汇总写在 stop **之后**，仅供平板本地离线对齐。
+
+多 Block 时：
+
+- 完整行为学 + 云端索引：`Documents/<paradigm>_behavioral_records/` 与 `t_behavioral_records.trials_data`
+- 每个 Block 的 `paradigm_eeg_block.json` / `info.txt` 中 `PARADIGM_EEG_BLOCK_JSON`（stop **前** 写入）**会**上传
+- `paradigm_eeg_session.json`（stop **后** 写入）**仅本地**
 
 ---
 
@@ -169,29 +209,86 @@ timestamp_ms , sample_index , value_μV
 
 ### 7.1 行为学 `t_behavioral_records`
 
-由 `SSTBehaviorController.uploadToCloud` 等通过 `EPStudioCtl.instance.supabaseCtl.dbInsert` 写入。
+由各范式 `*BehaviorController.uploadToCloud` 通过 `EPStudioCtl.instance.supabaseCtl.dbInsert` 写入（camelCase → snake_case）。
 
 | 字段 | 说明 |
 |---|---|
 | `subject_id` | 被试 UUID |
 | `session_id` | 游戏开始 epochMs 字符串 |
-| `paradigm_name` | 如 `SST`、`FearImage` |
-| `paradigm_version` | 如 `1.1` |
-| `trials_data` | JSON：`summary`、`trials`、`meta` |
+| `paradigm_name` | **大小写敏感**，见下表 |
+| `paradigm_version` | 如 `1.1`、`2.0`、`2.1` |
+| `trials_data` | JSON；**公共键**为 `meta` + 试次数组，汇总键因范式而异 |
+
+#### `paradigm_name` 取值（下载端必须精确匹配）
+
+| `paradigm_name` | 本地目录 |
+|---|---|
+| `SST` | `sst_behavioral_records` |
+| `FearImage` | `fear_image_records`（云端大小写为 `FearImage`，不是 `FEARIMAGE`） |
+| `STROOP` | `stroop_behavioral_records` |
+| `NBACK` | `nback_behavioral_records` |
+| `GONOGO` | `gonogo_behavioral_records` |
+| `WCST` | `wcst_behavioral_records` |
+| `CGT` | `cgt_behavioral_records` |
+| `RVP` | `rvp_behavioral_records` |
+| `PAL` | `pal_behavioral_records` |
+| `MOT` | `mot_behavioral_records` |
+| `SWM` | `swm_behavioral_records` |
+| `RAVEN` | `raven_behavioral_records` |
+| `EOG_CALIB` | `eog_calib_behavioral_records` |
+| `FLANKER` / `DMS` / `DOTPROBE` / `IGT` / `TMT` / `RT` / `SOC` / `MOTOR` | 对应 `*_behavioral_records` |
+| `EEG_EyesClosed` / `EEG_EyesOpen` / `EEG_CornerSaccade` | `eeg_baseline_records`（云端 `paradigm_name` 为三选一，不是 `EEGBASELINE`） |
+
+当前主要范式的 `paradigm_version`（写入云端，脚本可用于校验）：
+
+| 范式 | `paradigm_version` | `trials_data.meta.schemaVersion` |
+|---|---|---|
+| SST | `1.1` | — |
+| FearImage | `1.0` | — |
+| Stroop / N-back / GoNoGo / WCST / MOT | `2.0` | `2` |
+| PAL / RVP / CGT / Raven | `2.1` / `2.1.0` | `3` |
+| SWM | `2.2` | `2` |
+| EOG_CALIB | `1.0.0` | `1` |
+| EEG 基线 | `1.0` | — |
+
+#### `trials_data` 形态（不要假定全是 SST 的 `summary`）
+
+| 范式族 | 典型键 |
+|---|---|
+| SST | `summary` + `trials` + `meta` |
+| Stroop / N-back / GoNoGo | `summaryByCondition` + `trials` + `meta` |
+| MOT | `summaryByLoad` + `trials` + `meta` |
+| PAL | `summary` + `stageAttempts` + `trials` + `meta` |
+| SWM | `summary` + `trials` + `meta` |
+| RVP / Raven / 多数 1.x | 多为 `trials` + `meta`（汇总进 `meta`） |
+| EEG 基线 | `segments` + `meta`（**不是** `trials`） |
+| EOG_CALIB | `segments` + `phaseMarkers` + `meta` |
 
 `trials_data.meta` 可含：
 
+- `startTime` / `endTime`（Unix ms）
 - `eegSessionId`、`eegTotalBlocks`
-- `eegBlockManifests[]`（多 Block 时各 Storage 文件夹索引）
+- `eegBlockManifests[]`（各 Block 的 `storageFolder` / `cloudStoragePrefix`；**云端匹配 EEG 的首选依据**）
+
+PAL 2.1 额外写入：`summary`、`stageAttempts[]`、`trials[]`。
 
 ### 7.2 EEG 文件（Storage）
 
-- 上传方：SDK `stopRecord` 后自动（`epstudio_server_flutter` → `record/<folder>/`）
-- 前端范式层 **不直接** 调用 Storage API 上传 EDF/CSV
+- Bucket 名 = `server.json` 的 `teamId`（如 `nex_rehab`）
+- 对象前缀：`record/<folder>/`，其中 `folder` = `yyyyMMdd_HHmmssSSS_<uuid8>`（SDK `startRecord()` 生成）
+- 上传方：SDK `stopRecord` 成功后由 `data_record_service` 排队上传（`uploadDir = record/<folder>`）
+- 范式层 **不直接** 调用 Storage API 上传 EDF/CSV
 
-### 7.3 EEG 数据记录表
+### 7.3 EEG 数据记录表（备用索引）
 
-本地/SDK 侧 `t_data_record` 等由 CTL 维护；与 Storage 路径 `record.folder` 关联。详见 SDK/CTL 文档。
+云端/SDK 同步表（脚本在缺少 `eegBlockManifests` 时可回退）：
+
+| 表 | 关键字段 |
+|---|---|
+| `t_data_record` | `id`, `folder`（= Storage folder 名）, `guinea_pig_id`, `create_time`, `team_id` |
+| `t_data_record_detail` | `record_id`, `file_path`（文件名）, `file_type`, `data_type` |
+
+`folder` 与 `eegBlockManifests[].storageFolder` 一致。详见 [CLOUD_DATA_DOWNLOAD.md](CLOUD_DATA_DOWNLOAD.md) §7。
 
 ---
 
@@ -292,29 +389,36 @@ def extract_epoch(eeg_df, onset_ms, pre_ms=200, post_ms=800):
 
 ---
 
-## 13. 云端数据下载（外部工具）
+## 13. 云端数据下载（外部脚本）
 
-### 凭证
+**完整拉取协议（推荐脚本作者阅读）**：[CLOUD_DATA_DOWNLOAD.md](CLOUD_DATA_DOWNLOAD.md)
 
-`assets/resource/server.json`：`supabaseUrl`、`supabaseAnonKey`、`teamId`（如 `nex_rehab`）。
+### 要点摘要
 
-### Storage 路径
+| 项 | 说明 |
+|---|---|
+| 凭证 | `assets/resource/server.json` → `supabaseUrl`, `supabaseAnonKey`, `teamId` |
+| 行为学 | 表 `t_behavioral_records`；载荷在 `trials_data`（**不是** Storage 里的 `*_姓名.json`） |
+| EEG | Bucket `<teamId>`，路径 `record/<storageFolder>/` |
+| 关联键 | **优先** `trials_data.meta.eegBlockManifests[].storageFolder`；回退 `t_data_record.folder` + 被试/时间 |
+| 范式名 | 大小写敏感：`FearImage`、`EOG_CALIB`、`EEG_EyesClosed` 等，见 CLOUD 文档 §4 |
 
-```
-record/<YYYYMMDD_HHMMSSmmm_UUID>/
-```
-
-### 行为学
+### 最小查询示例
 
 ```python
-# 表名以实际 Supabase 为准，常为 t_behavioral_records
-records = supabase.table("t_behavioral_records") \
-    .select("*") \
-    .eq("paradigm_name", "SST") \
+rows = (
+    supabase.table("t_behavioral_records")
+    .select("*")
+    .eq("paradigm_name", "STROOP")
+    .eq("delete_flag", 0)
     .execute()
+)
+manifests = rows.data[0]["trials_data"]["meta"]["eegBlockManifests"]
 ```
 
-`trials_data.meta.eegBlockManifests` 列出各 Block 的 `storageFolder`，用于匹配 EEG 目录。
+### 旧脚本迁移
+
+暑研 `py_matlab` 仓中的 `download_data.py`（仅 SST）/ `download_data_v2.py` 若失效，常见原因是：未处理 `summaryByCondition` / `stageAttempts`、仍从 Storage 找行为 JSON、或 `paradigm_name` 大小写不匹配。对照 [CLOUD_DATA_DOWNLOAD.md §9](CLOUD_DATA_DOWNLOAD.md#9-与旧脚本的差异迁移检查清单)。
 
 ---
 
@@ -330,4 +434,5 @@ Mock EEG 由 `GlobalState` 生成，**不等于** 真实 996 Hz；仅用于 UI/�
 |---|---|
 | [PARADIGM_COPY_CHECKLIST.md](PARADIGM_COPY_CHECKLIST.md) | 新范式复制一页清单 |
 | [EEG_TRIAL_ALIGNMENT_README.md](EEG_TRIAL_ALIGNMENT_README.md) | JSON+CSV 对齐、多 Block 索引 |
+| [CLOUD_DATA_DOWNLOAD.md](CLOUD_DATA_DOWNLOAD.md) | 云端批处理拉取协议（脚本） |
 | [SST_TRIAL_README.md](SST_TRIAL_README.md) | SST trial 时序与补偿 |

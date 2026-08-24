@@ -18,6 +18,11 @@ class NbackTrialSpec {
   final String letter;
   final bool isTarget;
   final int trialSeed;
+  final int segmentIndex;
+  final int positionInSegment;
+  final String lureType;
+  final int? lureDistance;
+  final String? comparisonLetter;
 
   const NbackTrialSpec({
     required this.isPractice,
@@ -26,6 +31,11 @@ class NbackTrialSpec {
     required this.letter,
     required this.isTarget,
     required this.trialSeed,
+    required this.segmentIndex,
+    required this.positionInSegment,
+    required this.lureType,
+    this.lureDistance,
+    this.comparisonLetter,
   });
 
   String get condition => isTarget ? 'target' : 'non_target';
@@ -127,13 +137,13 @@ class NbackTaskConfig {
   int get estimatedPracticeTargetCount =>
       enablePractice ? (practiceTrials * targetRatio).round() : 0;
 
-  /// 单试次 SOA ≈ 字母 onset 到下一试次 onset（不含注视）
-  int get trialSoaMs => stimulusDisplayMs + isiDurationMs;
+  /// 当前状态机下，字母 onset 到下一字母 onset 的计划间隔。
+  int get trialSoaMs => responseWindowMs + isiDurationMs + fixationDurationMs;
 
   String get difficultyScheduleSummary {
     switch (difficultyScheduleMode) {
       case NbackDifficultyScheduleMode.single:
-        return '固定 ${singleNLevel}-back × $singleTrialCountPerBlock 试/Block';
+        return '固定 $singleNLevel-back × $singleTrialCountPerBlock 试/Block';
       case NbackDifficultyScheduleMode.gradient:
         return 'N $minNLevel→$maxNLevel 步长$nStep，每级 $trialsPerDifficultyLevel 试';
       case NbackDifficultyScheduleMode.customList:
@@ -157,6 +167,7 @@ class NbackTaskConfig {
         blockIndex: 0,
         nLevel: practiceNLevel,
         rng: rng,
+        segmentIndex: 0,
       ));
     }
 
@@ -170,15 +181,18 @@ class NbackTaskConfig {
           blockIndex: b,
           nLevel: singleNLevel,
           rng: rng,
+          segmentIndex: b,
         ));
       } else {
-        for (final n in levels) {
+        for (var levelIndex = 0; levelIndex < levels.length; levelIndex++) {
+          final n = levels[levelIndex];
           list.addAll(_generateBlockTrials(
             count: trialsPerDifficultyLevel,
             isPractice: false,
             blockIndex: b,
             nLevel: n,
             rng: rng,
+            segmentIndex: (b - 1) * levels.length + levelIndex + 1,
           ));
         }
       }
@@ -192,6 +206,7 @@ class NbackTaskConfig {
     required int blockIndex,
     required int nLevel,
     required Random rng,
+    required int segmentIndex,
   }) {
     if (count <= 0) return [];
     final stream = <String>[];
@@ -203,7 +218,9 @@ class NbackTaskConfig {
 
       if (nLevel == 0) {
         isTarget = rng.nextDouble() < targetRatio;
-        letter = isTarget ? zeroBackTargetLetter : _randomNonTargetLetter(rng, zeroBackTargetLetter);
+        letter = isTarget
+            ? zeroBackTargetLetter
+            : _randomNonTargetLetter(rng, zeroBackTargetLetter);
       } else if (i >= nLevel && rng.nextDouble() < targetRatio) {
         isTarget = true;
         letter = stream[i - nLevel];
@@ -215,19 +232,52 @@ class NbackTaskConfig {
       }
 
       stream.add(letter);
+      final comparisonLetter = nLevel > 0 && i >= nLevel
+          ? stream[i - nLevel]
+          : (nLevel == 0 ? zeroBackTargetLetter : null);
+      var lureType = isTarget ? 'target' : 'non_lure';
+      int? lureDistance;
+      if (!isTarget && nLevel > 0 && i < nLevel) {
+        lureType = 'warmup';
+      } else if (!isTarget && nLevel > 0) {
+        final maxDistance = min(i, max(4, nLevel + 1));
+        for (var distance = 1; distance <= maxDistance; distance++) {
+          if (distance == nLevel) continue;
+          if (letter != stream[i - distance]) continue;
+          lureDistance = distance;
+          if (distance == nLevel - 1 && nLevel > 1) {
+            lureType = 'n_minus_1_lure';
+          } else if (distance == nLevel + 1) {
+            lureType = 'n_plus_1_lure';
+          } else {
+            lureType = 'other_recent_repeat';
+          }
+          break;
+        }
+      }
       specs.add(NbackTrialSpec(
         isPractice: isPractice,
         blockIndex: blockIndex,
         nLevel: nLevel,
         letter: letter,
-        isTarget: nLevel == 0 ? letter == zeroBackTargetLetter : (i >= nLevel && letter == stream[i - nLevel]),
+        isTarget: nLevel == 0
+            ? letter == zeroBackTargetLetter
+            : (i >= nLevel && letter == stream[i - nLevel]),
         trialSeed: rng.nextInt(1 << 31),
+        segmentIndex: segmentIndex,
+        positionInSegment: i + 1,
+        lureType: nLevel == 0
+            ? (isTarget ? 'zero_back_target' : 'zero_back_non_target')
+            : lureType,
+        lureDistance: lureDistance,
+        comparisonLetter: comparisonLetter,
       ));
     }
     return specs;
   }
 
-  String _randomLetterAvoidingTarget(List<String> stream, int index, int nLevel, Random rng) {
+  String _randomLetterAvoidingTarget(
+      List<String> stream, int index, int nLevel, Random rng) {
     for (var attempt = 0; attempt < 20; attempt++) {
       final letter = kNbackLetterPool[rng.nextInt(kNbackLetterPool.length)];
       if (nLevel == 0) {
@@ -284,10 +334,15 @@ class NbackTaskConfig {
       minNLevel: (json['minNLevel'] as num?)?.toInt() ?? 0,
       maxNLevel: (json['maxNLevel'] as num?)?.toInt() ?? 2,
       nStep: (json['nStep'] as num?)?.toInt() ?? 1,
-      trialsPerDifficultyLevel: (json['trialsPerDifficultyLevel'] as num?)?.toInt() ?? 60,
+      trialsPerDifficultyLevel:
+          (json['trialsPerDifficultyLevel'] as num?)?.toInt() ?? 60,
       singleNLevel: (json['singleNLevel'] as num?)?.toInt() ?? 2,
-      singleTrialCountPerBlock: (json['singleTrialCountPerBlock'] as num?)?.toInt() ?? 60,
-      customNLevels: (json['customNLevels'] as List?)?.map((e) => (e as num).toInt()).toList() ?? [0, 1, 2],
+      singleTrialCountPerBlock:
+          (json['singleTrialCountPerBlock'] as num?)?.toInt() ?? 60,
+      customNLevels: (json['customNLevels'] as List?)
+              ?.map((e) => (e as num).toInt())
+              .toList() ??
+          [0, 1, 2],
       totalBlocks: (json['totalBlocks'] as num?)?.toInt() ?? 2,
       targetRatio: (json['targetRatio'] as num?)?.toDouble() ?? 0.3,
       zeroBackTargetLetter: json['zeroBackTargetLetter'] as String? ?? 'X',
@@ -333,6 +388,27 @@ class NbackTaskConfig {
 class NbackPresets {
   NbackPresets._();
 
+  /// 基础认知功能组合：文献中最常见、最容易解释的 0/2-back 负荷对比。
+  /// 60 试/负荷在 30% 目标率下合计约 36 个目标：负荷 ERP 稳定，
+  /// 合并负荷后的 target vs non-target 作为次要、门槛级 ERP 对比。
+  static NbackTaskConfig basicBattery() => NbackTaskConfig(
+        presetLabel: '基础版（约24分钟组合）',
+        difficultyScheduleMode: NbackDifficultyScheduleMode.customList,
+        customNLevels: const [0, 2],
+        trialsPerDifficultyLevel: 60,
+        totalBlocks: 1,
+        targetRatio: 0.30,
+        zeroBackTargetLetter: 'X',
+        practiceTrials: 8,
+        // 与正式段主规则（2-back /「上上个」）一致，避免练习判分与「怎么玩」冲突。
+        practiceNLevel: 2,
+        fixationDurationMs: 300,
+        stimulusDisplayMs: 500,
+        isiDurationMs: 500,
+        responseWindowMs: 1200,
+        formalShowFeedback: false,
+      );
+
   static NbackTaskConfig behavioralStandard() => NbackTaskConfig(
         presetLabel: '行为学标准(C组)',
         difficultyScheduleMode: NbackDifficultyScheduleMode.customList,
@@ -374,6 +450,7 @@ class NbackPresets {
       );
 
   static List<NbackTaskConfig> all() => [
+        basicBattery(),
         behavioralStandard(),
         erpFrontal5ch(),
         quickDebug(),

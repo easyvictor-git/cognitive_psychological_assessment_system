@@ -39,18 +39,35 @@ ParadigmDisplayReportModel buildNbackReportModel({
       ? 0.0
       : _approxZ(correctedHit) - _approxZ(correctedFa);
 
+  double dPrimeAt(int nLevel) {
+    final levelTargets = targets.where((t) => t.nLevel == nLevel).toList();
+    final levelNon = nontargets.where((t) => t.nLevel == nLevel).toList();
+    if (levelTargets.isEmpty || levelNon.isEmpty) return dPrime;
+    final hits = levelTargets.where((t) => t.isCorrect).length;
+    final fa = levelNon.length - levelNon.where((t) => t.isCorrect).length;
+    final ch = (hits + 0.5) / (levelTargets.length + 1);
+    final cf = (fa + 0.5) / (levelNon.length + 1);
+    return _approxZ(ch) - _approxZ(cf);
+  }
+
+  final nLevels = formal.map((t) => t.nLevel).toSet().toList()..sort();
+  final loadDecline = nLevels.length >= 2
+      ? dPrimeAt(nLevels.first) - dPrimeAt(nLevels.last)
+      : 0.0;
+  final loadToleranceRaw = nLevels.length >= 2 ? loadDecline : rtCv;
+
   final axes = [
     DisplayRadarAxis(
-      label: '目标检测',
+      label: '更新能力',
+      score: referencePercentile(dPrime, mean: 2.0, sd: 0.8),
+    ),
+    DisplayRadarAxis(
+      label: '目标识别',
       score: referencePercentile(hitRate, mean: 0.80, sd: 0.12),
     ),
     DisplayRadarAxis(
-      label: '干扰抑制',
+      label: '抗干扰',
       score: referencePercentile(correctReject, mean: 0.90, sd: 0.08),
-    ),
-    DisplayRadarAxis(
-      label: '辨别能力',
-      score: referencePercentile(dPrime, mean: 2.0, sd: 0.8),
     ),
     DisplayRadarAxis(
       label: '反应速度',
@@ -62,13 +79,20 @@ ParadigmDisplayReportModel buildNbackReportModel({
       ),
     ),
     DisplayRadarAxis(
-      label: '持续稳定',
-      score: referencePercentile(
-        rtCv <= 0 ? 0.24 : rtCv,
-        mean: 0.24,
-        sd: 0.08,
-        higherIsBetter: false,
-      ),
+      label: '负荷耐受',
+      score: nLevels.length >= 2
+          ? referencePercentile(
+              loadDecline,
+              mean: 0.5,
+              sd: 0.4,
+              higherIsBetter: false,
+            )
+          : referencePercentile(
+              loadToleranceRaw <= 0 ? 0.24 : loadToleranceRaw,
+              mean: 0.24,
+              sd: 0.08,
+              higherIsBetter: false,
+            ),
     ),
   ];
   return ParadigmDisplayReportModel(
@@ -80,11 +104,11 @@ ParadigmDisplayReportModel buildNbackReportModel({
     insightPrimary: ParadigmInsightCopy.primary(
       axes: axes,
       radarAbility: const {
-        '目标检测': '目标识别能力',
-        '干扰抑制': '非目标干扰抑制',
-        '辨别能力': '信号辨别能力',
+        '更新能力': '工作记忆更新能力',
+        '目标识别': '目标识别能力',
+        '抗干扰': '非目标干扰抑制',
         '反应速度': '信息加工速度',
-        '持续稳定': '表现稳定性',
+        '负荷耐受': '负荷上升后的辨别力保持',
       },
       behaviorName: '目标RT中位数',
       behaviorRaw: medianRt <= 0 ? 520 : medianRt,

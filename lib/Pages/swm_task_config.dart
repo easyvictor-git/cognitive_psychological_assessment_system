@@ -5,10 +5,10 @@ import 'swm_box_layout.dart';
 
 enum SwmDifficultyScheduleMode { gradient, single, customList }
 
-/// CANTAB C 组：箱数 2→3→4→6→8；≤4 箱每级 6 题，6/8 箱每级 8 题。
-const List<int> kSwmCantabCLevels = [2, 3, 4, 6, 8];
+/// 公开研究中常用的 assessed 阶梯：4→6→8；3 箱用于练习。
+const List<int> kSwmCantabCLevels = [4, 6, 8];
 
-int swmCantabTrialsPerBoxCount(int boxCount) => boxCount <= 4 ? 6 : 8;
+int swmCantabTrialsPerBoxCount(int boxCount) => 4;
 
 class SwmTrialSpec {
   final bool isPractice;
@@ -53,8 +53,10 @@ class SwmTaskConfig {
   bool enableStrategyScoring;
   bool practiceShowFeedback;
   bool formalShowFeedback;
-  /// true：剑桥标准，同色箱屏幕位置固定，仅代币换箱；false：每题随机散布。
+
+  /// true：固定研究布局；false：每题随机散布（公开 CANTAB 方法通常变化位置/颜色）。
   bool useCantabFixedBoxLayout;
+
   /// 正式试次是否在箱上标出「已出代币」（剑桥标准为 false，靠记忆 + between 错）。
   bool formalMarkFoundBoxes;
   String presetLabel;
@@ -79,10 +81,11 @@ class SwmTaskConfig {
     this.enableStrategyScoring = true,
     this.practiceShowFeedback = true,
     this.formalShowFeedback = false,
-    this.useCantabFixedBoxLayout = true,
+    this.useCantabFixedBoxLayout = false,
     this.formalMarkFoundBoxes = false,
     this.presetLabel = '',
-  }) : customDifficultyLevels = customDifficultyLevels ?? List<int>.from(kSwmCantabCLevels);
+  }) : customDifficultyLevels =
+            customDifficultyLevels ?? List<int>.from(kSwmCantabCLevels);
 
   int _clampBoxes(int n) => n.clamp(2, 12);
 
@@ -140,9 +143,8 @@ class SwmTaskConfig {
 
   int _estimatedMsPerProblem(int boxCount) {
     final n = _clampBoxes(boxCount);
-    final searchMs = problemTimeLimitMs > 0
-        ? problemTimeLimitMs
-        : (n * 10000 + 8000);
+    final searchMs =
+        problemTimeLimitMs > 0 ? problemTimeLimitMs : (n * 10000 + 8000);
     return fixationDurationMs + searchMs + n * tokenRevealMs + isiDurationMs;
   }
 
@@ -183,11 +185,11 @@ class SwmTaskConfig {
     final perBlock = trialsPerBlockLadder;
     final autoTrials = trialsPerDifficultyLevel <= 0 &&
         difficultyScheduleMode != SwmDifficultyScheduleMode.single;
-    final trialNote = autoTrials ? '（≤4箱6题/6–8箱8题）' : '';
-    final layout = useCantabFixedBoxLayout ? '固定箱位(CANTAB)' : '每题随机散布';
+    final trialNote = autoTrials ? '（每级4题）' : '';
+    final layout = useCantabFixedBoxLayout ? '固定研究箱位' : '每题随机散布';
     return '$difficultyScheduleSummary · $layout · 正式 $formalTrialCount 题'
         '（$totalBlocks 段 × 每段 $perBlock 题$trialNote）'
-        '${enablePractice ? " + 练习 $practiceTrials（${practiceBoxCount}箱）" : ""}';
+        '${enablePractice ? " + 练习 $practiceTrials（$practiceBoxCount箱）" : ""}';
   }
 
   List<SwmTrialSpec> buildFullSchedule({int? shuffleSeed}) {
@@ -273,9 +275,12 @@ class SwmTaskConfig {
       minDifficultyLevel: (json['minDifficultyLevel'] as num?)?.toInt() ?? 2,
       maxDifficultyLevel: (json['maxDifficultyLevel'] as num?)?.toInt() ?? 8,
       difficultyStep: (json['difficultyStep'] as num?)?.toInt() ?? 1,
-      trialsPerDifficultyLevel: (json['trialsPerDifficultyLevel'] as num?)?.toInt() ?? 0,
-      singleDifficultyLevel: (json['singleDifficultyLevel'] as num?)?.toInt() ?? 6,
-      singleTrialsPerBlock: (json['singleTrialsPerBlock'] as num?)?.toInt() ?? 1,
+      trialsPerDifficultyLevel:
+          (json['trialsPerDifficultyLevel'] as num?)?.toInt() ?? 0,
+      singleDifficultyLevel:
+          (json['singleDifficultyLevel'] as num?)?.toInt() ?? 6,
+      singleTrialsPerBlock:
+          (json['singleTrialsPerBlock'] as num?)?.toInt() ?? 1,
       customDifficultyLevels: (json['customDifficultyLevels'] as List?)
               ?.map((e) => (e as num).toInt())
               .toList() ??
@@ -293,7 +298,8 @@ class SwmTaskConfig {
       enableStrategyScoring: json['enableStrategyScoring'] as bool? ?? true,
       practiceShowFeedback: json['practiceShowFeedback'] as bool? ?? true,
       formalShowFeedback: json['formalShowFeedback'] as bool? ?? false,
-      useCantabFixedBoxLayout: json['useCantabFixedBoxLayout'] as bool? ?? true,
+      useCantabFixedBoxLayout:
+          json['useCantabFixedBoxLayout'] as bool? ?? false,
       formalMarkFoundBoxes: json['formalMarkFoundBoxes'] as bool? ?? false,
       presetLabel: json['presetLabel'] as String? ?? '',
     );
@@ -336,7 +342,8 @@ class SwmPresets {
         problemTimeLimitMs: 0,
         enableStrategyScoring: true,
         practiceBoxCount: 3,
-        practiceTrials: 2,
+        practiceTrials: 4,
+        useCantabFixedBoxLayout: false,
       );
 
   static SwmTaskConfig erpFrontal() => SwmTaskConfig(
@@ -357,5 +364,6 @@ class SwmPresets {
 
   static SwmTaskConfig erpFrontal5ch() => erpFrontal();
 
-  static List<SwmTaskConfig> all() => [behavioralStandard(), erpFrontal(), quickDebug()];
+  static List<SwmTaskConfig> all() =>
+      [behavioralStandard(), erpFrontal(), quickDebug()];
 }

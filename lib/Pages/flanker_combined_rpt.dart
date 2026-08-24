@@ -38,23 +38,29 @@ ParadigmDisplayReportModel buildFlankerReportModel({
       .map((t) => t.rt!.toDouble())
       .toList();
   final rtCv = cvOf(allCorrectRts);
+  final accInterference = congAcc - incongAcc;
   final overallScoreAxes = [
     DisplayRadarAxis(
-      label: '冲突控制',
-      score: referencePercentile(incongAcc, mean: 0.88, sd: 0.08),
-    ),
-    DisplayRadarAxis(
-      label: '一致执行',
-      score: referencePercentile(congAcc, mean: 0.95, sd: 0.05),
-    ),
-    DisplayRadarAxis(
-      label: '干扰抑制',
+      label: '冲突抑制',
       score: referencePercentile(
         interference <= 0 ? 45 : interference,
         mean: 55,
         sd: 25,
         higherIsBetter: false,
       ),
+    ),
+    DisplayRadarAxis(
+      label: '抗干扰准确',
+      score: referencePercentile(
+        accInterference,
+        mean: 0.05,
+        sd: 0.05,
+        higherIsBetter: false,
+      ),
+    ),
+    DisplayRadarAxis(
+      label: '选择准确',
+      score: referencePercentile(overallAcc, mean: 0.90, sd: 0.07),
     ),
     DisplayRadarAxis(
       label: '反应速度',
@@ -66,7 +72,7 @@ ParadigmDisplayReportModel buildFlankerReportModel({
       ),
     ),
     DisplayRadarAxis(
-      label: '持续稳定',
+      label: '反应稳定',
       score: referencePercentile(
         rtCv <= 0 ? 0.22 : rtCv,
         mean: 0.22,
@@ -84,11 +90,11 @@ ParadigmDisplayReportModel buildFlankerReportModel({
     insightPrimary: ParadigmInsightCopy.primary(
       axes: overallScoreAxes,
       radarAbility: const {
-        '冲突控制': '冲突控制能力',
-        '一致执行': '一致条件执行稳定性',
-        '干扰抑制': '抗干扰能力',
+        '冲突抑制': '冲突抑制能力',
+        '抗干扰准确': '冲突条件准确优势',
+        '选择准确': '目标选择准确性',
         '反应速度': '信息加工速度',
-        '持续稳定': '表现稳定性',
+        '反应稳定': '表现稳定性',
       },
       behaviorName: '干扰效应',
       behaviorRaw: interference <= 0 ? 55 : interference.toDouble(),
@@ -96,7 +102,7 @@ ParadigmDisplayReportModel buildFlankerReportModel({
       behaviorSd: 25,
       behaviorHigherIsBetter: false,
       behaviorAbility: '抗干扰效率',
-      avoidRadarLabels: const {'干扰抑制'},
+      avoidRadarLabels: const {'冲突抑制'},
     ),
     insightEeg: ParadigmInsightCopy.eeg(
       hasEeg: eegResult != null,

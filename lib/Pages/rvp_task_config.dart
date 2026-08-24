@@ -9,10 +9,10 @@ const int kRvpCantabDigitsPerTarget = 30;
 /// ERP 叠加：约每 10 个数字 1 次（≈10%；高于行为学标准，便于 ≥20 次正确 epoch）
 const int kRvpErpDigitsPerTarget = 10;
 
-/// SOA 1000 ms 时，7 min ≈ 420 个数字（60 数字/分钟）
-const int kRvpCantabFormalDigits7min = 420;
+/// 公开 CANTAB 方法：100 个数字/分钟，7 min ≈ 700 个数字（SOA 600 ms）。
+const int kRvpCantabFormalDigits7min = 700;
 
-/// CANTAB 常见：1 条目标序列（标准）；进阶可选最多 3 条并行监控
+/// 公开 CANTAB 方法允许 1 或 3 条；成人标准预设使用 3 条并行监控。
 const List<List<int>> kRvpDefaultTargetSequences = [
   [2, 4, 6],
   [3, 5, 7],
@@ -34,6 +34,9 @@ class RvpDigitEvent {
   final int digitDisplayMs;
   final int isiDurationMs;
   final int digit;
+  final int positionInSegment;
+  final String? sequenceWindowKey;
+
   /// 0=非目标链；1/2/3=某目标序列的第几拍（3=可反应锚点）
   final int targetSequenceHit;
   final String? targetSequenceKey;
@@ -48,12 +51,15 @@ class RvpDigitEvent {
     required this.digitDisplayMs,
     required this.isiDurationMs,
     required this.digit,
+    required this.positionInSegment,
+    this.sequenceWindowKey,
     required this.targetSequenceHit,
     this.targetSequenceKey,
     required this.streamSeed,
   });
 
   bool get isResponseAnchor => targetSequenceHit == 3;
+  bool get isScorableSequence => positionInSegment >= 2;
 }
 
 class RvpTaskConfig {
@@ -66,24 +72,29 @@ class RvpTaskConfig {
 
   /// 固定 SOA 时，每个正式 Block 呈现的数字总数（主配置项）
   int formalDigitsPerBlock;
+
   /// 梯度/自定义 SOA 时，每个 SOA 等级内的数字个数
   int digitsPerSoaLevel;
 
   int totalBlocks;
+
   /// 数字可见时长（C 组约 100 ms）
   int digitDisplayMs;
+
   /// ISI = SOA − digitDisplayMs
   int isiDurationMs;
   int responseWindowMs;
 
-  /// 同时监控的目标序列条数（1–3，文献/CANTAB 标准多为 1）
+  /// 同时监控的目标序列条数（公开任务难度可设 1 或 3；成人标准预设用 3）
   int targetSequenceCount;
   List<List<int>> targetSequences;
 
   /// 正式：约每 N 个数字 1 次目标（CANTAB C 组 ≈30）
   int digitsPerTarget;
+
   /// 练习数字总数
   int practiceDigitCount;
+
   /// 练习：目标更密，便于熟悉（约每 10–15 个数字 1 次）
   int practiceDigitsPerTarget;
 
@@ -99,14 +110,14 @@ class RvpTaskConfig {
     this.maxSoaMs = 1000,
     this.soaStep = 200,
     List<int>? customSoaLevels,
-    this.singleSoaMs = 1000,
+    this.singleSoaMs = 600,
     this.formalDigitsPerBlock = kRvpCantabFormalDigits7min,
     this.digitsPerSoaLevel = 210,
     this.totalBlocks = 1,
     this.digitDisplayMs = 100,
-    this.isiDurationMs = 900,
-    this.responseWindowMs = 1500,
-    this.targetSequenceCount = 1,
+    this.isiDurationMs = 500,
+    this.responseWindowMs = 1800,
+    this.targetSequenceCount = 3,
     List<List<int>>? targetSequences,
     this.digitsPerTarget = kRvpCantabDigitsPerTarget,
     this.practiceDigitCount = 60,
@@ -142,7 +153,8 @@ class RvpTaskConfig {
     return '$m 分 $s 秒';
   }
 
-  int get effectiveSoaMs => singleSoaMs > 0 ? singleSoaMs : (digitDisplayMs + isiDurationMs);
+  int get effectiveSoaMs =>
+      singleSoaMs > 0 ? singleSoaMs : (digitDisplayMs + isiDurationMs);
 
   List<int> resolveSoaLevels() {
     switch (soaScheduleMode) {
@@ -178,20 +190,23 @@ class RvpTaskConfig {
     }
   }
 
-  int get formalDigitCountTotal => digitsPerBlockLadder * totalBlocks.clamp(1, 20);
+  int get formalDigitCountTotal =>
+      digitsPerBlockLadder * totalBlocks.clamp(1, 20);
 
   int get formalDurationSec {
     final blocks = totalBlocks.clamp(1, 20);
     var perBlockSec = 0;
     for (final soa in resolveSoaLevels()) {
-      final digits =
-          soaScheduleMode == RvpSoaScheduleMode.single ? formalDigitsPerBlock : digitsPerSoaLevel;
+      final digits = soaScheduleMode == RvpSoaScheduleMode.single
+          ? formalDigitsPerBlock
+          : digitsPerSoaLevel;
       perBlockSec += secondsFromDigitCount(digits, soa);
     }
     return perBlockSec * blocks;
   }
 
-  int get practiceDurationSec => secondsFromDigitCount(practiceDigitCount, effectiveSoaMs);
+  int get practiceDurationSec =>
+      secondsFromDigitCount(practiceDigitCount, effectiveSoaMs);
 
   /// 正式阶段预期目标次数（每 digitsPerTarget 个数字 1 次三连序）
   int get estimatedFormalTargetCount {
@@ -227,14 +242,12 @@ class RvpTaskConfig {
 
   List<RvpDigitEvent> buildFullDigitStream({int? shuffleSeed}) {
     final seed = shuffleSeed ?? DateTime.now().millisecondsSinceEpoch;
-    final rng = Random(seed);
     final events = <RvpDigitEvent>[];
     var global = 0;
     final targets = activeTargetSequences();
 
     if (enablePractice) {
       events.addAll(_generateSegment(
-        rng: rng,
         globalStart: global,
         isPractice: true,
         blockIndex: 0,
@@ -243,7 +256,7 @@ class RvpTaskConfig {
         durationDigits: practiceDigitCount.clamp(20, 500),
         targetEvery: practiceDigitsPerTarget.clamp(6, practiceDigitCount ~/ 2),
         targets: targets,
-        streamSeed: seed,
+        streamSeed: seed + 101,
       ));
       global = events.isEmpty ? 0 : events.last.globalIndex + 1;
     }
@@ -257,7 +270,6 @@ class RvpTaskConfig {
             ? formalDigitsPerBlock
             : digitsPerSoaLevel;
         events.addAll(_generateSegment(
-          rng: rng,
           globalStart: global,
           isPractice: false,
           blockIndex: b,
@@ -276,7 +288,6 @@ class RvpTaskConfig {
 
   /// 生成一段数字流：随机填充时禁止「孤立前两拍」；嵌入完整三连序时禁止前置已出现该前两拍
   List<RvpDigitEvent> _generateSegment({
-    required Random rng,
     required int globalStart,
     required bool isPractice,
     required int blockIndex,
@@ -287,6 +298,7 @@ class RvpTaskConfig {
     required List<List<int>> targets,
     required int streamSeed,
   }) {
+    final rng = Random(streamSeed);
     final n = durationDigits.clamp(10, 10000);
     final digits = List<int>.filled(n, 2);
     final hits = List<int>.filled(n, 0);
@@ -303,7 +315,17 @@ class RvpTaskConfig {
       if (tryPos < nextAt) continue;
       final t = targets[seqIdx % targets.length];
       final key = t.join('-');
-      if (_hasFalsePrefixBefore(digits, tryPos, t)) continue;
+      if (_wouldCompleteAnyTarget(digits, tryPos, t[0], targets)) continue;
+      final originalStart = digits[tryPos];
+      digits[tryPos] = t[0];
+      final completesAtSecond = _wouldCompleteAnyTarget(
+        digits,
+        tryPos + 1,
+        t[1],
+        targets,
+      );
+      digits[tryPos] = originalStart;
+      if (completesAtSecond) continue;
 
       for (var k = 0; k < 3; k++) {
         digits[tryPos + k] = t[k];
@@ -329,6 +351,8 @@ class RvpTaskConfig {
 
     final isi = isiForSoa(soaMs);
     return List.generate(n, (i) {
+      final windowKey =
+          i < 2 ? null : '${digits[i - 2]}-${digits[i - 1]}-${digits[i]}';
       return RvpDigitEvent(
         globalIndex: globalStart + i,
         isPractice: isPractice,
@@ -338,6 +362,8 @@ class RvpTaskConfig {
         digitDisplayMs: digitDisplayMs,
         isiDurationMs: isi,
         digit: digits[i],
+        positionInSegment: i,
+        sequenceWindowKey: windowKey,
         targetSequenceHit: hits[i],
         targetSequenceKey: keys[i],
         streamSeed: streamSeed,
@@ -352,21 +378,16 @@ class RvpTaskConfig {
     List<List<int>> targets, {
     int? forbidDigit,
   }) {
+    candidateLoop:
     for (var attempt = 0; attempt < 40; attempt++) {
-      var d = 2 + rng.nextInt(8);
+      final d = 2 + rng.nextInt(8);
       if (forbidDigit != null && d == forbidDigit && attempt < 25) continue;
       if (i >= 2) {
-        var orphan = false;
         for (final t in targets) {
           if (digits[i - 2] == t[0] && digits[i - 1] == t[1] && d == t[2]) {
-            continue;
-          }
-          if (digits[i - 2] == t[0] && digits[i - 1] == t[1]) {
-            orphan = true;
-            break;
+            continue candidateLoop;
           }
         }
-        if (orphan) continue;
       }
       if (i >= 1) {
         var badPair = false;
@@ -380,12 +401,24 @@ class RvpTaskConfig {
       }
       return d;
     }
-    return 2 + rng.nextInt(8);
+    for (var d = 2; d <= 9; d++) {
+      if (forbidDigit != null && d == forbidDigit) continue;
+      if (!_wouldCompleteAnyTarget(digits, i, d, targets)) return d;
+    }
+    return 2;
   }
 
-  static bool _hasFalsePrefixBefore(List<int> digits, int pos, List<int> t) {
-    if (pos < 2) return false;
-    return digits[pos - 2] == t[0] && digits[pos - 1] == t[1];
+  static bool _wouldCompleteAnyTarget(
+    List<int> digits,
+    int position,
+    int candidate,
+    List<List<int>> targets,
+  ) {
+    if (position < 2) return false;
+    return targets.any((t) =>
+        digits[position - 2] == t[0] &&
+        digits[position - 1] == t[1] &&
+        candidate == t[2]);
   }
 
   static void _scrubOrphanPrefixes(
@@ -400,7 +433,8 @@ class RvpTaskConfig {
       for (final t in targets) {
         if (digits[i - 2] == t[0] && digits[i - 1] == t[1]) {
           if (hits[i - 1] == 0 && hits[i - 2] == 0) {
-            digits[i] = _randomDigitBreakingFalsePrefix(rng, digits, i, targets);
+            digits[i] =
+                _randomDigitBreakingFalsePrefix(rng, digits, i, targets);
           }
         }
       }
@@ -446,16 +480,19 @@ class RvpTaskConfig {
           .map((e) => (e as List).map((x) => (x as num).toInt()).toList())
           .toList();
     } else if (json['targetSequence'] is List) {
-      seqs = [(json['targetSequence'] as List).map((e) => (e as num).toInt()).toList()];
+      seqs = [
+        (json['targetSequence'] as List).map((e) => (e as num).toInt()).toList()
+      ];
     }
 
     final display = (json['digitDisplayMs'] as num?)?.toInt() ?? 100;
-    final isi = (json['isiDurationMs'] as num?)?.toInt() ?? 900;
+    final isi = (json['isiDurationMs'] as num?)?.toInt() ?? 500;
     final singleSoa = (json['singleSoaMs'] as num?)?.toInt() ?? (display + isi);
 
     var formalDigits = (json['formalDigitsPerBlock'] as num?)?.toInt();
     if (formalDigits == null) {
-      final legacySec = (json['singleSegmentDurationSec'] as num?)?.toInt() ?? 420;
+      final legacySec =
+          (json['singleSegmentDurationSec'] as num?)?.toInt() ?? 420;
       formalDigits = ((legacySec * 1000) / singleSoa).floor();
     }
     var digitsPerLevel = (json['digitsPerSoaLevel'] as num?)?.toInt();
@@ -474,17 +511,20 @@ class RvpTaskConfig {
       minSoaMs: (json['minSoaMs'] as num?)?.toInt() ?? 1200,
       maxSoaMs: (json['maxSoaMs'] as num?)?.toInt() ?? 1000,
       soaStep: (json['soaStep'] as num?)?.toInt() ?? 200,
-      customSoaLevels: (json['customSoaLevels'] as List?)?.map((e) => (e as num).toInt()).toList(),
+      customSoaLevels: (json['customSoaLevels'] as List?)
+          ?.map((e) => (e as num).toInt())
+          .toList(),
       singleSoaMs: singleSoa,
       formalDigitsPerBlock: formalDigits,
       digitsPerSoaLevel: digitsPerLevel,
       totalBlocks: (json['totalBlocks'] as num?)?.toInt() ?? 1,
       digitDisplayMs: display,
       isiDurationMs: isi,
-      responseWindowMs: (json['responseWindowMs'] as num?)?.toInt() ?? 1500,
-      targetSequenceCount: (json['targetSequenceCount'] as num?)?.toInt() ?? 1,
+      responseWindowMs: (json['responseWindowMs'] as num?)?.toInt() ?? 1800,
+      targetSequenceCount: (json['targetSequenceCount'] as num?)?.toInt() ?? 3,
       targetSequences: seqs,
-      digitsPerTarget: (json['digitsPerTarget'] as num?)?.toInt() ?? kRvpCantabDigitsPerTarget,
+      digitsPerTarget: (json['digitsPerTarget'] as num?)?.toInt() ??
+          kRvpCantabDigitsPerTarget,
       practiceDigitCount: practiceDigits,
       practiceDigitsPerTarget:
           (json['practiceDigitsPerTarget'] as num?)?.toInt() ?? 12,
@@ -527,17 +567,17 @@ class RvpPresets {
   static RvpTaskConfig behavioralStandard() => RvpTaskConfig(
         presetLabel: '行为学标准(C组)',
         soaScheduleMode: RvpSoaScheduleMode.single,
-        singleSoaMs: 1000,
+        singleSoaMs: 600,
         digitDisplayMs: 100,
-        isiDurationMs: 900,
+        isiDurationMs: 500,
         formalDigitsPerBlock: kRvpCantabFormalDigits7min,
         totalBlocks: 1,
-        targetSequenceCount: 1,
-        targetSequences: [kRvpDefaultTargetSequences[0]],
+        targetSequenceCount: 3,
+        targetSequences: kRvpDefaultTargetSequences,
         digitsPerTarget: kRvpCantabDigitsPerTarget,
         practiceDigitCount: 60,
         practiceDigitsPerTarget: 12,
-        responseWindowMs: 1500,
+        responseWindowMs: 1800,
       );
 
   static RvpTaskConfig erpFrontal5ch() => RvpTaskConfig(
@@ -556,9 +596,9 @@ class RvpPresets {
         practiceDigitsPerTarget: 8,
       );
 
-  /// CANTAB 进阶：同时监控 3 条序列
+  /// 较慢节奏的三序列研究变体（不套标准 CANTAB 时间口径）。
   static RvpTaskConfig cantabThreeTargets() => RvpTaskConfig(
-        presetLabel: 'CANTAB三序列',
+        presetLabel: '三序列慢速变体',
         soaScheduleMode: RvpSoaScheduleMode.single,
         singleSoaMs: 1000,
         formalDigitsPerBlock: kRvpCantabFormalDigits7min,

@@ -47,7 +47,8 @@ class _WcstConfigViewState extends State<WcstConfigView> {
   }
 
   Future<void> _loadParams() async {
-    final m = await GlobalState.getInstance().loadGameParams(_paramsKey, _config.toJson());
+    final m = await GlobalState.getInstance()
+        .loadGameParams(_paramsKey, _config.toJson());
     if (!mounted) return;
     setState(() => _config.applyPreset(WcstTaskConfig.fromJson(m)));
   }
@@ -69,9 +70,12 @@ class _WcstConfigViewState extends State<WcstConfigView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(_config.presetLabel.isEmpty ? '自定义' : _config.presetLabel,
+                  Text(
+                      _config.presetLabel.isEmpty ? '自定义' : _config.presetLabel,
                       style: const TextStyle(fontWeight: FontWeight.bold)),
-                  Text(_config.scheduleSummary, style: const TextStyle(color: AppStyle.textSub, height: 1.4)),
+                  Text(_config.scheduleSummary,
+                      style: const TextStyle(
+                          color: AppStyle.textSub, height: 1.4)),
                 ],
               ),
             ),
@@ -82,12 +86,14 @@ class _WcstConfigViewState extends State<WcstConfigView> {
                   .map((p) => FilterChip(
                         label: Text(p.presetLabel),
                         selected: _config.presetLabel == p.presetLabel,
-                        onSelected: (_) => setState(() => _config.applyPreset(p)),
+                        onSelected: (_) =>
+                            setState(() => _config.applyPreset(p)),
                       ))
                   .toList(),
             ),
             ExpansionTile(
-              title: const Text('卡片与 Block', style: TextStyle(fontWeight: FontWeight.bold)),
+              title: const Text('卡片与 Block',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
               initiallyExpanded: true,
               children: [
                 paradigmConfigIntSlider(
@@ -134,7 +140,8 @@ class _WcstConfigViewState extends State<WcstConfigView> {
               ],
             ),
             ExpansionTile(
-              title: const Text('练习与反馈', style: TextStyle(fontWeight: FontWeight.bold)),
+              title: const Text('练习与反馈',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
               children: [
                 SwitchListTile(
                   title: const Text('启用练习'),
@@ -161,7 +168,8 @@ class _WcstConfigViewState extends State<WcstConfigView> {
                   min: 400,
                   max: 2000,
                   step: 100,
-                  onChanged: (v) => setState(() => _config.feedbackDurationMs = v),
+                  onChanged: (v) =>
+                      setState(() => _config.feedbackDurationMs = v),
                 ),
               ],
             ),
@@ -176,7 +184,8 @@ class _WcstConfigViewState extends State<WcstConfigView> {
               height: 52,
               child: ElevatedButton(
                 onPressed: () async {
-                  await GlobalState.getInstance().saveGameParams(_paramsKey, _config.toJson());
+                  await GlobalState.getInstance()
+                      .saveGameParams(_paramsKey, _config.toJson());
                   if (!context.mounted) return;
                   if (fromSetting) {
                     context.pop();
@@ -184,7 +193,9 @@ class _WcstConfigViewState extends State<WcstConfigView> {
                     context.push('/wcst_tutorial_view', extra: _config);
                   }
                 },
-                style: ElevatedButton.styleFrom(backgroundColor: AppStyle.primaryBlue, foregroundColor: Colors.white),
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: AppStyle.primaryBlue,
+                    foregroundColor: Colors.white),
                 child: Text(fromSetting ? '保存配置' : '下一步：说明'),
               ),
             ),
@@ -200,17 +211,18 @@ class WcstTutorialView extends StatelessWidget {
   const WcstTutorialView({super.key, required this.config});
 
   Future<void> _start(BuildContext context) async {
-    await startParadigmFromTutorial(context, gamePage: WcstGameEngine(config: config));
+    await startParadigmFromTutorial(context,
+        gamePage: WcstGameEngine(config: config));
   }
 
   @override
   Widget build(BuildContext context) {
     return ParadigmTutorialPage(
       title: '卡片分类',
-      subtitle: '根据反馈猜规则：把下面的牌放到上面四张「样例牌」中的一张下面。',
+      subtitle: '根据反馈猜规则：把上方反应牌点到下方四张「样例牌」中的一张。',
       steps: [
-        '上方固定有四张样例牌；下方每次出现一张新牌。',
-        '请点选你认为该与哪张样例牌归为一类（按颜色、形状或数量，规则不会告诉你）。',
+        '上方每次出现一张反应牌（题目）。',
+        '下方固定有四张样例牌；请点选你认为该与反应牌归为一类的那一张（按颜色、形状或数量，规则不会告诉你）。',
         '点完后会提示对或错；请根据对错调整下一次的选择。',
         '连续对 ${config.ruleSwitchAfterCorrect} 次后，规则可能会悄悄改变，要继续根据新的反馈摸索。',
         '共约 ${config.formalTrialCount} 张牌；每次反馈大约 ${ParadigmTutorialCopy.durationMs(config.feedbackDurationMs)}。',
@@ -240,7 +252,6 @@ class _WcstGameEngineState extends State<WcstGameEngine> {
   int _consecutiveCorrect = 0;
   int _categoriesCompleted = 0;
   int _perseverativeErrors = 0;
-  int _totalCorrect = 0;
 
   DateTime? _cardOnset;
   String _feedback = ' ';
@@ -272,11 +283,16 @@ class _WcstGameEngineState extends State<WcstGameEngine> {
       _finishGame('完成');
       return;
     }
-    _processing = false;
-    _cardOnset = DateTime.now();
+    _processing = true;
+    _cardOnset = null;
     setState(() {
       _feedback = ' ';
       _feedbackColor = Colors.transparent;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_isRunning) return;
+      _cardOnset = DateTime.now();
+      _processing = false;
     });
   }
 
@@ -287,76 +303,155 @@ class _WcstGameEngineState extends State<WcstGameEngine> {
     _processing = true;
     final responseOnset = DateTime.now();
     final keyCard = WcstTaskConfig.keyCards[keyIndex];
-    final correct = spec.responseCard.matches(keyCard, _currentRule);
-    final perseverative = !correct && _prevRule != null && spec.responseCard.matches(keyCard, _prevRule!);
+    final ruleBefore = _currentRule;
+    final previousRuleBefore = _prevRule;
+    final consecutiveBefore = _consecutiveCorrect;
+    final categoryIndexBefore = _categoriesCompleted + 1;
+    final matchingDimensions = WcstRule.values
+        .where((rule) => spec.responseCard.matches(keyCard, rule))
+        .map((rule) => rule.name)
+        .toList(growable: false);
+    final correct = spec.responseCard.matches(keyCard, ruleBefore);
+    final perseverative = !correct &&
+        previousRuleBefore != null &&
+        spec.responseCard.matches(keyCard, previousRuleBefore);
     if (perseverative) _perseverativeErrors++;
+    var ruleSwitched = false;
     if (correct) {
-      _totalCorrect++;
       _consecutiveCorrect++;
-      _feedback = '正确';
-      _feedbackColor = Colors.green.shade700;
       if (_consecutiveCorrect >= widget.config.ruleSwitchAfterCorrect) {
         _categoriesCompleted++;
-        _prevRule = _currentRule;
+        _prevRule = ruleBefore;
         _consecutiveCorrect = 0;
-        _currentRule = _currentRule == WcstRule.color
+        _currentRule = ruleBefore == WcstRule.color
             ? WcstRule.shape
-            : _currentRule == WcstRule.shape
+            : ruleBefore == WcstRule.shape
                 ? WcstRule.number
                 : WcstRule.color;
+        ruleSwitched = true;
       }
     } else {
       _consecutiveCorrect = 0;
-      _feedback = '错误';
-      _feedbackColor = Colors.red.shade700;
     }
 
-    final showFb = spec.isPractice ? widget.config.practiceShowFeedback : widget.config.formalShowFeedback;
-    final fbEnd = responseOnset.add(Duration(milliseconds: widget.config.feedbackDurationMs));
-    final markers = <WcstPhaseMarker>[
-      if (_cardOnset != null)
-        WcstPhaseMarker(phase: 'card_onset', onsetMs: _cardOnset!.millisecondsSinceEpoch),
-      WcstPhaseMarker(phase: 'response_onset', onsetMs: responseOnset.millisecondsSinceEpoch, meta: {'correct': correct}),
-      WcstPhaseMarker(phase: 'feedback_end', onsetMs: fbEnd.millisecondsSinceEpoch),
-    ];
-    _completed.add(WcstTrialData(
-      trialIndex: _completed.length,
-      blockIndex: spec.blockIndex,
-      isPractice: spec.isPractice,
-      cardIndex: spec.cardIndex,
-      rule: _currentRule.name,
-      keyIndex: keyIndex,
-      isCorrect: correct,
-      isPerseverative: perseverative,
-      cardOnset: _cardOnset?.millisecondsSinceEpoch,
-      responseOnset: responseOnset.millisecondsSinceEpoch,
-      feedbackEnd: fbEnd.millisecondsSinceEpoch,
-      rt: _cardOnset != null ? responseOnset.difference(_cardOnset!).inMilliseconds : null,
-      phaseMarkers: markers,
-    ));
+    final showFeedback = spec.isPractice
+        ? widget.config.practiceShowFeedback
+        : widget.config.formalShowFeedback;
+    setState(() {
+      _feedback = showFeedback ? (correct ? '正确' : '错误') : ' ';
+      _feedbackColor = showFeedback
+          ? (correct ? Colors.green.shade700 : Colors.red.shade700)
+          : Colors.transparent;
+    });
 
-    if (_categoriesCompleted >= widget.config.maxCategories) {
-      Future.delayed(Duration(milliseconds: widget.config.feedbackDurationMs), () => _finishGame('完成所有类别'));
-      return;
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_isRunning) return;
+      final feedbackOnset = showFeedback ? DateTime.now() : null;
+      Future.delayed(
+        Duration(milliseconds: widget.config.feedbackDurationMs),
+        () {
+          if (!_isRunning) return;
+          final feedbackOffset = showFeedback ? DateTime.now() : null;
+          final trialEnd = DateTime.now();
+          final markers = <WcstPhaseMarker>[
+            if (_cardOnset != null)
+              WcstPhaseMarker(
+                phase: 'card_onset',
+                onsetMs: _cardOnset!.millisecondsSinceEpoch,
+                meta: {'responseCard': spec.responseCard.toJson()},
+              ),
+            WcstPhaseMarker(
+              phase: 'response_onset',
+              onsetMs: responseOnset.millisecondsSinceEpoch,
+              meta: {
+                'correct': correct,
+                'rule': ruleBefore.name,
+                'matchingDimensions': matchingDimensions,
+              },
+            ),
+            if (feedbackOnset != null)
+              WcstPhaseMarker(
+                phase: 'feedback_onset',
+                onsetMs: feedbackOnset.millisecondsSinceEpoch,
+                meta: {'correct': correct},
+              ),
+            if (ruleSwitched)
+              WcstPhaseMarker(
+                phase: 'rule_switch',
+                onsetMs: responseOnset.millisecondsSinceEpoch,
+                meta: {
+                  'fromRule': ruleBefore.name,
+                  'toRule': _currentRule.name,
+                },
+              ),
+            if (feedbackOffset != null)
+              WcstPhaseMarker(
+                phase: 'feedback_offset',
+                onsetMs: feedbackOffset.millisecondsSinceEpoch,
+              ),
+            WcstPhaseMarker(
+              phase: 'trial_end',
+              onsetMs: trialEnd.millisecondsSinceEpoch,
+            ),
+          ];
+          _completed.add(WcstTrialData(
+            trialIndex: _completed.length,
+            blockIndex: spec.blockIndex,
+            isPractice: spec.isPractice,
+            cardIndex: spec.cardIndex,
+            rule: ruleBefore.name,
+            keyIndex: keyIndex,
+            isCorrect: correct,
+            isPerseverative: perseverative,
+            cardOnset: _cardOnset?.millisecondsSinceEpoch,
+            responseOnset: responseOnset.millisecondsSinceEpoch,
+            feedbackOnset: feedbackOnset?.millisecondsSinceEpoch,
+            feedbackOffset: feedbackOffset?.millisecondsSinceEpoch,
+            feedbackEnd: feedbackOffset?.millisecondsSinceEpoch,
+            trialEnd: trialEnd.millisecondsSinceEpoch,
+            rt: _cardOnset != null
+                ? responseOnset.difference(_cardOnset!).inMilliseconds
+                : null,
+            previousRule: previousRuleBefore?.name,
+            nextRule: _currentRule.name,
+            ruleSwitched: ruleSwitched,
+            categoryIndexBefore: categoryIndexBefore,
+            categoriesCompletedAfter: _categoriesCompleted,
+            consecutiveCorrectBefore: consecutiveBefore,
+            consecutiveCorrectAfter: _consecutiveCorrect,
+            responseCard: spec.responseCard.toJson(),
+            selectedKeyCard: keyCard.toJson(),
+            matchingDimensions: matchingDimensions,
+            deckSeed: spec.deckSeed,
+            feedbackShown: showFeedback,
+            phaseMarkers: markers,
+          ));
 
-    setState(() {});
-    Future.delayed(Duration(milliseconds: widget.config.feedbackDurationMs), () {
-      if (!_isRunning) return;
-      _scheduleIndex++;
-      _showCurrentCard();
+          if (_categoriesCompleted >= widget.config.maxCategories) {
+            _finishGame(
+                '已完成全部 ${widget.config.maxCategories} 个分类（无需做完所有卡片）');
+            return;
+          }
+          _scheduleIndex++;
+          _showCurrentCard();
+        },
+      );
     });
   }
 
   Future<void> _finishGame(String reason) async {
     if (!_isRunning) return;
     _isRunning = false;
-    await ParadigmEegSessionTracker.instance.recordBlockEndAndWriteManifest(blockIndex: widget.config.totalBlocks);
+    await ParadigmEegSessionTracker.instance
+        .recordBlockEndAndWriteManifest(blockIndex: widget.config.totalBlocks);
     final recordingPath = GlobalStates.instance.currentRecord?.storagePath;
     await RecordManager.instance.safeStopRecord();
+    EasyLoading.show(status: '报告生成中...');
     final startMs = _sessionStart!.millisecondsSinceEpoch;
     final trials = List<WcstTrialData>.from(_completed);
-    final acc = trials.isEmpty ? 0.0 : trials.where((t) => t.isCorrect).length / trials.length;
+    final acc = trials.isEmpty
+        ? 0.0
+        : trials.where((t) => t.isCorrect).length / trials.length;
     final report = WcstReportData(
       recordId: DateTime.now().millisecondsSinceEpoch.toString(),
       guineaPigId: GuineaPigCtl.instance.getCurrentGuineaPig().data?.id,
@@ -367,18 +462,29 @@ class _WcstGameEngineState extends State<WcstGameEngine> {
       categoriesCompleted: _categoriesCompleted,
       perseverativeErrors: _perseverativeErrors,
       accuracy: acc,
-      sessionMeta: {'presetLabel': widget.config.presetLabel, 'endReason': reason},
+      sessionMeta: {
+        'paradigmVersion': WcstBehaviorController.paradigmVersion,
+        'schemaVersion': WcstBehaviorController.schemaVersion,
+        'presetLabel': widget.config.presetLabel,
+        'endReason': reason,
+        'taskConfig': widget.config.toJson(),
+        'keyCards':
+            WcstTaskConfig.keyCards.map((card) => card.toJson()).toList(),
+      },
       trials: trials,
     );
     final patientName = GuineaPigCtl.instance.getCurrentGuineaPig().data?.name;
     final eegBlocks = ParadigmEegSessionTracker.instance.blocks
         .map((block) => Map<String, dynamic>.from(block))
         .toList();
-    final eegMeta = ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
+    final eegMeta =
+        ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
     if (report.guineaPigId != null && report.guineaPigId!.isNotEmpty) {
       final localId = await _controller.saveToLocal(report);
       if (recordingPath != null && patientName != null) {
-        await _controller.saveToRecordingFolder(report, recordingPath, patientName, eegSessionMeta: eegMeta);
+        await _controller.saveToRecordingFolder(
+            report, recordingPath, patientName,
+            eegSessionMeta: eegMeta);
       }
       await _controller.uploadToCloud(localId, eegSessionMeta: eegMeta);
     }
@@ -402,6 +508,7 @@ class _WcstGameEngineState extends State<WcstGameEngine> {
     }
 
     ParadigmEegSessionTracker.instance.clear();
+    if (EasyLoading.isShow) EasyLoading.dismiss();
     if (mounted) {
       Navigator.pushReplacement(
         context,
@@ -424,13 +531,26 @@ class _WcstGameEngineState extends State<WcstGameEngine> {
       canPop: false,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(spec == null ? 'WCST' : '${spec.isPractice ? "练习" : "Block ${spec.blockIndex}"} · ${_scheduleIndex + 1}/${_schedule.length}'),
-          leading: IconButton(icon: const Icon(Icons.close), onPressed: () => _finishGame('用户退出')),
+          title: Text(spec == null
+              ? 'WCST'
+              : '${spec.isPractice ? "练习" : "Block ${spec.blockIndex}"} · ${_scheduleIndex + 1}/${_schedule.length}'),
+          leading: IconButton(
+              icon: const Icon(Icons.close),
+              onPressed: () => _finishGame('用户退出')),
         ),
         body: spec == null
             ? const Center(child: Text('完成'))
             : Column(
                 children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                    child: Text(
+                      '反应牌 · 已完成分类 ${_categoriesCompleted}/${widget.config.maxCategories}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                          fontSize: 13, color: AppStyle.textSub),
+                    ),
+                  ),
                   Expanded(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -441,31 +561,35 @@ class _WcstGameEngineState extends State<WcstGameEngine> {
                             child: Text(
                               _feedback,
                               textAlign: TextAlign.center,
-                              style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: _feedbackColor),
+                              style: TextStyle(
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.bold,
+                                  color: _feedbackColor),
                             ),
                           ),
-                        const SizedBox(height: 24),
-                        _WcstCardWidget(card: spec.responseCard, size: 104, active: true),
                         const SizedBox(height: 16),
+                        _WcstCardWidget(
+                            card: spec.responseCard, size: 104, active: true),
+                        const SizedBox(height: 12),
                         const Text(
-                          '请对照上方反应牌，在下方选择分类',
-                          style: TextStyle(fontSize: 14, color: AppStyle.textSub),
+                          '点下方样例牌完成分类',
+                          style:
+                              TextStyle(fontSize: 14, color: AppStyle.textSub),
                         ),
                       ],
                     ),
                   ),
-                  SafeArea(
-                    top: false,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: List.generate(
-                          4,
-                          (i) => GestureDetector(
-                            onTap: () => _onKeySelect(i),
-                            child: _WcstCardWidget(card: WcstTaskConfig.keyCards[i], size: 66),
-                          ),
+                  const Divider(height: 20),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: List.generate(
+                        4,
+                        (i) => GestureDetector(
+                          onTap: () => _onKeySelect(i),
+                          child: _WcstCardWidget(
+                              card: WcstTaskConfig.keyCards[i], size: 66),
                         ),
                       ),
                     ),
@@ -481,7 +605,8 @@ class _WcstCardWidget extends StatelessWidget {
   final WcstCardSpec card;
   final double size;
   final bool active;
-  const _WcstCardWidget({required this.card, required this.size, this.active = false});
+  const _WcstCardWidget(
+      {required this.card, required this.size, this.active = false});
 
   @override
   Widget build(BuildContext context) {
@@ -491,8 +616,15 @@ class _WcstCardWidget extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: active ? AppStyle.primaryBlue : Colors.grey.shade300, width: active ? 2 : 1),
-        boxShadow: active ? [const BoxShadow(color: Colors.black12, blurRadius: 8, offset: Offset(0, 3))] : null,
+        border: Border.all(
+            color: active ? AppStyle.primaryBlue : Colors.grey.shade300,
+            width: active ? 2 : 1),
+        boxShadow: active
+            ? [
+                const BoxShadow(
+                    color: Colors.black12, blurRadius: 8, offset: Offset(0, 3))
+              ]
+            : null,
       ),
       child: CustomPaint(painter: _WcstShapePainter(card)),
     );
@@ -518,7 +650,9 @@ class _WcstShapePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = _color..style = PaintingStyle.fill;
+    final paint = Paint()
+      ..color = _color
+      ..style = PaintingStyle.fill;
     final itemSize = size.width * 0.4;
     final positions = _positions(size, itemSize, card.number);
     for (final p in positions) {
@@ -533,7 +667,12 @@ class _WcstShapePainter extends CustomPainter {
     final cx = size.width / 2, cy = size.height / 2, off = s * 0.55;
     if (n == 1) return [Offset(cx, cy)];
     if (n == 2) return [Offset(cx, cy - off), Offset(cx, cy + off)];
-    if (n == 3) return [Offset(cx, cy - off * 1.2), Offset(cx - off, cy + off), Offset(cx + off, cy + off)];
+    if (n == 3)
+      return [
+        Offset(cx, cy - off * 1.2),
+        Offset(cx - off, cy + off),
+        Offset(cx + off, cy + off)
+      ];
     return [
       Offset(cx - off * 0.8, cy - off * 0.8),
       Offset(cx + off * 0.8, cy - off * 0.8),
@@ -555,13 +694,20 @@ class _WcstShapePainter extends CustomPainter {
           ..close();
         canvas.drawPath(path, paint);
       case WcstAttributeShape.cross:
-        canvas.drawRect(Rect.fromCenter(center: Offset.zero, width: r * 0.35, height: r * 1.9), paint);
-        canvas.drawRect(Rect.fromCenter(center: Offset.zero, width: r * 1.9, height: r * 0.35), paint);
+        canvas.drawRect(
+            Rect.fromCenter(
+                center: Offset.zero, width: r * 0.35, height: r * 1.9),
+            paint);
+        canvas.drawRect(
+            Rect.fromCenter(
+                center: Offset.zero, width: r * 1.9, height: r * 0.35),
+            paint);
       case WcstAttributeShape.star:
         final path = Path();
         for (var i = 0; i < 10; i++) {
           final R = i.isEven ? r * 0.95 : r * 0.4;
-          path.lineTo(R * cos(i * pi / 5 - pi / 2), R * sin(i * pi / 5 - pi / 2));
+          path.lineTo(
+              R * cos(i * pi / 5 - pi / 2), R * sin(i * pi / 5 - pi / 2));
         }
         path.close();
         canvas.drawPath(path, paint);
@@ -575,7 +721,8 @@ class _WcstShapePainter extends CustomPainter {
 class WcstReportView extends StatelessWidget {
   final WcstReportData report;
   final String endReason;
-  const WcstReportView({super.key, required this.report, required this.endReason});
+  const WcstReportView(
+      {super.key, required this.report, required this.endReason});
 
   @override
   Widget build(BuildContext context) {
@@ -590,7 +737,10 @@ class WcstReportView extends StatelessWidget {
       heroValue: '${acc.toStringAsFixed(1)}%',
       heroHint: ParadigmParticipantReportPage.accuracyEncouragement(acc),
       summaryMetrics: [
-        ParadigmReportMetric(label: '完成试次', value: '${report.totalTrials}', icon: Icons.layers_outlined),
+        ParadigmReportMetric(
+            label: '完成试次',
+            value: '${report.totalTrials}',
+            icon: Icons.layers_outlined),
         ParadigmReportMetric(
           label: '达成类别数',
           value: '${report.categoriesCompleted}',

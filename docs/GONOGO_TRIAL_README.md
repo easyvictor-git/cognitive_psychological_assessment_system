@@ -1,45 +1,46 @@
-# 快速刹车 — Trial 技术文档
+# Go/No-Go 快速刹车 — Trial 技术文档
 
-> **状态**：v0.1 可初步测试 · `gonogo_game.dart`  
-> **模板**：Block × 难度阶梯 — [PARADIGM_BUILD_GUIDE.md](PARADIGM_BUILD_GUIDE.md)
+> **状态**：paradigm 2.0 / schema 2。固定 SOA、实际 onset/offset、结局标签和历史读取已接线。
 
-**代码**：`lib/Pages/gonogo_game.dart`、`gonogo_task_config.dart`、`lib/Controller/gonogo_behavior_controller.dart`
+**代码**：`lib/Pages/gonogo_game.dart`、`lib/Pages/gonogo_task_config.dart`、`lib/Controller/gonogo_behavior_controller.dart`
 
-## C 组默认
+## 1. 行为学标准预设
 
-刺激 300 ms；ISI 700 ms；反应截止 500 ms。
+| 项目 | 设置 |
+|---|---|
+| 正式题量 | 80 题：60 Go、20 No-Go |
+| No-Go 比例 | 25% |
+| 刺激 / ISI | 300 / 700 ms，固定 onset 间隔 1000 ms |
+| 反应截止 | onset 后 500 ms |
+| 练习 | 10 题，有反馈 |
+| 正式反馈 | 关闭 |
+| 序列约束 | 第一题为 Go；连续 No-Go 不超过 2 个 |
 
-## 时间戳（待联调细化）
+按键只记录反应，不会提前结束刺激或试次，因此所有题保持相同的 onset-to-onset 间隔。标准预设不额外插入逐题 fixation；自定义配置可以启用。
+
+Go/No-Go 没有唯一全球标准版本。论文必须完整报告刺激映射、Go/No-Go 比例、刺激时长、SOA、反应窗、总题量、练习和反馈，不能只写“采用标准 Go/No-Go”。
+
+## 2. 结局和事件字段
 
 | 字段 | 含义 |
-|------|------|
-| `stimulusOnset` | 主刺激出现 |
-| `responseOnset` | 反应 |
-| `trialEnd` | 试次结束 |
+|---|---|
+| `condition` | `go` / `nogo` |
+| `outcomeLabel` | `go_hit`、`go_miss`、`nogo_correct_rejection`、`nogo_false_alarm` |
+| `stimulusOnset` / `stimulusOffset` | 实际出现和消失时间 |
+| `actualStimulusDurationMs` | 实际可见时长 |
+| `plannedOnsetToOnsetMs` / `actualOnsetToOnsetMs` | 计划与实测 SOA |
+| `responseOnset` / `responseCount` | 首次反应和全部反应数 |
+| `rt` | 正确 Go 或 No-Go 错按的 onset-locked RT |
+| `phaseMarkers[]` | fixation、stimulus、response、stimulus offset、trial outcome |
+| `scheduleSeed` / `trialSeed` | 整体顺序和题级种子 |
 
-## 预设
+主要行为指标是 Go 正确率/遗漏、No-Go commission error、正确 Go RT 与变异。No-Go 正确拒绝和错误按键都被显式保存，可用于 N2/P3 或错误相关探索。
 
-| 预设 | 用途 |
-|------|------|
-| 行为学标准(C组) | 文献对标 |
-| ERP前额探索 | 前额 ERP，试次更密 |
+## 3. 存储与发表边界
 
-## 自测清单
+- 本地文档目录：`gonogo_behavioral_records/`
+- EEG 录制目录副本：`GONOGO_<姓名>.json`
+- 云端：`t_behavioral_records`，`paradigmVersion=2.0`
 
-- [ ] Config → Tutorial → Game 跑通  
-- [ ] Block 停录 / manifest  
-- [ ] JSON onset 与 CSV 抽检
+当前版本可以作为明确定义的视觉 Go/No-Go 研究任务发表，但没有可直接套用的通用常模。前额 ERP 常见比较是 No-Go correct rejection vs Go hit；80 题仅有 20 个 No-Go，剔除伪迹后通常偏探索性，ERP 预设应增加题量。
 
-
----
-
-## 综合报告（行为 + 脑电）
-
-> **更新**：2026-08-16 · 总览见 [PARADIGM_REPORT_README.md](PARADIGM_REPORT_README.md)
-
-- 任务正常结束后进入对应 `*CombinedReportView`（Go/No-Go 为独立 `gonogo_rpt.dart`）。
-- 共享壳：雷达 5 维、口语化智能解读、结局条、**可切换行为图表2**、前额 EEG。
-- 参数/图表设计依据：[范式报告参数设计表.md](范式报告参数设计表.md)；原始调研备份：[参考资料.md](参考资料.md)。
-
-- 本范式报告构建：`lib/Pages/gonogo_rpt.dart`（`GonogoCombinedReportView（独立壳）`）
-- 行为图表2类型：本地 RT 趋势

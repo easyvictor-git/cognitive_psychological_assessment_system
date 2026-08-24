@@ -5,8 +5,10 @@ import 'dart:math';
 enum MOTLoadScheduleMode {
   /// 从 min 到 max，按 step 递增，每级 trialsPerLoad 试
   gradient,
+
   /// 固定单一目标数，共 singleTrialCount 试
   single,
+
   /// 自定义负荷列表 customTargetLoads，每级 trialsPerLoad 试
   customList,
 }
@@ -14,6 +16,7 @@ enum MOTLoadScheduleMode {
 enum MOTLoadOrder {
   ascending,
   descending,
+
   /// 各负荷 block 顺序随机（block 内试次仍按种子随机轨迹）
   shuffledBlocks,
 }
@@ -81,7 +84,8 @@ class MOTTaskConfig {
         return [_clampLoad(singleTargetLoad)];
       case MOTLoadScheduleMode.customList:
         if (customTargetLoads.isEmpty) return [2];
-        final sorted = customTargetLoads.map(_clampLoad).toSet().toList()..sort();
+        final sorted = customTargetLoads.map(_clampLoad).toSet().toList()
+          ..sort();
         return sorted;
       case MOTLoadScheduleMode.gradient:
         var minL = minTargetLoad;
@@ -112,7 +116,8 @@ class MOTTaskConfig {
       case MOTLoadOrder.descending:
         levels = levels.reversed.toList();
       case MOTLoadOrder.shuffledBlocks:
-        final rng = Random(shuffleSeed ?? DateTime.now().millisecondsSinceEpoch);
+        final rng =
+            Random(shuffleSeed ?? DateTime.now().millisecondsSinceEpoch);
         levels = List<int>.from(levels)..shuffle(rng);
       case MOTLoadOrder.ascending:
         break;
@@ -138,7 +143,11 @@ class MOTTaskConfig {
 
   double estimatedDurationMinutes() {
     const responseGuessMs = 2500;
-    final perTrial = fixationDurationMs + cueDurationMs + trackingDurationMs + responseGuessMs + itiDurationMs;
+    final perTrial = fixationDurationMs +
+        cueDurationMs +
+        trackingDurationMs +
+        responseGuessMs +
+        itiDurationMs;
     return (perTrial * totalTrialCount) / 60000.0;
   }
 
@@ -200,18 +209,23 @@ class MOTTaskConfig {
       orElse: () => MOTLoadOrder.ascending,
     );
 
-    final legacyLoads = (json['targetLoads'] as List?)?.map((e) => (e as num).toInt()).toList();
+    final legacyLoads =
+        (json['targetLoads'] as List?)?.map((e) => (e as num).toInt()).toList();
 
     return MOTTaskConfig(
       totalBalls: (json['totalBalls'] as num?)?.toInt() ?? 8,
       loadScheduleMode: mode,
-      minTargetLoad: (json['minTargetLoad'] as num?)?.toInt() ?? (legacyLoads?.first ?? 2),
-      maxTargetLoad: (json['maxTargetLoad'] as num?)?.toInt() ?? (legacyLoads?.last ?? 5),
+      minTargetLoad:
+          (json['minTargetLoad'] as num?)?.toInt() ?? (legacyLoads?.first ?? 2),
+      maxTargetLoad:
+          (json['maxTargetLoad'] as num?)?.toInt() ?? (legacyLoads?.last ?? 5),
       loadStep: (json['loadStep'] as num?)?.toInt() ?? 1,
       trialsPerLoad: (json['trialsPerLoad'] as num?)?.toInt() ?? 10,
       singleTargetLoad: (json['singleTargetLoad'] as num?)?.toInt() ?? 4,
       singleTrialCount: (json['singleTrialCount'] as num?)?.toInt() ?? 40,
-      customTargetLoads: (json['customTargetLoads'] as List?)?.map((e) => (e as num).toInt()).toList() ??
+      customTargetLoads: (json['customTargetLoads'] as List?)
+              ?.map((e) => (e as num).toInt())
+              .toList() ??
           legacyLoads ??
           [2, 3, 4, 5],
       loadOrder: order,
@@ -224,9 +238,11 @@ class MOTTaskConfig {
       trackingDurationMs: (json['trackingDurationMs'] as num?)?.toInt() ?? 8000,
       fixationDurationMs: (json['fixationDurationMs'] as num?)?.toInt() ?? 800,
       itiDurationMs: (json['itiDurationMs'] as num?)?.toInt() ?? 1500,
-      ballSpeedDegPerSec: (json['ballSpeedDegPerSec'] as num?)?.toDouble() ?? 8.0,
+      ballSpeedDegPerSec:
+          (json['ballSpeedDegPerSec'] as num?)?.toDouble() ?? 8.0,
       ballDiameterDeg: (json['ballDiameterDeg'] as num?)?.toDouble() ?? 1.5,
-      minSeparationDiameter: (json['minSeparationDiameter'] as num?)?.toDouble() ?? 2.0,
+      minSeparationDiameter:
+          (json['minSeparationDiameter'] as num?)?.toDouble() ?? 2.0,
       presetLabel: json['presetLabel'] as String? ?? '',
     );
   }
@@ -261,6 +277,29 @@ class MOTTaskConfig {
 
 class MOTPresets {
   MOTPresets._();
+
+  /// 基础认知功能组合：经典 8 物体、2/3/4 目标与 8 秒追踪。
+  /// 每负荷 4 试主要用于负荷曲线和追踪期时频分析，ERP 仅作探索。
+  static MOTTaskConfig basicBattery() => MOTTaskConfig(
+        presetLabel: '基础版（约24分钟组合）',
+        totalBalls: 8,
+        loadScheduleMode: MOTLoadScheduleMode.gradient,
+        minTargetLoad: 2,
+        maxTargetLoad: 4,
+        loadStep: 1,
+        trialsPerLoad: 4,
+        loadOrder: MOTLoadOrder.ascending,
+        practiceTargetLoad: 2,
+        practiceTrials: 2,
+        cueDurationMs: 1500,
+        trackingDurationMs: 8000,
+        fixationDurationMs: 500,
+        itiDurationMs: 500,
+        ballSpeedDegPerSec: 8.0,
+        ballDiameterDeg: 1.5,
+        minSeparationDiameter: 2.0,
+        formalShowFeedback: false,
+      );
 
   static MOTTaskConfig behavioralStandard() => MOTTaskConfig(
         presetLabel: '行为学标准(C组)',
@@ -300,6 +339,7 @@ class MOTPresets {
       );
 
   static List<MOTTaskConfig> all() => [
+        basicBattery(),
         behavioralStandard(),
         erpExploration(),
         quickScreening(),

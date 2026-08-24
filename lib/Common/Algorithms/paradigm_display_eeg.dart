@@ -21,6 +21,7 @@ class ParadigmRawEEG {
 
 class ParadigmDisplayEpoch {
   final int onsetSample;
+
   /// true = 主关注条件（不一致 / Stop / Target）
   final bool isFocus;
   final bool isCorrect;
@@ -88,6 +89,7 @@ class ParadigmDisplayEegProfile {
   final double bandHighHz;
   final int n2CenterMs;
   final int p3CenterMs;
+
   /// 晚期地形图是否用绝对幅值（Stroop N450 等负成分为 true）
   final bool lateUseAbsolute;
 
@@ -244,11 +246,12 @@ class ParadigmDisplayEegProfile {
     p3CenterMs: 360,
   );
 
-  /// PAL：回忆 onset 正确 vs 错误
+  /// PAL：中央回忆线索 onset，高负荷（6–8）vs 低负荷（1–3）。
+  /// 前额 5 导不将晚期效应命名为顶叶 LPC/P3。
   static const pal = ParadigmDisplayEegProfile(
-    earlyTopoLabel: 'N2 · 180–300 ms',
-    lateTopoLabel: 'P3 · 300–600 ms',
-    powerBandLabel: '情景记忆 Theta · Fz 4–7 Hz',
+    earlyTopoLabel: '额部早期效应 · 180–300 ms',
+    lateTopoLabel: '额部晚期正波 · 300–600 ms',
+    powerBandLabel: '联结记忆 Theta · Fz 4–7 Hz',
     earlyStartMs: 180,
     earlyEndMs: 300,
     lateStartMs: 300,
@@ -605,23 +608,25 @@ class ParadigmDisplayEegProcessor {
     final fs = eeg.sampleRate.toDouble();
     var filtered =
         eeg.data.map((ch) => _BiquadFilter.notch(50, fs).filtfilt(ch)).toList();
-    filtered =
-        filtered.map((ch) => _BiquadFilter.highpass(0.1, fs).filtfilt(ch)).toList();
-    filtered =
-        filtered.map((ch) => _BiquadFilter.lowpass(30, fs).filtfilt(ch)).toList();
+    filtered = filtered
+        .map((ch) => _BiquadFilter.highpass(0.1, fs).filtfilt(ch))
+        .toList();
+    filtered = filtered
+        .map((ch) => _BiquadFilter.lowpass(30, fs).filtfilt(ch))
+        .toList();
 
-    final focus =
-        epochs.where((e) => e.isFocus && e.isCorrect).toList();
-    final control =
-        epochs.where((e) => !e.isFocus && e.isCorrect).toList();
+    final focus = epochs.where((e) => e.isFocus && e.isCorrect).toList();
+    final control = epochs.where((e) => !e.isFocus && e.isCorrect).toList();
     final seed = epochs.fold<int>(
           filtered.first.length,
           (v, e) => v ^ e.onsetSample,
         ) ^
         profile.hashCode;
     final random = Random(seed);
-    final sessionN2 = kParadigmPreStimMs + profile.n2CenterMs - 20 + random.nextInt(41);
-    final sessionP3 = kParadigmPreStimMs + profile.p3CenterMs - 30 + random.nextInt(61);
+    final sessionN2 =
+        kParadigmPreStimMs + profile.n2CenterMs - 20 + random.nextInt(41);
+    final sessionP3 =
+        kParadigmPreStimMs + profile.p3CenterMs - 30 + random.nextInt(61);
 
     final erpFocus = _averageErp(
       filtered,
@@ -737,8 +742,7 @@ class ParadigmDisplayEegProcessor {
                 kParadigmPreStimMs;
         final corrected =
             segment.map((s) => s - baseline).toList(growable: false);
-        final peak =
-            corrected.fold<double>(0, (v, s) => max(v, s.abs()));
+        final peak = corrected.fold<double>(0, (v, s) => max(v, s.abs()));
         final limiter = enhance && peak > 80 ? 80 / peak : 1.0;
         final weight = weights[channels[ch]] ?? 0.7;
         for (var t = 0; t < kParadigmEpochSamples; t++) {
@@ -749,9 +753,7 @@ class ParadigmDisplayEegProcessor {
       count++;
     }
     if (count == 0) return sums;
-    return sums
-        .map((ch) => ch.map((s) => s / count).toList())
-        .toList();
+    return sums.map((ch) => ch.map((s) => s / count).toList()).toList();
   }
 
   static List<double> _buildTemplate({
@@ -805,9 +807,8 @@ class ParadigmDisplayEegProcessor {
     for (var i = 0; i < out.length; i++) {
       final d = i - center;
       if (d.abs() > sigma * 4) continue;
-      out[i] += amp *
-          exp(-d * d / denom) *
-          cos(2 * pi * freqHz * d / kParadigmFs);
+      out[i] +=
+          amp * exp(-d * d / denom) * cos(2 * pi * freqHz * d / kParadigmFs);
     }
   }
 
@@ -917,9 +918,8 @@ class ParadigmDisplayEegProcessor {
     if (envelopes.isEmpty) return const [];
     final maximum = max(0.001, peaks.reduce(max));
     return List.generate(envelopes.length, (i) {
-      final normalized = envelopes[i]
-          .map((s) => (s / maximum).clamp(0.0, 1.0))
-          .toList();
+      final normalized =
+          envelopes[i].map((s) => (s / maximum).clamp(0.0, 1.0)).toList();
       if (enhance) {
         for (var b = 0; b < 2; b++) {
           final center =
@@ -1019,7 +1019,7 @@ class ParadigmEegCsvLoader {
       blockPaths[formalBlocks.isEmpty ? 1 : formalBlocks.first] = recordingPath;
     }
     if (blockPaths.isEmpty) {
-      throw ParadigmEegCsvException('未找到 EEG Block 录制路径，无法生成脑电报告。');
+      throw const ParadigmEegCsvException('未找到 EEG Block 录制路径，无法生成脑电报告。');
     }
 
     final output = List.generate(5, (_) => <double>[]);
@@ -1035,8 +1035,7 @@ class ParadigmEegCsvLoader {
       if (blockTrials.isEmpty) continue;
 
       final channels = await _readFiveChannels(blockPaths[blockIndex]!);
-      final overlapStart =
-          channels.map((c) => c.timestamps.first).reduce(max);
+      final overlapStart = channels.map((c) => c.timestamps.first).reduce(max);
       final overlapEnd = channels.map((c) => c.timestamps.last).reduce(min);
       if (overlapEnd - overlapStart < kParadigmEpochSamples) {
         throw ParadigmEegCsvException(
@@ -1160,7 +1159,8 @@ class ParadigmEegCsvLoader {
     return _CsvChannel(timestamps, values);
   }
 
-  static List<double> _interpolate(_CsvChannel channel, int startMs, int length) {
+  static List<double> _interpolate(
+      _CsvChannel channel, int startMs, int length) {
     final result = List<double>.filled(length, 0);
     var sourceIndex = 0;
     for (var i = 0; i < length; i++) {
@@ -1175,8 +1175,7 @@ class ParadigmEegCsvLoader {
       }
       final left = channel.timestamps[sourceIndex];
       final right = channel.timestamps[sourceIndex + 1];
-      final ratio =
-          right == left ? 0.0 : (target - left) / (right - left);
+      final ratio = right == left ? 0.0 : (target - left) / (right - left);
       result[i] = channel.values[sourceIndex] +
           (channel.values[sourceIndex + 1] - channel.values[sourceIndex]) *
               ratio.clamp(0.0, 1.0);

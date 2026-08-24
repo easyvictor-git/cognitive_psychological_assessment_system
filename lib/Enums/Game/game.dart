@@ -67,9 +67,9 @@ enum Game {
   ),
   pal(
     code: 'pal',
-    title: 'PAL 记忆翻牌',
-    subTitle: '联结学习',
-    duration: 12,
+    title: 'PAL 图形位置记忆',
+    subTitle: '视觉—空间联结学习',
+    duration: 8,
     icon: Icons.grid_view,
     color: Color(0xFF2E7D32), // green[700]
     route: '/pal_configuration_view',
@@ -208,6 +208,24 @@ enum Game {
     icon: Icons.open_in_full,
     color: Color(0xFF3949AB), // indigo
     route: '/eeg_corner_saccade_view',
+  ),
+  eogCalib(
+    code: 'eog_calib',
+    title: '眼电校准',
+    subTitle: '闭眼/睁眼/眨眼/四角 · 约1分钟',
+    duration: 1,
+    icon: Icons.visibility,
+    color: Color(0xFF455A64), // blueGrey dark
+    route: '/eog_calib_view',
+  ),
+  eegRecord(
+    code: 'eeg_record',
+    title: '脑电采集',
+    subTitle: '仅录制脑电 · 无任务刺激',
+    duration: 1,
+    icon: Icons.fiber_manual_record,
+    color: Color(0xFFE53935), // red
+    route: '/eeg_record_view',
   ),
   ;
 

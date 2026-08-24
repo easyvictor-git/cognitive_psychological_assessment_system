@@ -22,6 +22,48 @@ class MOTTrialClickData {
       };
 }
 
+class MOTBallStateData {
+  final int ballId;
+  final double xNorm;
+  final double yNorm;
+  final double vxNormPerSec;
+  final double vyNormPerSec;
+
+  const MOTBallStateData({
+    required this.ballId,
+    required this.xNorm,
+    required this.yNorm,
+    required this.vxNormPerSec,
+    required this.vyNormPerSec,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'ballId': ballId,
+        'xNorm': xNorm,
+        'yNorm': yNorm,
+        'vxNormPerSec': vxNormPerSec,
+        'vyNormPerSec': vyNormPerSec,
+      };
+}
+
+class MOTTrajectoryFrameData {
+  final int epochMs;
+  final int timeFromMotionOnsetMs;
+  final List<MOTBallStateData> balls;
+
+  const MOTTrajectoryFrameData({
+    required this.epochMs,
+    required this.timeFromMotionOnsetMs,
+    required this.balls,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'epochMs': epochMs,
+        'timeFromMotionOnsetMs': timeFromMotionOnsetMs,
+        'balls': balls.map((b) => b.toJson()).toList(),
+      };
+}
+
 class MOTTrialData {
   final int trialIndex;
   final int targetLoad;
@@ -42,6 +84,10 @@ class MOTTrialData {
   final int? rt;
   final int trialSeed;
   final List<MOTTrialClickData> clicks;
+  final int trajectorySampleIntervalMs;
+  final String physicsVersion;
+  final Map<String, dynamic> playArea;
+  final List<MOTTrajectoryFrameData> trajectory;
 
   MOTTrialData({
     required this.trialIndex,
@@ -63,6 +109,10 @@ class MOTTrialData {
     this.rt,
     required this.trialSeed,
     required this.clicks,
+    this.trajectorySampleIntervalMs = 50,
+    this.physicsVersion = 'legacy_unknown',
+    this.playArea = const {},
+    this.trajectory = const [],
   });
 
   Map<String, dynamic> toJson() => {
@@ -85,6 +135,10 @@ class MOTTrialData {
         if (rt != null) 'rt': rt,
         'trialSeed': trialSeed,
         'clicks': clicks.map((c) => c.toJson()).toList(),
+        'trajectorySampleIntervalMs': trajectorySampleIntervalMs,
+        'physicsVersion': physicsVersion,
+        'playArea': playArea,
+        'trajectory': trajectory.map((f) => f.toJson()).toList(),
       };
 }
 
@@ -138,12 +192,15 @@ class MOTReportData {
 }
 
 class MOTBehaviorController {
-  static final MOTBehaviorController _instance = MOTBehaviorController._internal();
+  static final MOTBehaviorController _instance =
+      MOTBehaviorController._internal();
   factory MOTBehaviorController() => _instance;
   MOTBehaviorController._internal();
 
   static const String _tableName = 'mot_behavioral_records';
   static const String _cloudTableName = 't_behavioral_records';
+  static const String paradigmVersion = '2.0';
+  static const int schemaVersion = 2;
 
   Future<String> _getStoragePath() async {
     final directory = await getApplicationDocumentsDirectory();
@@ -176,6 +233,8 @@ class MOTBehaviorController {
     final nowMs = DateTime.now().millisecondsSinceEpoch;
 
     final data = {
+      'schema_version': schemaVersion,
+      'paradigm_version': paradigmVersion,
       'id': id,
       'record_id': reportData.recordId,
       'guinea_pig_id': reportData.guineaPigId,
@@ -187,7 +246,8 @@ class MOTBehaviorController {
       'practice_trials': reportData.practiceTrials,
       'session_meta': reportData.sessionMeta,
       'trial_data': reportData.trials.map((t) => t.toJson()).toList(),
-      'summary_by_load': reportData.summaryByLoad.map((s) => s.toJson()).toList(),
+      'summary_by_load':
+          reportData.summaryByLoad.map((s) => s.toJson()).toList(),
       'sync_status': 0,
       'create_time': nowMs,
       'update_time': nowMs,
@@ -210,7 +270,8 @@ class MOTBehaviorController {
 
       final data = {
         'paradigm': 'MOT',
-        'version': '1.0',
+        'version': paradigmVersion,
+        'schemaVersion': schemaVersion,
         'subject': patientName,
         'meta': {
           ...reportData.sessionMeta,
@@ -222,7 +283,8 @@ class MOTBehaviorController {
           'guineaPigId': reportData.guineaPigId,
           'sessionId': reportData.sessionId,
         },
-        'summaryByLoad': reportData.summaryByLoad.map((s) => s.toJson()).toList(),
+        'summaryByLoad':
+            reportData.summaryByLoad.map((s) => s.toJson()).toList(),
         'trials': reportData.trials.map((t) => t.toJson()).toList(),
       };
 
@@ -235,7 +297,10 @@ class MOTBehaviorController {
     }
   }
 
-  Future<bool> uploadToCloud(String localId) async {
+  Future<bool> uploadToCloud(
+    String localId, {
+    Map<String, dynamic>? eegSessionMeta,
+  }) async {
     try {
       final dirPath = await _getStoragePath();
       final file = File('$dirPath/$localId.json');
@@ -244,7 +309,8 @@ class MOTBehaviorController {
         return false;
       }
 
-      final localData = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+      final localData =
+          jsonDecode(await file.readAsString()) as Map<String, dynamic>;
 
       final result = await EPStudioCtl.instance.supabaseCtl.dbInsert(
         _cloudTableName,
@@ -252,7 +318,7 @@ class MOTBehaviorController {
           'subjectId': localData['guinea_pig_id']?.toString() ?? '',
           'sessionId': localData['session_id']?.toString() ?? '',
           'paradigmName': 'MOT',
-          'paradigmVersion': '1.0',
+          'paradigmVersion': paradigmVersion,
           'trialsData': {
             'meta': {
               ...?localData['session_meta'] as Map<String, dynamic>?,
@@ -261,6 +327,8 @@ class MOTBehaviorController {
               'startTime': localData['start_time'],
               'endTime': localData['end_time'],
               'recordId': localData['record_id'],
+              'schemaVersion': schemaVersion,
+              if (eegSessionMeta != null) ...eegSessionMeta,
             },
             'summaryByLoad': localData['summary_by_load'],
             'trials': localData['trial_data'],

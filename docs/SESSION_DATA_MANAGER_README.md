@@ -1,7 +1,8 @@
 # 数据管理（本地会话浏览与导出）
 
-> **更新**：2026-08-16  
-> **入口**：系统设置 → DATA EXPORT → **数据管理**（路由 `/session_data_manager`）
+> **更新**：2026-08-23  
+> **入口**：系统设置 → DATA EXPORT → **数据管理**（路由 `/session_data_manager`）  
+> **云端拉取脚本**：见 [CLOUD_DATA_DOWNLOAD.md](CLOUD_DATA_DOWNLOAD.md)
 
 ## 解决什么问题
 
@@ -17,8 +18,9 @@
 | 来源 | 路径 |
 |------|------|
 | 行为学 | `Documents/<paradigm>_behavioral_records/<id>.json` |
-| EEG 索引（新） | `Documents/eeg_session_index/<sessionId>.json`（由 `ParadigmEegSessionTracker` 写入） |
-| 导出产物 | `Documents/session_exports/<时间戳_范式_被试_id>/` |
+| EEG 索引 | `Documents/eeg_session_index/<sessionId>.json`（`ParadigmEegSessionTracker`） |
+| 导出产物（App 内） | `<导出根>/session_exports/yyyyMMdd_n/...` |
+| 导出根（Android） | 内部存储 `Documents/认知心理评估/`（失败时回退应用私有 Documents） |
 
 通过 `session_id` 关联行为记录与 EEG 索引。
 
@@ -33,7 +35,7 @@
 ## 限制（已知）
 
 - **历史数据**：若测评发生在本功能之前，且本地 JSON / 索引未保存 `storagePath`，详情里可能只有行为学，EEG 显示「无索引」或「本地缺失」。  
-- **云端列表**：本页以本地为主；云端是否成功以上传时写入的 `sync_status` 为准。完整云端浏览器可后续接 `t_behavioral_records` 查询。  
+- **云端列表**：本页以本地为主；`sync_status=1` 表示行为学已写入 `t_behavioral_records`。批量从云端拉取请用 [CLOUD_DATA_DOWNLOAD.md](CLOUD_DATA_DOWNLOAD.md)，不要假设 Storage 内有 `STROOP_*.json` 等行为副本。  
 - **Export to CSV / Share Report**：系统设置里仍为占位，未实现。
 
 ## 相关

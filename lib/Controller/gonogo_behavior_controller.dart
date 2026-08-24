@@ -4,6 +4,24 @@ import 'dart:io';
 import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:path_provider/path_provider.dart';
 
+class GonogoPhaseMarker {
+  final String phase;
+  final int onsetMs;
+  final Map<String, dynamic>? meta;
+
+  const GonogoPhaseMarker({
+    required this.phase,
+    required this.onsetMs,
+    this.meta,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'phase': phase,
+        'onsetMs': onsetMs,
+        if (meta != null && meta!.isNotEmpty) 'meta': meta,
+      };
+}
+
 class GonogoTrialData {
   final int trialIndex;
   final int blockIndex;
@@ -17,10 +35,16 @@ class GonogoTrialData {
   final int? fixationOnset;
   final int stimulusOnset;
   final int? stimulusOffset;
+  final String stimulusOffsetSource;
   final int? responseOnset;
   final int trialEnd;
   final int? rt;
   final int trialSeed;
+  final String outcomeLabel;
+  final int responseCount;
+  final int? actualStimulusDurationMs;
+  final int? onsetToOnsetMs;
+  final List<GonogoPhaseMarker> phaseMarkers;
 
   GonogoTrialData({
     required this.trialIndex,
@@ -35,11 +59,20 @@ class GonogoTrialData {
     this.fixationOnset,
     required this.stimulusOnset,
     this.stimulusOffset,
+    this.stimulusOffsetSource = 'legacy_unknown',
     this.responseOnset,
     required this.trialEnd,
     this.rt,
     required this.trialSeed,
-  });
+    String? outcomeLabel,
+    this.responseCount = 0,
+    this.actualStimulusDurationMs,
+    this.onsetToOnsetMs,
+    this.phaseMarkers = const [],
+  }) : outcomeLabel = outcomeLabel ??
+            (isGo
+                ? (isCorrect ? 'go_hit' : 'go_miss')
+                : (isCorrect ? 'nogo_correct_rejection' : 'nogo_false_alarm'));
 
   Map<String, dynamic> toJson() => {
         'trialIndex': trialIndex,
@@ -54,10 +87,17 @@ class GonogoTrialData {
         if (fixationOnset != null) 'fixationOnset': fixationOnset,
         'stimulusOnset': stimulusOnset,
         if (stimulusOffset != null) 'stimulusOffset': stimulusOffset,
+        'stimulusOffsetSource': stimulusOffsetSource,
         if (responseOnset != null) 'responseOnset': responseOnset,
         'trialEnd': trialEnd,
         if (rt != null) 'rt': rt,
         'trialSeed': trialSeed,
+        'outcomeLabel': outcomeLabel,
+        'responseCount': responseCount,
+        if (actualStimulusDurationMs != null)
+          'actualStimulusDurationMs': actualStimulusDurationMs,
+        if (onsetToOnsetMs != null) 'onsetToOnsetMs': onsetToOnsetMs,
+        'phaseMarkers': phaseMarkers.map((m) => m.toJson()).toList(),
       };
 }
 
@@ -111,7 +151,8 @@ class GonogoReportData {
 }
 
 class GonogoBehaviorController {
-  static final GonogoBehaviorController _instance = GonogoBehaviorController._internal();
+  static final GonogoBehaviorController _instance =
+      GonogoBehaviorController._internal();
   factory GonogoBehaviorController() => _instance;
   GonogoBehaviorController._internal();
 
@@ -125,12 +166,16 @@ class GonogoBehaviorController {
     return dir.path;
   }
 
-  static List<GonogoConditionSummary> computeSummaryByCondition(List<GonogoTrialData> trials) {
+  static List<GonogoConditionSummary> computeSummaryByCondition(
+      List<GonogoTrialData> trials) {
     final formal = trials.where((t) => !t.isPractice).toList();
     return ['go', 'nogo'].map((cond) {
       final group = formal.where((t) => t.condition == cond).toList();
-      final acc = group.isEmpty ? 0.0 : group.where((t) => t.isCorrect).length / group.length;
-      final rts = group.where((t) => t.isGo && t.rt != null).map((t) => t.rt!).toList();
+      final acc = group.isEmpty
+          ? 0.0
+          : group.where((t) => t.isCorrect).length / group.length;
+      final rts =
+          group.where((t) => t.isGo && t.rt != null).map((t) => t.rt!).toList();
       return GonogoConditionSummary(
         condition: cond,
         trialCount: group.length,
@@ -156,7 +201,8 @@ class GonogoBehaviorController {
       'practice_trials': report.practiceTrials,
       'session_meta': report.sessionMeta,
       'trial_data': report.trials.map((t) => t.toJson()).toList(),
-      'summary_by_condition': report.summaryByCondition.map((s) => s.toJson()).toList(),
+      'summary_by_condition':
+          report.summaryByCondition.map((s) => s.toJson()).toList(),
       'sync_status': 0,
       'create_time': nowMs,
       'update_time': nowMs,
@@ -177,14 +223,16 @@ class GonogoBehaviorController {
       final filePath = '$recordingFolderPath/GONOGO_$safeName.json';
       await File(filePath).writeAsString(jsonEncode({
         'paradigm': 'GONOGO',
-        'version': '1.0',
+        'version': '2.0',
+        'schemaVersion': 2,
         'subject': patientName,
         'meta': {
           ...report.sessionMeta,
           'recordId': report.recordId,
           if (eegSessionMeta != null) ...eegSessionMeta,
         },
-        'summaryByCondition': report.summaryByCondition.map((s) => s.toJson()).toList(),
+        'summaryByCondition':
+            report.summaryByCondition.map((s) => s.toJson()).toList(),
         'trials': report.trials.map((t) => t.toJson()).toList(),
       }));
       return filePath;
@@ -193,17 +241,20 @@ class GonogoBehaviorController {
     }
   }
 
-  Future<bool> uploadToCloud(String localId, {Map<String, dynamic>? eegSessionMeta}) async {
+  Future<bool> uploadToCloud(String localId,
+      {Map<String, dynamic>? eegSessionMeta}) async {
     try {
       final dirPath = await _getStoragePath();
       final file = File('$dirPath/$localId.json');
       if (!await file.exists()) return false;
-      final localData = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
-      final result = await EPStudioCtl.instance.supabaseCtl.dbInsert(_cloudTableName, {
+      final localData =
+          jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+      final result =
+          await EPStudioCtl.instance.supabaseCtl.dbInsert(_cloudTableName, {
         'subjectId': localData['guinea_pig_id']?.toString() ?? '',
         'sessionId': localData['session_id']?.toString() ?? '',
         'paradigmName': 'GONOGO',
-        'paradigmVersion': '1.0',
+        'paradigmVersion': '2.0',
         'trialsData': {
           'meta': {
             ...?localData['session_meta'] as Map<String, dynamic>?,

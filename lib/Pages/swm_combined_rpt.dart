@@ -26,11 +26,14 @@ ParadigmDisplayReportModel buildSwmReportModel({
           ? 0.0
           : formal.map((t) => t.betweenErrors).reduce((a, b) => a + b) /
               formal.length);
+  final strategyEligible = formal.where((t) => t.boxCount >= 6).toList();
   final meanStrategy = report.meanStrategy ??
-      (formal.isEmpty
+      (strategyEligible.isEmpty
           ? 0.0
-          : formal.map((t) => t.strategyScore).reduce((a, b) => a + b) /
-              formal.length);
+          : strategyEligible
+                  .map((t) => t.strategyScore)
+                  .reduce((a, b) => a + b) /
+              strategyEligible.length);
   final totalTouches = formal.fold<int>(0, (a, t) => a + t.touches.length);
   final minTouches = formal.fold<int>(0, (a, t) => a + t.tokensRequired);
   final excessRatio = totalTouches <= 0
@@ -38,8 +41,7 @@ ParadigmDisplayReportModel buildSwmReportModel({
       : ((totalTouches - minTouches).clamp(0, totalTouches)) / totalTouches;
   final tokensFound = formal.fold<int>(0, (a, t) => a + t.tokensFound);
   final totalMs = formal.fold<int>(0, (a, t) => a + (t.durationMs ?? 0));
-  final tokensPerMin =
-      totalMs <= 0 ? 0.0 : tokensFound / (totalMs / 60000.0);
+  final tokensPerMin = totalMs <= 0 ? 0.0 : tokensFound / (totalMs / 60000.0);
   final completionEff = completion * tokensPerMin;
   final durations = formal
       .where((t) => t.durationMs != null)
@@ -70,8 +72,8 @@ ParadigmDisplayReportModel buildSwmReportModel({
       label: '搜索策略',
       score: referencePercentile(
         meanStrategy,
-        mean: 25,
-        sd: 10,
+        mean: 3.0,
+        sd: 1.5,
         higherIsBetter: false,
       ),
     ),
@@ -154,11 +156,15 @@ ParadigmDisplayReportModel buildSwmReportModel({
         final group = formal.where((t) => t.boxCount == boxes[i]).toList();
         final b = group.isEmpty
             ? 0.0
-            : group.map((t) => t.betweenErrors.toDouble()).reduce((a, c) => a + c) /
+            : group
+                    .map((t) => t.betweenErrors.toDouble())
+                    .reduce((a, c) => a + c) /
                 group.length;
         final w = group.isEmpty
             ? 0.0
-            : group.map((t) => t.withinErrors.toDouble()).reduce((a, c) => a + c) /
+            : group
+                    .map((t) => t.withinErrors.toDouble())
+                    .reduce((a, c) => a + c) /
                 group.length;
         betweenPts.add(DisplayChartPoint(i.toDouble(), b));
         withinPts.add(DisplayChartPoint(i.toDouble(), w));

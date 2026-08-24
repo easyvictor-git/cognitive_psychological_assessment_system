@@ -13,15 +13,18 @@ const List<List<int>> kCgtCantabRatioPairs = [
   [1, 9],
 ];
 const int kCgtCantabStartingPoints = 100;
-const int kCgtCantabRatioCycles = 7;
+const int kCgtCantabRatioCycles = 8;
+const List<int> kCgtCantabBetPercents = [5, 25, 50, 75, 95];
 
 enum CgtDifficultyScheduleMode { gradient, single, customList }
 
 class CgtTrialSpec {
   final bool isPractice;
   final int blockIndex;
+  final int assessmentBlockIndex;
   final int redCount;
   final int blueCount;
+  final int tokenBoxIndex;
   final String winningColor;
   final List<int> betOptions;
   final bool betAscending;
@@ -30,8 +33,10 @@ class CgtTrialSpec {
   const CgtTrialSpec({
     required this.isPractice,
     required this.blockIndex,
+    required this.assessmentBlockIndex,
     required this.redCount,
     required this.blueCount,
+    required this.tokenBoxIndex,
     required this.winningColor,
     required this.betOptions,
     this.betAscending = true,
@@ -51,6 +56,7 @@ class CgtTaskConfig {
   int practiceTrials;
   int startingPoints;
   int decisionWindowMs;
+  int betStepDurationMs;
   bool useCantabRatioLadder;
   int ratioCycles;
   int outcomeDisplayMs;
@@ -69,24 +75,26 @@ class CgtTaskConfig {
     this.practiceTrials = 4,
     this.startingPoints = 100,
     this.decisionWindowMs = 8000,
-    this.useCantabRatioLadder = false,
+    this.useCantabRatioLadder = true,
     this.ratioCycles = kCgtCantabRatioCycles,
     this.outcomeDisplayMs = 1500,
     this.fixationDurationMs = 500,
     this.isiDurationMs = 800,
     this.practiceShowFeedback = true,
-    this.formalShowFeedback = false,
+    this.formalShowFeedback = true,
+    this.betStepDurationMs = 5000,
     this.presetLabel = '',
   });
 
   List<int> resolveDifficultyLevels() => [1];
 
-  int get trialsPerBlockLadder =>
-      useCantabRatioLadder ? kCgtCantabRatioPairs.length * ratioCycles : singleTrialsPerBlock;
+  int get trialsPerBlockLadder => useCantabRatioLadder
+      ? kCgtCantabRatioPairs.length * ratioCycles
+      : singleTrialsPerBlock;
   int get formalTrialCount => trialsPerBlockLadder * totalBlocks.clamp(1, 20);
 
   String get difficultyScheduleSummary => useCantabRatioLadder
-      ? 'CANTAB 9 比例 × $ratioCycles 轮（${trialsPerBlockLadder} 试/Block）'
+      ? '公开CGT结构：9 比例 × $ratioCycles 下注区块（$trialsPerBlockLadder 试/录制Block）'
       : '固定 $singleTrialsPerBlock 试 · 红蓝比例博弈';
   String get scheduleSummary =>
       '$difficultyScheduleSummary · 起始 $startingPoints 分 · $totalBlocks Block';
@@ -94,29 +102,37 @@ class CgtTaskConfig {
   List<CgtTrialSpec> buildFullSchedule({int? shuffleSeed}) {
     final rng = Random(shuffleSeed ?? DateTime.now().millisecondsSinceEpoch);
     final list = <CgtTrialSpec>[];
-    CgtTrialSpec genRatio(List<int> pair, bool practice, int block) {
-      final redFirst = rng.nextBool();
-      final red = redFirst ? pair[0] : pair[1];
-      final blue = redFirst ? pair[1] : pair[0];
-      final winner = rng.nextInt(red + blue) < red ? 'red' : 'blue';
-      final asc = rng.nextBool();
-      final bets = List<int>.from([5, 10, 25, 50]);
-      if (!asc) bets.sort((a, b) => b.compareTo(a));
+    CgtTrialSpec genRatio(
+      List<int> pair,
+      bool practice,
+      int block,
+      int assessmentBlock,
+      bool ascending,
+    ) {
+      final red = pair[0];
+      final blue = pair[1];
+      final tokenBoxIndex = rng.nextInt(red + blue);
+      final winner = tokenBoxIndex < red ? 'red' : 'blue';
+      final bets = List<int>.from(kCgtCantabBetPercents);
+      if (!ascending) bets.sort((a, b) => b.compareTo(a));
       return CgtTrialSpec(
         isPractice: practice,
         blockIndex: block,
+        assessmentBlockIndex: assessmentBlock,
         redCount: red,
         blueCount: blue,
+        tokenBoxIndex: tokenBoxIndex,
         winningColor: winner,
         betOptions: bets,
-        betAscending: asc,
+        betAscending: ascending,
         trialSeed: rng.nextInt(1 << 31),
       );
     }
 
     CgtTrialSpec genRandom(bool practice, int block) {
-      final pair = kCgtCantabRatioPairs[rng.nextInt(kCgtCantabRatioPairs.length)];
-      return genRatio(pair, practice, block);
+      final pair =
+          kCgtCantabRatioPairs[rng.nextInt(kCgtCantabRatioPairs.length)];
+      return genRatio(pair, practice, block, 0, rng.nextBool());
     }
 
     if (enablePractice) {
@@ -128,12 +144,15 @@ class CgtTaskConfig {
     final blocks = totalBlocks.clamp(1, 20);
     for (var b = 1; b <= blocks; b++) {
       if (useCantabRatioLadder) {
-        final ladder = rng.nextBool()
-            ? kCgtCantabRatioPairs.reversed.map((e) => List<int>.from(e)).toList()
-            : List<List<int>>.from(kCgtCantabRatioPairs);
+        final firstAscending = rng.nextBool();
         for (var c = 0; c < ratioCycles; c++) {
+          final ascending = c.isEven ? firstAscending : !firstAscending;
+          final ladder = kCgtCantabRatioPairs
+              .map((e) => List<int>.from(e))
+              .toList()
+            ..shuffle(rng);
           for (final pair in ladder) {
-            list.add(genRatio(pair, false, b));
+            list.add(genRatio(pair, false, b, c + 1, ascending));
           }
         }
       } else {
@@ -153,6 +172,7 @@ class CgtTaskConfig {
         'practiceTrials': practiceTrials,
         'startingPoints': startingPoints,
         'decisionWindowMs': decisionWindowMs,
+        'betStepDurationMs': betStepDurationMs,
         'useCantabRatioLadder': useCantabRatioLadder,
         'ratioCycles': ratioCycles,
         'outcomeDisplayMs': outcomeDisplayMs,
@@ -165,19 +185,22 @@ class CgtTaskConfig {
 
   factory CgtTaskConfig.fromJson(Map<String, dynamic> json) {
     return CgtTaskConfig(
-      singleTrialsPerBlock: (json['singleTrialsPerBlock'] as num?)?.toInt() ?? 60,
+      singleTrialsPerBlock:
+          (json['singleTrialsPerBlock'] as num?)?.toInt() ?? 60,
       totalBlocks: (json['totalBlocks'] as num?)?.toInt() ?? 1,
       enablePractice: json['enablePractice'] as bool? ?? true,
       practiceTrials: (json['practiceTrials'] as num?)?.toInt() ?? 4,
       startingPoints: (json['startingPoints'] as num?)?.toInt() ?? 100,
       decisionWindowMs: (json['decisionWindowMs'] as num?)?.toInt() ?? 8000,
-      useCantabRatioLadder: json['useCantabRatioLadder'] as bool? ?? false,
-      ratioCycles: (json['ratioCycles'] as num?)?.toInt() ?? kCgtCantabRatioCycles,
+      betStepDurationMs: (json['betStepDurationMs'] as num?)?.toInt() ?? 5000,
+      useCantabRatioLadder: json['useCantabRatioLadder'] as bool? ?? true,
+      ratioCycles:
+          (json['ratioCycles'] as num?)?.toInt() ?? kCgtCantabRatioCycles,
       outcomeDisplayMs: (json['outcomeDisplayMs'] as num?)?.toInt() ?? 1500,
       fixationDurationMs: (json['fixationDurationMs'] as num?)?.toInt() ?? 500,
       isiDurationMs: (json['isiDurationMs'] as num?)?.toInt() ?? 800,
       practiceShowFeedback: json['practiceShowFeedback'] as bool? ?? true,
-      formalShowFeedback: json['formalShowFeedback'] as bool? ?? false,
+      formalShowFeedback: json['formalShowFeedback'] as bool? ?? true,
       presetLabel: json['presetLabel'] as String? ?? '',
     );
   }
@@ -190,6 +213,7 @@ class CgtTaskConfig {
     practiceTrials = c.practiceTrials;
     startingPoints = c.startingPoints;
     decisionWindowMs = c.decisionWindowMs;
+    betStepDurationMs = c.betStepDurationMs;
     useCantabRatioLadder = c.useCantabRatioLadder;
     ratioCycles = c.ratioCycles;
     outcomeDisplayMs = c.outcomeDisplayMs;
@@ -210,13 +234,16 @@ class CgtPresets {
         ratioCycles: kCgtCantabRatioCycles,
         startingPoints: kCgtCantabStartingPoints,
         decisionWindowMs: 0,
+        betStepDurationMs: 5000,
         practiceTrials: 4,
       );
 
   static CgtTaskConfig erpFrontal() => CgtTaskConfig(
         presetLabel: 'ERP前额探索',
-        singleTrialsPerBlock: 80,
-        totalBlocks: 2,
+        useCantabRatioLadder: true,
+        ratioCycles: 4,
+        totalBlocks: 1,
+        betStepDurationMs: 1500,
         isiDurationMs: 1200,
         practiceTrials: 6,
         formalShowFeedback: false,
@@ -224,11 +251,14 @@ class CgtPresets {
 
   static CgtTaskConfig quickDebug() => CgtTaskConfig(
         presetLabel: '快速调试',
+        useCantabRatioLadder: false,
         singleTrialsPerBlock: 12,
         practiceTrials: 2,
+        betStepDurationMs: 500,
       );
 
   static CgtTaskConfig erpFrontal5ch() => erpFrontal();
 
-  static List<CgtTaskConfig> all() => [behavioralStandard(), erpFrontal(), quickDebug()];
+  static List<CgtTaskConfig> all() =>
+      [behavioralStandard(), erpFrontal(), quickDebug()];
 }

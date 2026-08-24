@@ -2,6 +2,7 @@
 
 > **实现**：`lib/Pages/stroop_game.dart`、`lib/Pages/stroop_task_config.dart`、`lib/Controller/stroop_behavior_controller.dart`  
 > **对齐**： [EEG_TRIAL_ALIGNMENT_README.md](EEG_TRIAL_ALIGNMENT_README.md)（JSON epoch ms + CSV，不用 `event.edf` trial 码）
+> **数据版本**：paradigm 2.0 / schema 2
 
 ---
 
@@ -37,7 +38,14 @@
 | 试次结束 | `trialEnd` | +compMs |
 | RT | `rt` | stimulus→response，导出时 −compMs |
 
-另有：`condition`（congruent/incongruent）、`word`、`inkColorId`、`responseColorId`、`isPractice`、`blockIndex`。
+`stimulusOffset` 是实际状态切换时间，不再用“onset + 计划呈现时长”推算。`stimulusOffsetSource` 区分：
+
+- `response_terminated_post_frame`：可见期内作答，作答使刺激消失后在实际绘制帧记录；
+- `display_timer_post_frame`：显示定时结束后的实际绘制帧；
+- `timeout_terminated_post_frame`：刺激仍可见时反应窗超时，实际隐藏后的绘制帧；
+- `trial_termination_fallback`：异常情况下以试次结束兜底。
+
+另有：`actualStimulusDurationMs`、`outcomeLabel`（correct/error/miss）及 `phaseMarkers[]`。RT 汇总只纳入正式、正确且有 RT 的反应，错误反应 RT 仍保留在 trial 原始数据中但不进入条件均值。
 
 ---
 
@@ -45,6 +53,7 @@
 
 | 预设 | 正式 | Block | ISI | 练习 |
 |------|------|-------|-----|------|
+| 基础版（约24分钟组合） | 96 | 1 | 400ms | 8 |
 | 行为学标准(C组) | 72 | 1 | 500ms | 16 |
 | ERP前额探索 | 96 | 2 | 1200ms | 12 |
 | 快速调试 | 40 | 1 | 500ms | 8 |

@@ -34,7 +34,7 @@
 | 威斯康星分类 | `lib/Pages/wcst_combined_rpt.dart` | `WcstCombinedReportView` | LineSeries 滚动准确率 |
 | 工作记忆 | `lib/Pages/nback_combined_rpt.dart` | `NbackCombinedReportView` | CategoryStat RT 分布 |
 | 空间工作记忆 | `lib/Pages/swm_combined_rpt.dart` | `SwmCombinedReportView` | LineSeries 负荷错误 |
-| 配对联结学习 | `lib/Pages/pal_combined_rpt.dart` | `PalCombinedReportView` | LineSeries 负荷准确率 |
+| 配对联结学习 | `lib/Pages/pal_combined_rpt.dart` | `PalCombinedReportView` | LineSeries 各负荷首次正确率 + 原始错误 |
 | 延迟匹配 | `lib/Pages/dms_combined_rpt.dart` | `DmsCombinedReportView` | LineSeries 延迟准确率 |
 | 数字哨兵 | `lib/Pages/rvp_combined_rpt.dart` | `RvpCombinedReportView` | LineSeries Block 命中率 |
 | 多目标追踪 | `lib/Pages/mot_combined_rpt.dart` | `MotCombinedReportView` | LineSeries 负荷 F1 |
@@ -45,7 +45,7 @@
 | 反应时间 | `lib/Pages/rt_combined_rpt.dart` | `RtCombinedReportView` | rtTrend |
 | 运动控制 | `lib/Pages/motor_combined_rpt.dart` | `MotorCombinedReportView` | rtTrend |
 | 剑桥袜袋 | `lib/Pages/soc_combined_rpt.dart` | `SocCombinedReportView` | LineSeries 双轴难度 |
-| 瑞文矩阵 | `lib/Pages/raven_combined_rpt.dart` | `RavenCombinedReportView` | LineSeries 双轴难度 |
+| 渐进矩阵推理 | `lib/Pages/raven_combined_rpt.dart` | `RavenCombinedReportView` | A–E组原始正确率/正确RT双轴；无官方常模换算 |
 
 **标杆 UX（优先参考）**：Go/No-Go、Flanker、Stroop、SST、N-back。
 
@@ -69,7 +69,7 @@
 ## 4. 与设计表差异（已知）
 
 - 设计表「行为图表1」里的小提琴/雨云等，共享壳用结局条近似，未全量实现。
-- PAL 图表2 设计为热图，当前实现为负荷准确率折线。
+- PAL 图表2 当前为首次正确率与原始错误双轴折线；位置混淆热图可由 schema 3 的 `correctBoxIndex × selectedBoxIndex` 离线生成。
 - Go/No-Go 仍为独立报告壳，图表2 尚未迁到共享 `behaviorChart2`。
 - CGT「冲动控制 / Delay Aversion」任务未支持时用非遗漏率近似。
 

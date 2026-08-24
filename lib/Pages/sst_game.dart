@@ -142,14 +142,7 @@ class SSTPage extends StatelessWidget {
   const SSTPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final fromSetting = context.watch<GlobalState>().fromSetting;
-    if (fromSetting) {
-      return const SSTConfigurationView();
-    }
-    // 正式评估入口：直接进入教学说明页，跳过参数配置
-    return SSTTutorialView(config: SSTTaskConfig());
-  }
+  Widget build(BuildContext context) => const SSTConfigurationView();
 }
 
 class SSTConfigurationView extends StatefulWidget {
@@ -167,6 +160,7 @@ class _SSTConfigurationViewState extends State<SSTConfigurationView> {
     bool fromSetting = context.watch<GlobalState>().fromSetting;
 
     return Scaffold(
+      appBar: AppBar(title: const Text('停止信号 (SST)')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -389,7 +383,7 @@ class _SSTConfigurationViewState extends State<SSTConfigurationView> {
                 child: ElevatedButton(
                   onPressed: () {
                     if (fromSetting) {
-                      EasyLoading.showToast("参数已保存");
+                      EasyLoading.showToast('参数已保存');
                     } else {
                       _startTutorial();
                     }
@@ -403,7 +397,7 @@ class _SSTConfigurationViewState extends State<SSTConfigurationView> {
                     elevation: 2,
                   ),
                   child: Text(
-                    fromSetting ? "保存" : "进入测评说明",
+                    fromSetting ? '保存配置' : '下一步：说明',
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,

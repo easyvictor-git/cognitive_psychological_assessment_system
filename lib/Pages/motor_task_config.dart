@@ -127,7 +127,9 @@ class MotorTaskConfig {
   int get trialsPerBlockLadder {
     if (isScreening) return formalTrialsPerBlock;
     if (useCantabFittsGrid) {
-      return kMotorCantabTargetSizesDp.length * kMotorCantabDistancesDp.length * repsPerCombo;
+      return kMotorCantabTargetSizesDp.length *
+          kMotorCantabDistancesDp.length *
+          repsPerCombo;
     }
     switch (difficultyScheduleMode) {
       case MotorDifficultyScheduleMode.single:
@@ -163,8 +165,11 @@ class MotorTaskConfig {
       '${enablePractice ? " + 练习 $practiceTrials" : ""}';
 
   (double x, double y) _randomTargetNorm(Random rng) {
-    final m = kMotorScreeningMarginNorm;
-    return (m + rng.nextDouble() * (1 - 2 * m), m + rng.nextDouble() * (1 - 2 * m));
+    const m = kMotorScreeningMarginNorm;
+    return (
+      m + rng.nextDouble() * (1 - 2 * m),
+      m + rng.nextDouble() * (1 - 2 * m)
+    );
   }
 
   List<MotorTrialSpec> buildFullSchedule({int? shuffleSeed}) {
@@ -183,7 +188,8 @@ class MotorTaskConfig {
       );
     }
 
-    MotorTrialSpec fittsTrial(bool practice, int block, double size, double dist) {
+    MotorTrialSpec fittsTrial(
+        bool practice, int block, double size, double dist) {
       const homeX = 0.5;
       const homeY = 0.82;
       final angle = rng.nextDouble() * 2 * pi;
@@ -307,25 +313,32 @@ class MotorTaskConfig {
       minDifficultyLevel: (json['minDifficultyLevel'] as num?)?.toInt() ?? 1,
       maxDifficultyLevel: (json['maxDifficultyLevel'] as num?)?.toInt() ?? 3,
       difficultyStep: (json['difficultyStep'] as num?)?.toInt() ?? 1,
-      trialsPerDifficultyLevel: (json['trialsPerDifficultyLevel'] as num?)?.toInt() ?? 10,
-      singleDifficultyLevel: (json['singleDifficultyLevel'] as num?)?.toInt() ?? 2,
-      singleTrialsPerBlock: (json['singleTrialsPerBlock'] as num?)?.toInt() ?? 30,
+      trialsPerDifficultyLevel:
+          (json['trialsPerDifficultyLevel'] as num?)?.toInt() ?? 10,
+      singleDifficultyLevel:
+          (json['singleDifficultyLevel'] as num?)?.toInt() ?? 2,
+      singleTrialsPerBlock:
+          (json['singleTrialsPerBlock'] as num?)?.toInt() ?? 30,
       customDifficultyLevels: (json['customDifficultyLevels'] as List?)
               ?.map((e) => (e as num).toInt())
               .toList() ??
           [1, 2, 3],
       totalBlocks: (json['totalBlocks'] as num?)?.toInt() ?? 1,
       enablePractice: json['enablePractice'] as bool? ?? true,
-      practiceTrials: (json['practiceTrials'] as num?)?.toInt() ?? kMotorScreeningPracticeTrialsDefault,
-      formalTrialsPerBlock:
-          (json['formalTrialsPerBlock'] as num?)?.toInt() ?? kMotorScreeningFormalTrialsDefault,
+      practiceTrials: (json['practiceTrials'] as num?)?.toInt() ??
+          kMotorScreeningPracticeTrialsDefault,
+      formalTrialsPerBlock: (json['formalTrialsPerBlock'] as num?)?.toInt() ??
+          kMotorScreeningFormalTrialsDefault,
       fixationDurationMs: (json['fixationDurationMs'] as num?)?.toInt() ?? 400,
       responseWindowMs: (json['responseWindowMs'] as num?)?.toInt() ?? 5000,
       isiDurationMs: (json['isiDurationMs'] as num?)?.toInt() ?? 400,
-      targetDiameterDp: (json['targetDiameterDp'] as num?)?.toDouble() ?? kMotorScreeningTargetDp,
-      baseTargetDiameterDp: (json['baseTargetDiameterDp'] as num?)?.toDouble() ?? 64,
+      targetDiameterDp: (json['targetDiameterDp'] as num?)?.toDouble() ??
+          kMotorScreeningTargetDp,
+      baseTargetDiameterDp:
+          (json['baseTargetDiameterDp'] as num?)?.toDouble() ?? 64,
       useCantabFittsGrid: json['useCantabFittsGrid'] as bool? ?? false,
-      repsPerCombo: (json['repsPerCombo'] as num?)?.toInt() ?? kMotorCantabRepsPerCombo,
+      repsPerCombo:
+          (json['repsPerCombo'] as num?)?.toInt() ?? kMotorCantabRepsPerCombo,
       practiceShowFeedback: json['practiceShowFeedback'] as bool? ?? true,
       formalShowFeedback: json['formalShowFeedback'] as bool? ?? false,
       presetLabel: json['presetLabel'] as String? ?? '',
@@ -362,6 +375,21 @@ class MotorTaskConfig {
 
 class MotorPresets {
   MotorPresets._();
+
+  /// 基础组合中的触控/运动质控项；不计入六个核心认知范式预算。
+  static MotorTaskConfig basicBattery() => MotorTaskConfig(
+        presetLabel: '基础版（辅助项）',
+        paradigmMode: MotorParadigmMode.screening,
+        formalTrialsPerBlock: kMotorScreeningFormalTrialsDefault,
+        totalBlocks: 1,
+        practiceTrials: kMotorScreeningPracticeTrialsDefault,
+        fixationDurationMs: 300,
+        responseWindowMs: 3000,
+        isiDurationMs: 300,
+        targetDiameterDp: kMotorScreeningTargetDp,
+        useCantabFittsGrid: false,
+        formalShowFeedback: false,
+      );
 
   /// CANTAB 运动筛查（默认）：随机位置十字，测 RT + 空间误差。
   static MotorTaskConfig cantabScreening() => MotorTaskConfig(
@@ -400,5 +428,11 @@ class MotorPresets {
 
   static MotorTaskConfig erpFrontal5ch() => erpFrontal();
 
-  static List<MotorTaskConfig> all() => [cantabScreening(), fittsGrid(), erpFrontal(), quickDebug()];
+  static List<MotorTaskConfig> all() => [
+        basicBattery(),
+        cantabScreening(),
+        fittsGrid(),
+        erpFrontal(),
+        quickDebug(),
+      ];
 }

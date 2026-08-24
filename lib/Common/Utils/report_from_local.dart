@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:cognitive_psychological_assessment_system/Common/Algorithms/paradigm_display_eeg.dart';
+import 'package:cognitive_psychological_assessment_system/Common/Utils/session_data_catalog.dart';
 import 'package:flutter/material.dart';
 
 import '../../Controller/cgt_behavior_controller.dart';
@@ -43,8 +45,6 @@ import '../../Pages/stroop_combined_rpt.dart';
 import '../../Pages/swm_combined_rpt.dart';
 import '../../Pages/tmt_combined_rpt.dart';
 import '../../Pages/wcst_combined_rpt.dart';
-import '../Algorithms/paradigm_display_eeg.dart';
-import 'session_data_catalog.dart';
 
 /// 从本地行为学 JSON 重建打印用报告模型，并尽量处理本地 EEG。
 class ReportFromLocal {
@@ -370,7 +370,8 @@ class ReportFromLocal {
     );
   }
 
-  static StroopReportData _stroop(Map<String, dynamic> raw, SessionDataRecord r) {
+  static StroopReportData _stroop(
+      Map<String, dynamic> raw, SessionDataRecord r) {
     final h = _hdr(raw, r);
     final trials = h.trials.map(_stroopTrial).toList();
     return StroopReportData(
@@ -397,7 +398,8 @@ class ReportFromLocal {
     );
   }
 
-  static StroopTrialData _stroopTrial(Map<String, dynamic> m) => StroopTrialData(
+  static StroopTrialData _stroopTrial(Map<String, dynamic> m) =>
+      StroopTrialData(
         trialIndex: asInt(m['trialIndex']),
         blockIndex: asInt(m['blockIndex'], 1),
         isPractice: asBool(m['isPractice']),
@@ -416,9 +418,21 @@ class ReportFromLocal {
         trialEnd: asInt(m['trialEnd']),
         rt: asIntN(m['rt']),
         trialSeed: asInt(m['trialSeed']),
+        outcomeLabel: asStr(m['outcomeLabel']),
+        stimulusOffsetSource:
+            asStr(m['stimulusOffsetSource'], 'legacy_unknown'),
+        actualStimulusDurationMs: asIntN(m['actualStimulusDurationMs']),
+        phaseMarkers: asMapList(m['phaseMarkers'])
+            .map((e) => StroopPhaseMarker(
+                  phase: asStr(e['phase']),
+                  onsetMs: asInt(e['onsetMs']),
+                  meta: e['meta'] is Map ? asMap(e['meta']) : null,
+                ))
+            .toList(),
       );
 
-  static GonogoReportData _gonogo(Map<String, dynamic> raw, SessionDataRecord r) {
+  static GonogoReportData _gonogo(
+      Map<String, dynamic> raw, SessionDataRecord r) {
     final h = _hdr(raw, r);
     final trials = h.trials.map(_gonogoTrial).toList();
     return GonogoReportData(
@@ -461,10 +475,23 @@ class ReportFromLocal {
       fixationOnset: asIntN(m['fixationOnset']),
       stimulusOnset: asInt(m['stimulusOnset']),
       stimulusOffset: asIntN(m['stimulusOffset']),
+      stimulusOffsetSource: asStr(m['stimulusOffsetSource'], 'legacy_unknown'),
       responseOnset: asIntN(m['responseOnset']),
       trialEnd: asInt(m['trialEnd']),
       rt: asIntN(m['rt']),
       trialSeed: asInt(m['trialSeed']),
+      outcomeLabel: asStrN(m['outcomeLabel']),
+      responseCount:
+          asInt(m['responseCount'], asBool(m['userResponded']) ? 1 : 0),
+      actualStimulusDurationMs: asIntN(m['actualStimulusDurationMs']),
+      onsetToOnsetMs: asIntN(m['onsetToOnsetMs']),
+      phaseMarkers: asMapList(m['phaseMarkers'])
+          .map((e) => GonogoPhaseMarker(
+                phase: asStr(e['phase']),
+                onsetMs: asInt(e['onsetMs']),
+                meta: e['meta'] is Map ? asMap(e['meta']) : null,
+              ))
+          .toList(),
     );
   }
 
@@ -577,8 +604,33 @@ class ReportFromLocal {
         isPerseverative: asBool(m['isPerseverative']),
         cardOnset: asIntN(m['cardOnset']),
         responseOnset: asIntN(m['responseOnset']),
+        feedbackOnset: asIntN(m['feedbackOnset']),
+        feedbackOffset: asIntN(m['feedbackOffset']),
         feedbackEnd: asIntN(m['feedbackEnd']),
+        trialEnd: asIntN(m['trialEnd']),
         rt: asIntN(m['rt']),
+        previousRule: asStrN(m['previousRule']),
+        nextRule: asStr(m['nextRule'], asStr(m['rule'])),
+        ruleSwitched: asBool(m['ruleSwitched']),
+        categoryIndexBefore: asInt(m['categoryIndexBefore'], 1),
+        categoriesCompletedAfter: asInt(m['categoriesCompletedAfter']),
+        consecutiveCorrectBefore: asInt(m['consecutiveCorrectBefore']),
+        consecutiveCorrectAfter: asInt(m['consecutiveCorrectAfter']),
+        responseCard: asMap(m['responseCard']),
+        selectedKeyCard: asMap(m['selectedKeyCard']),
+        matchingDimensions: (m['matchingDimensions'] as List?)
+                ?.map((e) => e.toString())
+                .toList(growable: false) ??
+            const [],
+        deckSeed: asInt(m['deckSeed']),
+        feedbackShown: asBool(m['feedbackShown'], true),
+        phaseMarkers: asMapList(m['phaseMarkers'])
+            .map((e) => WcstPhaseMarker(
+                  phase: asStr(e['phase']),
+                  onsetMs: asInt(e['onsetMs']),
+                  meta: e['meta'] is Map ? asMap(e['meta']) : null,
+                ))
+            .toList(),
       );
 
   static NbackReportData _nback(Map<String, dynamic> raw, SessionDataRecord r) {
@@ -623,6 +675,24 @@ class ReportFromLocal {
         trialEnd: asInt(m['trialEnd']),
         rt: asIntN(m['rt']),
         trialSeed: asInt(m['trialSeed']),
+        segmentIndex: asInt(m['segmentIndex']),
+        positionInSegment: asInt(m['positionInSegment']),
+        lureType: asStr(m['lureType'], 'legacy_unknown'),
+        lureDistance: asIntN(m['lureDistance']),
+        comparisonLetter: asStrN(m['comparisonLetter']),
+        outcomeLabel: asStr(m['outcomeLabel']),
+        soaFromPreviousMs: asIntN(m['soaFromPreviousMs']),
+        scheduledStimulusOnsetIntervalMs:
+            asInt(m['scheduledStimulusOnsetIntervalMs']),
+        actualStimulusDurationMs: asIntN(m['actualStimulusDurationMs']),
+        responseTerminatedTrial: asBool(m['responseTerminatedTrial'], true),
+        phaseMarkers: asMapList(m['phaseMarkers'])
+            .map((e) => NbackPhaseMarker(
+                  phase: asStr(e['phase']),
+                  onsetMs: asInt(e['onsetMs']),
+                  meta: e['meta'] is Map ? asMap(e['meta']) : null,
+                ))
+            .toList(),
       );
 
   static SwmReportData _swm(Map<String, dynamic> raw, SessionDataRecord r) {
@@ -649,21 +719,49 @@ class ReportFromLocal {
         tokensFound: asInt(m['tokensFound']),
         withinErrors: asInt(m['withinErrors']),
         betweenErrors: asInt(m['betweenErrors']),
+        doubleErrors: asInt(m['doubleErrors']),
+        totalErrors: asIntN(m['totalErrors']),
         strategyScore: asInt(m['strategyScore']),
         completed: asBool(m['completed']),
         timedOut: asBool(m['timedOut']),
         fixationOnset: asIntN(m['fixationOnset']),
-        searchDisplayOnset:
-            asIntN(m['searchDisplayOnset'] ?? m['searchOnset']),
+        searchDisplayOnset: asIntN(m['searchDisplayOnset'] ?? m['searchOnset']),
         firstTouchOnset: asIntN(m['firstTouchOnset']),
         trialEnd: asInt(m['trialEnd']),
         durationMs: asIntN(m['durationMs']),
         trialSeed: asInt(m['trialSeed']),
+        touches: asMapList(m['touches'])
+            .map((e) => SwmTouchRecord(
+                  boxIndex: asInt(e['boxIndex']),
+                  timestampMs: asInt(e['timestampMs']),
+                  outcome: asStr(e['outcome']),
+                  searchIndex: asIntN(e['searchIndex']),
+                  tokenIndex: asIntN(e['tokenIndex']),
+                  isSearchStart: asBool(e['isSearchStart']),
+                ))
+            .toList(),
+        phaseMarkers: asMapList(m['phaseMarkers'])
+            .map((e) => SwmPhaseMarker(
+                  phase: asStr(e['phase']),
+                  onsetMs: asInt(e['onsetMs']),
+                  meta: e['meta'] is Map ? asMap(e['meta']) : null,
+                ))
+            .toList(),
+        boxPositions: (m['boxPositions'] as List? ?? const [])
+            .whereType<List>()
+            .map((e) => e.map((v) => asDouble(v)).toList())
+            .toList(),
+        boxColorsArgb: asIntList(m['boxColorsArgb']),
+        tokenBoxSequence: asIntList(m['tokenBoxSequence']),
+        searchStartBoxes: asIntList(m['searchStartBoxes']),
       );
 
   static PalReportData _pal(Map<String, dynamic> raw, SessionDataRecord r) {
     final h = _hdr(raw, r);
     final trials = h.trials.map(_palTrial).toList();
+    final stageAttempts = asMapList(
+      raw['stage_attempt_data'] ?? raw['stageAttempts'],
+    ).map(PalStageAttemptData.fromJson).toList();
     return PalReportData(
       recordId: h.recordId,
       guineaPigId: h.guineaPigId,
@@ -677,6 +775,8 @@ class ReportFromLocal {
       ),
       sessionMeta: h.sessionMeta,
       trials: trials,
+      stageAttempts: stageAttempts,
+      summary: asMap(raw['summary']),
       accuracy: asDoubleN(raw['accuracy']) ??
           PalBehaviorController.computeAccuracy(trials),
     );
@@ -687,9 +787,19 @@ class ReportFromLocal {
         blockIndex: asInt(m['blockIndex'], 1),
         isPractice: asBool(m['isPractice']),
         stageId: asStr(m['stageId']),
-        pairCount: asInt(m['pairCount'], 2),
-        recallIndexInStage: asInt(m['recallIndexInStage']),
-        cueBoxIndex: asInt(m['cueBoxIndex']),
+        stageAttemptId: asStr(m['stageAttemptId']),
+        stageIndexInBlock: asInt(m['stageIndexInBlock']),
+        patternCount: asInt(m['patternCount'] ?? m['pairCount'], 2),
+        boxCount: asInt(
+          m['boxCount'],
+          asInt(m['pairCount'], 2) * 2,
+        ),
+        attemptIndex: asInt(m['attemptIndex'], 1),
+        recallOrderIndex: asInt(
+          m['recallOrderIndex'] ?? m['recallIndexInStage'],
+        ),
+        patternId: asInt(m['patternId'] ?? m['recallIndexInStage']),
+        patternSeed: asInt(m['patternSeed'] ?? m['trialSeed']),
         correctBoxIndex: asInt(m['correctBoxIndex']),
         selectedBoxIndex: asIntN(m['selectedBoxIndex']),
         isCorrect: asBool(m['isCorrect']),
@@ -697,11 +807,18 @@ class ReportFromLocal {
         fixationOnset: asIntN(m['fixationOnset']),
         encodingOnset: asIntN(m['encodingOnset']),
         encodingEndOnset: asIntN(m['encodingEndOnset']),
+        retentionOnset: asIntN(m['retentionOnset']),
         recallOnset: asIntN(m['recallOnset']),
+        responseEnabledOnset: asIntN(m['responseEnabledOnset']),
         responseOnset: asIntN(m['responseOnset']),
+        feedbackOnset: asIntN(m['feedbackOnset']),
         trialEnd: asInt(m['trialEnd']),
         rt: asIntN(m['rt']),
-        trialSeed: asInt(m['trialSeed']),
+        decisionRt: asIntN(m['decisionRt']),
+        stageSeed: asInt(m['stageSeed'] ?? m['trialSeed']),
+        patternVisualSpecification: asMap(m['patternVisualSpecification']),
+        phaseMarkers:
+            asMapList(m['phaseMarkers']).map(PalPhaseMarker.fromJson).toList(),
       );
 
   static DmsReportData _dms(Map<String, dynamic> raw, SessionDataRecord r) {
@@ -744,9 +861,8 @@ class ReportFromLocal {
         testShape: asStr(m['testShape']),
         testColor: asInt(m['testColor']),
         isMatch: asBool(m['isMatch']),
-        userSaidMatch: m['userSaidMatch'] == null
-            ? null
-            : asBool(m['userSaidMatch']),
+        userSaidMatch:
+            m['userSaidMatch'] == null ? null : asBool(m['userSaidMatch']),
         isCorrect: asBool(m['isCorrect']),
         isMiss: asBool(m['isMiss']),
         fixationOnset: asIntN(m['fixationOnset']),
@@ -785,6 +901,10 @@ class ReportFromLocal {
       hitCount: hits,
       missCount: misses,
       falseAlarmCount: fa,
+      correctRejectionCount: asInt(
+        raw['correct_rejection_count'],
+        trials.where((t) => t.trialType == 'correct_rejection').length,
+      ),
       totalBlocks: asInt(raw['total_blocks'], 1),
       sessionMeta: h.sessionMeta,
       trials: trials,
@@ -804,6 +924,30 @@ class ReportFromLocal {
         trialEnd: asIntN(m['trialEnd']),
         rt: asIntN(m['rt']),
         globalDigitIndex: asInt(m['globalDigitIndex']),
+        segmentIndex: asInt(m['segmentIndex']),
+        positionInSegment: asInt(m['positionInSegment']),
+        sequenceWindowKey: asStrN(m['sequenceWindowKey']),
+        isScorableSequence: m.containsKey('isScorableSequence')
+            ? asBool(m['isScorableSequence'])
+            : null,
+        digit: asIntN(m['digit']),
+        targetSequenceHit: asInt(m['targetSequenceHit']),
+        isTargetAnchor: m.containsKey('isTargetAnchor')
+            ? asBool(m['isTargetAnchor'])
+            : null,
+        soaMs: asInt(m['soaMs']),
+        digitDisplayMs: asInt(m['digitDisplayMs']),
+        isiDurationMs: asInt(m['isiDurationMs']),
+        streamSeed: asInt(m['streamSeed']),
+        actualSoaMs: asIntN(m['actualSoaMs']),
+        responseOnsets: asIntList(m['responseOnsets']),
+        phaseMarkers: asMapList(m['phaseMarkers'])
+            .map((e) => RvpPhaseMarker(
+                  phase: asStr(e['phase']),
+                  onsetMs: asInt(e['onsetMs']),
+                  meta: e['meta'] is Map ? asMap(e['meta']) : null,
+                ))
+            .toList(),
       );
 
   static MOTReportData _mot(Map<String, dynamic> raw, SessionDataRecord r) {
@@ -849,7 +993,31 @@ class ReportFromLocal {
         trialEnd: asInt(m['trialEnd']),
         rt: asIntN(m['rt']),
         trialSeed: asInt(m['trialSeed']),
-        clicks: const [],
+        clicks: asMapList(m['clicks'])
+            .map((e) => MOTTrialClickData(
+                  time: asInt(e['time']),
+                  ballId: asInt(e['ballId']),
+                  selected: asBool(e['selected']),
+                ))
+            .toList(),
+        trajectorySampleIntervalMs: asInt(m['trajectorySampleIntervalMs'], 50),
+        physicsVersion: asStr(m['physicsVersion'], 'legacy_unknown'),
+        playArea: asMap(m['playArea']),
+        trajectory: asMapList(m['trajectory'])
+            .map((frame) => MOTTrajectoryFrameData(
+                  epochMs: asInt(frame['epochMs']),
+                  timeFromMotionOnsetMs: asInt(frame['timeFromMotionOnsetMs']),
+                  balls: asMapList(frame['balls'])
+                      .map((ball) => MOTBallStateData(
+                            ballId: asInt(ball['ballId']),
+                            xNorm: asDouble(ball['xNorm']),
+                            yNorm: asDouble(ball['yNorm']),
+                            vxNormPerSec: asDouble(ball['vxNormPerSec']),
+                            vyNormPerSec: asDouble(ball['vyNormPerSec']),
+                          ))
+                      .toList(),
+                ))
+            .toList(),
       );
 
   static DotProbeReportData _dotprobe(
@@ -987,28 +1155,54 @@ class ReportFromLocal {
         raw['final_points'],
         trials.isEmpty ? 0 : trials.last.pointsAfter,
       ),
+      assessmentBlockFinalPoints: asMap(raw['assessment_block_final_points'])
+          .map((key, value) => MapEntry(asInt(key), asInt(value))),
     );
   }
 
   static CgtTrialData _cgtTrial(Map<String, dynamic> m) => CgtTrialData(
         trialIndex: asInt(m['trialIndex']),
         blockIndex: asInt(m['blockIndex'], 1),
+        assessmentBlockIndex: asInt(m['assessmentBlockIndex']),
         isPractice: asBool(m['isPractice']),
         redCount: asInt(m['redCount']),
         blueCount: asInt(m['blueCount']),
+        tokenBoxIndex: asInt(m['tokenBoxIndex'], -1),
         winningColor: asStr(m['winningColor'], 'red'),
         betAmount: asIntN(m['betAmount']),
+        betPercent: asIntN(m['betPercent']),
+        betOptionIndex: asIntN(m['betOptionIndex']),
+        betAscending: asBool(m['betAscending'], true),
+        autoSelectedBet: asBool(m['autoSelectedBet']),
+        availableBetPercents: asIntList(m['availableBetPercents']),
         chosenColor: asStrN(m['chosenColor']),
         won: m['won'] == null ? null : asBool(m['won']),
         pointsAfter: asInt(m['pointsAfter']),
+        pointsBefore: asInt(m['pointsBefore']),
         isMiss: asBool(m['isMiss']),
         fixationOnset: asIntN(m['fixationOnset']),
         decisionOnset: asIntN(m['decisionOnset']),
+        colorResponseOnset: asIntN(m['colorResponseOnset']),
+        bettingOnset: asIntN(m['bettingOnset']),
         responseOnset: asIntN(m['responseOnset']),
         outcomeOnset: asIntN(m['outcomeOnset']),
+        outcomeOffset: asIntN(m['outcomeOffset']),
         trialEnd: asInt(m['trialEnd']),
         rt: asIntN(m['rt']),
+        colorDecisionRt: asIntN(m['colorDecisionRt']),
+        betDecisionRt: asIntN(m['betDecisionRt']),
         trialSeed: asInt(m['trialSeed']),
+        majorityColor: asStrN(m['majorityColor']),
+        choseMajority:
+            m['choseMajority'] == null ? null : asBool(m['choseMajority']),
+        chosenProbability: asDoubleN(m['chosenProbability']),
+        phaseMarkers: asMapList(m['phaseMarkers'])
+            .map((e) => CgtPhaseMarker(
+                  phase: asStr(e['phase']),
+                  onsetMs: asInt(e['onsetMs']),
+                  meta: e['meta'] is Map ? asMap(e['meta']) : null,
+                ))
+            .toList(),
       );
 
   static RtReportData _rt(Map<String, dynamic> raw, SessionDataRecord r) {
@@ -1170,6 +1364,32 @@ class ReportFromLocal {
         trialEnd: asInt(m['trialEnd']),
         rt: asIntN(m['rt']),
         trialSeed: asInt(m['trialSeed']),
+        protocolId: m['protocolId']?.toString() ?? 'legacy_unknown',
+        generatorVersion: m['generatorVersion']?.toString() ?? 'legacy_unknown',
+        itemId: m['itemId']?.toString() ?? '',
+        setLabel: m['setLabel']?.toString() ?? '',
+        withinSetIndex: asInt(m['withinSetIndex']),
+        matrixDimension: asInt(m['matrixDimension'], 3),
+        choiceCount: asInt(m['choiceCount'], 6),
+        logicRules: (m['logicRules'] as List?)
+                ?.map((e) => e.toString())
+                .toList(growable: false) ??
+            const [],
+        activeAttributes: (m['activeAttributes'] as List?)
+                ?.map((e) => e.toString())
+                .toList(growable: false) ??
+            const [],
+        configuration: m['configuration']?.toString() ?? 'legacy_unknown',
+        itemSeed: asInt(m['itemSeed'], asInt(m['trialSeed'])),
+        stimulusSignature: m['stimulusSignature']?.toString() ?? '',
+        itemSpecification: asMap(m['itemSpecification']),
+        phaseMarkers: asMapList(m['phaseMarkers'])
+            .map((e) => RavenPhaseMarker(
+                  phase: asStr(e['phase']),
+                  onsetMs: asInt(e['onsetMs']),
+                  meta: e['meta'] is Map ? asMap(e['meta']) : null,
+                ))
+            .toList(),
       );
 
   static ParadigmDisplayReportModel _generic(
@@ -1179,8 +1399,7 @@ class ReportFromLocal {
     String? eegErr,
   ]) {
     final trials = trialMaps(raw);
-    final formal =
-        trials.where((t) => !asBool(t['isPractice'])).toList();
+    final formal = trials.where((t) => !asBool(t['isPractice'])).toList();
     final pool = formal.isEmpty ? trials : formal;
     final correct = pool.where((t) => asBool(t['isCorrect'])).length;
     final acc = pool.isEmpty ? 0.0 : correct / pool.length;
@@ -1191,6 +1410,10 @@ class ReportFromLocal {
         .toList();
     final med = medianOf(rts);
     final cv = cvOf(rts);
+    final missRate = pool.isEmpty
+        ? 0.0
+        : pool.where((t) => asBool(t['isMiss'])).length / pool.length;
+    final omissionControl = 1.0 - missRate;
     final axes = [
       DisplayRadarAxis(
         label: '反应准确',
@@ -1214,6 +1437,19 @@ class ReportFromLocal {
           higherIsBetter: false,
         ),
       ),
+      DisplayRadarAxis(
+        label: '漏答控制',
+        score: referencePercentile(omissionControl, mean: 0.95, sd: 0.05),
+      ),
+      DisplayRadarAxis(
+        label: '综合效率',
+        score: referencePercentile(
+          acc <= 0 ? 800 : (med <= 0 ? 500 : med) / acc,
+          mean: 600,
+          sd: 150,
+          higherIsBetter: false,
+        ),
+      ),
     ];
     return ParadigmDisplayReportModel(
       title: '${record.paradigmTitle} 评估报告',
@@ -1227,9 +1463,8 @@ class ReportFromLocal {
       radarAxes: axes,
       insightPrimary:
           '本范式暂用通用行为摘要。正式试次 ${pool.length}，正确率 ${(acc * 100).toStringAsFixed(1)}%。',
-      insightEeg: eeg == null
-          ? (eegErr ?? '本地无脑电或未能处理。')
-          : '已纳入脑电地形图、ERP 与时频功率。',
+      insightEeg:
+          eeg == null ? (eegErr ?? '本地无脑电或未能处理。') : '已纳入脑电地形图、ERP 与时频功率。',
       outcomeTitle: '反应结局',
       outcomes: [
         DisplayOutcomeRow(

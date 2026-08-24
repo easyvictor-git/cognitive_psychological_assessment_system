@@ -41,7 +41,7 @@
 | `minSeparationDiameter` | 2.0 | 球心最小间距 ≥ 2 倍球径 |
 | `presetLabel` | '' | 临床预设名（写入 session meta） |
 
-**预设**：`MOTPresets.behavioralStandard()`、`erpExploration()`、`quickScreening()`、`highLoadFixed()`。
+**预设**：`MOTPresets.basicBattery()`（8 球、2/3/4 目标、每负荷 4 试、8 s 追踪）、`behavioralStandard()`、`erpExploration()`、`quickScreening()`、`highLoadFixed()`。
 
 **试次序列**：`MOTTaskConfig.buildFormalLoadSequence()`；练习负荷由 `practiceTargetLoad` 决定（不再写死 2）。
 
@@ -150,6 +150,11 @@
 | `targetLoad` | 2 / 3 / 4 / 5 |
 | `trialSeed` | 本试次运动轨迹随机种子 |
 | `isPractice` | 是否练习试次 |
+| `trajectory[]` | 运动期间每 50 ms 一帧；每帧含 epoch、距 motion onset 时间及所有球的位置/速度 |
+| `playArea` | 运动区域像素边界与坐标系说明 |
+| `physicsVersion` | 碰撞/边界物理实现版本；用于识别跨版本差异 |
+
+轨迹中的 `xNorm/yNorm` 以 play area 左上角为原点并归一化到 0–1；`vxNormPerSec/vyNormPerSec` 为每秒相对 play area 尺寸。离线复核优先使用实际 `trajectory`，不再假定 `trialSeed` 能跨 Flutter、设备尺寸或物理版本单独复现完全相同的路径。
 
 ### 5.3 会话 / 设备 meta（`trials_data.meta` 或报告顶层）
 
@@ -157,7 +162,7 @@
 |------|------|
 | `sessionId` | 会话 epoch ms |
 | `paradigmName` | `MOT` |
-| `paradigmVersion` | 如 `1.0` |
+| `paradigmVersion` | `2.0`（schema 2） |
 | `stimulusLayout` | `fullField`（全视野） |
 | `totalBalls` | 8 |
 | `cueDurationMs` / `trackingDurationMs` | 与配置一致 |
@@ -230,6 +235,14 @@ class MOTTrialResult {
   "trialSeed": 842911,
   "clicks": [
     { "time": 1730000010950, "ballId": 0, "selected": true }
+  ],
+  "trajectorySampleIntervalMs": 50,
+  "physicsVersion": "mot_elastic_2d_v1",
+  "playArea": {"coordinateSystem": "play_area_normalized"},
+  "trajectory": [
+    {"epochMs": 1730000002800, "timeFromMotionOnsetMs": 0,
+     "balls": [{"ballId": 0, "xNorm": 0.25, "yNorm": 0.61,
+                 "vxNormPerSec": 0.12, "vyNormPerSec": -0.08}]}
   ]
 }
 ```
@@ -259,7 +272,7 @@ _finishGame()
     ├─ saveToRecordingFolder → <recordingPath>/MOT_<姓名>.json
     └─ uploadToCloud      → t_behavioral_records
            paradigmName: 'MOT'
-           paradigmVersion: '1.0'
+           paradigmVersion: '2.0'
            trialsData: { trials: [...], meta: { ... } }
 ```
 

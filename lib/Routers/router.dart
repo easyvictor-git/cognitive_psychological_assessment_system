@@ -42,6 +42,8 @@ import 'package:cognitive_psychological_assessment_system/Pages/wcst_game.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/sst_game.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/fear_image_task.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/eeg_baseline_game.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/eog_calib_game.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/eeg_record_game.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/mot_game.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -489,6 +491,16 @@ final GoRouter router = GoRouter(
       path: '/eeg_corner_saccade_view',
       builder: (BuildContext context, GoRouterState state) =>
           const EegCornerSaccadePage(),
+    ),
+    GoRoute(
+      path: '/eog_calib_view',
+      builder: (BuildContext context, GoRouterState state) =>
+          const EogCalibPage(),
+    ),
+    GoRoute(
+      path: '/eeg_record_view',
+      builder: (BuildContext context, GoRouterState state) =>
+          const EegRecordPage(),
     ),
     // SWM 空间工作记忆
     GoRoute(

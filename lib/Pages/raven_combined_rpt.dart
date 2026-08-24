@@ -14,70 +14,70 @@ ParadigmDisplayReportModel buildRavenReportModel({
   final formal = report.trials.where((t) => !t.isPractice).toList();
   final correctCount = formal.where((t) => t.isCorrect && !t.isMiss).length;
   // 推理正确：遗漏计为错误
-  final accuracy =
-      formal.isEmpty ? 0.0 : formal.where((t) => t.isCorrect && !t.isMiss).length / formal.length;
+  final accuracy = formal.isEmpty
+      ? 0.0
+      : formal.where((t) => t.isCorrect && !t.isMiss).length / formal.length;
   final correctRts = formal
       .where((t) => t.isCorrect && !t.isMiss && t.rt != null)
       .map((t) => t.rt!.toDouble())
       .toList();
   final medianCorrectRt = medianOf(correctRts);
-
-  final answeredRts = formal
-      .where((t) => !t.isMiss && t.rt != null)
-      .map((t) => t.rt!.toDouble())
-      .toList();
-  final sumRtMin = answeredRts.isEmpty
+  final missRate = formal.isEmpty
       ? 0.0
-      : answeredRts.reduce((a, b) => a + b) / 60000.0;
-  final efficiency = sumRtMin <= 0 ? 0.0 : correctCount / sumRtMin;
-
-  final missRate =
-      formal.isEmpty ? 0.0 : formal.where((t) => t.isMiss).length / formal.length;
+      : formal.where((t) => t.isMiss).length / formal.length;
   final completeness = 1.0 - missRate;
+  double accOf(Iterable<RavenTrialData> xs) {
+    final list = xs.toList();
+    return list.isEmpty
+        ? 0.0
+        : list.where((t) => t.isCorrect).length / list.length;
+  }
 
-  // 难题保持：易→难正确率下降幅度（越大越差）
-  final diffs = formal.map((t) => t.difficulty).toList()..sort();
-  final midDiff = diffs.isEmpty
-      ? 0
-      : diffs[diffs.length ~/ 2];
-  final easy = formal.where((t) => t.difficulty <= midDiff).toList();
-  final hard = formal.where((t) => t.difficulty > midDiff).toList();
-  double accOf(List<RavenTrialData> xs) => xs.isEmpty
-      ? 0.0
-      : xs.where((t) => t.isCorrect && !t.isMiss).length / xs.length;
-  final easyAcc = accOf(easy);
-  final hardAcc = hard.isEmpty ? easyAcc : accOf(hard);
-  final hardDecline = easyAcc - hardAcc;
+  final setLabels = formal
+      .map((t) => t.setLabel.isEmpty ? '未分组' : t.setLabel)
+      .toSet()
+      .toList()
+    ..sort();
 
-  final easyCorrect = easy.where((t) => t.isCorrect && !t.isMiss).length;
-  final hardCorrect = hard.where((t) => t.isCorrect && !t.isMiss).length;
+  final sessionMs = (report.endTime - report.startTime).clamp(1, 1 << 31);
+  final effectiveMin = sessionMs / 60000.0;
+  final efficiency = correctCount / effectiveMin;
+  final difficulties = formal.map((t) => t.difficulty).toSet().toList()
+    ..sort();
+  final difficultyDecline = accuracyDeclineAcrossLoads(
+    difficulties,
+    (d) {
+      final group = formal.where((t) => t.difficulty == d).toList();
+      return accOf(group);
+    },
+  );
 
   final axes = [
     DisplayRadarAxis(
       label: '推理正确',
-      score: referencePercentile(accuracy, mean: 0.70, sd: 0.15),
+      score: referencePercentile(accuracy, mean: 0.72, sd: 0.12),
     ),
     DisplayRadarAxis(
       label: '正确速度',
       score: referencePercentile(
-        medianCorrectRt <= 0 ? 4500 : medianCorrectRt,
-        mean: 4500,
-        sd: 1500,
+        medianCorrectRt <= 0 ? 12000 : medianCorrectRt,
+        mean: 12000,
+        sd: 3500,
         higherIsBetter: false,
       ),
     ),
     DisplayRadarAxis(
       label: '综合效率',
-      score: referencePercentile(efficiency, mean: 4.0, sd: 1.5),
+      score: referencePercentile(efficiency, mean: 1.0, sd: 0.35),
     ),
     DisplayRadarAxis(
       label: '作答完整',
-      score: referencePercentile(completeness, mean: 0.95, sd: 0.06),
+      score: referencePercentile(completeness, mean: 0.95, sd: 0.05),
     ),
     DisplayRadarAxis(
       label: '难题保持',
       score: referencePercentile(
-        hardDecline,
+        difficultyDecline,
         mean: 0.15,
         sd: 0.12,
         higherIsBetter: false,
@@ -91,61 +91,52 @@ ParadigmDisplayReportModel buildRavenReportModel({
     startTimeMs: report.startTime,
     endReason: endReason,
     radarAxes: axes,
-    insightPrimary: ParadigmInsightCopy.primary(
-      axes: axes,
-      radarAbility: const {
-        '推理正确': '抽象推理正确性',
-        '正确速度': '正确作答速度',
-        '综合效率': '单位时间推理效率',
-        '作答完整': '作答完整性',
-        '难题保持': '难题表现保持',
-      },
-      behaviorName: '推理正确率',
-      behaviorRaw: accuracy,
-      behaviorMean: 0.70,
-      behaviorSd: 0.15,
-      behaviorHigherIsBetter: true,
-      behaviorAbility: '流体智力表现',
-      avoidRadarLabels: const {'推理正确'},
-    ),
+    insightPrimary: '正式题原始分 $correctCount/${formal.length}，正确率 '
+        '${(accuracy * 100).toStringAsFixed(1)}%。雷达五维已按参考常模映射到 60–100 分展示，'
+        '仍非人群 IQ 或百分位换算；固定版使用原创题，需完成独立信效度标定后才能作组间解释。',
     insightEeg: ParadigmInsightCopy.eeg(
       hasEeg: eegResult != null,
-      markerName: 'ERN/Pe激活',
+      markerName: '高规则负荷刺激锁定活动',
       side: ParadigmInsightCopy.eegSideFromResult(eegResult),
       higherIsBetter: true,
-      ability: '错误监测相关神经应答',
+      ability: '矩阵规则整合相关神经应答',
     ),
-    outcomeTitle: '正确 / 错误·遗漏（易难）',
+    outcomeTitle: '各组原始正确 / 错误·遗漏',
     outcomes: [
-      DisplayOutcomeRow(
-        label: '易题',
-        goodLabel: '正确 $easyCorrect',
-        badLabel: '错误/遗漏 ${easy.length - easyCorrect}',
-        goodRate: easyAcc,
-        goodColor: const Color(0xFF16A34A),
-      ),
-      DisplayOutcomeRow(
-        label: '难题',
-        goodLabel: '正确 $hardCorrect',
-        badLabel: '错误/遗漏 ${hard.length - hardCorrect}',
-        goodRate: hardAcc,
-        goodColor: const Color(0xFF0891B2),
-      ),
+      for (var i = 0; i < setLabels.length; i++)
+        () {
+          final group = formal
+              .where((t) =>
+                  (t.setLabel.isEmpty ? '未分组' : t.setLabel) == setLabels[i])
+              .toList();
+          final correct = group.where((t) => t.isCorrect).length;
+          return DisplayOutcomeRow(
+            label: '${setLabels[i]}组',
+            goodLabel: '正确 $correct',
+            badLabel: '错误/遗漏 ${group.length - correct}',
+            goodRate: accOf(group),
+            goodColor:
+                i.isEven ? const Color(0xFF16A34A) : const Color(0xFF0891B2),
+          );
+        }(),
     ],
     miniMetrics: [
       ('正确率', '${(accuracy * 100).toStringAsFixed(1)}%'),
       ('正确 RT', '${medianCorrectRt.toStringAsFixed(0)} ms'),
-      ('效率', '${efficiency.toStringAsFixed(1)}/分'),
+      ('常模换算', '不适用'),
     ],
     behaviorChart2: () {
-      final diffs = formal.map((t) => t.difficulty).toSet().toList()..sort();
       final accPts = <DisplayChartPoint>[];
       final rtPts = <DisplayChartPoint>[];
-      for (var i = 0; i < diffs.length; i++) {
-        final group = formal.where((t) => t.difficulty == diffs[i]).toList();
+      for (var i = 0; i < setLabels.length; i++) {
+        final group = formal
+            .where((t) =>
+                (t.setLabel.isEmpty ? '未分组' : t.setLabel) == setLabels[i])
+            .toList();
         final acc = group.isEmpty
             ? 0.0
-            : group.where((t) => t.isCorrect && !t.isMiss).length / group.length;
+            : group.where((t) => t.isCorrect && !t.isMiss).length /
+                group.length;
         final rts = group
             .where((t) => t.isCorrect && !t.isMiss && t.rt != null)
             .map((t) => t.rt!.toDouble())
@@ -161,11 +152,11 @@ ParadigmDisplayReportModel buildRavenReportModel({
         );
       }
       return DisplayLineSeriesChart(
-        title: '难度与正确率/反应时',
+        title: '各组正确率与正确反应时',
         legend: '绿：正确率　青：正确 RT 中位数（右轴）',
         yLabel: '%',
         y2Label: 'ms',
-        categoryLabels: [for (final d in diffs) 'D$d'],
+        categoryLabels: [for (final label in setLabels) '$label组'],
         series: [
           DisplayChartSeries(
             name: '正确率',
@@ -181,8 +172,8 @@ ParadigmDisplayReportModel buildRavenReportModel({
         ],
       );
     }(),
-    focusErpLabel: '错误/遗漏',
-    controlErpLabel: '正确',
+    focusErpLabel: '高规则负荷(D/E)',
+    controlErpLabel: '基础/中等负荷(A-C)',
     eegResult: eegResult,
     eegProcessingError: eegProcessingError,
   );
@@ -190,13 +181,13 @@ ParadigmDisplayReportModel buildRavenReportModel({
 
 List<ParadigmTrialOnset> ravenTrialsToOnsets(List<RavenTrialData> trials) {
   return trials
-      .where((t) => (t.responseOnset ?? t.stimulusOnset) != null)
+      .where((t) => t.stimulusOnset != null)
       .map(
         (t) => ParadigmTrialOnset(
           blockIndex: t.blockIndex,
-          stimulusOnset: (t.responseOnset ?? t.stimulusOnset)!,
-          isFocus: !(t.isCorrect && !t.isMiss),
-          isCorrect: true,
+          stimulusOnset: t.stimulusOnset!,
+          isFocus: const {'D', 'E'}.contains(t.setLabel),
+          isCorrect: t.isCorrect,
           isPractice: t.isPractice,
         ),
       )

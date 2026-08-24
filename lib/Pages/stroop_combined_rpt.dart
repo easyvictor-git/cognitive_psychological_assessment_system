@@ -38,27 +38,33 @@ ParadigmDisplayReportModel buildStroopReportModel({
       .map((t) => t.rt!.toDouble())
       .toList();
   final rtCv = cvOf(allCorrectRts);
+  final medianRt = medianOf(allCorrectRts);
+  final accInterference = congAcc - incongAcc;
+  final inverseEfficiency = overallAcc <= 0
+      ? 800.0
+      : (medianRt <= 0 ? 650.0 : medianRt) / overallAcc;
 
   final axes = [
     DisplayRadarAxis(
-      label: '抑制控制',
-      score: referencePercentile(incongAcc, mean: 0.88, sd: 0.08),
-    ),
-    DisplayRadarAxis(
-      label: '冲突监测',
-      score: referencePercentile(congAcc, mean: 0.95, sd: 0.05),
-    ),
-    DisplayRadarAxis(
       label: '干扰抑制',
       score: referencePercentile(
-        interference <= 0 ? 55 : interference,
+        interference <= 0 ? 70 : interference,
         mean: 70,
         sd: 30,
         higherIsBetter: false,
       ),
     ),
     DisplayRadarAxis(
-      label: '处理速度',
+      label: '冲突准确',
+      score: referencePercentile(
+        accInterference,
+        mean: 0.05,
+        sd: 0.05,
+        higherIsBetter: false,
+      ),
+    ),
+    DisplayRadarAxis(
+      label: '反应速度',
       score: referencePercentile(
         incongRt <= 0 ? 650 : incongRt,
         mean: 650,
@@ -67,8 +73,22 @@ ParadigmDisplayReportModel buildStroopReportModel({
       ),
     ),
     DisplayRadarAxis(
-      label: '反应准确',
-      score: referencePercentile(overallAcc, mean: 0.90, sd: 0.07),
+      label: '反应稳定',
+      score: referencePercentile(
+        rtCv <= 0 ? 0.22 : rtCv,
+        mean: 0.22,
+        sd: 0.07,
+        higherIsBetter: false,
+      ),
+    ),
+    DisplayRadarAxis(
+      label: '综合效率',
+      score: referencePercentile(
+        inverseEfficiency,
+        mean: 720,
+        sd: 180,
+        higherIsBetter: false,
+      ),
     ),
   ];
   return ParadigmDisplayReportModel(
@@ -80,11 +100,11 @@ ParadigmDisplayReportModel buildStroopReportModel({
     insightPrimary: ParadigmInsightCopy.primary(
       axes: axes,
       radarAbility: const {
-        '抑制控制': '冲突抑制能力',
-        '冲突监测': '一致条件执行稳定性',
-        '干扰抑制': '抗干扰能力',
-        '处理速度': '信息加工速度',
-        '反应准确': '整体反应准确性',
+        '干扰抑制': '冲突干扰抑制',
+        '冲突准确': '冲突条件准确优势',
+        '反应速度': '信息加工速度',
+        '反应稳定': '反应时稳定性',
+        '综合效率': '速度—准确综合效率',
       },
       behaviorName: '干扰效应',
       behaviorRaw: interference <= 0 ? 70 : interference,

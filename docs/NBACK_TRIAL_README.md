@@ -2,7 +2,7 @@
 
 > **实现**：`lib/Pages/nback_game.dart`、`lib/Pages/nback_task_config.dart`、`lib/Controller/nback_behavior_controller.dart`  
 > **对齐**：[EEG_TRIAL_ALIGNMENT_README.md](EEG_TRIAL_ALIGNMENT_README.md)  
-> **状态**：v1.0 — 与 Stroop/MOT/RVP 同套 Block×阶梯 + 多 Block EEG
+> **状态**：paradigm 2.0 / schema 2 — 与 Stroop/MOT/RVP 同套 Block×阶梯 + 多 Block EEG
 
 ---
 
@@ -17,9 +17,10 @@
 |----------|-----|
 | N 阶梯 | **0-back → 2-back**（每级 30 试） |
 | 字母呈现 | 500 ms |
-| ISI | 1500 ms（SOA ≈ 2000 ms） |
+| 试次后 ISI | 1500 ms |
 | 反应窗 | 2000 ms（自字母 onset，含空屏期） |
 | 注视 | 500 ms |
+| 当前状态机计划 onset 间隔 | 2000 + 1500 + 500 = 4000 ms；以导出的实际 `soaFromPreviousMs` 为准 |
 | Block | 2（每 Block 重复完整阶梯） |
 | 练习 | 10 试，1-back，有反馈 |
 
@@ -34,6 +35,7 @@
 - 漏报：目标未在反应窗内按键。  
 - 虚报：非目标按键。  
 - 正确抑制：非目标且未按键。
+- 按键只锁定该试次第一次反应，**不会取消定时器或提前进入下一试次**；因此刺激 onset 间隔不再随 RT 改变。
 
 **Block 边界**：正式 Block 结束 → `recordBlockEnd` → `safeStopRecord` → 休息对话框 → `safeStartRecord`。
 
@@ -50,7 +52,19 @@
 | 试次结束 | `trialEnd` | +compMs |
 | RT | `rt` | stimulus→response，导出 −compMs |
 
-另有：`nLevel`、`condition`（target/non_target）、`letter`、`isTarget`、`isPractice`、`blockIndex`、`trialSeed`。
+另有：
+
+| 字段 | 说明 |
+|---|---|
+| `segmentIndex` / `positionInSegment` | N 水平段及段内位置 |
+| `lureType` | `target`、`warmup`、`n_minus_1_lure`、`n_plus_1_lure`、`other_recent_repeat`、`non_lure`；0-back 使用对应 zero-back 标签 |
+| `lureDistance` / `comparisonLetter` | lure 距离及当前题用于 N-back 比较的字母 |
+| `outcomeLabel` | `hit` / `miss` / `false_alarm` / `correct_rejection` |
+| `soaFromPreviousMs` | 相邻两次实际 `stimulusOnset` 的差 |
+| `scheduledStimulusOnsetIntervalMs` | 配置计划的 onset 间隔 |
+| `actualStimulusDurationMs` | 实际可见时长 |
+| `responseTerminatedTrial` | schema 2 固定为 `false` |
+| `phaseMarkers[]` | fixation、stimulus onset/offset、response、结局、trial end |
 
 ---
 
@@ -58,6 +72,7 @@
 
 | 预设 | N 阶梯 | 每级试次 | Block | 目标率 | 备注 |
 |------|--------|----------|-------|--------|------|
+| 基础版（约24分钟组合） | 0→2 | 60 | 1 | 30% | 固定 2000 ms onset 间隔；约 36 个目标 |
 | 行为学标准(C组) | 0→2 | 30 | 2 | 30% | 文献 C 组 |
 | ERP前额探索 | 0→1→2 | 45 | 2 | 33% | ISI 2000，试次更密 |
 | 快速调试 | 固定 1 | 12 | 1 | 30% | 联调 |

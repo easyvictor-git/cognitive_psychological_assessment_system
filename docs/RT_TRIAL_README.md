@@ -12,6 +12,7 @@
 - TODO：刺激、反应规则、练习/正式
 - **基础模板**：`buildFullSchedule()` = 练习 + 每 Block **重复**难度阶梯（BUILD_GUIDE §1.2）
 - 占位：`totalBlocks=1`，`formalTrialCount` 由阶梯 × Block 推导
+- **基础版（辅助项）**：简单反应与选择反应各 20 试、4 练习、前期间 1000–2500 ms；不计入六个核心范式的 20 分钟预算。
 
 ## 2. 试次状态机
 

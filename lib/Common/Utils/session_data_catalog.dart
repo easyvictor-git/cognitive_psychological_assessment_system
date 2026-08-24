@@ -126,6 +126,8 @@ class SessionDataCatalog {
     'raven_behavioral_records': ('RAVEN', '瑞文矩阵'),
     'fear_image_records': ('FEARIMAGE', '恐惧图片'),
     'eeg_baseline_records': ('EEGBASELINE', 'EEG 基线'),
+    'eog_calib_behavioral_records': ('EOG_CALIB', '眼电校准'),
+    'eeg_record_behavioral_records': ('EEG_Record', '脑电采集'),
   };
 
   static Future<String> documentsRoot() async {

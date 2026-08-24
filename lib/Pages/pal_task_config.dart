@@ -2,37 +2,152 @@ import 'dart:math';
 
 enum PalDifficultyScheduleMode { gradient, single, customList }
 
-const List<String> kPalSymbols = ['★', '●', '■', '▲', '◆', '♥', '♣', '♠'];
+/// Distinct load levels used by the published clinical PAL protocol.
+///
+/// This project implements the published task structure independently. It is not
+/// a licensed CANTAB delivery and must not be treated as norm-equivalent without
+/// an equivalence study.
+const List<int> kPalClassicLevels = [1, 2, 3, 6, 8];
 
-/// CANTAB C 组：配对数阶梯 1→2→3→6→8；每框编码 3000 ms；错误重学 ≤5 次
-const List<int> kPalCantabCLevels = [1, 2, 3, 6, 8];
-const int kPalCantabEncodingMsPerBox = 3000;
-const int kPalCantabMaxRetriesPerStage = 5;
+/// Eight scored stages in the published clinical protocol.
+///
+/// The repeated low-load stages are part of the protocol and contribute to the
+/// first-trial memory score (maximum raw score: 26).
+const List<int> kPalClassicClinicalStageLoads = [1, 1, 2, 2, 3, 3, 6, 8];
 
-class PalTrialSpec {
+/// Backwards-compatible export name used by older settings screens.
+const List<int> kPalCantabCLevels = kPalClassicLevels;
+
+const int kPalClassicEncodingMsPerBox = 3000;
+const int kPalClassicMaxAttemptsPerStage = 10;
+
+/// Legacy constants retained for callers compiled against schema 1.x.
+const int kPalCantabEncodingMsPerBox = kPalClassicEncodingMsPerBox;
+const int kPalCantabMaxRetriesPerStage = kPalClassicMaxAttemptsPerStage - 1;
+
+class PalPatternElementSpec {
+  final int shape;
+  final int colorIndex;
+  final bool filled;
+  final double xNorm;
+  final double yNorm;
+  final double radiusNorm;
+
+  const PalPatternElementSpec({
+    required this.shape,
+    required this.colorIndex,
+    required this.filled,
+    required this.xNorm,
+    required this.yNorm,
+    required this.radiusNorm,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'shape': shape,
+        'colorIndex': colorIndex,
+        'filled': filled,
+        'xNorm': xNorm,
+        'yNorm': yNorm,
+        'radiusNorm': radiusNorm,
+      };
+}
+
+class PalPatternVisualSpec {
+  final int seed;
+  final int backgroundArgb;
+  final List<PalPatternElementSpec> elements;
+
+  const PalPatternVisualSpec({
+    required this.seed,
+    required this.backgroundArgb,
+    required this.elements,
+  });
+
+  factory PalPatternVisualSpec.generate(int seed) {
+    final random = Random(seed);
+    final count = 5 + random.nextInt(3);
+    return PalPatternVisualSpec(
+      seed: seed,
+      backgroundArgb: 0xFFFFFBEB,
+      elements: List.generate(count, (_) {
+        return PalPatternElementSpec(
+          shape: random.nextInt(4),
+          colorIndex: random.nextInt(8),
+          filled: random.nextBool(),
+          xNorm: 0.16 + random.nextDouble() * 0.68,
+          yNorm: 0.16 + random.nextDouble() * 0.68,
+          radiusNorm: 0.08 + random.nextDouble() * 0.14,
+        );
+      }),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'seed': seed,
+        'backgroundArgb': backgroundArgb,
+        'elements': elements.map((e) => e.toJson()).toList(),
+      };
+}
+
+class PalStageSpec {
   final bool isPractice;
   final int blockIndex;
-  final int pairCount;
-  final List<int> boxSymbols;
-  final int cueBoxIndex;
-  final int correctBoxIndex;
+  final int patternCount;
+  final int boxCount;
+  final List<int?> boxPatternIds;
+  final List<int> recallPatternIds;
   final String stageId;
-  final int recallIndexInStage;
-  final bool isLastRecallInStage;
-  final int trialSeed;
+  final int stageIndexInBlock;
+  final int repetitionIndex;
+  final int stageSeed;
 
-  const PalTrialSpec({
+  const PalStageSpec({
     required this.isPractice,
     required this.blockIndex,
-    required this.pairCount,
-    required this.boxSymbols,
-    required this.cueBoxIndex,
-    required this.correctBoxIndex,
+    required this.patternCount,
+    required this.boxCount,
+    required this.boxPatternIds,
+    required this.recallPatternIds,
     required this.stageId,
-    required this.recallIndexInStage,
-    required this.isLastRecallInStage,
-    required this.trialSeed,
+    required this.stageIndexInBlock,
+    required this.repetitionIndex,
+    required this.stageSeed,
   });
+
+  int boxIndexForPattern(int patternId) => boxPatternIds.indexOf(patternId);
+
+  int patternSeed(int patternId) =>
+      (stageSeed ^ ((patternId + 1) * 0x45D9F3B)) & 0x7FFFFFFF;
+
+  PalPatternVisualSpec patternVisualSpec(int patternId) =>
+      PalPatternVisualSpec.generate(patternSeed(patternId));
+
+  List<Map<String, dynamic>> get normalizedBoxLayout => List.generate(
+        boxCount,
+        (index) => {
+          'boxIndex': index,
+          'centerXNorm': 0.5 + 0.42 * cos(-pi / 2 + 2 * pi * index / boxCount),
+          'centerYNorm': 0.5 + 0.42 * sin(-pi / 2 + 2 * pi * index / boxCount),
+          'patternId': boxPatternIds[index],
+          if (boxPatternIds[index] != null)
+            'patternSeed': patternSeed(boxPatternIds[index]!),
+        },
+      );
+
+  Map<String, dynamic> get stimulusSpecification => {
+        'layoutType': 'radial_normalized',
+        'boxCount': boxCount,
+        'boxes': normalizedBoxLayout,
+        'patterns': [
+          for (var patternId = 0; patternId < patternCount; patternId++)
+            {
+              'patternId': patternId,
+              ...patternVisualSpec(patternId).toJson(),
+            },
+        ],
+        'encodingOrder': List<int>.generate(boxCount, (i) => i),
+        'recallPatternIds': recallPatternIds,
+      };
 }
 
 class PalTaskConfig {
@@ -47,19 +162,18 @@ class PalTaskConfig {
 
   int totalBlocks;
   bool enablePractice;
-  int practicePairCount;
-  int practiceTrials;
-  /// 全网格同时呈现时长（备用）；CANTAB 标准用 [encodingMsPerBox] 逐框呈现
-  int encodingDurationMs;
+  int practicePatternCount;
+  int practiceStages;
   int encodingMsPerBox;
-  int maxRetriesPerStage;
-  /// 0 = 回忆无时限（CANTAB 标准）
+  int maxAttemptsPerStage;
+  int recallCueOnlyMs;
   int recallResponseWindowMs;
   int fixationDurationMs;
+  int retentionDurationMs;
   int isiDurationMs;
-  int gridColumns;
   bool practiceShowFeedback;
   bool formalShowFeedback;
+  bool stopAfterFailedStage;
   String presetLabel;
 
   PalTaskConfig({
@@ -73,29 +187,34 @@ class PalTaskConfig {
     List<int>? customDifficultyLevels,
     this.totalBlocks = 1,
     this.enablePractice = true,
-    this.practicePairCount = 2,
-    this.practiceTrials = 1,
-    this.encodingDurationMs = 5000,
-    this.encodingMsPerBox = kPalCantabEncodingMsPerBox,
-    this.maxRetriesPerStage = kPalCantabMaxRetriesPerStage,
+    this.practicePatternCount = 2,
+    this.practiceStages = 1,
+    this.encodingMsPerBox = kPalClassicEncodingMsPerBox,
+    this.maxAttemptsPerStage = kPalClassicMaxAttemptsPerStage,
+    this.recallCueOnlyMs = 0,
     this.recallResponseWindowMs = 0,
     this.fixationDurationMs = 500,
-    this.isiDurationMs = 1000,
-    this.gridColumns = 4,
+    this.retentionDurationMs = 500,
+    this.isiDurationMs = 700,
     this.practiceShowFeedback = true,
     this.formalShowFeedback = false,
+    this.stopAfterFailedStage = true,
     this.presetLabel = '',
-  }) : customDifficultyLevels = customDifficultyLevels ?? [1, 2, 3, 6, 8];
+  }) : customDifficultyLevels = customDifficultyLevels ??
+            List<int>.from(kPalClassicClinicalStageLoads);
 
-  int _clampPairs(int n) => n.clamp(1, 8);
+  int _clampPatterns(int n) => n.clamp(1, 8);
+
+  int boxCountForPatternCount(int patternCount) =>
+      _clampPatterns(patternCount) > 6 ? 8 : 6;
 
   List<int> resolveDifficultyLevels() {
     switch (difficultyScheduleMode) {
       case PalDifficultyScheduleMode.single:
-        return [_clampPairs(singleDifficultyLevel)];
+        return [_clampPatterns(singleDifficultyLevel)];
       case PalDifficultyScheduleMode.customList:
         if (customDifficultyLevels.isEmpty) return [6];
-        return customDifficultyLevels.map(_clampPairs).toSet().toList()..sort();
+        return customDifficultyLevels.map(_clampPatterns).toList();
       case PalDifficultyScheduleMode.gradient:
         var minL = minDifficultyLevel;
         var maxL = maxDifficultyLevel;
@@ -107,147 +226,185 @@ class PalTaskConfig {
         final step = difficultyStep < 1 ? 1 : difficultyStep;
         final levels = <int>[];
         for (var n = minL; n <= maxL; n += step) {
-          levels.add(_clampPairs(n));
+          levels.add(_clampPatterns(n));
         }
-        return levels.isEmpty ? [6] : levels;
+        return levels.isEmpty ? [6] : levels.toSet().toList()
+          ..sort();
     }
   }
 
-  int get trialsPerBlockLadder {
-    switch (difficultyScheduleMode) {
-      case PalDifficultyScheduleMode.single:
-        return singleTrialsPerBlock;
-      case PalDifficultyScheduleMode.gradient:
-      case PalDifficultyScheduleMode.customList:
-        return resolveDifficultyLevels().length * trialsPerDifficultyLevel;
-    }
+  int repetitionsForLevel() =>
+      difficultyScheduleMode == PalDifficultyScheduleMode.single
+          ? singleTrialsPerBlock.clamp(1, 20)
+          : trialsPerDifficultyLevel.clamp(1, 20);
+
+  int get stagesPerBlock =>
+      resolveDifficultyLevels().length * repetitionsForLevel();
+
+  int get formalStageCount => stagesPerBlock * totalBlocks.clamp(1, 20);
+
+  int get recallsPerBlockLadder {
+    final perLadder = resolveDifficultyLevels().fold<int>(
+      0,
+      (sum, level) => sum + level,
+    );
+    return perLadder * repetitionsForLevel();
   }
+
+  /// First-attempt recall opportunities. Retries add rows at runtime.
+  int get formalTrialCount => recallsPerBlockLadder * totalBlocks.clamp(1, 20);
+
+  int get practiceRecallCount => enablePractice
+      ? practiceStages.clamp(1, 20) * _clampPatterns(practicePatternCount)
+      : 0;
+
+  int get totalRecallCount => practiceRecallCount + formalTrialCount;
 
   String get difficultyScheduleSummary {
     switch (difficultyScheduleMode) {
       case PalDifficultyScheduleMode.single:
-        return '固定 $_clampPairs(singleDifficultyLevel) 对';
+        return '固定 ${_clampPatterns(singleDifficultyLevel)} 个图形';
       case PalDifficultyScheduleMode.gradient:
-        return '配对数梯度 $_clampPairs(minDifficultyLevel)→$_clampPairs(maxDifficultyLevel)';
+        return '图形数梯度 ${_clampPatterns(minDifficultyLevel)}→${_clampPatterns(maxDifficultyLevel)}';
       case PalDifficultyScheduleMode.customList:
-        return '配对数 ${resolveDifficultyLevels().join("→")}';
+        return '图形数 ${resolveDifficultyLevels().join("→")}';
     }
   }
 
-  int get recallsPerBlockLadder {
-    var sum = 0;
-    for (final level in resolveDifficultyLevels()) {
-      sum += level;
+  bool get followsClassicBehavioralStructure =>
+      difficultyScheduleMode == PalDifficultyScheduleMode.customList &&
+      _sameLevels(
+        resolveDifficultyLevels(),
+        kPalClassicClinicalStageLoads,
+      ) &&
+      trialsPerDifficultyLevel == 1 &&
+      totalBlocks == 1 &&
+      encodingMsPerBox == kPalClassicEncodingMsPerBox &&
+      maxAttemptsPerStage == kPalClassicMaxAttemptsPerStage &&
+      recallCueOnlyMs == 0 &&
+      recallResponseWindowMs == 0 &&
+      !formalShowFeedback &&
+      stopAfterFailedStage;
+
+  String get protocolId => followsClassicBehavioralStructure
+      ? 'published_clinical_pal_1_1_2_2_3_3_6_8'
+      : 'adapted_visuospatial_pal';
+
+  bool _sameLevels(List<int> a, List<int> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
     }
-    if (difficultyScheduleMode == PalDifficultyScheduleMode.single) {
-      return singleTrialsPerBlock * _clampPairs(singleDifficultyLevel);
-    }
-    return sum * (trialsPerDifficultyLevel > 0 ? trialsPerDifficultyLevel : 1);
-  }
-
-  int get formalTrialCount => recallsPerBlockLadder * totalBlocks.clamp(1, 20);
-
-  int get practiceRecallCount =>
-      enablePractice ? practiceTrials * _clampPairs(practicePairCount) : 0;
-
-  int get totalRecallCount => practiceRecallCount + formalTrialCount;
-
-  int _msPerRecallTrial(int pairCount) {
-    final nBoxes = pairCount * 2;
-    final enc = nBoxes * encodingMsPerBox;
-    final recall = recallResponseWindowMs > 0 ? recallResponseWindowMs : 8000;
-    return fixationDurationMs + enc + recall + isiDurationMs;
+    return true;
   }
 
   double estimatedDurationMinutes() {
-    var ms = 0;
-    if (enablePractice) {
-      ms += practiceRecallCount * _msPerRecallTrial(_clampPairs(practicePairCount));
+    double estimateStage(int patternCount) {
+      final boxes = boxCountForPatternCount(patternCount);
+      final cueMs = recallCueOnlyMs +
+          (recallResponseWindowMs > 0
+              ? min(recallResponseWindowMs, 2500)
+              : 1800);
+      return (fixationDurationMs +
+              boxes * encodingMsPerBox +
+              retentionDurationMs +
+              patternCount * (cueMs + isiDurationMs))
+          .toDouble();
     }
-    final blocks = totalBlocks.clamp(1, 20);
-    if (difficultyScheduleMode == PalDifficultyScheduleMode.single) {
-      final n = _clampPairs(singleDifficultyLevel);
-      ms += blocks * singleTrialsPerBlock * n * _msPerRecallTrial(n);
-    } else {
-      for (var b = 0; b < blocks; b++) {
-        for (final level in resolveDifficultyLevels()) {
-          final reps = trialsPerDifficultyLevel > 0 ? trialsPerDifficultyLevel : 1;
-          for (var r = 0; r < reps; r++) {
-            ms += level * _msPerRecallTrial(level);
-          }
-        }
+
+    var ms = 0.0;
+    if (enablePractice) {
+      ms += practiceStages.clamp(1, 20) *
+          estimateStage(_clampPatterns(practicePatternCount));
+    }
+    final repeats = repetitionsForLevel();
+    for (var block = 0; block < totalBlocks.clamp(1, 20); block++) {
+      for (final level in resolveDifficultyLevels()) {
+        ms += repeats * estimateStage(level);
       }
     }
-    return ms / 60000.0;
+    return ms * 1.15 / 60000.0;
   }
 
   String get scheduleSummary =>
-      '$difficultyScheduleSummary · 正式 $formalTrialCount 次回忆'
-      '（$totalBlocks 段 × 每段 $recallsPerBlockLadder）'
-      '${enablePractice ? " + 练习 $practiceRecallCount" : ""}'
-      ' · 重学≤$maxRetriesPerStage · 编码 ${encodingMsPerBox}ms/框';
+      '$difficultyScheduleSummary · 正式 $formalStageCount 个阶段/'
+      '$formalTrialCount 次首次回忆'
+      '${enablePractice ? " + 练习 $practiceRecallCount 次" : ""}'
+      ' · 每阶段最多 $maxAttemptsPerStage 次学习'
+      ' · 编码 ${encodingMsPerBox}ms/框';
 
-  List<PalTrialSpec> buildFullSchedule({int? shuffleSeed}) {
+  List<PalStageSpec> buildFullSchedule({int? shuffleSeed}) {
     final rng = Random(shuffleSeed ?? DateTime.now().millisecondsSinceEpoch);
-    final list = <PalTrialSpec>[];
+    final stages = <PalStageSpec>[];
 
-    List<PalTrialSpec> buildStage(int pairCount, bool practice, int block) {
-      final n = _clampPairs(pairCount);
-      final nBoxes = n * 2;
-      final placements = <int>[];
-      for (var s = 0; s < n; s++) {
-        placements.add(s);
-        placements.add(s);
+    PalStageSpec buildStage({
+      required int patternCount,
+      required bool practice,
+      required int block,
+      required int stageIndexInBlock,
+      required int repetitionIndex,
+    }) {
+      final load = _clampPatterns(patternCount);
+      final boxCount = boxCountForPatternCount(load);
+      final patternIds = List<int>.generate(load, (i) => i)..shuffle(rng);
+      final positions = List<int>.generate(boxCount, (i) => i)..shuffle(rng);
+      final layout = List<int?>.filled(boxCount, null);
+      for (var i = 0; i < patternIds.length; i++) {
+        layout[positions[i]] = patternIds[i];
       }
-      placements.shuffle(rng);
-      final stageId = 'b${block}_p${n}_${rng.nextInt(1 << 20)}';
-      final specs = <PalTrialSpec>[];
-      for (var p = 0; p < n; p++) {
-        final boxesForPair = <int>[];
-        for (var i = 0; i < nBoxes; i++) {
-          if (placements[i] == p) boxesForPair.add(i);
-        }
-        final cueBox = boxesForPair[rng.nextInt(boxesForPair.length)];
-        final correctBox = boxesForPair.firstWhere((b) => b != cueBox);
-        specs.add(PalTrialSpec(
-          isPractice: practice,
-          blockIndex: block,
-          pairCount: n,
-          boxSymbols: List<int>.from(placements),
-          cueBoxIndex: cueBox,
-          correctBoxIndex: correctBox,
-          stageId: stageId,
-          recallIndexInStage: p,
-          isLastRecallInStage: p == n - 1,
-          trialSeed: rng.nextInt(1 << 31),
-        ));
-      }
-      return specs;
+      final recallOrder = List<int>.generate(load, (i) => i)..shuffle(rng);
+      final stageSeed = rng.nextInt(1 << 31);
+      final stageId = practice
+          ? 'practice_${stageIndexInBlock}_$stageSeed'
+          : 'b${block}_s${stageIndexInBlock}_l${load}_$stageSeed';
+      return PalStageSpec(
+        isPractice: practice,
+        blockIndex: block,
+        patternCount: load,
+        boxCount: boxCount,
+        boxPatternIds: List<int?>.unmodifiable(layout),
+        recallPatternIds: List<int>.unmodifiable(recallOrder),
+        stageId: stageId,
+        stageIndexInBlock: stageIndexInBlock,
+        repetitionIndex: repetitionIndex,
+        stageSeed: stageSeed,
+      );
     }
 
     if (enablePractice) {
-      final pPairs = _clampPairs(practicePairCount);
-      for (var t = 0; t < practiceTrials; t++) {
-        list.addAll(buildStage(pPairs, true, 0));
+      for (var i = 0; i < practiceStages.clamp(1, 20); i++) {
+        stages.add(buildStage(
+          patternCount: practicePatternCount,
+          practice: true,
+          block: 0,
+          stageIndexInBlock: i + 1,
+          repetitionIndex: i + 1,
+        ));
       }
     }
 
-    final blocks = totalBlocks.clamp(1, 20);
     final levels = resolveDifficultyLevels();
-    for (var b = 1; b <= blocks; b++) {
+    final repetitions = repetitionsForLevel();
+    for (var block = 1; block <= totalBlocks.clamp(1, 20); block++) {
+      var stageIndex = 0;
       for (final level in levels) {
-        final reps = difficultyScheduleMode == PalDifficultyScheduleMode.single
-            ? singleTrialsPerBlock
-            : (trialsPerDifficultyLevel > 0 ? trialsPerDifficultyLevel : 1);
-        for (var r = 0; r < reps; r++) {
-          list.addAll(buildStage(level, false, b));
+        for (var repetition = 1; repetition <= repetitions; repetition++) {
+          stageIndex++;
+          stages.add(buildStage(
+            patternCount: level,
+            practice: false,
+            block: block,
+            stageIndexInBlock: stageIndex,
+            repetitionIndex: repetition,
+          ));
         }
       }
     }
-    return list;
+    return stages;
   }
 
   Map<String, dynamic> toJson() => {
+        'schemaVersion': 2,
         'difficultyScheduleMode': difficultyScheduleMode.name,
         'minDifficultyLevel': minDifficultyLevel,
         'maxDifficultyLevel': maxDifficultyLevel,
@@ -258,17 +415,18 @@ class PalTaskConfig {
         'customDifficultyLevels': customDifficultyLevels,
         'totalBlocks': totalBlocks,
         'enablePractice': enablePractice,
-        'practicePairCount': practicePairCount,
-        'practiceTrials': practiceTrials,
-        'encodingDurationMs': encodingDurationMs,
+        'practicePatternCount': practicePatternCount,
+        'practiceStages': practiceStages,
         'encodingMsPerBox': encodingMsPerBox,
-        'maxRetriesPerStage': maxRetriesPerStage,
+        'maxAttemptsPerStage': maxAttemptsPerStage,
+        'recallCueOnlyMs': recallCueOnlyMs,
         'recallResponseWindowMs': recallResponseWindowMs,
         'fixationDurationMs': fixationDurationMs,
+        'retentionDurationMs': retentionDurationMs,
         'isiDurationMs': isiDurationMs,
-        'gridColumns': gridColumns,
         'practiceShowFeedback': practiceShowFeedback,
         'formalShowFeedback': formalShowFeedback,
+        'stopAfterFailedStage': stopAfterFailedStage,
         'presetLabel': presetLabel,
       };
 
@@ -280,32 +438,63 @@ class PalTaskConfig {
             orElse: () => PalDifficultyScheduleMode.customList,
           )
         : PalDifficultyScheduleMode.customList;
+    final storedSchemaVersion = (json['schemaVersion'] as num?)?.toInt() ?? 1;
+    final legacyRetries = (json['maxRetriesPerStage'] as num?)?.toInt();
+    final storedLevels = (json['customDifficultyLevels'] as List?)
+            ?.map((e) => (e as num).toInt())
+            .toList() ??
+        List<int>.from(kPalClassicClinicalStageLoads);
+    final isLegacyBehavioralPreset = storedSchemaVersion < 2 &&
+        json['customDifficultyLevels'] != null &&
+        _sameIntSequence(storedLevels, kPalClassicLevels) &&
+        ((json['encodingMsPerBox'] as num?)?.toInt() ??
+                kPalClassicEncodingMsPerBox) ==
+            kPalClassicEncodingMsPerBox &&
+        ((json['totalBlocks'] as num?)?.toInt() ?? 1) == 1 &&
+        ((json['trialsPerDifficultyLevel'] as num?)?.toInt() ?? 1) == 1;
     return PalTaskConfig(
       difficultyScheduleMode: mode,
       minDifficultyLevel: (json['minDifficultyLevel'] as num?)?.toInt() ?? 1,
       maxDifficultyLevel: (json['maxDifficultyLevel'] as num?)?.toInt() ?? 8,
       difficultyStep: (json['difficultyStep'] as num?)?.toInt() ?? 1,
-      trialsPerDifficultyLevel: (json['trialsPerDifficultyLevel'] as num?)?.toInt() ?? 1,
-      singleDifficultyLevel: (json['singleDifficultyLevel'] as num?)?.toInt() ?? 6,
-      singleTrialsPerBlock: (json['singleTrialsPerBlock'] as num?)?.toInt() ?? 1,
-      customDifficultyLevels: (json['customDifficultyLevels'] as List?)
-              ?.map((e) => (e as num).toInt())
-              .toList() ??
-          [1, 2, 3, 6, 8],
+      trialsPerDifficultyLevel:
+          (json['trialsPerDifficultyLevel'] as num?)?.toInt() ?? 1,
+      singleDifficultyLevel:
+          (json['singleDifficultyLevel'] as num?)?.toInt() ?? 6,
+      singleTrialsPerBlock:
+          (json['singleTrialsPerBlock'] as num?)?.toInt() ?? 1,
+      customDifficultyLevels: isLegacyBehavioralPreset
+          ? List<int>.from(kPalClassicClinicalStageLoads)
+          : storedLevels,
       totalBlocks: (json['totalBlocks'] as num?)?.toInt() ?? 1,
       enablePractice: json['enablePractice'] as bool? ?? true,
-      practicePairCount: (json['practicePairCount'] as num?)?.toInt() ?? 2,
-      practiceTrials: (json['practiceTrials'] as num?)?.toInt() ?? 1,
-      encodingDurationMs: (json['encodingDurationMs'] as num?)?.toInt() ?? 5000,
-      encodingMsPerBox: (json['encodingMsPerBox'] as num?)?.toInt() ?? kPalCantabEncodingMsPerBox,
-      maxRetriesPerStage: (json['maxRetriesPerStage'] as num?)?.toInt() ?? kPalCantabMaxRetriesPerStage,
-      recallResponseWindowMs: (json['recallResponseWindowMs'] as num?)?.toInt() ?? 0,
+      practicePatternCount: (json['practicePatternCount'] as num?)?.toInt() ??
+          (json['practicePairCount'] as num?)?.toInt() ??
+          2,
+      practiceStages: (json['practiceStages'] as num?)?.toInt() ??
+          (json['practiceTrials'] as num?)?.toInt() ??
+          1,
+      encodingMsPerBox: (json['encodingMsPerBox'] as num?)?.toInt() ??
+          kPalClassicEncodingMsPerBox,
+      maxAttemptsPerStage: (json['maxAttemptsPerStage'] as num?)?.toInt() ??
+          (isLegacyBehavioralPreset
+              ? kPalClassicMaxAttemptsPerStage
+              : legacyRetries == null
+                  ? kPalClassicMaxAttemptsPerStage
+                  : legacyRetries + 1),
+      recallCueOnlyMs: (json['recallCueOnlyMs'] as num?)?.toInt() ?? 0,
+      recallResponseWindowMs:
+          (json['recallResponseWindowMs'] as num?)?.toInt() ?? 0,
       fixationDurationMs: (json['fixationDurationMs'] as num?)?.toInt() ?? 500,
-      isiDurationMs: (json['isiDurationMs'] as num?)?.toInt() ?? 1000,
-      gridColumns: (json['gridColumns'] as num?)?.toInt() ?? 4,
+      retentionDurationMs:
+          (json['retentionDurationMs'] as num?)?.toInt() ?? 500,
+      isiDurationMs: (json['isiDurationMs'] as num?)?.toInt() ?? 700,
       practiceShowFeedback: json['practiceShowFeedback'] as bool? ?? true,
       formalShowFeedback: json['formalShowFeedback'] as bool? ?? false,
-      presetLabel: json['presetLabel'] as String? ?? '',
+      stopAfterFailedStage: json['stopAfterFailedStage'] as bool? ?? true,
+      presetLabel: isLegacyBehavioralPreset
+          ? '经典PAL临床结构（行为）'
+          : json['presetLabel'] as String? ?? '',
     );
   }
 
@@ -321,17 +510,18 @@ class PalTaskConfig {
     customDifficultyLevels = List<int>.from(c.customDifficultyLevels);
     totalBlocks = c.totalBlocks;
     enablePractice = c.enablePractice;
-    practicePairCount = c.practicePairCount;
-    practiceTrials = c.practiceTrials;
-    encodingDurationMs = c.encodingDurationMs;
+    practicePatternCount = c.practicePatternCount;
+    practiceStages = c.practiceStages;
     encodingMsPerBox = c.encodingMsPerBox;
-    maxRetriesPerStage = c.maxRetriesPerStage;
+    maxAttemptsPerStage = c.maxAttemptsPerStage;
+    recallCueOnlyMs = c.recallCueOnlyMs;
     recallResponseWindowMs = c.recallResponseWindowMs;
     fixationDurationMs = c.fixationDurationMs;
+    retentionDurationMs = c.retentionDurationMs;
     isiDurationMs = c.isiDurationMs;
-    gridColumns = c.gridColumns;
     practiceShowFeedback = c.practiceShowFeedback;
     formalShowFeedback = c.formalShowFeedback;
+    stopAfterFailedStage = c.stopAfterFailedStage;
     presetLabel = preset.presetLabel;
   }
 }
@@ -339,34 +529,83 @@ class PalTaskConfig {
 class PalPresets {
   PalPresets._();
 
-  static PalTaskConfig behavioralStandard() => PalTaskConfig(
-        presetLabel: '行为学标准(C组)',
+  /// 基础认知功能组合：保留经典 1,1,2,2,3,3,6,8 负荷和 3000 ms/框，
+  /// 以便报告 26 分首次记忆原始分；把重学上限压到 2 次并继续后续阶段，
+  /// 因此是研究短版，不能套用商业常模或调整后错误分。
+  static PalTaskConfig basicBattery() => PalTaskConfig(
+        presetLabel: '基础版（约24分钟组合）',
         difficultyScheduleMode: PalDifficultyScheduleMode.customList,
-        customDifficultyLevels: List<int>.from(kPalCantabCLevels),
-        encodingMsPerBox: kPalCantabEncodingMsPerBox,
-        maxRetriesPerStage: kPalCantabMaxRetriesPerStage,
-        recallResponseWindowMs: 0,
-        practicePairCount: 2,
+        customDifficultyLevels: List<int>.from(kPalClassicClinicalStageLoads),
+        trialsPerDifficultyLevel: 1,
         totalBlocks: 1,
+        encodingMsPerBox: kPalClassicEncodingMsPerBox,
+        maxAttemptsPerStage: 2,
+        recallCueOnlyMs: 500,
+        recallResponseWindowMs: 3000,
+        fixationDurationMs: 400,
+        retentionDurationMs: 500,
+        isiDurationMs: 300,
+        practicePatternCount: 2,
+        practiceStages: 1,
+        formalShowFeedback: false,
+        stopAfterFailedStage: false,
+      );
+
+  static PalTaskConfig behavioralStandard() => PalTaskConfig(
+        presetLabel: '经典PAL临床结构（行为）',
+        difficultyScheduleMode: PalDifficultyScheduleMode.customList,
+        customDifficultyLevels: List<int>.from(kPalClassicClinicalStageLoads),
+        encodingMsPerBox: kPalClassicEncodingMsPerBox,
+        maxAttemptsPerStage: kPalClassicMaxAttemptsPerStage,
+        recallCueOnlyMs: 0,
+        recallResponseWindowMs: 0,
+        practicePatternCount: 2,
+        totalBlocks: 1,
+        stopAfterFailedStage: true,
       );
 
   static PalTaskConfig erpFrontal() => PalTaskConfig(
-        presetLabel: 'ERP前额探索',
+        presetLabel: 'ERP前额研究（改编）',
         difficultyScheduleMode: PalDifficultyScheduleMode.customList,
-        customDifficultyLevels: [2, 4, 6],
+        customDifficultyLevels: const [2, 3, 6, 8],
         trialsPerDifficultyLevel: 2,
-        totalBlocks: 2,
-        encodingDurationMs: 4000,
-        practicePairCount: 2,
+        totalBlocks: 1,
+        encodingMsPerBox: 1800,
+        maxAttemptsPerStage: 3,
+        recallCueOnlyMs: 650,
+        retentionDurationMs: 700,
+        practicePatternCount: 2,
+        stopAfterFailedStage: false,
       );
 
   static PalTaskConfig quickDebug() => PalTaskConfig(
         presetLabel: '快速调试',
-        customDifficultyLevels: [1, 2],
-        practicePairCount: 1,
+        customDifficultyLevels: const [1, 2],
+        enablePractice: false,
+        encodingMsPerBox: 150,
+        fixationDurationMs: 100,
+        retentionDurationMs: 100,
+        recallCueOnlyMs: 100,
+        recallResponseWindowMs: 1500,
+        isiDurationMs: 100,
+        maxAttemptsPerStage: 1,
+        stopAfterFailedStage: false,
       );
 
   static PalTaskConfig erpFrontal5ch() => erpFrontal();
 
-  static List<PalTaskConfig> all() => [behavioralStandard(), erpFrontal(), quickDebug()];
+  static List<PalTaskConfig> all() => [
+        basicBattery(),
+        behavioralStandard(),
+        erpFrontal(),
+        quickDebug(),
+      ];
+}
+
+bool _sameIntSequence(List<int> a, List<int> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
 }

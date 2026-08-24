@@ -9,7 +9,8 @@ class RavenPhaseMarker {
   final int onsetMs;
   final Map<String, dynamic>? meta;
 
-  const RavenPhaseMarker({required this.phase, required this.onsetMs, this.meta});
+  const RavenPhaseMarker(
+      {required this.phase, required this.onsetMs, this.meta});
 
   Map<String, dynamic> toJson() => {
         'phase': phase,
@@ -34,6 +35,19 @@ class RavenTrialData {
   final int trialEnd;
   final int? rt;
   final int trialSeed;
+  final String protocolId;
+  final String generatorVersion;
+  final String itemId;
+  final String setLabel;
+  final int withinSetIndex;
+  final int matrixDimension;
+  final int choiceCount;
+  final List<String> logicRules;
+  final List<String> activeAttributes;
+  final String configuration;
+  final int itemSeed;
+  final String stimulusSignature;
+  final Map<String, dynamic> itemSpecification;
   final List<RavenPhaseMarker> phaseMarkers;
 
   RavenTrialData({
@@ -52,6 +66,19 @@ class RavenTrialData {
     required this.trialEnd,
     this.rt,
     required this.trialSeed,
+    this.protocolId = 'legacy_unknown',
+    this.generatorVersion = 'legacy_unknown',
+    this.itemId = '',
+    this.setLabel = '',
+    this.withinSetIndex = 0,
+    this.matrixDimension = 3,
+    this.choiceCount = 6,
+    this.logicRules = const [],
+    this.activeAttributes = const [],
+    this.configuration = 'legacy_unknown',
+    this.itemSeed = 0,
+    this.stimulusSignature = '',
+    this.itemSpecification = const {},
     this.phaseMarkers = const [],
   });
 
@@ -71,8 +98,23 @@ class RavenTrialData {
         'trialEnd': trialEnd,
         if (rt != null) 'rt': rt,
         'trialSeed': trialSeed,
+        'protocolId': protocolId,
+        'generatorVersion': generatorVersion,
+        'itemId': itemId,
+        'setLabel': setLabel,
+        'withinSetIndex': withinSetIndex,
+        'matrixDimension': matrixDimension,
+        'choiceCount': choiceCount,
+        'logicRules': logicRules,
+        'activeAttributes': activeAttributes,
+        'configuration': configuration,
+        'itemSeed': itemSeed,
+        'stimulusSignature': stimulusSignature,
+        'itemSpecification': itemSpecification,
         'phaseMarkers': phaseMarkers.map((m) => m.toJson()).toList(),
-        'paradigmFamily': 'RAVEN_SPM',
+        'paradigmFamily': 'PROGRESSIVE_MATRICES',
+        'officialRavenItemContent': false,
+        'normativeComparisonEligible': false,
       };
 }
 
@@ -103,21 +145,25 @@ class RavenReportData {
 }
 
 class RavenBehaviorController {
-  static final RavenBehaviorController _instance = RavenBehaviorController._internal();
+  static final RavenBehaviorController _instance =
+      RavenBehaviorController._internal();
   factory RavenBehaviorController() => _instance;
   RavenBehaviorController._internal();
 
   static const _tableName = 'raven_behavioral_records';
   static const _cloudTable = 't_behavioral_records';
+  static const String paradigmVersion = '2.1.0';
+  static const int schemaVersion = 3;
 
   static double? computeAccuracy(List<RavenTrialData> trials) {
-    final formal = trials.where((t) => !t.isPractice && !t.isMiss).toList();
+    final formal = trials.where((t) => !t.isPractice).toList();
     if (formal.isEmpty) return null;
     return formal.where((t) => t.isCorrect).length / formal.length;
   }
 
   Future<String> _dir() async {
-    final d = Directory('${(await getApplicationDocumentsDirectory()).path}/$_tableName');
+    final d = Directory(
+        '${(await getApplicationDocumentsDirectory()).path}/$_tableName');
     if (!await d.exists()) await d.create(recursive: true);
     return d.path;
   }
@@ -126,6 +172,8 @@ class RavenBehaviorController {
     final id = DateTime.now().millisecondsSinceEpoch.toString();
     final now = DateTime.now().millisecondsSinceEpoch;
     final data = {
+      'schema_version': schemaVersion,
+      'paradigm_version': paradigmVersion,
       'id': id,
       'record_id': report.recordId,
       'guinea_pig_id': report.guineaPigId,
@@ -137,6 +185,10 @@ class RavenBehaviorController {
       'session_meta': report.sessionMeta,
       'trial_data': report.trials.map((t) => t.toJson()).toList(),
       if (report.accuracy != null) 'accuracy': report.accuracy,
+      'raw_score':
+          report.trials.where((t) => !t.isPractice && t.isCorrect).length,
+      'normative_comparison_eligible': false,
+      'official_raven_item_content': false,
       'sync_status': 0,
       'create_time': now,
       'update_time': now,
@@ -157,9 +209,15 @@ class RavenBehaviorController {
       final path = '$folder/RAVEN_$safe.json';
       await File(path).writeAsString(jsonEncode({
         'paradigm': 'RAVEN',
-        'version': '1.0',
+        'version': paradigmVersion,
+        'schemaVersion': schemaVersion,
         'subject': name,
-        'meta': {...report.sessionMeta, if (eegSessionMeta != null) ...eegSessionMeta},
+        'meta': {
+          ...report.sessionMeta,
+          'normativeComparisonEligible': false,
+          'officialRavenItemContent': false,
+          if (eegSessionMeta != null) ...eegSessionMeta,
+        },
         'trials': report.trials.map((t) => t.toJson()).toList(),
       }));
       return path;
@@ -168,21 +226,26 @@ class RavenBehaviorController {
     }
   }
 
-  Future<bool> uploadToCloud(String localId, {Map<String, dynamic>? eegSessionMeta}) async {
+  Future<bool> uploadToCloud(String localId,
+      {Map<String, dynamic>? eegSessionMeta}) async {
     try {
       final file = File('${await _dir()}/$localId.json');
       if (!await file.exists()) return false;
-      final local = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+      final local =
+          jsonDecode(await file.readAsString()) as Map<String, dynamic>;
       final res = await EPStudioCtl.instance.supabaseCtl.dbInsert(_cloudTable, {
         'subjectId': local['guinea_pig_id']?.toString() ?? '',
         'sessionId': local['session_id']?.toString() ?? '',
         'paradigmName': 'RAVEN',
-        'paradigmVersion': '1.0',
+        'paradigmVersion': paradigmVersion,
         'trialsData': {
           'meta': {
             ...?local['session_meta'] as Map<String, dynamic>?,
             'totalTrials': local['total_trials'],
             'recordId': local['record_id'],
+            'schemaVersion': schemaVersion,
+            'normativeComparisonEligible': false,
+            'officialRavenItemContent': false,
             if (eegSessionMeta != null) ...eegSessionMeta,
           },
           'trials': local['trial_data'],

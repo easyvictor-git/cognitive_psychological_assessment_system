@@ -240,12 +240,10 @@ class ParadigmDisplayReportModel {
   }
 }
 
-/// 常模雷达分：均值 → 80，软饱和逼近 60 / 100（无硬边界）。
+/// 常模雷达分：均值 → 80，软饱和并 **钳制在 60–100**。
 ///
 /// [z] = (raw − mean) / sd；若 [higherIsBetter] 为 false 则取 −z。
-/// score = 80 + 20 · tanh(z / 2)
-///
-/// 尺度说明：|z|=1 ≈ ±9.2 分；|z|=2 ≈ ±15.2 分；极端值渐近 60/100。
+/// score = clamp(80 + 20 · tanh(z / 2), 60, 100)
 double referencePercentile(
   double raw, {
   required double mean,
@@ -255,7 +253,18 @@ double referencePercentile(
   if (!raw.isFinite || sd <= 0) return 80;
   var z = (raw - mean) / sd;
   if (!higherIsBetter) z = -z;
-  return 80 + 20 * _tanh(z / 2);
+  final score = 80 + 20 * _tanh(z / 2);
+  return score.clamp(60.0, 100.0);
+}
+
+/// 负荷/难度升高时准确率衰减（低负荷减高负荷）；越大表示衰减越严重。
+double accuracyDeclineAcrossLoads(
+  List<int> loads,
+  double Function(int load) accuracyAt,
+) {
+  if (loads.length < 2) return 0.0;
+  final sorted = List<int>.from(loads)..sort();
+  return (accuracyAt(sorted.first) - accuracyAt(sorted.last)).clamp(-1.0, 1.0);
 }
 
 double _tanh(double x) {
@@ -1933,8 +1942,9 @@ class _EegQualityCard extends StatelessWidget {
         ? '脑电处理提示：$processingError'
         : result == null
             ? '本次未获得可展示的脑电结果。'
-            : '$focusLabel 正确 ${result!.nFocusCorrect} 个；'
-                '$controlLabel 正确 ${result!.nControlCorrect} 个。'
+            : '$focusLabel 可用于 ERP 叠加 ${result!.nFocusCorrect} 个；'
+                '$controlLabel 可用于 ERP 叠加 ${result!.nControlCorrect} 个'
+                '（按刺激 onset 对齐后的正确试次，可能略少于行为学正确数）。'
                 '${result!.presentationEnhanced ? ' 已启用展示增强。' : ''}';
     final warn = result != null &&
         (result!.nFocusCorrect < 4 || result!.nControlCorrect < 6);
@@ -1948,7 +1958,7 @@ class _EegQualityCard extends StatelessWidget {
           if (warn) ...[
             const SizedBox(height: 8),
             const Text(
-              '有效试次偏少，图示更偏展示参考，解释时请结合行为指标。',
+              '可用于叠加的有效试次偏少，图示更偏展示参考；行为正确数请以上方行为学表现为准。',
               style: TextStyle(fontSize: 11, color: Color(0xFFB45309)),
             ),
           ],

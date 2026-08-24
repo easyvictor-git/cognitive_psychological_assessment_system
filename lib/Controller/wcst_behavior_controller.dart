@@ -9,7 +9,8 @@ class WcstPhaseMarker {
   final int onsetMs;
   final Map<String, dynamic>? meta;
 
-  const WcstPhaseMarker({required this.phase, required this.onsetMs, this.meta});
+  const WcstPhaseMarker(
+      {required this.phase, required this.onsetMs, this.meta});
 
   Map<String, dynamic> toJson() => {
         'phase': phase,
@@ -29,8 +30,23 @@ class WcstTrialData {
   final bool isPerseverative;
   final int? cardOnset;
   final int? responseOnset;
+  final int? feedbackOnset;
+  final int? feedbackOffset;
   final int? feedbackEnd;
+  final int? trialEnd;
   final int? rt;
+  final String? previousRule;
+  final String nextRule;
+  final bool ruleSwitched;
+  final int categoryIndexBefore;
+  final int categoriesCompletedAfter;
+  final int consecutiveCorrectBefore;
+  final int consecutiveCorrectAfter;
+  final Map<String, dynamic> responseCard;
+  final Map<String, dynamic> selectedKeyCard;
+  final List<String> matchingDimensions;
+  final int deckSeed;
+  final bool feedbackShown;
   final List<WcstPhaseMarker> phaseMarkers;
 
   WcstTrialData({
@@ -44,8 +60,23 @@ class WcstTrialData {
     required this.isPerseverative,
     this.cardOnset,
     this.responseOnset,
+    this.feedbackOnset,
+    this.feedbackOffset,
     this.feedbackEnd,
+    this.trialEnd,
     this.rt,
+    this.previousRule,
+    this.nextRule = '',
+    this.ruleSwitched = false,
+    this.categoryIndexBefore = 1,
+    this.categoriesCompletedAfter = 0,
+    this.consecutiveCorrectBefore = 0,
+    this.consecutiveCorrectAfter = 0,
+    this.responseCard = const {},
+    this.selectedKeyCard = const {},
+    this.matchingDimensions = const [],
+    this.deckSeed = 0,
+    this.feedbackShown = true,
     this.phaseMarkers = const [],
   });
 
@@ -60,8 +91,23 @@ class WcstTrialData {
         'isPerseverative': isPerseverative,
         if (cardOnset != null) 'cardOnset': cardOnset,
         if (responseOnset != null) 'responseOnset': responseOnset,
+        if (feedbackOnset != null) 'feedbackOnset': feedbackOnset,
+        if (feedbackOffset != null) 'feedbackOffset': feedbackOffset,
         if (feedbackEnd != null) 'feedbackEnd': feedbackEnd,
+        if (trialEnd != null) 'trialEnd': trialEnd,
         if (rt != null) 'rt': rt,
+        if (previousRule != null) 'previousRule': previousRule,
+        'nextRule': nextRule.isEmpty ? rule : nextRule,
+        'ruleSwitched': ruleSwitched,
+        'categoryIndexBefore': categoryIndexBefore,
+        'categoriesCompletedAfter': categoriesCompletedAfter,
+        'consecutiveCorrectBefore': consecutiveCorrectBefore,
+        'consecutiveCorrectAfter': consecutiveCorrectAfter,
+        'responseCard': responseCard,
+        'selectedKeyCard': selectedKeyCard,
+        'matchingDimensions': matchingDimensions,
+        'deckSeed': deckSeed,
+        'feedbackShown': feedbackShown,
         'phaseMarkers': phaseMarkers.map((m) => m.toJson()).toList(),
         'paradigmFamily': 'WCST',
       };
@@ -96,15 +142,19 @@ class WcstReportData {
 }
 
 class WcstBehaviorController {
-  static final WcstBehaviorController _instance = WcstBehaviorController._internal();
+  static final WcstBehaviorController _instance =
+      WcstBehaviorController._internal();
   factory WcstBehaviorController() => _instance;
   WcstBehaviorController._internal();
 
   static const _tableName = 'wcst_behavioral_records';
   static const _cloudTableName = 't_behavioral_records';
+  static const paradigmVersion = '2.0';
+  static const schemaVersion = 2;
 
   Future<String> _dir() async {
-    final d = Directory('${(await getApplicationDocumentsDirectory()).path}/$_tableName');
+    final d = Directory(
+        '${(await getApplicationDocumentsDirectory()).path}/$_tableName');
     if (!await d.exists()) await d.create(recursive: true);
     return d.path;
   }
@@ -112,6 +162,8 @@ class WcstBehaviorController {
   Future<String> saveToLocal(WcstReportData report) async {
     final id = DateTime.now().millisecondsSinceEpoch.toString();
     final data = {
+      'schema_version': schemaVersion,
+      'paradigm_version': paradigmVersion,
       'id': id,
       'record_id': report.recordId,
       'guinea_pig_id': report.guineaPigId,
@@ -142,9 +194,13 @@ class WcstBehaviorController {
       final path = '$recordingFolderPath/WCST_$safeName.json';
       await File(path).writeAsString(jsonEncode({
         'paradigm': 'WCST',
-        'version': '1.0',
+        'version': paradigmVersion,
+        'schemaVersion': schemaVersion,
         'subject': patientName,
-        'meta': {...report.sessionMeta, if (eegSessionMeta != null) ...eegSessionMeta},
+        'meta': {
+          ...report.sessionMeta,
+          if (eegSessionMeta != null) ...eegSessionMeta
+        },
         'trials': report.trials.map((t) => t.toJson()).toList(),
       }));
       return path;
@@ -153,22 +209,25 @@ class WcstBehaviorController {
     }
   }
 
-  Future<bool> uploadToCloud(String localId, {Map<String, dynamic>? eegSessionMeta}) async {
+  Future<bool> uploadToCloud(String localId,
+      {Map<String, dynamic>? eegSessionMeta}) async {
     try {
       final file = File('${await _dir()}/$localId.json');
       if (!await file.exists()) return false;
-      final localData = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+      final localData =
+          jsonDecode(await file.readAsString()) as Map<String, dynamic>;
       final result = await EPStudioCtl.instance.supabaseCtl.dbInsert(
         _cloudTableName,
         {
           'subjectId': localData['guinea_pig_id']?.toString() ?? '',
           'sessionId': localData['session_id']?.toString() ?? '',
           'paradigmName': 'WCST',
-          'paradigmVersion': '1.0',
+          'paradigmVersion': paradigmVersion,
           'trialsData': {
             'meta': {
               ...?localData['session_meta'] as Map<String, dynamic>?,
               'recordId': localData['record_id'],
+              'schemaVersion': schemaVersion,
               if (eegSessionMeta != null) ...eegSessionMeta,
             },
             'trials': localData['trial_data'],
@@ -176,7 +235,8 @@ class WcstBehaviorController {
         },
       );
       if (result.result) {
-        final updated = Map<String, dynamic>.from(localData)..['sync_status'] = 1;
+        final updated = Map<String, dynamic>.from(localData)
+          ..['sync_status'] = 1;
         await file.writeAsString(jsonEncode(updated));
         return true;
       }

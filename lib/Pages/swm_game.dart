@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math';
-import 'dart:ui';
 
 import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:flutter/material.dart';
@@ -22,7 +21,12 @@ import 'swm_box_layout.dart';
 import 'swm_combined_rpt.dart';
 import 'swm_task_config.dart';
 
-export 'swm_task_config.dart' show SwmTaskConfig, SwmPresets, SwmDifficultyScheduleMode, kSwmCantabCLevels;
+export 'swm_task_config.dart'
+    show
+        SwmTaskConfig,
+        SwmPresets,
+        SwmDifficultyScheduleMode,
+        kSwmCantabCLevels;
 
 class SwmPage extends StatelessWidget {
   const SwmPage({super.key});
@@ -44,7 +48,8 @@ class _SwmConfigViewState extends State<SwmConfigView> {
   @override
   void initState() {
     super.initState();
-    _customLevelsCtrl = TextEditingController(text: _config.customDifficultyLevels.join(','));
+    _customLevelsCtrl =
+        TextEditingController(text: _config.customDifficultyLevels.join(','));
     _loadParams();
   }
 
@@ -55,7 +60,8 @@ class _SwmConfigViewState extends State<SwmConfigView> {
   }
 
   Future<void> _loadParams() async {
-    final m = await GlobalState.getInstance().loadGameParams(_paramsKey, _config.toJson());
+    final m = await GlobalState.getInstance()
+        .loadGameParams(_paramsKey, _config.toJson());
     if (!mounted) return;
     setState(() {
       _config.applyPreset(SwmTaskConfig.fromJson(m));
@@ -100,7 +106,8 @@ class _SwmConfigViewState extends State<SwmConfigView> {
           children: [
             _summaryCard(),
             const SizedBox(height: 16),
-            const Text('推荐预设', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+            const Text('推荐预设',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -111,14 +118,16 @@ class _SwmConfigViewState extends State<SwmConfigView> {
                         selected: _config.presetLabel == p.presetLabel,
                         onSelected: (_) => setState(() {
                           _config.applyPreset(p);
-                          _customLevelsCtrl.text = _config.customDifficultyLevels.join(',');
+                          _customLevelsCtrl.text =
+                              _config.customDifficultyLevels.join(',');
                         }),
                       ))
                   .toList(),
             ),
             const SizedBox(height: 12),
             ExpansionTile(
-              title: const Text('箱数阶梯与 Block', style: TextStyle(fontWeight: FontWeight.bold)),
+              title: const Text('箱数阶梯与 Block',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
               initiallyExpanded: true,
               children: [
                 _dropdown<SwmDifficultyScheduleMode>(
@@ -135,7 +144,8 @@ class _SwmConfigViewState extends State<SwmConfigView> {
                     _config.presetLabel = '';
                   }),
                 ),
-                if (_config.difficultyScheduleMode == SwmDifficultyScheduleMode.gradient) ...[
+                if (_config.difficultyScheduleMode ==
+                    SwmDifficultyScheduleMode.gradient) ...[
                   _intSlider('最少箱数', _config.minDifficultyLevel, 2, 12, (v) {
                     setState(() {
                       _config.minDifficultyLevel = v;
@@ -154,30 +164,35 @@ class _SwmConfigViewState extends State<SwmConfigView> {
                       _config.presetLabel = '';
                     });
                   }),
-                  _intSlider('每级题数（0=自动 CANTAB）', _config.trialsPerDifficultyLevel, 0, 12, (v) {
+                  _intSlider('每级题数（0=自动 CANTAB）',
+                      _config.trialsPerDifficultyLevel, 0, 12, (v) {
                     setState(() {
                       _config.trialsPerDifficultyLevel = v;
                       _config.presetLabel = '';
                     });
                   }),
                 ],
-                if (_config.difficultyScheduleMode == SwmDifficultyScheduleMode.single) ...[
+                if (_config.difficultyScheduleMode ==
+                    SwmDifficultyScheduleMode.single) ...[
                   _intSlider('固定箱数', _config.singleDifficultyLevel, 2, 12, (v) {
                     setState(() {
                       _config.singleDifficultyLevel = v;
                       _config.presetLabel = '';
                     });
                   }),
-                  _intSlider('每 Block 题数', _config.singleTrialsPerBlock, 1, 20, (v) {
+                  _intSlider('每 Block 题数', _config.singleTrialsPerBlock, 1, 20,
+                      (v) {
                     setState(() {
                       _config.singleTrialsPerBlock = v;
                       _config.presetLabel = '';
                     });
                   }),
                 ],
-                if (_config.difficultyScheduleMode == SwmDifficultyScheduleMode.customList) ...[
+                if (_config.difficultyScheduleMode ==
+                    SwmDifficultyScheduleMode.customList) ...[
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                     child: TextField(
                       controller: _customLevelsCtrl,
                       decoration: const InputDecoration(
@@ -188,16 +203,23 @@ class _SwmConfigViewState extends State<SwmConfigView> {
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.only(left: 16, right: 16, bottom: 4),
+                    padding:
+                        const EdgeInsets.only(left: 16, right: 16, bottom: 4),
                     child: Wrap(
                       spacing: 8,
                       children: [
-                        TextButton(onPressed: () => _parseCustomLevels(_customLevelsCtrl.text), child: const Text('应用列表')),
-                        TextButton(onPressed: _applyCantabCLevels, child: const Text('填入 C 组 2→8')),
+                        TextButton(
+                            onPressed: () =>
+                                _parseCustomLevels(_customLevelsCtrl.text),
+                            child: const Text('应用列表')),
+                        TextButton(
+                            onPressed: _applyCantabCLevels,
+                            child: const Text('填入 C 组 2→8')),
                       ],
                     ),
                   ),
-                  _intSlider('每级题数（0=自动 CANTAB）', _config.trialsPerDifficultyLevel, 0, 12, (v) {
+                  _intSlider('每级题数（0=自动 CANTAB）',
+                      _config.trialsPerDifficultyLevel, 0, 12, (v) {
                     setState(() {
                       _config.trialsPerDifficultyLevel = v;
                       _config.presetLabel = '';
@@ -214,13 +236,15 @@ class _SwmConfigViewState extends State<SwmConfigView> {
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                   child: Text(
                     '每个 Block 重复一整条箱数阶梯 · 单 Block ${_config.trialsPerBlockLadder} 题 · 正式合计 ${_config.formalTrialCount} 题',
-                    style: const TextStyle(fontSize: 12, color: AppStyle.textSub),
+                    style:
+                        const TextStyle(fontSize: 12, color: AppStyle.textSub),
                   ),
                 ),
               ],
             ),
             ExpansionTile(
-              title: const Text('练习与反馈', style: TextStyle(fontWeight: FontWeight.bold)),
+              title: const Text('练习与反馈',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
               children: [
                 SwitchListTile(
                   title: const Text('启用练习'),
@@ -247,12 +271,14 @@ class _SwmConfigViewState extends State<SwmConfigView> {
                 SwitchListTile(
                   title: const Text('练习显示反馈'),
                   value: _config.practiceShowFeedback,
-                  onChanged: (v) => setState(() => _config.practiceShowFeedback = v),
+                  onChanged: (v) =>
+                      setState(() => _config.practiceShowFeedback = v),
                 ),
                 SwitchListTile(
                   title: const Text('正式题显示反馈'),
                   value: _config.formalShowFeedback,
-                  onChanged: (v) => setState(() => _config.formalShowFeedback = v),
+                  onChanged: (v) =>
+                      setState(() => _config.formalShowFeedback = v),
                 ),
                 SwitchListTile(
                   title: const Text('正式题标出已出代币的箱'),
@@ -275,7 +301,8 @@ class _SwmConfigViewState extends State<SwmConfigView> {
               ],
             ),
             ExpansionTile(
-              title: const Text('箱位布局', style: TextStyle(fontWeight: FontWeight.bold)),
+              title: const Text('箱位布局',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
               children: [
                 SwitchListTile(
                   title: const Text('固定箱位（CANTAB 标准）'),
@@ -293,28 +320,36 @@ class _SwmConfigViewState extends State<SwmConfigView> {
               ],
             ),
             ExpansionTile(
-              title: const Text('时间与呈现', style: TextStyle(fontWeight: FontWeight.bold)),
+              title: const Text('时间与呈现',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
               children: [
-                _intSlider('注视点 (ms)', _config.fixationDurationMs, 300, 1500, (v) {
+                _intSlider('注视点 (ms)', _config.fixationDurationMs, 300, 1500,
+                    (v) {
                   setState(() => _config.fixationDurationMs = (v ~/ 100) * 100);
                 }),
-                _intSlider('单题时限 (ms，0=不限)', _config.problemTimeLimitMs, 0, 120000, (v) {
+                _intSlider(
+                    '单题时限 (ms，0=不限)', _config.problemTimeLimitMs, 0, 120000,
+                    (v) {
                   setState(() {
-                    _config.problemTimeLimitMs = v <= 0 ? 0 : (v ~/ 5000) * 5000;
+                    _config.problemTimeLimitMs =
+                        v <= 0 ? 0 : (v ~/ 5000) * 5000;
                     _config.presetLabel = '';
                   });
                 }),
-                _intSlider('代币飞入动画 (ms)', _config.tokenRevealMs, 200, 1200, (v) {
+                _intSlider('代币飞入动画 (ms)', _config.tokenRevealMs, 200, 1200,
+                    (v) {
                   setState(() => _config.tokenRevealMs = (v ~/ 50) * 50);
                 }),
-                _intSlider('题间 ISI (ms)', _config.isiDurationMs, 300, 2500, (v) {
+                _intSlider('题间 ISI (ms)', _config.isiDurationMs, 300, 2500,
+                    (v) {
                   setState(() => _config.isiDurationMs = (v ~/ 100) * 100);
                 }),
               ],
             ),
-            ExpansionTile(
-              title: const Text('EEG 打标点（文献建议）', style: TextStyle(fontWeight: FontWeight.bold)),
-              children: const [
+            const ExpansionTile(
+              title: Text('EEG 打标点（文献建议）',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
+              children: [
                 Padding(
                   padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
                   child: Text(
@@ -330,7 +365,8 @@ class _SwmConfigViewState extends State<SwmConfigView> {
                     '前额 5 导：建议刺激锁 search_display；负荷分析可叠 next_search；'
                     '错误相关成分锁 within/between（试次需够多）。'
                     '参考：Owen et al. CANTAB SWM；Cambridge Cognition 手册。',
-                    style: TextStyle(fontSize: 12, color: AppStyle.textSub, height: 1.45),
+                    style: TextStyle(
+                        fontSize: 12, color: AppStyle.textSub, height: 1.45),
                   ),
                 ),
               ],
@@ -341,7 +377,8 @@ class _SwmConfigViewState extends State<SwmConfigView> {
               height: 52,
               child: ElevatedButton(
                 onPressed: () async {
-                  await GlobalState.getInstance().saveGameParams(_paramsKey, _config.toJson());
+                  await GlobalState.getInstance()
+                      .saveGameParams(_paramsKey, _config.toJson());
                   if (!context.mounted) return;
                   if (fromSetting) {
                     context.pop();
@@ -352,7 +389,8 @@ class _SwmConfigViewState extends State<SwmConfigView> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppStyle.primaryBlue,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
                 ),
                 child: Text(fromSetting ? '保存配置' : '下一步：说明'),
               ),
@@ -377,7 +415,8 @@ class _SwmConfigViewState extends State<SwmConfigView> {
             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
           ),
           const SizedBox(height: 8),
-          Text(_config.scheduleSummary, style: const TextStyle(color: AppStyle.textSub, height: 1.4)),
+          Text(_config.scheduleSummary,
+              style: const TextStyle(color: AppStyle.textSub, height: 1.4)),
           Text(
             '≈ ${_config.estimatedDurationMinutes().toStringAsFixed(1)} 分钟 · 剑桥箱内搜索，无预览亮格',
             style: const TextStyle(color: AppStyle.textSub, height: 1.4),
@@ -387,8 +426,11 @@ class _SwmConfigViewState extends State<SwmConfigView> {
     );
   }
 
-  Widget _intSlider(String label, int value, int min, int max, ValueChanged<int> onChanged) {
-    return _slider(label, value.toDouble(), min.toDouble(), max.toDouble(), max - min, (v) {
+  Widget _intSlider(
+      String label, int value, int min, int max, ValueChanged<int> onChanged) {
+    return _slider(
+        label, value.toDouble(), min.toDouble(), max.toDouble(), max - min,
+        (v) {
       onChanged(v.round());
     });
   }
@@ -404,8 +446,11 @@ class _SwmConfigViewState extends State<SwmConfigView> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: DropdownButtonFormField<T>(
         value: value,
-        decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
-        items: items.map((e) => DropdownMenuItem(value: e, child: Text(labelOf(e)))).toList(),
+        decoration: InputDecoration(
+            labelText: label, border: const OutlineInputBorder()),
+        items: items
+            .map((e) => DropdownMenuItem(value: e, child: Text(labelOf(e))))
+            .toList(),
         onChanged: (v) {
           if (v != null) onChanged(v);
         },
@@ -427,8 +472,10 @@ class _SwmConfigViewState extends State<SwmConfigView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('$label：${value.toStringAsFixed(value == value.roundToDouble() ? 0 : 2)}',
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+          Text(
+              '$label：${value.toStringAsFixed(value == value.roundToDouble() ? 0 : 2)}',
+              style:
+                  const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
           Slider(
             value: value.clamp(min, max),
             min: min,
@@ -447,7 +494,8 @@ class SwmTutorialView extends StatelessWidget {
   const SwmTutorialView({super.key, required this.config});
 
   Future<void> _start(BuildContext context) async {
-    await startParadigmFromTutorial(context, gamePage: SwmGameEngine(config: config));
+    await startParadigmFromTutorial(context,
+        gamePage: SwmGameEngine(config: config));
   }
 
   @override
@@ -459,9 +507,9 @@ class SwmTutorialView extends StatelessWidget {
         '每一题开始前短暂出现「+」。',
         '左侧出现若干彩色箱子（数量会随难度增加），右侧是空槽列。',
         if (config.useCantabFixedBoxLayout)
-          '当前为剑桥标准：每个彩色箱在屏幕上的位置固定，变的只是代币藏在哪一箱。'
+          '当前使用固定研究布局：同一箱数下箱位保持不变。'
         else
-          '当前为随机散布：每一题箱子在左侧的位置都会重新打乱（记忆负荷高于剑桥原版）。',
+          '当前按公开的剑桥式研究方法：每一题箱子的位置和颜色都会变化，避免形成固定位置策略。',
         '点击箱子打开：有代币则飞入右侧列；若没有，该箱在本轮搜索中会显示为空箱。',
         '每找到一枚新代币后，会开始找下一枚——先前开过的空箱会重新关好，里面也可能藏着下一枚代币。',
         '同一轮搜索里，再点已确认过的空箱算 within 错误；再点曾经出过代币的箱算 between 错误。',
@@ -471,8 +519,11 @@ class SwmTutorialView extends StatelessWidget {
           '正式题里已出代币的箱看起来与其它关着的箱一样，必须自己记住；乱点会记 between 错误。',
         '右侧代币列只显示已找到几枚，不显示是哪几个箱找到的。',
         '每箱最多一枚代币；找齐本题所有代币后进入下一题。',
-        '尽量按固定顺序依次打开未开过的箱子（策略分越低越好）。',
-        if (config.problemTimeLimitMs <= 0) '本题不限时，想清楚再点。' else '每题限时约 ${ParadigmTutorialCopy.durationMs(config.problemTimeLimitMs)}。',
+        '尽量每轮从同一个位置开始，再按固定顺序搜索；使用的起始箱越少，策略分越低。',
+        if (config.problemTimeLimitMs <= 0)
+          '本题不限时，想清楚再点。'
+        else
+          '每题限时约 ${ParadigmTutorialCopy.durationMs(config.problemTimeLimitMs)}。',
         ParadigmTutorialCopy.practiceThenFormal(
           enablePractice: config.enablePractice,
           practiceCount: config.practiceTrials,
@@ -520,15 +571,19 @@ class _SwmGameEngineState extends State<SwmGameEngine> {
 
   // Per-problem CANTAB state
   final Set<int> _tokenFoundBoxes = {};
+
   /// 当前这枚代币的搜索中，已确认为空的箱（找到下一枚后清空，空箱可再开）。
   final Set<int> _emptyThisSearch = {};
   int? _hiddenTokenBox;
   int _tokensInColumn = 0;
   int _withinErrors = 0;
   int _betweenErrors = 0;
+  int _doubleErrors = 0;
   int _strategyScore = 0;
   bool _awaitingFirstTapAfterToken = false;
   final List<SwmTouchRecord> _touchLog = [];
+  final List<int> _tokenBoxSequence = [];
+  final List<int> _searchStartBoxes = [];
   final Map<int, _BoxVisual> _boxVisual = {};
 
   int? _flyingFromBox;
@@ -549,11 +604,15 @@ class _SwmGameEngineState extends State<SwmGameEngine> {
     _sessionMeta = {
       'paradigmName': 'SWM',
       'paradigmFamily': 'CANTAB_SWM',
-      'paradigmVersion': '2.1',
+      'paradigmVersion': '2.2',
+      'schemaVersion': 2,
       'presetLabel': widget.config.presetLabel,
       'scheduleSummary': widget.config.scheduleSummary,
       'useCantabFixedBoxLayout': widget.config.useCantabFixedBoxLayout,
       'formalMarkFoundBoxes': widget.config.formalMarkFoundBoxes,
+      'normativeComparisonEligible': false,
+      'methodComparisonEligible': true,
+      'strategyDefinition': 'distinct_search_start_boxes',
     };
     WidgetsBinding.instance.addPostFrameCallback((_) => _nextProblem());
   }
@@ -583,17 +642,11 @@ class _SwmGameEngineState extends State<SwmGameEngine> {
     ));
   }
 
-  int _sequentialNextBox() {
-    final n = _spec!.boxCount;
-    for (var i = 0; i < n; i++) {
-      if (!_tokenFoundBoxes.contains(i)) return i;
-    }
-    return -1;
-  }
-
   /// 下一枚代币藏在「尚未贡献代币」的任一箱中（含先前开过但为空的箱）。
   void _placeNextToken() {
-    final eligible = List.generate(_spec!.boxCount, (i) => i).where((i) => !_tokenFoundBoxes.contains(i)).toList();
+    final eligible = List.generate(_spec!.boxCount, (i) => i)
+        .where((i) => !_tokenFoundBoxes.contains(i))
+        .toList();
     if (eligible.isEmpty) {
       _hiddenTokenBox = null;
       return;
@@ -602,19 +655,23 @@ class _SwmGameEngineState extends State<SwmGameEngine> {
   }
 
   void _resetProblemState() {
-    _problemRng = Random(_spec?.trialSeed ?? DateTime.now().millisecondsSinceEpoch);
+    _problemRng =
+        Random(_spec?.trialSeed ?? DateTime.now().millisecondsSinceEpoch);
     _emptyThisSearch.clear();
     _tokenFoundBoxes.clear();
     _boxVisual.clear();
     _touchLog.clear();
+    _tokenBoxSequence.clear();
+    _searchStartBoxes.clear();
     _phaseMarkers.clear();
     _firstTouchOnset = null;
     _searchDisplayOnset = null;
     _tokensInColumn = 0;
     _withinErrors = 0;
     _betweenErrors = 0;
+    _doubleErrors = 0;
     _strategyScore = 0;
-    _awaitingFirstTapAfterToken = false;
+    _awaitingFirstTapAfterToken = true;
     _flyingFromBox = null;
     _flyingToSlot = -1;
     for (var i = 0; i < (_spec?.boxCount ?? 0); i++) {
@@ -632,7 +689,9 @@ class _SwmGameEngineState extends State<SwmGameEngine> {
     final spec = _schedule[_idx];
     if (_idx > 0) {
       final prev = _schedule[_idx - 1];
-      if (!prev.isPractice && !spec.isPractice && spec.blockIndex > prev.blockIndex) {
+      if (!prev.isPractice &&
+          !spec.isPractice &&
+          spec.blockIndex > prev.blockIndex) {
         await ParadigmGameHelpers.onFormalBlockBoundary(
           context: context,
           completedBlockIndex: prev.blockIndex,
@@ -649,7 +708,8 @@ class _SwmGameEngineState extends State<SwmGameEngine> {
       _markPhase('fixation_onset', t);
     });
     _timer?.cancel();
-    _timer = Timer(Duration(milliseconds: widget.config.fixationDurationMs), _startSearch);
+    _timer = Timer(
+        Duration(milliseconds: widget.config.fixationDurationMs), _startSearch);
   }
 
   void _startSearch() {
@@ -657,22 +717,28 @@ class _SwmGameEngineState extends State<SwmGameEngine> {
     setState(() => _phase = _SwmPhase.search);
     ParadigmGameHelpers.stampOnset((t) {
       _searchDisplayOnset = t;
-      _markPhase('search_display_onset', t, meta: {'boxCount': _spec!.boxCount});
+      _markPhase('search_display_onset', t,
+          meta: {'boxCount': _spec!.boxCount});
     });
     _timer?.cancel();
     final limit = widget.config.problemTimeLimitMs;
     if (limit > 0) {
       _timer = Timer(Duration(milliseconds: limit), () {
-        if (_phase == _SwmPhase.search) _endProblem(completed: false, timedOut: true);
+        if (_phase == _SwmPhase.search) {
+          _endProblem(completed: false, timedOut: true);
+        }
       });
     }
   }
 
-  void _logTouch(int boxIndex, String outcome) {
+  void _logTouch(int boxIndex, String outcome, {bool isSearchStart = false}) {
     _touchLog.add(SwmTouchRecord(
       boxIndex: boxIndex,
       timestampMs: DateTime.now().millisecondsSinceEpoch,
       outcome: outcome,
+      searchIndex: _tokensInColumn,
+      tokenIndex: _tokensInColumn,
+      isSearchStart: isSearchStart,
     ));
   }
 
@@ -684,10 +750,36 @@ class _SwmGameEngineState extends State<SwmGameEngine> {
       _markPhase('first_touch_onset', now);
     }
 
+    final isSearchStart = _awaitingFirstTapAfterToken;
+    if (isSearchStart) {
+      _searchStartBoxes.add(boxIndex);
+      _strategyScore = widget.config.enableStrategyScoring
+          ? swmStrategyDistinctStartCount(_searchStartBoxes)
+          : 0;
+      _awaitingFirstTapAfterToken = false;
+      _markPhase('search_start', DateTime.now(), meta: {
+        'searchIndex': _tokensInColumn,
+        'boxIndex': boxIndex,
+      });
+    }
+
     if (_tokenFoundBoxes.contains(boxIndex)) {
       _betweenErrors++;
-      _logTouch(boxIndex, 'between_error');
-      _markPhase('between_error', DateTime.now(), meta: {'boxIndex': boxIndex});
+      final isDouble = _emptyThisSearch.contains(boxIndex);
+      if (isDouble) {
+        _withinErrors++;
+        _doubleErrors++;
+      } else {
+        _emptyThisSearch.add(boxIndex);
+      }
+      _boxVisual[boxIndex] = _BoxVisual.empty;
+      _logTouch(boxIndex, isDouble ? 'double_error' : 'between_error',
+          isSearchStart: isSearchStart);
+      _markPhase(isDouble ? 'double_error' : 'between_error', DateTime.now(),
+          meta: {
+            'boxIndex': boxIndex,
+            'searchIndex': _tokensInColumn,
+          });
       _showFb('该箱已找到过代币');
       setState(() {});
       return;
@@ -695,40 +787,42 @@ class _SwmGameEngineState extends State<SwmGameEngine> {
 
     if (_emptyThisSearch.contains(boxIndex)) {
       _withinErrors++;
-      _logTouch(boxIndex, 'within_error');
+      _logTouch(boxIndex, 'within_error', isSearchStart: isSearchStart);
       _markPhase('within_error', DateTime.now(), meta: {'boxIndex': boxIndex});
       _showFb('本枚搜索中已是空箱');
       setState(() {});
       return;
     }
 
-    if (_awaitingFirstTapAfterToken && widget.config.enableStrategyScoring) {
-      final seq = _sequentialNextBox();
-      if (seq >= 0 && boxIndex != seq) {
-        _strategyScore++;
-      }
-      _awaitingFirstTapAfterToken = false;
-    }
-
     if (boxIndex == _hiddenTokenBox) {
-      _logTouch(boxIndex, 'found_token');
+      _logTouch(boxIndex, 'found_token', isSearchStart: isSearchStart);
       _markPhase('token_found', DateTime.now(), meta: {
         'boxIndex': boxIndex,
         'tokenIndex': _tokensInColumn,
       });
       _tokenFoundBoxes.add(boxIndex);
-      _boxVisual[boxIndex] = _showFoundBoxMarker() ? _BoxVisual.tokenFound : _BoxVisual.closed;
+      _tokenBoxSequence.add(boxIndex);
+      _boxVisual[boxIndex] =
+          _showFoundBoxMarker() ? _BoxVisual.tokenFound : _BoxVisual.closed;
       _tokensInColumn++;
       _flyingFromBox = boxIndex;
       _flyingToSlot = _tokensInColumn - 1;
-      _markPhase('token_reveal_onset', DateTime.now(), meta: {'tokenIndex': _tokensInColumn - 1});
       setState(() => _phase = _SwmPhase.tokenFly);
       _timer?.cancel();
-      _timer = Timer(Duration(milliseconds: widget.config.tokenRevealMs), _afterTokenPlaced);
+      ParadigmGameHelpers.stampOnset((t) {
+        _markPhase('token_reveal_onset', t, meta: {
+          'tokenIndex': _tokensInColumn - 1,
+          'boxIndex': boxIndex,
+        });
+        _timer = Timer(
+          Duration(milliseconds: widget.config.tokenRevealMs),
+          _afterTokenPlaced,
+        );
+      });
     } else {
       _emptyThisSearch.add(boxIndex);
       _boxVisual[boxIndex] = _BoxVisual.empty;
-      _logTouch(boxIndex, 'open_empty');
+      _logTouch(boxIndex, 'open_empty', isSearchStart: isSearchStart);
       _markPhase('open_empty', DateTime.now(), meta: {'boxIndex': boxIndex});
       setState(() {});
     }
@@ -744,7 +838,6 @@ class _SwmGameEngineState extends State<SwmGameEngine> {
     }
     _placeNextToken();
     _awaitingFirstTapAfterToken = true;
-    _markPhase('next_search_onset', DateTime.now(), meta: {'tokenIndex': _tokensInColumn});
   }
 
   void _afterTokenPlaced() {
@@ -756,10 +849,17 @@ class _SwmGameEngineState extends State<SwmGameEngine> {
     }
     _beginNextTokenSearch();
     setState(() => _phase = _SwmPhase.search);
+    ParadigmGameHelpers.stampOnset((t) {
+      _markPhase('next_search_onset', t, meta: {
+        'searchIndex': _tokensInColumn,
+      });
+    });
   }
 
   void _showFb(String msg) {
-    final fb = _spec!.isPractice ? widget.config.practiceShowFeedback : widget.config.formalShowFeedback;
+    final fb = _spec!.isPractice
+        ? widget.config.practiceShowFeedback
+        : widget.config.formalShowFeedback;
     if (fb) EasyLoading.showToast(msg);
   }
 
@@ -784,23 +884,32 @@ class _SwmGameEngineState extends State<SwmGameEngine> {
       tokensFound: _tokensInColumn,
       withinErrors: _withinErrors,
       betweenErrors: _betweenErrors,
+      doubleErrors: _doubleErrors,
       strategyScore: _strategyScore,
       completed: completed,
       timedOut: timedOut,
       fixationOnset: _epoch(_fixationOnset),
       searchDisplayOnset: _epoch(_searchDisplayOnset ?? searchStart),
-      firstTouchOnset: _firstTouchOnset != null ? _epoch(_firstTouchOnset) : null,
+      firstTouchOnset:
+          _firstTouchOnset != null ? _epoch(_firstTouchOnset) : null,
       trialEnd: _epoch(end),
       durationMs: end.difference(searchStart).inMilliseconds,
       trialSeed: spec.trialSeed,
       touches: List<SwmTouchRecord>.from(_touchLog),
       phaseMarkers: List<SwmPhaseMarker>.from(_phaseMarkers),
+      boxPositions: spec.boxPositions
+          .map((p) => <double>[p.dx, p.dy])
+          .toList(growable: false),
+      boxColorsArgb: spec.boxColors.map((c) => c.value).toList(growable: false),
+      tokenBoxSequence: List<int>.from(_tokenBoxSequence),
+      searchStartBoxes: List<int>.from(_searchStartBoxes),
     ));
     if (!spec.isPractice) _lastBlock = spec.blockIndex;
     _showFb(completed ? '本题完成' : (timedOut ? '超时' : '未完成'));
     _idx++;
     setState(() => _phase = _SwmPhase.iti);
-    _timer = Timer(Duration(milliseconds: widget.config.isiDurationMs), _nextProblem);
+    _timer = Timer(
+        Duration(milliseconds: widget.config.isiDurationMs), _nextProblem);
   }
 
   Future<void> _finish(String reason) async {
@@ -808,9 +917,11 @@ class _SwmGameEngineState extends State<SwmGameEngine> {
     _active = false;
     _timer?.cancel();
     if (_lastBlock > 0) {
-      await ParadigmEegSessionTracker.instance.recordBlockEndAndWriteManifest(blockIndex: _lastBlock);
+      await ParadigmEegSessionTracker.instance
+          .recordBlockEndAndWriteManifest(blockIndex: _lastBlock);
     } else if (_trials.any((t) => !t.isPractice)) {
-      await ParadigmEegSessionTracker.instance.recordBlockEndAndWriteManifest(blockIndex: 1);
+      await ParadigmEegSessionTracker.instance
+          .recordBlockEndAndWriteManifest(blockIndex: 1);
     }
     final recPath = GlobalStates.instance.currentRecord?.storagePath;
     await RecordManager.instance.safeStopRecord();
@@ -827,14 +938,17 @@ class _SwmGameEngineState extends State<SwmGameEngine> {
     final eegBlocks = ParadigmEegSessionTracker.instance.blocks
         .map((block) => Map<String, dynamic>.from(block))
         .toList();
-    final eegMeta = ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
+    final eegMeta =
+        ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
     if (pid != null && pid.isNotEmpty) {
       ParadigmEegSessionTracker.instance.setBehavioralRecordId(report.recordId);
       final localId = await _ctrl.saveToLocal(report);
       final name = GuineaPigCtl.instance.getCurrentGuineaPig().data?.name;
       if (recPath != null && name != null) {
-        await ParadigmEegSessionTracker.instance.writeSessionManifestTo(recPath);
-        await _ctrl.saveToRecordingFolder(report, recPath, name, eegSessionMeta: eegMeta);
+        await ParadigmEegSessionTracker.instance
+            .writeSessionManifestTo(recPath);
+        await _ctrl.saveToRecordingFolder(report, recPath, name,
+            eegSessionMeta: eegMeta);
       }
       await _ctrl.uploadToCloud(localId, eegSessionMeta: eegMeta);
     }
@@ -889,7 +1003,8 @@ class _SwmGameEngineState extends State<SwmGameEngine> {
       return a.dy * searchH - boxPx / 2;
     }
 
-    Offset boxCenter(int i) => Offset(boxLeft(i) + boxPx / 2, boxTop(i) + boxPx / 2);
+    Offset boxCenter(int i) =>
+        Offset(boxLeft(i) + boxPx / 2, boxTop(i) + boxPx / 2);
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -933,11 +1048,13 @@ class _SwmGameEngineState extends State<SwmGameEngine> {
         break;
       case _BoxVisual.empty:
         fill = color.withOpacity(0.35);
-        center = Icon(Icons.close, color: Colors.grey.shade700, size: boxPx * 0.35);
+        center =
+            Icon(Icons.close, color: Colors.grey.shade700, size: boxPx * 0.35);
         break;
       case _BoxVisual.tokenFound:
         fill = color.withOpacity(0.45);
-        center = Icon(Icons.check_circle, color: Colors.amber.shade800, size: boxPx * 0.38);
+        center = Icon(Icons.check_circle,
+            color: Colors.amber.shade800, size: boxPx * 0.38);
         break;
     }
 
@@ -965,7 +1082,8 @@ class _SwmGameEngineState extends State<SwmGameEngine> {
       child: Container(
         width: tokenSize,
         height: tokenSize,
-        decoration: const BoxDecoration(color: Colors.amber, shape: BoxShape.circle),
+        decoration:
+            const BoxDecoration(color: Colors.amber, shape: BoxShape.circle),
         child: const Icon(Icons.circle, color: Colors.white, size: 12),
       ),
     );
@@ -975,11 +1093,13 @@ class _SwmGameEngineState extends State<SwmGameEngine> {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        const Text('代币列', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+        const Text('代币列',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
         const SizedBox(height: 12),
         ...List.generate(spec.boxCount, (slot) {
           final filled = slot < _tokensInColumn;
-          final highlight = _flyingToSlot == slot && _phase == _SwmPhase.tokenFly;
+          final highlight =
+              _flyingToSlot == slot && _phase == _SwmPhase.tokenFly;
           return Container(
             margin: const EdgeInsets.symmetric(vertical: 4),
             width: 48,
@@ -997,14 +1117,15 @@ class _SwmGameEngineState extends State<SwmGameEngine> {
                   ? Container(
                       width: 22,
                       height: 22,
-                      decoration: const BoxDecoration(color: Colors.amber, shape: BoxShape.circle),
+                      decoration: const BoxDecoration(
+                          color: Colors.amber, shape: BoxShape.circle),
                     )
                   : null,
             ),
           );
         }),
         const SizedBox(height: 8),
-        Text('${_tokensInColumn}/${spec.tokensRequired}',
+        Text('$_tokensInColumn/${spec.tokensRequired}',
             style: const TextStyle(color: AppStyle.textSub)),
       ],
     );
@@ -1020,20 +1141,23 @@ class _SwmGameEngineState extends State<SwmGameEngine> {
           title: Text(spec == null
               ? 'SWM'
               : '${spec.isPractice ? "练习" : "第 ${spec.blockIndex} 段"} · ${_idx + 1}/${_schedule.length}'),
-          leading: IconButton(icon: const Icon(Icons.close), onPressed: () => _finish('退出')),
+          leading: IconButton(
+              icon: const Icon(Icons.close), onPressed: () => _finish('退出')),
         ),
         body: spec == null
             ? const Center(child: CircularProgressIndicator())
             : LayoutBuilder(
                 builder: (context, constraints) {
                   if (_phase == _SwmPhase.fixation) {
-                    return const Center(child: Text('+', style: TextStyle(fontSize: 56)));
+                    return const Center(
+                        child: Text('+', style: TextStyle(fontSize: 56)));
                   }
                   if (_phase == _SwmPhase.iti) {
                     return const SizedBox();
                   }
                   return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -1045,7 +1169,8 @@ class _SwmGameEngineState extends State<SwmGameEngine> {
                         const SizedBox(height: 8),
                         Expanded(
                           child: LayoutBuilder(
-                            builder: (context, area) => _buildSearchArea(spec, area),
+                            builder: (context, area) =>
+                                _buildSearchArea(spec, area),
                           ),
                         ),
                       ],

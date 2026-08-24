@@ -519,6 +519,7 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
   late final List<StroopTrialSpec> _schedule;
   int _scheduleIndex = 0;
   bool _isRunning = true;
+  bool _trialFinalizing = false;
   _StroopPhase _phase = _StroopPhase.fixation;
 
   StroopTrialSpec? _currentSpec;
@@ -526,6 +527,7 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
   DateTime? _fixationOnset;
   DateTime? _stimulusOnset;
   DateTime? _stimulusOffsetTime;
+  String _stimulusOffsetSource = 'not_recorded';
   DateTime? _responseOnset;
   Timer? _phaseTimer;
   Timer? _hideStimulusTimer;
@@ -554,7 +556,8 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
 
     _sessionMeta = {
       'paradigmName': 'STROOP',
-      'paradigmVersion': '1.0',
+      'paradigmVersion': StroopBehaviorController.paradigmVersion,
+      'schemaVersion': StroopBehaviorController.schemaVersion,
       'presetLabel': widget.config.presetLabel,
       'scheduleSummary': widget.config.scheduleSummary,
       'difficultyScheduleSummary': widget.config.difficultyScheduleSummary,
@@ -627,7 +630,9 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
     _fixationOnset = null;
     _stimulusOnset = null;
     _stimulusOffsetTime = null;
+    _stimulusOffsetSource = 'not_recorded';
     _responseOnset = null;
+    _trialFinalizing = false;
     _enterFixation();
   }
 
@@ -657,7 +662,7 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
 
     _phaseTimer =
         Timer(Duration(milliseconds: widget.config.responseWindowMs), () {
-      _finalizeTrial(responseColorId: null, fromTimeout: true);
+      _onResponseTimeout();
     });
   }
 
@@ -666,20 +671,55 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
     if (_phase != _StroopPhase.stimulusVisible &&
         _phase != _StroopPhase.respond) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _stimulusOffsetTime = DateTime.now();
+      if (mounted) {
+        _stimulusOffsetTime = DateTime.now();
+        _stimulusOffsetSource = 'display_timer_post_frame';
+      }
     });
     setState(() => _phase = _StroopPhase.respond);
   }
 
   bool get _canRespond =>
-      _phase == _StroopPhase.stimulusVisible || _phase == _StroopPhase.respond;
+      !_trialFinalizing &&
+      (_phase == _StroopPhase.stimulusVisible ||
+          _phase == _StroopPhase.respond);
 
   void _onColorResponse(String colorId) {
     if (!_isRunning || !_canRespond) return;
+    _trialFinalizing = true;
     _responseOnset = DateTime.now();
+    if (_phase == _StroopPhase.stimulusVisible) {
+      _phaseTimer?.cancel();
+      _hideStimulusTimer?.cancel();
+      setState(() => _phase = _StroopPhase.respond);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_isRunning) return;
+        _stimulusOffsetTime = DateTime.now();
+        _stimulusOffsetSource = 'response_terminated_post_frame';
+        _finalizeTrial(responseColorId: colorId, fromTimeout: false);
+      });
+      return;
+    }
     _phaseTimer?.cancel();
     _hideStimulusTimer?.cancel();
     _finalizeTrial(responseColorId: colorId, fromTimeout: false);
+  }
+
+  void _onResponseTimeout() {
+    if (!_isRunning || _trialFinalizing) return;
+    _trialFinalizing = true;
+    _hideStimulusTimer?.cancel();
+    if (_phase == _StroopPhase.stimulusVisible) {
+      setState(() => _phase = _StroopPhase.respond);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_isRunning) return;
+        _stimulusOffsetTime = DateTime.now();
+        _stimulusOffsetSource = 'timeout_terminated_post_frame';
+        _finalizeTrial(responseColorId: null, fromTimeout: true);
+      });
+      return;
+    }
+    _finalizeTrial(responseColorId: null, fromTimeout: true);
   }
 
   void _finalizeTrial(
@@ -689,6 +729,11 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
     final isMiss = fromTimeout || responseColorId == null;
     final isCorrect = !isMiss && responseColorId == ink;
     final trialEnd = DateTime.now();
+    final actualOffset = _stimulusOffsetTime ?? trialEnd;
+    if (_stimulusOffsetTime == null) {
+      _stimulusOffsetTime = actualOffset;
+      _stimulusOffsetSource = 'trial_termination_fallback';
+    }
 
     int? rt;
     if (!isMiss && _stimulusOnset != null && _responseOnset != null) {
@@ -696,6 +741,40 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
           _stimulusOnset!.millisecondsSinceEpoch;
       rt = (raw - _frameCompensationMs.round()).clamp(0, 999999);
     }
+
+    final stimulusOnsetMs = _compensatedEpoch(_stimulusOnset);
+    final stimulusOffsetMs = _compensatedEpoch(actualOffset);
+    final responseOnsetMs =
+        _responseOnset == null ? null : _compensatedEpoch(_responseOnset);
+    final outcomeLabel = isMiss ? 'miss' : (isCorrect ? 'correct' : 'error');
+    final markers = <StroopPhaseMarker>[
+      if (_fixationOnset != null)
+        StroopPhaseMarker(
+          phase: 'fixation_onset',
+          onsetMs: _compensatedEpoch(_fixationOnset),
+        ),
+      StroopPhaseMarker(
+        phase: 'stimulus_onset',
+        onsetMs: stimulusOnsetMs,
+        meta: {'condition': spec.condition, 'inkColorId': spec.inkColorId},
+      ),
+      StroopPhaseMarker(
+        phase: 'stimulus_offset',
+        onsetMs: stimulusOffsetMs,
+        meta: {'source': _stimulusOffsetSource},
+      ),
+      if (responseOnsetMs != null)
+        StroopPhaseMarker(
+          phase: 'response_onset',
+          onsetMs: responseOnsetMs,
+          meta: {'responseColorId': responseColorId},
+        ),
+      StroopPhaseMarker(
+        phase: 'trial_end',
+        onsetMs: _compensatedEpoch(trialEnd),
+        meta: {'outcomeLabel': outcomeLabel},
+      ),
+    ];
 
     _completed.add(StroopTrialData(
       trialIndex: _completed.length,
@@ -710,17 +789,18 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
       isCorrect: isCorrect,
       isMiss: isMiss,
       fixationOnset: _compensatedEpoch(_fixationOnset),
-      stimulusOnset: _compensatedEpoch(_stimulusOnset),
-      stimulusOffset: _stimulusOffsetTime != null
-          ? _compensatedEpoch(_stimulusOffsetTime)
-          : (_stimulusOnset != null
-              ? _compensatedEpoch(_stimulusOnset) +
-                  widget.config.effectiveStimulusDisplayMs.round()
-              : null), // 提前反应时按配置时长估算 offset
-      responseOnset: _responseOnset?.millisecondsSinceEpoch,
+      stimulusOnset: stimulusOnsetMs,
+      stimulusOffset: stimulusOffsetMs,
+      responseOnset: responseOnsetMs,
       trialEnd: _compensatedEpoch(trialEnd),
       rt: rt,
       trialSeed: spec.trialSeed,
+      outcomeLabel: outcomeLabel,
+      stimulusOffsetSource: _stimulusOffsetSource,
+      actualStimulusDurationMs: _stimulusOnset == null
+          ? null
+          : actualOffset.difference(_stimulusOnset!).inMilliseconds,
+      phaseMarkers: markers,
     ));
 
     final showFb = spec.isPractice
@@ -800,6 +880,7 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
     final recordingPath = GlobalStates.instance.currentRecord?.storagePath;
     await RecordManager.instance.safeStopRecord();
     await Future.delayed(const Duration(milliseconds: 500));
+    EasyLoading.show(status: '报告生成中...');
 
     final report = _buildReport();
     final eegBlocks = ParadigmEegSessionTracker.instance.blocks
@@ -848,6 +929,7 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
 
     ParadigmEegSessionTracker.instance.clear();
 
+    if (EasyLoading.isShow) EasyLoading.dismiss();
     if (mounted) {
       if (widget.isInComboMode && widget.onCompleted != null) {
         // 组合模式：传结果数据给上层，然后返回

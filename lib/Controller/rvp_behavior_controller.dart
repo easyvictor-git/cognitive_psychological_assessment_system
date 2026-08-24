@@ -3,11 +3,30 @@ import 'dart:io';
 import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:path_provider/path_provider.dart';
 
+class RvpPhaseMarker {
+  final String phase;
+  final int onsetMs;
+  final Map<String, dynamic>? meta;
+
+  const RvpPhaseMarker({
+    required this.phase,
+    required this.onsetMs,
+    this.meta,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'phase': phase,
+        'onsetMs': onsetMs,
+        if (meta != null && meta!.isNotEmpty) 'meta': meta,
+      };
+}
+
+/// RVP schema v2: one row per displayed digit, including non-target digits.
 class RvpTrialData {
   final int trialIndex;
   final int blockIndex;
   final bool isPractice;
-  final String trialType; // hit, miss, false_alarm
+  final String trialType; // hit, miss, false_alarm, correct_rejection
   final String? targetSequenceKey;
   final int anchorDigit;
   final int? digitOnset;
@@ -16,6 +35,20 @@ class RvpTrialData {
   final int? trialEnd;
   final int? rt;
   final int globalDigitIndex;
+  final int segmentIndex;
+  final int positionInSegment;
+  final String? sequenceWindowKey;
+  final bool isScorableSequence;
+  final int digit;
+  final int targetSequenceHit;
+  final bool isTargetAnchor;
+  final int soaMs;
+  final int digitDisplayMs;
+  final int isiDurationMs;
+  final int streamSeed;
+  final int? actualSoaMs;
+  final List<int> responseOnsets;
+  final List<RvpPhaseMarker> phaseMarkers;
 
   RvpTrialData({
     required this.trialIndex,
@@ -30,7 +63,23 @@ class RvpTrialData {
     this.trialEnd,
     this.rt,
     required this.globalDigitIndex,
-  });
+    this.segmentIndex = 0,
+    this.positionInSegment = 0,
+    this.sequenceWindowKey,
+    bool? isScorableSequence,
+    int? digit,
+    this.targetSequenceHit = 0,
+    bool? isTargetAnchor,
+    this.soaMs = 0,
+    this.digitDisplayMs = 0,
+    this.isiDurationMs = 0,
+    this.streamSeed = 0,
+    this.actualSoaMs,
+    this.responseOnsets = const [],
+    this.phaseMarkers = const [],
+  })  : digit = digit ?? anchorDigit,
+        isTargetAnchor = isTargetAnchor ?? targetSequenceHit == 3,
+        isScorableSequence = isScorableSequence ?? positionInSegment >= 2;
 
   Map<String, dynamic> toJson() => {
         'trialIndex': trialIndex,
@@ -45,6 +94,21 @@ class RvpTrialData {
         if (trialEnd != null) 'trialEnd': trialEnd,
         if (rt != null) 'rt': rt,
         'globalDigitIndex': globalDigitIndex,
+        'segmentIndex': segmentIndex,
+        'positionInSegment': positionInSegment,
+        if (sequenceWindowKey != null) 'sequenceWindowKey': sequenceWindowKey,
+        'isScorableSequence': isScorableSequence,
+        'digit': digit,
+        'targetSequenceHit': targetSequenceHit,
+        'isTargetAnchor': isTargetAnchor,
+        'soaMs': soaMs,
+        'digitDisplayMs': digitDisplayMs,
+        'isiDurationMs': isiDurationMs,
+        'streamSeed': streamSeed,
+        if (actualSoaMs != null) 'actualSoaMs': actualSoaMs,
+        'responseCount': responseOnsets.length,
+        'responseOnsets': responseOnsets,
+        'phaseMarkers': phaseMarkers.map((m) => m.toJson()).toList(),
       };
 }
 
@@ -59,6 +123,7 @@ class RvpReportData {
   final int hitCount;
   final int missCount;
   final int falseAlarmCount;
+  final int correctRejectionCount;
   final int totalBlocks;
   final Map<String, dynamic> sessionMeta;
   final List<RvpTrialData> trials;
@@ -74,6 +139,7 @@ class RvpReportData {
     required this.hitCount,
     required this.missCount,
     required this.falseAlarmCount,
+    this.correctRejectionCount = 0,
     required this.totalBlocks,
     required this.sessionMeta,
     required this.trials,
@@ -83,6 +149,8 @@ class RvpReportData {
 class RvpBehaviorController {
   static const _cloudTable = 't_behavioral_records';
   static const _localDir = 'rvp_behavioral_records';
+  static const String paradigmVersion = '2.1';
+  static const int schemaVersion = 3;
 
   /// 非参数灵敏度 A′（Stanislaw & Todorov, 1999）
   static double? computeAPrime(int hits, int misses, int fa, int cr) {
@@ -114,7 +182,8 @@ class RvpBehaviorController {
     final hits = trials.where((t) => t.trialType == 'hit').length;
     final misses = trials.where((t) => t.trialType == 'miss').length;
     final fa = trials.where((t) => t.trialType == 'false_alarm').length;
-    final anchors = trials.where((t) => t.trialType == 'hit' || t.trialType == 'miss').length;
+    final cr = trials.where((t) => t.trialType == 'correct_rejection').length;
+    final anchors = trials.where((t) => t.isTargetAnchor).length;
     return RvpReportData(
       recordId: now.toString(),
       guineaPigId: GuineaPigCtl.instance.getCurrentGuineaPig().data?.id,
@@ -126,6 +195,7 @@ class RvpBehaviorController {
       hitCount: hits,
       missCount: misses,
       falseAlarmCount: fa,
+      correctRejectionCount: cr,
       totalBlocks: totalBlocks,
       sessionMeta: sessionMeta,
       trials: trials,
@@ -133,7 +203,8 @@ class RvpBehaviorController {
   }
 
   Future<String> _dir() async {
-    final d = Directory('${(await getApplicationDocumentsDirectory()).path}/$_localDir');
+    final d = Directory(
+        '${(await getApplicationDocumentsDirectory()).path}/$_localDir');
     if (!await d.exists()) await d.create(recursive: true);
     return d.path;
   }
@@ -142,6 +213,8 @@ class RvpBehaviorController {
     final id = DateTime.now().millisecondsSinceEpoch.toString();
     final path = '${await _dir()}/$id.json';
     final data = {
+      'schema_version': schemaVersion,
+      'paradigm_version': paradigmVersion,
       'id': id,
       'record_id': report.recordId,
       'guinea_pig_id': report.guineaPigId,
@@ -149,9 +222,11 @@ class RvpBehaviorController {
       'start_time': report.startTime,
       'end_time': report.endTime,
       'total_digits': report.totalDigits,
+      'anchor_count': report.anchorCount,
       'hit_count': report.hitCount,
       'miss_count': report.missCount,
       'false_alarm_count': report.falseAlarmCount,
+      'correct_rejection_count': report.correctRejectionCount,
       'total_blocks': report.totalBlocks,
       'session_meta': report.sessionMeta,
       'trial_data': report.trials.map((t) => t.toJson()).toList(),
@@ -172,12 +247,20 @@ class RvpBehaviorController {
     final path = '$recordingFolderPath/RVP_$safe.json';
     await File(path).writeAsString(jsonEncode({
       'paradigm': 'RVP',
-      'version': '1.0',
+      'version': paradigmVersion,
+      'schemaVersion': schemaVersion,
       'subject': patientName,
       'trials': report.trials.map((t) => t.toJson()).toList(),
       'meta': {
         'recordId': report.recordId,
         'sessionId': report.sessionId,
+        'schemaVersion': schemaVersion,
+        'totalDigits': report.totalDigits,
+        'anchorCount': report.anchorCount,
+        'hitCount': report.hitCount,
+        'missCount': report.missCount,
+        'falseAlarmCount': report.falseAlarmCount,
+        'correctRejectionCount': report.correctRejectionCount,
         ...report.sessionMeta,
         if (eegSessionMeta != null) ...eegSessionMeta,
       },
@@ -185,7 +268,8 @@ class RvpBehaviorController {
     return path;
   }
 
-  Future<bool> uploadToCloud(String localId, {Map<String, dynamic>? eegSessionMeta}) async {
+  Future<bool> uploadToCloud(String localId,
+      {Map<String, dynamic>? eegSessionMeta}) async {
     final file = File('${await _dir()}/$localId.json');
     if (!await file.exists()) return false;
     final local = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
@@ -193,12 +277,16 @@ class RvpBehaviorController {
       'trials': local['trial_data'],
       'meta': {
         'totalDigits': local['total_digits'],
+        'anchorCount': local['anchor_count'],
         'hitCount': local['hit_count'],
         'missCount': local['miss_count'],
         'falseAlarmCount': local['false_alarm_count'],
+        'correctRejectionCount': local['correct_rejection_count'],
         'totalBlocks': local['total_blocks'],
         'recordId': local['record_id'],
-        if (local['session_meta'] != null) ...(local['session_meta'] as Map<String, dynamic>),
+        'schemaVersion': schemaVersion,
+        if (local['session_meta'] != null)
+          ...(local['session_meta'] as Map<String, dynamic>),
         if (eegSessionMeta != null) ...eegSessionMeta,
       },
     };
@@ -206,7 +294,7 @@ class RvpBehaviorController {
       'subjectId': local['guinea_pig_id']?.toString() ?? '',
       'sessionId': local['session_id']?.toString() ?? '',
       'paradigmName': 'RVP',
-      'paradigmVersion': '1.0',
+      'paradigmVersion': paradigmVersion,
       'trialsData': trialsData,
     });
     if (res.result) {

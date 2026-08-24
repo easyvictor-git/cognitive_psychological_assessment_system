@@ -15,7 +15,8 @@ class WcstCardSpec {
   final WcstAttributeShape shape;
   final int number;
 
-  const WcstCardSpec({required this.color, required this.shape, required this.number});
+  const WcstCardSpec(
+      {required this.color, required this.shape, required this.number});
 
   bool matches(WcstCardSpec other, WcstRule rule) {
     switch (rule) {
@@ -86,10 +87,22 @@ class WcstTaskConfig {
   }) : customCardCounts = customCardCounts ?? [64];
 
   static const keyCards = [
-    WcstCardSpec(color: WcstAttributeColor.red, shape: WcstAttributeShape.triangle, number: 1),
-    WcstCardSpec(color: WcstAttributeColor.green, shape: WcstAttributeShape.star, number: 2),
-    WcstCardSpec(color: WcstAttributeColor.yellow, shape: WcstAttributeShape.cross, number: 3),
-    WcstCardSpec(color: WcstAttributeColor.blue, shape: WcstAttributeShape.circle, number: 4),
+    WcstCardSpec(
+        color: WcstAttributeColor.red,
+        shape: WcstAttributeShape.triangle,
+        number: 1),
+    WcstCardSpec(
+        color: WcstAttributeColor.green,
+        shape: WcstAttributeShape.star,
+        number: 2),
+    WcstCardSpec(
+        color: WcstAttributeColor.yellow,
+        shape: WcstAttributeShape.cross,
+        number: 3),
+    WcstCardSpec(
+        color: WcstAttributeColor.blue,
+        shape: WcstAttributeShape.circle,
+        number: 4),
   ];
 
   List<int> resolveDifficultyLevels() {
@@ -128,15 +141,20 @@ class WcstTaskConfig {
     final list = <WcstTrialSpec>[];
 
     if (enablePractice) {
-      list.addAll(_generateDeck(count: practiceCards, isPractice: true, blockIndex: 0, rng: rng));
+      list.addAll(_generateDeck(
+          count: practiceCards, isPractice: true, blockIndex: 0, rng: rng));
     }
 
     final blocks = totalBlocks.clamp(1, 20);
     final levels = resolveDifficultyLevels();
     for (var b = 1; b <= blocks; b++) {
       for (final cardCount in levels) {
-        final count = difficultyScheduleMode == WcstDifficultyScheduleMode.single ? singleMaxCards : trialsPerDifficultyLevel.clamp(1, cardCount);
-        list.addAll(_generateDeck(count: count, isPractice: false, blockIndex: b, rng: rng));
+        final count =
+            difficultyScheduleMode == WcstDifficultyScheduleMode.single
+                ? singleMaxCards
+                : trialsPerDifficultyLevel.clamp(1, cardCount);
+        list.addAll(_generateDeck(
+            count: count, isPractice: false, blockIndex: b, rng: rng));
       }
     }
     return list;
@@ -186,11 +204,16 @@ class WcstTaskConfig {
     );
     return WcstTaskConfig(
       difficultyScheduleMode: mode,
-      trialsPerDifficultyLevel: (json['trialsPerDifficultyLevel'] as num?)?.toInt() ?? 64,
+      trialsPerDifficultyLevel:
+          (json['trialsPerDifficultyLevel'] as num?)?.toInt() ?? 64,
       singleMaxCards: (json['singleMaxCards'] as num?)?.toInt() ?? 64,
-      customCardCounts: (json['customCardCounts'] as List?)?.map((e) => (e as num).toInt()).toList() ?? [64],
+      customCardCounts: (json['customCardCounts'] as List?)
+              ?.map((e) => (e as num).toInt())
+              .toList() ??
+          [64],
       totalBlocks: (json['totalBlocks'] as num?)?.toInt() ?? 1,
-      ruleSwitchAfterCorrect: (json['ruleSwitchAfterCorrect'] as num?)?.toInt() ?? 10,
+      ruleSwitchAfterCorrect:
+          (json['ruleSwitchAfterCorrect'] as num?)?.toInt() ?? 10,
       feedbackDurationMs: (json['feedbackDurationMs'] as num?)?.toInt() ?? 1000,
       maxCategories: (json['maxCategories'] as num?)?.toInt() ?? 6,
       enablePractice: json['enablePractice'] as bool? ?? true,
@@ -222,6 +245,20 @@ class WcstTaskConfig {
 class WcstPresets {
   WcstPresets._();
 
+  /// 基础认知功能组合：在 64 卡短版逻辑上扩至 96 卡，以增加错误反馈事件。
+  /// 600 ms 反馈保留反馈锁定分析；正式 ERP 仍按有效错误反馈数质控。
+  static WcstTaskConfig basicBattery() => WcstTaskConfig(
+        presetLabel: '基础版（约24分钟组合）',
+        difficultyScheduleMode: WcstDifficultyScheduleMode.single,
+        singleMaxCards: 96,
+        totalBlocks: 1,
+        ruleSwitchAfterCorrect: 10,
+        feedbackDurationMs: 600,
+        maxCategories: 6,
+        practiceCards: 4,
+        formalShowFeedback: true,
+      );
+
   static WcstTaskConfig behavioralStandard() => WcstTaskConfig(
         presetLabel: '行为学标准(C组)',
         singleMaxCards: 64,
@@ -245,5 +282,10 @@ class WcstPresets {
         ruleSwitchAfterCorrect: 3,
       );
 
-  static List<WcstTaskConfig> all() => [behavioralStandard(), erpExploration(), quickDebug()];
+  static List<WcstTaskConfig> all() => [
+        basicBattery(),
+        behavioralStandard(),
+        erpExploration(),
+        quickDebug(),
+      ];
 }

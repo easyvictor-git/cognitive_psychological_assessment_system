@@ -46,6 +46,7 @@ class ParadigmTutorialCopy {
   static List<String> nbackMatchRules({
     required List<int> levels,
     required String zeroBackTargetLetter,
+    int? practiceNLevel,
   }) {
     final rules = <String>[];
     if (levels.contains(0)) {
@@ -63,6 +64,15 @@ class ParadigmTutorialCopy {
       }
     }
     rules.add('其它情况 → 不要按【匹配】。');
+    if (practiceNLevel != null) {
+      final practiceLabel = switch (practiceNLevel) {
+        0 => '字母「$zeroBackTargetLetter」',
+        1 => '「上一个」字母相同',
+        2 => '「上上个」字母相同',
+        _ => '往前数第 $practiceNLevel 个字母相同',
+      };
+      rules.add('练习阶段按：$practiceLabel 时按【匹配】（与正式规则一致）。');
+    }
     return rules;
   }
 }

@@ -1,9 +1,18 @@
 import 'package:flutter/material.dart';
 
 import '../Common/Algorithms/paradigm_display_eeg.dart';
-import '../Common/Utils/paradigm_insight_copy.dart';
 import '../Controller/pal_behavior_controller.dart';
-import 'package:cognitive_psychological_assessment_system/Pages/paradigm_display_report.dart';
+import 'paradigm_display_report.dart';
+
+double _summaryDouble(Map<String, dynamic> summary, String key) {
+  final value = summary[key];
+  return value is num ? value.toDouble() : 0;
+}
+
+int _summaryInt(Map<String, dynamic> summary, String key) {
+  final value = summary[key];
+  return value is num ? value.toInt() : 0;
+}
 
 ParadigmDisplayReportModel buildPalReportModel({
   required PalReportData report,
@@ -12,56 +21,65 @@ ParadigmDisplayReportModel buildPalReportModel({
   required String endReason,
 }) {
   final formal = report.trials.where((t) => !t.isPractice).toList();
+  final firstAttempt = formal.where((t) => t.isFirstAttempt).toList();
   final correct = formal.where((t) => t.isCorrect && !t.isMiss).toList();
   final errors = formal.where((t) => !t.isCorrect || t.isMiss).toList();
-  final accuracy = report.accuracy ??
-      (formal.isEmpty ? 0.0 : correct.length / formal.length);
-  final firstPass = formal.where((t) => t.recallIndexInStage == 0).toList();
-  final firstPassAcc = firstPass.isEmpty
-      ? accuracy
-      : firstPass.where((t) => t.isCorrect && !t.isMiss).length /
-          firstPass.length;
-  final correctRts = correct
-      .where((t) => t.rt != null)
+  final firstCorrect =
+      firstAttempt.where((t) => t.isCorrect && !t.isMiss).toList();
+  final firstErrors =
+      firstAttempt.where((t) => !t.isCorrect || t.isMiss).toList();
+  final summary = report.summary.isEmpty
+      ? computePalSummary(report.trials, report.stageAttempts)
+      : report.summary;
+
+  final overallAccuracy = _summaryDouble(summary, 'overallAccuracy');
+  final firstAccuracy = _summaryDouble(summary, 'firstAttemptAccuracy');
+  final totalErrors = _summaryInt(summary, 'totalErrors');
+  final stagesAttempted = _summaryInt(summary, 'stagesAttempted');
+  final stagesCompleted = _summaryInt(summary, 'stagesCompleted');
+  final totalStagePresentations =
+      _summaryInt(summary, 'totalStagePresentations');
+  final maxLoad = _summaryInt(summary, 'maxPatternCountCompleted');
+  final meanAttempts = _summaryDouble(summary, 'meanAttemptsToSuccess');
+  final loads = formal.map((t) => t.patternCount).toSet().toList()..sort();
+  final recallRts = formal
+      .where((t) => t.isCorrect && !t.isMiss && t.rt != null)
       .map((t) => t.rt!.toDouble())
       .toList();
-  final medianRt = medianOf(correctRts);
-  final rtCv = cvOf(correctRts);
-  final loads = formal.map((t) => t.pairCount).toSet().toList()..sort();
-  double loadSlope = 0;
-  if (loads.length >= 2) {
-    final accs = loads.map((load) {
-      final group = formal.where((t) => t.pairCount == load).toList();
-      if (group.isEmpty) return 0.0;
-      return group.where((t) => t.isCorrect && !t.isMiss).length / group.length;
-    }).toList();
-    loadSlope = accs.first - accs.last;
-  }
-  final stages = formal.map((t) => t.stageId).toSet().length;
+  final medianRecallRt = medianOf(recallRts);
+
+  final loadDecline = accuracyDeclineAcrossLoads(
+    loads,
+    (load) {
+      final first = firstAttempt.where((t) => t.patternCount == load).toList();
+      if (first.isEmpty) return 0.0;
+      return first.where((t) => t.isCorrect && !t.isMiss).length / first.length;
+    },
+  );
 
   final axes = [
     DisplayRadarAxis(
       label: '一次记住',
-      score: referencePercentile(firstPassAcc, mean: 0.75, sd: 0.12),
+      score: referencePercentile(firstAccuracy, mean: 0.62, sd: 0.14),
     ),
     DisplayRadarAxis(
       label: '配对准确',
-      score: referencePercentile(accuracy, mean: 0.82, sd: 0.10),
+      score: referencePercentile(overallAccuracy, mean: 0.78, sd: 0.12),
     ),
     DisplayRadarAxis(
       label: '学习效率',
       score: referencePercentile(
-        stages.toDouble(),
-        mean: 4,
-        sd: 1.5,
+        meanAttempts <= 0 ? 2.0 : meanAttempts,
+        mean: 2.0,
+        sd: 0.8,
         higherIsBetter: false,
       ),
     ),
     DisplayRadarAxis(
       label: '记忆容量',
       score: referencePercentile(
-        loadSlope < 0 ? 0 : loadSlope,
-        mean: 0.15,
+        loadDecline,
+        mean: 0.18,
         sd: 0.12,
         higherIsBetter: false,
       ),
@@ -69,94 +87,93 @@ ParadigmDisplayReportModel buildPalReportModel({
     DisplayRadarAxis(
       label: '回忆速度',
       score: referencePercentile(
-        medianRt <= 0 ? 900 : medianRt,
-        mean: 900,
-        sd: 200,
+        medianRecallRt <= 0 ? 4500 : medianRecallRt,
+        mean: 4500,
+        sd: 1200,
         higherIsBetter: false,
       ),
     ),
   ];
+
+  final taskStopped = summary['taskDiscontinued'] == true;
+  final insight = formal.isEmpty
+      ? '没有可用于汇总的正式回忆数据。'
+      : '首次回忆正确率 ${(firstAccuracy * 100).toStringAsFixed(1)}%，'
+          '最高完成 $maxLoad 个图形的位置联结；'
+          '共记录 $totalErrors 次错误'
+          '${taskStopped ? '，任务未完成全部预定阶段。' : '。'}';
+  final eegInsight = eegResult == null
+      ? '本次没有形成可用的前额脑电汇总。'
+      : '脑电以中央提示图形出现时刻锁定，报告比较高负荷（6–8个图形）与低负荷（1–3个图形）；前额5导结果不外推为顶叶记忆成分。';
+
+  final accuracyPoints = <DisplayChartPoint>[];
+  final errorPoints = <DisplayChartPoint>[];
+  for (var i = 0; i < loads.length; i++) {
+    final load = loads[i];
+    final first = firstAttempt.where((t) => t.patternCount == load).toList();
+    final loadAccuracy = first.isEmpty
+        ? 0.0
+        : first.where((t) => t.isCorrect && !t.isMiss).length / first.length;
+    final loadErrors = formal
+        .where((t) => t.patternCount == load && (!t.isCorrect || t.isMiss))
+        .length;
+    accuracyPoints.add(DisplayChartPoint(i.toDouble(), loadAccuracy * 100));
+    errorPoints.add(DisplayChartPoint(i.toDouble(), loadErrors.toDouble()));
+  }
+
   return ParadigmDisplayReportModel(
-    title: 'PAL 评估报告',
+    title: 'PAL 图形位置记忆报告',
     appBarTitle: 'PAL 行为与脑电报告',
     startTimeMs: report.startTime,
     endReason: endReason,
     radarAxes: axes,
-    insightPrimary: ParadigmInsightCopy.primary(
-      axes: axes,
-      radarAbility: const {
-        '一次记住': '首轮编码能力',
-        '配对准确': '配对回忆准确性',
-        '学习效率': '学习阶段效率',
-        '记忆容量': '负荷记忆容量',
-        '回忆速度': '回忆反应速度',
-      },
-      behaviorName: '学习阶段数',
-      behaviorRaw: stages.toDouble(),
-      behaviorMean: 4,
-      behaviorSd: 1.5,
-      behaviorHigherIsBetter: false,
-      behaviorAbility: '联想学习效率',
-      avoidRadarLabels: const {'学习效率'},
-    ),
-    insightEeg: ParadigmInsightCopy.eeg(
-      hasEeg: eegResult != null,
-      markerName: 'P3顶叶激活',
-      side: ParadigmInsightCopy.eegSideFromResult(eegResult),
-      higherIsBetter: true,
-      ability: '记忆提取相关神经应答',
-    ),
-    outcomeTitle: '回忆正确 / 错误结局',
+    insightPrimary: insight,
+    insightEeg: eegInsight,
+    outcomeTitle: '位置回忆结局',
     outcomes: [
       DisplayOutcomeRow(
-        label: '正确',
-        goodLabel: '正确 ${correct.length}',
-        badLabel: '错误 ${errors.length}',
-        goodRate: accuracy,
-        goodColor: const Color(0xFF16A34A),
+        label: '首次尝试',
+        goodLabel: '正确 ${firstCorrect.length}',
+        badLabel: '错误 ${firstErrors.length}',
+        goodRate: firstAccuracy,
+        goodColor: const Color(0xFF0891B2),
       ),
       DisplayOutcomeRow(
-        label: '首轮',
-        goodLabel:
-            '正确 ${firstPass.where((t) => t.isCorrect && !t.isMiss).length}',
-        badLabel:
-            '错误 ${firstPass.where((t) => !t.isCorrect || t.isMiss).length}',
-        goodRate: firstPassAcc,
-        goodColor: const Color(0xFF0891B2),
+        label: '全部尝试',
+        goodLabel: '正确 ${correct.length}',
+        badLabel: '错误 ${errors.length}',
+        goodRate: overallAccuracy,
+        goodColor: const Color(0xFF16A34A),
       ),
     ],
     miniMetrics: [
-      ('正确率', '${(accuracy * 100).toStringAsFixed(1)}%'),
-      ('阶段数', '$stages'),
-      ('回忆 RT', '${medianRt.toStringAsFixed(0)} ms'),
-      ('RT 变异', rtCv.toStringAsFixed(2)),
+      ('首次记忆分数', '${firstCorrect.length}/${firstAttempt.length}'),
+      ('原始总错误', '$totalErrors'),
+      ('阶段呈现总数', '$totalStagePresentations'),
+      ('完成阶段', '$stagesCompleted/$stagesAttempted'),
     ],
-    behaviorChart2: () {
-      final loadKeys = formal.map((t) => t.pairCount).toSet().toList()..sort();
-      final accPts = <DisplayChartPoint>[];
-      for (var i = 0; i < loadKeys.length; i++) {
-        final group = formal.where((t) => t.pairCount == loadKeys[i]).toList();
-        final acc = group.isEmpty
-            ? 0.0
-            : group.where((t) => t.isCorrect && !t.isMiss).length / group.length;
-        accPts.add(DisplayChartPoint(i.toDouble(), acc * 100));
-      }
-      return DisplayLineSeriesChart(
-        title: '加荷（配对数）与正确率',
-        legend: '绿：各配对数下正确率（热力图待补）',
-        yLabel: '%',
-        categoryLabels: [for (final k in loadKeys) '$k'],
-        series: [
-          DisplayChartSeries(
-            name: '正确率',
-            color: const Color(0xFF16A34A),
-            points: accPts,
-          ),
-        ],
-      );
-    }(),
-    focusErpLabel: '正确回忆',
-    controlErpLabel: '错误回忆',
+    behaviorChart2: DisplayLineSeriesChart(
+      title: '不同记忆负荷下的首次正确率与总错误',
+      legend: '绿：首次尝试正确率（左轴）；橙：包括重学在内的原始错误数（右轴）',
+      yLabel: '%',
+      y2Label: '错误数',
+      categoryLabels: [for (final load in loads) '$load'],
+      series: [
+        DisplayChartSeries(
+          name: '首次正确率',
+          color: const Color(0xFF16A34A),
+          points: accuracyPoints,
+        ),
+        DisplayChartSeries(
+          name: '错误数',
+          color: const Color(0xFFF97316),
+          points: errorPoints,
+          useRightAxis: true,
+        ),
+      ],
+    ),
+    focusErpLabel: '高负荷（6–8图形）',
+    controlErpLabel: '低负荷（1–3图形）',
     eegResult: eegResult,
     eegProcessingError: eegProcessingError,
   );
@@ -164,14 +181,21 @@ ParadigmDisplayReportModel buildPalReportModel({
 
 List<ParadigmTrialOnset> palTrialsToOnsets(List<PalTrialData> trials) {
   return trials
-      .where((t) => t.recallOnset != null && !t.isMiss)
+      .where(
+        (t) =>
+            !t.isPractice &&
+            t.isFirstAttempt &&
+            t.recallOnset != null &&
+            !t.isMiss &&
+            (t.patternCount <= 3 || t.patternCount >= 6),
+      )
       .map(
         (t) => ParadigmTrialOnset(
           blockIndex: t.blockIndex,
           stimulusOnset: t.recallOnset!,
-          isFocus: t.isCorrect,
-          isCorrect: true,
-          isPractice: t.isPractice,
+          isFocus: t.patternCount >= 6,
+          isCorrect: t.isCorrect,
+          isPractice: false,
         ),
       )
       .toList();
@@ -219,38 +243,52 @@ class _PalReportDebugViewState extends State<PalReportDebugView> {
   void initState() {
     super.initState();
     final now = DateTime.now().millisecondsSinceEpoch;
-    final trials = List.generate(32, (i) {
-      final correct = i % 5 != 0;
-      final pairs = [1, 2, 3, 6][i % 4];
-      return PalTrialData(
-        trialIndex: i + 1,
-        blockIndex: i < 16 ? 1 : 2,
-        isPractice: false,
-        stageId: 'stage_$pairs',
-        pairCount: pairs,
-        recallIndexInStage: i % 3,
-        cueBoxIndex: 0,
-        correctBoxIndex: 1,
-        selectedBoxIndex: correct ? 1 : 2,
-        isCorrect: correct,
-        isMiss: false,
-        recallOnset: now + i * 1800,
-        trialEnd: now + i * 1800 + 1000,
-        rt: correct ? 780 + i % 220 : 950 + i % 180,
-        trialSeed: i,
-      );
-    });
+    final trials = <PalTrialData>[];
+    var index = 0;
+    for (final load in const [1, 2, 3, 6, 8]) {
+      for (var item = 0; item < load; item++) {
+        index++;
+        final correct = (index + load) % 5 != 0;
+        trials.add(
+          PalTrialData(
+            trialIndex: index,
+            blockIndex: 1,
+            isPractice: false,
+            stageId: 'debug_l$load',
+            stageAttemptId: 'debug_l${load}_a1',
+            stageIndexInBlock: load,
+            patternCount: load,
+            boxCount: load > 6 ? 8 : 6,
+            attemptIndex: 1,
+            recallOrderIndex: item,
+            patternId: item,
+            patternSeed: load * 100 + item,
+            correctBoxIndex: item % (load > 6 ? 8 : 6),
+            selectedBoxIndex:
+                correct ? item % (load > 6 ? 8 : 6) : (item + 1) % 6,
+            isCorrect: correct,
+            isMiss: false,
+            recallOnset: now + index * 1800,
+            responseEnabledOnset: now + index * 1800 + 650,
+            responseOnset: now + index * 1800 + 1100,
+            trialEnd: now + index * 1800 + 1200,
+            rt: 1100,
+            decisionRt: 450,
+            stageSeed: load * 1000,
+          ),
+        );
+      }
+    }
     _report = PalReportData(
       recordId: 'debug_pal',
       guineaPigId: 'debug',
       sessionId: '$now',
       startTime: now,
-      endTime: now + 70000,
+      endTime: now + 90000,
       totalTrials: trials.length,
       formalTrials: trials.length,
       sessionMeta: const {'paradigmName': 'PAL'},
       trials: trials,
-      accuracy: PalBehaviorController.computeAccuracy(trials),
     );
     _load();
   }

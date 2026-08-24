@@ -97,7 +97,7 @@ Stroop范式是经典的认知冲突任务，评估认知控制和选择性注�
     // 3. PAL（配对关联学习）
     _paradigms['Paradigms-PAL'] = CognitiveParadigm(
       id: 'Paradigms-PAL',
-      chineseName: '记忆寻宝图',
+      chineseName: '图形位置配对联结学习',
       category: '陈述性记忆/海马功能',
       scientificDescription: '''
 评估海马介导的联想记忆能力。

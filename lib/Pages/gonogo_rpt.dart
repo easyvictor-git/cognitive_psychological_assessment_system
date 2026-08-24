@@ -386,7 +386,7 @@ double _referenceRadarScore(
   if (!raw.isFinite || sd <= 0) return 80;
   var z = (raw - mean) / sd;
   if (!higherIsBetter) z = -z;
-  return 80 + 20 * _tanh(z / 2);
+  return (80 + 20 * _tanh(z / 2)).clamp(60.0, 100.0);
 }
 
 double _tanh(double x) {

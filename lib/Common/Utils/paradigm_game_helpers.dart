@@ -58,4 +58,22 @@ class ParadigmGameHelpers {
     final ok = await RecordManager.instance.safeStartRecord();
     if (!ok) EasyLoading.showToast('录制启动失败');
   }
+
+  /// 停止录制后的本地保存 / EEG 报告处理等待提示，避免被试以为卡死。
+  static void showReportGenerating() {
+    EasyLoading.show(status: '报告生成中...');
+  }
+
+  static void dismissReportGenerating() {
+    if (EasyLoading.isShow) EasyLoading.dismiss();
+  }
+
+  static Future<T> runReportGenerating<T>(Future<T> Function() work) async {
+    showReportGenerating();
+    try {
+      return await work();
+    } finally {
+      dismissReportGenerating();
+    }
+  }
 }

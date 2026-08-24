@@ -34,6 +34,7 @@ enum StroopDifficultyScheduleMode {
 class StroopTrialSpec {
   final bool isPractice;
   final int blockIndex;
+
   /// 本试次可用选项数（palette 前 N 色）
   final int colorCount;
   final String word;
@@ -78,11 +79,14 @@ class StroopTaskConfig {
 
   int fixationDurationMs;
   int isiDurationMs;
+
   /// 中央色词呈现时长（ms）；之后隐藏，按钮仍可反应至 responseWindowMs
   int stimulusDisplayMs;
+
   /// 自 stimulusOnset 起允许反应的总时长（ms）
   int responseWindowMs;
   double fontSizePt;
+
   /// 中性灰背景（部分 ERP 实验室用于稳定亮度）；默认关闭，使用白底
   bool useGrayBackground;
 
@@ -127,7 +131,8 @@ class StroopTaskConfig {
         return [_clampColorCount(singleColorCount)];
       case StroopDifficultyScheduleMode.customList:
         if (customColorCounts.isEmpty) return [4];
-        final sorted = customColorCounts.map(_clampColorCount).toSet().toList()..sort();
+        final sorted = customColorCounts.map(_clampColorCount).toSet().toList()
+          ..sort();
         return sorted;
       case StroopDifficultyScheduleMode.gradient:
         var minC = minColorCount;
@@ -188,9 +193,9 @@ class StroopTaskConfig {
   }
 
   String get scheduleSummary {
-    return '${difficultyScheduleSummary} · 不一致 ${(incongruentRatio * 100).round()}%'
+    return '$difficultyScheduleSummary · 不一致 ${(incongruentRatio * 100).round()}%'
         ' · 正式 $formalTrialCount 试（$totalBlocks Block × $trialsPerBlockLadder）'
-        '${enablePractice ? " + 练习 $practiceTrials（${practiceColorCount}色）" : ""}';
+        '${enablePractice ? " + 练习 $practiceTrials（$practiceColorCount色）" : ""}';
   }
 
   /// 练习 → 每个 Block 内重复完整难度阶梯（或固定难度）
@@ -241,10 +246,12 @@ class StroopTaskConfig {
 
     final specs = <StroopTrialSpec>[];
     for (var i = 0; i < nCongruent; i++) {
-      specs.add(_randomTrial(colors, colorCount, true, isPractice, blockIndex, rng));
+      specs.add(
+          _randomTrial(colors, colorCount, true, isPractice, blockIndex, rng));
     }
     for (var i = 0; i < nIncongruent; i++) {
-      specs.add(_randomTrial(colors, colorCount, false, isPractice, blockIndex, rng));
+      specs.add(
+          _randomTrial(colors, colorCount, false, isPractice, blockIndex, rng));
     }
 
     return _shuffleWithIncongruentCap(specs, rng);
@@ -278,7 +285,8 @@ class StroopTaskConfig {
     );
   }
 
-  List<StroopTrialSpec> _shuffleWithIncongruentCap(List<StroopTrialSpec> specs, Random rng) {
+  List<StroopTrialSpec> _shuffleWithIncongruentCap(
+      List<StroopTrialSpec> specs, Random rng) {
     if (specs.length <= 1) return specs;
     final maxCap = maxConsecutiveIncongruent.clamp(1, 10);
     for (var attempt = 0; attempt < 400; attempt++) {
@@ -347,8 +355,10 @@ class StroopTaskConfig {
     final legacyFormal = (json['formalTrialCount'] as num?)?.toInt();
     final legacyBlocks = (json['totalBlocks'] as num?)?.toInt() ?? 1;
 
-    var singleCount = (json['singleColorCount'] as num?)?.toInt() ?? legacyColor;
-    var singlePerBlock = (json['singleTrialCountPerBlock'] as num?)?.toInt() ?? 72;
+    var singleCount =
+        (json['singleColorCount'] as num?)?.toInt() ?? legacyColor;
+    var singlePerBlock =
+        (json['singleTrialCountPerBlock'] as num?)?.toInt() ?? 72;
     if (legacyFormal != null && modeStr == null) {
       singlePerBlock = (legacyFormal / legacyBlocks).ceil().clamp(1, 100000);
     }
@@ -358,7 +368,8 @@ class StroopTaskConfig {
       minColorCount: (json['minColorCount'] as num?)?.toInt() ?? 2,
       maxColorCount: (json['maxColorCount'] as num?)?.toInt() ?? 4,
       colorCountStep: (json['colorCountStep'] as num?)?.toInt() ?? 1,
-      trialsPerDifficultyLevel: (json['trialsPerDifficultyLevel'] as num?)?.toInt() ?? 18,
+      trialsPerDifficultyLevel:
+          (json['trialsPerDifficultyLevel'] as num?)?.toInt() ?? 18,
       singleColorCount: singleCount,
       singleTrialCountPerBlock: singlePerBlock,
       customColorCounts: (json['customColorCounts'] as List?)
@@ -367,16 +378,18 @@ class StroopTaskConfig {
           [2, 3, 4],
       totalBlocks: legacyBlocks,
       incongruentRatio: (json['incongruentRatio'] as num?)?.toDouble() ?? 0.5,
-      maxConsecutiveIncongruent: (json['maxConsecutiveIncongruent'] as num?)?.toInt() ?? 3,
+      maxConsecutiveIncongruent:
+          (json['maxConsecutiveIncongruent'] as num?)?.toInt() ?? 3,
       enablePractice: json['enablePractice'] as bool? ?? true,
-      practiceColorCount: (json['practiceColorCount'] as num?)?.toInt() ?? legacyColor,
+      practiceColorCount:
+          (json['practiceColorCount'] as num?)?.toInt() ?? legacyColor,
       practiceTrials: (json['practiceTrials'] as num?)?.toInt() ?? 16,
       practiceShowFeedback: json['practiceShowFeedback'] as bool? ?? true,
       formalShowFeedback: json['formalShowFeedback'] as bool? ?? false,
-        fixationDurationMs: (json['fixationDurationMs'] as num?)?.toInt() ?? 500,
-        isiDurationMs: (json['isiDurationMs'] as num?)?.toInt() ?? 500,
-        stimulusDisplayMs: (json['stimulusDisplayMs'] as num?)?.toInt() ?? 450,
-        responseWindowMs: (json['responseWindowMs'] as num?)?.toInt() ?? 1500,
+      fixationDurationMs: (json['fixationDurationMs'] as num?)?.toInt() ?? 500,
+      isiDurationMs: (json['isiDurationMs'] as num?)?.toInt() ?? 500,
+      stimulusDisplayMs: (json['stimulusDisplayMs'] as num?)?.toInt() ?? 450,
+      responseWindowMs: (json['responseWindowMs'] as num?)?.toInt() ?? 1500,
       fontSizePt: (json['fontSizePt'] as num?)?.toDouble() ?? 80,
       useGrayBackground: json['useGrayBackground'] as bool? ?? false,
       presetLabel: json['presetLabel'] as String? ?? '',
@@ -414,7 +427,26 @@ class StroopTaskConfig {
 class StroopPresets {
   StroopPresets._();
 
-  /// Excel C 组：固定 4 色，72 正式试
+  /// 基础认知功能组合：保留常见的 4 色、50% 一致性操纵和 96 个正式试次，
+  /// 每个一致性条件 48 试，为冲突 ERP 留出清理后的稳定叠加数。
+  static StroopTaskConfig basicBattery() => StroopTaskConfig(
+        presetLabel: '基础版（约24分钟组合）',
+        difficultyScheduleMode: StroopDifficultyScheduleMode.single,
+        singleColorCount: 4,
+        singleTrialCountPerBlock: 96,
+        totalBlocks: 1,
+        incongruentRatio: 0.5,
+        maxConsecutiveIncongruent: 3,
+        practiceTrials: 8,
+        practiceColorCount: 4,
+        fixationDurationMs: 400,
+        isiDurationMs: 400,
+        stimulusDisplayMs: 450,
+        responseWindowMs: 1500,
+        formalShowFeedback: false,
+      );
+
+  /// 行为学对照版：固定 4 色，72 正式试
   static StroopTaskConfig behavioralStandard() => StroopTaskConfig(
         presetLabel: '行为学标准(C组)',
         difficultyScheduleMode: StroopDifficultyScheduleMode.single,
@@ -458,6 +490,7 @@ class StroopPresets {
       );
 
   static List<StroopTaskConfig> all() => [
+        basicBattery(),
         behavioralStandard(),
         erpFrontal5ch(),
         quickDebug(),
