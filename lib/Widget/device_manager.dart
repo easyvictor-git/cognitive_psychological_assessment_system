@@ -18,7 +18,9 @@ OperationCtl operationCtl = EPStudioCtl.instance.operationCtl;
 SceneName sceneName = SceneName.GENERAL;
 
 /// 多设备蓝牙管理：可同时连接多台并分别开关电信号采集 / 陀螺仪。
-/// SDK 一次 startRecord 会把所有正在采集/陀螺仪的设备写入同一会话目录。
+///
+/// 连接必须走 [autoConnectStart] 的「替换目标列表」语义：
+/// 不要先传入空列表，否则 SDK 会把已连接设备当成未授权并立即断开。
 class DeviceManager extends StatefulWidget {
   const DeviceManager({super.key});
 
@@ -32,6 +34,9 @@ class _DeviceManagerState extends State<DeviceManager>
   late Animation<double> _animation;
   List<String> _savedIds = [];
   List<String> _gyroIds = [];
+
+  /// 扫描结果快照：SDK 停止扫描后会清空未连接设备，需本地保留以便勾选。
+  final Map<String, DeviceInfo> _scanSnapshot = {};
 
   @override
   void initState() {
@@ -48,18 +53,10 @@ class _DeviceManagerState extends State<DeviceManager>
     final prefs = await DeviceSessionPrefs.load();
     _savedIds = List<String>.from(prefs['deviceIds'] as List);
     _gyroIds = List<String>.from(prefs['gyroDeviceIds'] as List);
-    final anyCollecting =
-        globalState.devicesList.any((e) => e.isCollecting);
-    if (!anyCollecting) {
-      await operationCtl.autoConnectStart([], sceneName);
-      if (_savedIds.isNotEmpty) {
-        await connect(_savedIds, gyroIds: _gyroIds);
-      } else {
-        await scan();
-        Future.delayed(Duration(milliseconds: globalState.scanTime + 50), () {
-          if (mounted) openMultiDeviceDialog();
-        });
-      }
+    final anyConnecting =
+        globalState.devicesList.any((e) => e.isConnecting);
+    if (!anyConnecting && _savedIds.isNotEmpty) {
+      await connect(_savedIds, gyroIds: _gyroIds, silent: true);
     }
     if (mounted) setState(() {});
   }
@@ -71,10 +68,18 @@ class _DeviceManagerState extends State<DeviceManager>
     super.dispose();
   }
 
+  void _mergeSnapshot(List<DeviceInfo> live) {
+    for (final d in live) {
+      if (d.address.isEmpty) continue;
+      _scanSnapshot[d.address] = d;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final deviceList =
         context.select((GlobalState g) => g.devicesList);
+    _mergeSnapshot(deviceList);
     final globalInfo =
         context.select((GlobalState g) => g.globalInfo);
     final connected =
@@ -161,8 +166,11 @@ class _DeviceManagerState extends State<DeviceManager>
                 ),
                 if (connected.isEmpty)
                   GestureDetector(
-                    onTap: () {
-                      if (!globalInfo.isScanning) _bootstrap();
+                    onTap: () async {
+                      if (!globalInfo.isScanning) {
+                        await scan();
+                        if (mounted) openMultiDeviceDialog();
+                      }
                     },
                     child: RotationTransition(
                       turns: _animation,
@@ -315,7 +323,7 @@ class _DeviceManagerState extends State<DeviceManager>
   }
 
   Future<void> openMultiDeviceDialog() async {
-    if (!GlobalStates.instance.isScanning) {
+    if (!GlobalStates.instance.isScanning && _scanSnapshot.isEmpty) {
       await scan();
     }
     if (!mounted) return;
@@ -333,8 +341,16 @@ class _DeviceManagerState extends State<DeviceManager>
       builder: (ctx) {
         return StatefulBuilder(
           builder: (context, setModal) {
-            final devices =
+            final live =
                 context.watch<GlobalState>().devicesList;
+            _mergeSnapshot(live);
+            final devices = _scanSnapshot.values.toList()
+              ..sort((a, b) {
+                if (a.isConnecting != b.isConnecting) {
+                  return a.isConnecting ? -1 : 1;
+                }
+                return a.name.compareTo(b.name);
+              });
             final scanning = GlobalStates.instance.isScanning;
             return SafeArea(
               child: Padding(
@@ -361,6 +377,8 @@ class _DeviceManagerState extends State<DeviceManager>
                           IconButton(
                             tooltip: '重新扫描',
                             onPressed: () async {
+                              _scanSnapshot.removeWhere(
+                                  (_, d) => !d.isConnecting);
                               await scan();
                               setModal(() {});
                             },
@@ -371,7 +389,7 @@ class _DeviceManagerState extends State<DeviceManager>
                     const Align(
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        '可同时勾选多台蓝牙设备。开始范式录制时，所有已开启采集/陀螺仪的设备会写入同一会话。',
+                        '勾选设备后点「连接」。扫描结束后列表会保留，不会马上消失。',
                         style: TextStyle(color: Colors.black54, height: 1.4),
                       ),
                     ),
@@ -379,15 +397,19 @@ class _DeviceManagerState extends State<DeviceManager>
                     SizedBox(
                       height: 320,
                       child: devices.isEmpty
-                          ? const Center(child: Text('未发现设备，请靠近后刷新'))
+                          ? Center(
+                              child: Text(scanning
+                                  ? '正在扫描…'
+                                  : '未发现设备，请靠近后刷新'),
+                            )
                           : ListView.builder(
                               itemCount: devices.length,
                               itemBuilder: (_, i) {
                                 final d = devices[i];
                                 final checked = selected
                                     .any((id) => _eq(id, d.address));
-                                final gyro =
-                                    gyroSelected.any((id) => _eq(id, d.address));
+                                final gyro = gyroSelected
+                                    .any((id) => _eq(id, d.address));
                                 return CheckboxListTile(
                                   value: checked,
                                   onChanged: (v) {
@@ -418,7 +440,8 @@ class _DeviceManagerState extends State<DeviceManager>
                                                 gyroSelected.add(d.address);
                                               } else {
                                                 gyroSelected.removeWhere(
-                                                    (id) => _eq(id, d.address));
+                                                    (id) =>
+                                                        _eq(id, d.address));
                                               }
                                             });
                                           },
@@ -460,7 +483,7 @@ class _DeviceManagerState extends State<DeviceManager>
                             },
                             child: Text(
                               selected.isEmpty
-                                  ? '清空并断开'
+                                  ? '清空目标'
                                   : '连接 ${selected.length} 台',
                             ),
                           ),
@@ -497,7 +520,7 @@ class _DeviceManagerState extends State<DeviceManager>
         EasyLoading.showError('请开启蓝牙');
         return;
       }
-      globalState.startScanDevices();
+      await globalState.startScanDevices();
     } else if (Platform.isIOS) {
       final bluetoothStatus = await RequestPermission(context, {
         'name': '蓝牙',
@@ -517,39 +540,57 @@ class _DeviceManagerState extends State<DeviceManager>
     }
   }
 
-  Future connect(List<String> deviceIds, {List<String> gyroIds = const []}) async {
-    EasyLoading.show(status: '连接设备…');
+  Future connect(
+    List<String> deviceIds, {
+    List<String> gyroIds = const [],
+    bool silent = false,
+  }) async {
+    if (!silent) EasyLoading.show(status: '连接设备…');
     try {
-      await operationCtl.autoConnectStart([], sceneName);
       if (deviceIds.isEmpty) {
         _savedIds = [];
         _gyroIds = [];
         await DeviceSessionPrefs.save(deviceIds: [], gyroDeviceIds: []);
+        if (!silent) EasyLoading.showToast('已清空连接目标');
         return;
       }
-      final devices =
-          deviceIds.map((id) => AutoConnectDevice(deviceId: id)).toList();
-      await operationCtl.autoConnectStart(devices, sceneName);
 
-      // autoConnect 场景可能已开采集；再按偏好补开陀螺仪
+      final errors = <String>[];
       for (final id in deviceIds) {
         try {
-          await EPStudioSdkFlutter.instance
-              .enableDevice(id, 'collect', true);
-        } catch (_) {}
+          await EPStudioSdkFlutter.instance.connect([id]);
+          await EPStudioSdkFlutter.instance.enableDevice(id, 'collect', true);
+        } catch (e) {
+          errors.add('$id: $e');
+        }
       }
+
       for (final id in gyroIds) {
         try {
           await EPStudioSdkFlutter.instance.enableDevice(id, 'gyro', true);
         } catch (_) {}
       }
 
+      // 把刚连上的设备注册为 autoConnect 的保持目标（防止被 autoConnectDisconnect 踢出）
+      try {
+        final targets =
+            deviceIds.map((id) => AutoConnectDevice(deviceId: id)).toList();
+        await operationCtl.autoConnectStart(targets, sceneName);
+      } catch (_) {}
+
       _savedIds = List<String>.from(deviceIds);
       _gyroIds = List<String>.from(gyroIds);
       await DeviceSessionPrefs.save(
           deviceIds: _savedIds, gyroDeviceIds: _gyroIds);
-      if (deviceIds.length >= 2) {
-        EasyLoading.showToast('已连接 ${deviceIds.length} 台设备');
+
+      if (!silent) {
+        if (errors.isNotEmpty) {
+          EasyLoading.showToast(
+              '${errors.length} 台连接失败，请靠近后重试');
+        } else {
+          EasyLoading.showToast(
+              '已连接 ${deviceIds.length} 台设备');
+        }
       }
     } catch (e) {
       EasyLoading.showToast('连接失败: $e');
@@ -560,7 +601,15 @@ class _DeviceManagerState extends State<DeviceManager>
   }
 
   Future disconnectAll() async {
-    await operationCtl.autoConnectStart([], sceneName);
+    final ids = List<String>.from(_savedIds);
+    for (final id in ids) {
+      try {
+        await EPStudioSdkFlutter.instance.disconnect([id]);
+      } catch (_) {}
+    }
+    try {
+      await operationCtl.autoConnectStart([], sceneName);
+    } catch (_) {}
     _savedIds = [];
     _gyroIds = [];
     await DeviceSessionPrefs.save(deviceIds: [], gyroDeviceIds: []);
