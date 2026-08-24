@@ -1,22 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 
-import '../../States/global_state.dart';
+import 'device_session_prefs.dart';
 import 'record_manager.dart';
 
 /// 说明页统一的「检查设备 → 开始录制 → 进入游戏」流程。
+/// 支持多设备：只要已选设备中至少一台正在采集即可开录（SDK 一次会话写入全部采集设备）。
 Future<bool> startParadigmFromTutorial(
   BuildContext context, {
   required Widget gamePage,
 }) async {
-  final p = await GlobalState.getInstance().loadGameParams('common_params_deviceId', {'deviceId': ''});
-  final deviceId = p['deviceId'] as String? ?? '';
-  if (deviceId.isEmpty) {
-    EasyLoading.showToast('请先在设置中添加脑电设备');
-    return false;
-  }
-  if (!GlobalState.getInstance().isDeviceConnected(deviceId)) {
-    EasyLoading.showToast('请先连接脑电设备');
+  if (await DeviceSessionPrefs.validateReadyOrToast() != null) {
     return false;
   }
   if (!await RecordManager.instance.safeStartRecord()) {

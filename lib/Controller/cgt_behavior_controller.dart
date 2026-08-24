@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:path_provider/path_provider.dart';
+import '../Common/Utils/app_offline_mode.dart';
 
 class CgtPhaseMarker {
   final String phase;
@@ -240,6 +241,7 @@ class CgtBehaviorController {
 
   Future<bool> uploadToCloud(String localId,
       {Map<String, dynamic>? eegSessionMeta}) async {
+    if (AppOfflineMode.enabled) return true; // nocloud: local-only
     try {
       final file = File('${await _dir()}/$localId.json');
       if (!await file.exists()) return false;

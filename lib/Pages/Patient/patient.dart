@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'dart:math';
 
 import '../../Colors/app_style.dart';
+import '../../Common/Utils/app_offline_mode.dart';
+import '../../Common/Utils/local_subject_store.dart';
 import '../../Model/prescription_model.dart';
 import '../../Model/report_model.dart';
 import '../../States/global_state.dart';
@@ -2541,6 +2543,25 @@ class _AddPatientPageState extends State<AddPatientPage> {
       return;
     }
 
+    if (AppOfflineMode.enabled) {
+      try {
+        await LocalSubjectStore.instance.create(
+          name: _nameController.text.trim(),
+          genderUi: _selectedGender,
+          birthday: _selectedDate,
+          age: age,
+        );
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('患者已保存到本地（离线模式）')),
+        );
+        Navigator.pop(context, true);
+      } catch (e) {
+        _showErrorDialog('本地保存失败: $e');
+      }
+      return;
+    }
+
     var currentResult = await UserCtl.instance.currentUser();
     String teamId = currentResult != null ? (currentResult.data as UserVO).teamId : "";
     String creatorId = currentResult != null ? (currentResult.data as UserVO).account : "";
@@ -2564,38 +2585,6 @@ class _AddPatientPageState extends State<AddPatientPage> {
     );
 
     dbInsertModel(model);
-
-    // 创建新患者
-    // Patient newPatient = Patient(
-    //   id: newId,
-    //   name: _nameController.text,
-    //   gender: _selectedGender,
-    //   age: age,
-    //   imageUrl: avatarUrl,
-    //   risks: {},
-    //   reports: [],
-    // );
-
-    // 添加到患者列表
-    // _mockPatients.add(newPatient);
-
-    // 显示成功消息并返回
-    // showDialog(
-    //   context: context,
-    //   builder: (ctx) => AlertDialog(
-    //     title: const Text('添加成功'),
-    //     content: const Text('患者信息已成功添加'),
-    //     actions: [
-    //       TextButton(
-    //         onPressed: () {
-    //           Navigator.pop(ctx);
-    //           Navigator.pop(context, true); // 返回true表示添加成功
-    //         },
-    //         child: const Text('确定'),
-    //       ),
-    //     ],
-    //   ),
-    // );
   }
 
   void _showErrorDialog(String message) {

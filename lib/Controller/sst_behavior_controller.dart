@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:path_provider/path_provider.dart';
+import '../Common/Utils/app_offline_mode.dart';
 
 /// SST 行为学单试次数据结构（v1.1 规范字段）
 class SSTTrialData {
@@ -242,6 +243,7 @@ class SSTBehaviorController {
     String? dataRecordId,
     Map<String, dynamic>? eegSessionMeta,
   }) async {
+    if (AppOfflineMode.enabled) return true; // nocloud: local-only
     try {
       final storagePath = await _getStoragePath();
       final filePath = '$storagePath/$localId.json';

@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import '../Colors/app_style.dart';
 import '../Common/Utils/paradigm_eeg_session_tracker.dart';
 import '../Common/Utils/paradigm_game_helpers.dart';
+import '../Common/Utils/device_session_prefs.dart';
 import '../Common/Utils/record_manager.dart';
 import '../Controller/eeg_record_behavior_controller.dart';
 import '../States/global_state.dart';
@@ -28,17 +29,7 @@ class EegRecordConfigView extends StatelessWidget {
   const EegRecordConfigView({super.key});
 
   Future<void> _start(BuildContext context) async {
-    final p = await GlobalState.getInstance()
-        .loadGameParams('common_params_deviceId', {'deviceId': ''});
-    final deviceId = p['deviceId'] as String? ?? '';
-    if (deviceId.isEmpty) {
-      EasyLoading.showToast('请先在设置中添加脑电设备');
-      return;
-    }
-    if (!GlobalState.getInstance().isDeviceConnected(deviceId)) {
-      EasyLoading.showToast('请先连接脑电设备');
-      return;
-    }
+    if (await DeviceSessionPrefs.validateReadyOrToast() != null) return;
     if (!await RecordManager.instance.safeStartRecord()) {
       EasyLoading.showToast('录制启动失败，请重试');
       return;

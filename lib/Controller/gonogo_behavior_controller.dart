@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:path_provider/path_provider.dart';
+import '../Common/Utils/app_offline_mode.dart';
 
 class GonogoPhaseMarker {
   final String phase;
@@ -243,6 +244,7 @@ class GonogoBehaviorController {
 
   Future<bool> uploadToCloud(String localId,
       {Map<String, dynamic>? eegSessionMeta}) async {
+    if (AppOfflineMode.enabled) return true; // nocloud: local-only
     try {
       final dirPath = await _getStoragePath();
       final file = File('$dirPath/$localId.json');

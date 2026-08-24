@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:epstudio_sdk_flutter/epstudio_sdk_flutter.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
+import 'app_offline_mode.dart';
 import 'csv_eeg_recorder.dart';
 
 /// 录制管理器
@@ -100,10 +101,13 @@ class RecordManager {
       // TODO: 检查是否需要手动设置记录状态为 SUCCESS
       // 注意：DataRecordCacheStatus.SUCCESS 的状态设置可能在 SDK 内部自动完成
       // 如果需要手动设置，请在此处调用相应的方法
-      print('🎬 [RecordManager] 录制已停止，等待 SDK 自动上传...');
-      print('⚠️ [RecordManager] 注意：上传逻辑完全由 SDK (epstudio_ctl_flutter) 内部控制');
-      print('⚠️ [RecordManager] 前端无法直接干预 Supabase 上传流程');
-      
+      print('🎬 [RecordManager] 录制已停止');
+      if (AppOfflineMode.enabled) {
+        print('📴 [RecordManager] nocloud：跳过云端上传，数据保留在本地录制目录');
+      } else {
+        print('🎬 [RecordManager] 等待 SDK 自动上传...');
+        print('⚠️ [RecordManager] 注意：上传逻辑完全由 SDK (epstudio_ctl_flutter) 内部控制');
+      }
       if (EasyLoading.isShow) {
         EasyLoading.dismiss();
       }

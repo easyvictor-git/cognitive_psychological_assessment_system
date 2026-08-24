@@ -26,6 +26,8 @@ import 'Pages/bluetooth_page.dart';
 import 'Routers/router.dart'; // 引入iOS风格组件库
 
 import 'States/global_state.dart';
+import 'Common/Utils/app_offline_mode.dart';
+import 'Common/Utils/local_subject_store.dart';
 
 // 导入游戏页面
 import 'Pages/match.dart';
@@ -93,29 +95,40 @@ Future<void> main() async {
 
   final logger = SDKLogger.instance;
 
-  // 登录，最多重试 3 次（冷启动时 Supabase Auth 可能还未就绪）
-  const int _maxLoginRetries = 3;
-  const Duration _loginRetryDelay = Duration(seconds: 2);
-  bool _loginSuccess = false;
-  for (int attempt = 1; attempt <= _maxLoginRetries; attempt++) {
-    final user = await UserCtl.instance.login("admin", "123456");
-    await EPStudioCtl.instance.operationCtl.initData(timeout: 10);
-    await EPStudioCtl.instance.supabaseCtl.init([SceneName.GENERAL]);
+  if (AppOfflineMode.enabled) {
+    print('📴 [Main] nocloud 离线模式：跳过云端登录');
+    try {
+      await EPStudioCtl.instance.operationCtl.initData(timeout: 3);
+    } catch (e) {
+      print('⚠️ [Main] operationCtl.initData 离线跳过: $e');
+    }
+    await LocalSubjectStore.instance.hydrateIntoSdkState();
+    print('✅ [Main] 本地被试已加载 (${GlobalStates.instance.guineaPig.length})');
+  } else {
+    // 登录，最多重试 3 次（冷启动时 Supabase Auth 可能还未就绪）
+    const int maxLoginRetries = 3;
+    const Duration loginRetryDelay = Duration(seconds: 2);
+    bool loginSuccess = false;
+    for (int attempt = 1; attempt <= maxLoginRetries; attempt++) {
+      final user = await UserCtl.instance.login("admin", "123456");
+      await EPStudioCtl.instance.operationCtl.initData(timeout: 10);
+      await EPStudioCtl.instance.supabaseCtl.init([SceneName.GENERAL]);
 
-    if (user.result) {
-      print('✅ [Main] 用户登录成功 (第 $attempt 次): ${user.data}');
-      logger.i("登陆成功: $user");
-      _loginSuccess = true;
-      break;
+      if (user.result) {
+        print('✅ [Main] 用户登录成功 (第 $attempt 次): ${user.data}');
+        logger.i("登陆成功: $user");
+        loginSuccess = true;
+        break;
+      }
+      print('⚠️ [Main] 登录失败 (第 $attempt/$maxLoginRetries 次): $user');
+      if (attempt < maxLoginRetries) {
+        await Future.delayed(loginRetryDelay);
+      }
     }
-    print('⚠️ [Main] 登录失败 (第 $attempt/$_maxLoginRetries 次): ${user}');
-    if (attempt < _maxLoginRetries) {
-      await Future.delayed(_loginRetryDelay);
+    if (!loginSuccess) {
+      print('❌ [Main] 登录最终失败，将以未登录状态启动，患者数据不可用');
+      logger.e("登陆失败，已重试 $maxLoginRetries 次");
     }
-  }
-  if (!_loginSuccess) {
-    print('❌ [Main] 登录最终失败，将以未登录状态启动，患者数据不可用');
-    logger.e("登陆失败，已重试 $_maxLoginRetries 次");
   }
 
   var color = false;
@@ -300,11 +313,17 @@ class _MainDashboardState extends State<MainDashboard> {
   }
 
   initApplicationScene() async{
+    if (AppOfflineMode.enabled) return;
     await EPStudioCtl.instance.supabaseCtl.init([SceneName.EEG]);
   }
 
   // 查询患者列表
   void _fetchPatientList() async {
+    if (AppOfflineMode.enabled) {
+      await LocalSubjectStore.instance.hydrateIntoSdkState();
+      if (mounted) setState(() {});
+      return;
+    }
     // 调用与 patient.dart 中相同的逻辑获取患者列表
     SupabaseGuineapigVO supabaseGuineapigVO = SupabaseGuineapigVO();
     var currentResult = await UserCtl.instance.currentUser();
@@ -552,7 +571,11 @@ class _MainDashboardState extends State<MainDashboard> {
   }
 
   void setCurrentPatient(Patient? patient) {
-    GuineaPigCtl.instance.setCurrentGuineaPigCache(patient?.id);
+    if (AppOfflineMode.enabled) {
+      LocalSubjectStore.instance.selectCurrent(patient?.id);
+    } else {
+      GuineaPigCtl.instance.setCurrentGuineaPigCache(patient?.id);
+    }
     GlobalState.getInstance().currentPatient = patient;
     setState(() {
       _currentPatient = patient;

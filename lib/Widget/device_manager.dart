@@ -1,23 +1,24 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:epstudio_sdk_flutter/epstudio_sdk_flutter.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 
+import '../Common/Utils/device_session_prefs.dart';
 import '../Common/Utils/request_permission.dart';
 import '../States/global_state.dart';
-import 'dart:io';
-import 'dart:async';
-
-import '../main.dart';
+import '../main.dart' show AppColors;
 
 final GlobalState globalState = GlobalState.getInstance();
-
 OperationCtl operationCtl = EPStudioCtl.instance.operationCtl;
 SceneName sceneName = SceneName.GENERAL;
 
+/// 多设备蓝牙管理：可同时连接多台并分别开关电信号采集 / 陀螺仪。
+/// SDK 一次 startRecord 会把所有正在采集/陀螺仪的设备写入同一会话目录。
 class DeviceManager extends StatefulWidget {
   const DeviceManager({super.key});
 
@@ -25,245 +26,464 @@ class DeviceManager extends StatefulWidget {
   State<DeviceManager> createState() => _DeviceManagerState();
 }
 
-class _DeviceManagerState extends State<DeviceManager> with SingleTickerProviderStateMixin {
-
+class _DeviceManagerState extends State<DeviceManager>
+    with SingleTickerProviderStateMixin {
   late AnimationController _controller;
-  late Animation<double>  _animation;
-  Timer? _connectionTimer;
+  late Animation<double> _animation;
+  List<String> _savedIds = [];
+  List<String> _gyroIds = [];
 
   @override
   void initState() {
-    // TODO: implement initState
     super.initState();
-
-    bool isCollected = globalState.devicesList.any((element) => element.isCollecting);
-    if (!isCollected) {
-      operationCtl.autoConnectStart([], sceneName);
-
-      initCommonParams();
-    }
-
     _controller = AnimationController(
       duration: const Duration(seconds: 2),
       vsync: this,
     )..repeat();
-
     _animation = Tween<double>(begin: 0, end: 1).animate(_controller);
+    _bootstrap();
+  }
+
+  Future<void> _bootstrap() async {
+    final prefs = await DeviceSessionPrefs.load();
+    _savedIds = List<String>.from(prefs['deviceIds'] as List);
+    _gyroIds = List<String>.from(prefs['gyroDeviceIds'] as List);
+    final anyCollecting =
+        globalState.devicesList.any((e) => e.isCollecting);
+    if (!anyCollecting) {
+      await operationCtl.autoConnectStart([], sceneName);
+      if (_savedIds.isNotEmpty) {
+        await connect(_savedIds, gyroIds: _gyroIds);
+      } else {
+        await scan();
+        Future.delayed(Duration(milliseconds: globalState.scanTime + 50), () {
+          if (mounted) openMultiDeviceDialog();
+        });
+      }
+    }
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
     operationCtl.autoConnectStop();
     _controller.dispose();
-    _connectionTimer?.cancel();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final deviceList =
+        context.select((GlobalState g) => g.devicesList);
+    final globalInfo =
+        context.select((GlobalState g) => g.globalInfo);
+    final connected =
+        deviceList.where((d) => d.isConnecting).toList();
+    final collecting =
+        connected.where((d) => d.isCollecting).toList();
 
-    List <DeviceInfo> deviceList = context.select((GlobalState globalState) => globalState.devicesList);
-    GlobalInfo globalInfo = context.select((GlobalState globalState) => globalState.globalInfo);
-
-    DeviceInfo? deviceInfo;
-    if (deviceList.isNotEmpty) {
-      deviceInfo = deviceList.where((element) => element.isConnecting).firstOrNull;
-    }
-
-    bool isScanning = GlobalStates.instance.isScanning;
+    final isScanning = GlobalStates.instance.isScanning;
     if (_controller.isAnimating && !isScanning) {
       _controller.stop();
     } else if (!_controller.isAnimating && isScanning) {
       _controller.repeat();
     }
 
+    final title = connected.isEmpty
+        ? '未连接设备'
+        : connected.length == 1
+            ? connected.first.name
+            : '${connected.length} 台已连接';
+    final sub = connected.isEmpty
+        ? '点击配置多设备采集（脑电 / 心电 / 陀螺仪等）'
+        : '采集中 ${collecting.length}/${connected.length}'
+            '${_gyroIds.isNotEmpty ? ' · 陀螺仪 ${_gyroIds.length}' : ''}';
+
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
+      onTap: openMultiDeviceDialog,
       child: Container(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-            color: const Color(0xFF2D3748), // Dark gunmetal
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [BoxShadow(color: const Color(0xFF2D3748).withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 5))]
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: Colors.white.withOpacity(0.1), shape: BoxShape.circle),
-              child: Icon((deviceInfo != null && deviceInfo.isConnecting) ? Icons.bluetooth_connected : Icons.bluetooth_disabled, color: (deviceInfo != null && deviceInfo.isConnecting) ? Colors.lightBlueAccent : Colors.grey),
-            ),
-            const SizedBox(width: 16),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text("Muse EEG Headband (${(deviceInfo != null && deviceInfo.rssi != null) ? deviceInfo.name : ""})", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white)),
-                const SizedBox(height: 4),
-                Text("Signal: ${(deviceInfo != null && deviceInfo.rssi != null) ? deviceInfo.rssi : ""}${(deviceInfo != null && deviceInfo.rssi != null) ? "dBm" : ""} • Battery: ${(deviceInfo != null && deviceInfo.batteryLevel != null) ? deviceInfo.batteryLevel : ""}%", style: const TextStyle(color: Colors.greenAccent, fontSize: 12)),
-              ],
-            ),
-            const Spacer(),
-            (deviceInfo != null) ? Container() : GestureDetector(
-              onTap: () {
-                if (!globalInfo.isScanning) {
-                  initCommonParams();
-                }
-              },
-              child: RotationTransition(
-                turns: _animation,
-                child: const Icon(Icons.refresh, color: Colors.lightBlueAccent),
-              ),
-            ),
-            const SizedBox(width: 4,),
-            GestureDetector(
-              onTap: () async {
-                if (deviceInfo != null && deviceInfo.isConnecting) {
-                  disconnect();
-                } else {
-                  // Map params = await initCommonParamsDeviceId();
-                  // if (params["deviceId"] != '') {
-                  //   connect([params["deviceId"]]);
-                  // }
-                  initDialog(deviceInfo?.address);
-                }
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(border: Border.all(color: Colors.white24), borderRadius: BorderRadius.circular(20)),
-                child: Text(deviceInfo != null && deviceInfo.isConnecting ? "DISCONNECTED" : "CONNECTED", style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
-              ),
+          color: const Color(0xFF2D3748),
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF2D3748).withOpacity(0.3),
+              blurRadius: 10,
+              offset: const Offset(0, 5),
             )
           ],
         ),
-      ),
-      onTap: () async {
-        initDialog(deviceInfo?.address);
-      },
-    );
-  }
-
-  initDialog(String? address) async {
-    await showDeviceSelectionDialog(
-      context: context,
-      // devices: globalState.devicesList,
-      address: address,
-      onPressed: (String addressId) async {
-        connect([addressId]);
-        // if (globalState.globalInfo.isScanning) {
-        //   await globalState.stopScan();
-        // }
-        //
-        // if (addressId.isNotEmpty) {
-        //   if ((globalState.devicesList.any((element) => element.address == addressId))) {
-        //     if (address == addressId) { //选择相同设备，未连接，则连接
-        //       DeviceInfo deviceInfo = globalState.devicesList.where((element) => element.address == addressId).first;
-        //       if (!deviceInfo.isConnecting) {
-        //         List<String> connectDevices = [deviceInfo.address];
-        //         connect(connectDevices);
-        //       }
-        //     } else {
-        //       //选择不同设备，断开之前的设备，在连接
-        //       if (address != null) {
-        //         DeviceInfo deviceInfoBefore = globalState.devicesList.where((element) => element.address == address).first;
-        //         if (deviceInfoBefore.isConnecting) {
-        //           await disconnect([deviceInfoBefore.address]);
-        //         }
-        //       }
-        //
-        //       DeviceInfo deviceInfoNext = globalState.devicesList.where((element) => element.address == addressId).first;
-        //       saveDeviceId(deviceInfoNext.address);
-        //       if (!deviceInfoNext.isConnecting) {
-        //         connect([deviceInfoNext.address]);
-        //       }
-        //     }
-        //   }
-        // }
-      },
-    );
-  }
-
-  Future<void> showDeviceSelectionDialog({
-    required BuildContext context,
-    // required List<DeviceInfo> devices,
-    String? address,
-    ShowDeviceSelectionDialogCallback? onPressed,
-    VoidCallback? onCancel,
-  }) {
-    List<DeviceInfo> devices = [];
-    Timer? lateUpdateDevicesTimer;
-
-    return showCupertinoModalPopup(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) {
-          List<DeviceInfo> devicesList = context.select((GlobalState globalState) => globalState.devicesList);
-
-          if (!GlobalStates.instance.isScanning || (devices.isEmpty && devicesList.isNotEmpty)) {
-            devices = devicesList;
-          }
-
-          lateUpdateDevicesTimer?.cancel();
-          lateUpdateDevicesTimer = Timer(const Duration(milliseconds: 500), () {
-            if (!GlobalStates.instance.isScanning) {
-              devices = devicesList;
-            }
-          });
-
-          return CupertinoActionSheet(
-            title: const Text('选择设备', style: TextStyle(fontSize: 16)),
-            message: SizedBox(
-              height: devices.length > 6 ? 300 : devices.length * 50,
-              child: ListView.builder(
-                itemCount: devices.length,
-                itemBuilder: (context, index) {
-                  final device = devices[index];
-                  return CupertinoActionSheetAction(
-                    onPressed: () {
-                      Navigator.pop(context);
-                      if (onPressed != null) onPressed(device.address);
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    connected.isNotEmpty
+                        ? Icons.bluetooth_connected
+                        : Icons.bluetooth_disabled,
+                    color: connected.isNotEmpty
+                        ? Colors.lightBlueAccent
+                        : Colors.grey,
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        sub,
+                        style: const TextStyle(
+                          color: Colors.greenAccent,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (connected.isEmpty)
+                  GestureDetector(
+                    onTap: () {
+                      if (!globalInfo.isScanning) _bootstrap();
                     },
-                    child: Row(
+                    child: RotationTransition(
+                      turns: _animation,
+                      child: const Icon(Icons.refresh,
+                          color: Colors.lightBlueAccent),
+                    ),
+                  ),
+                const SizedBox(width: 8),
+                GestureDetector(
+                  onTap: () async {
+                    if (connected.isNotEmpty) {
+                      await disconnectAll();
+                    } else {
+                      await openMultiDeviceDialog();
+                    }
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: Colors.white24),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      connected.isNotEmpty ? '全部断开' : '配置设备',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (connected.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              ...connected.map((d) => _deviceRow(d)),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _deviceRow(DeviceInfo d) {
+    final gyroOn = d.gyroIng || _gyroIds.any((id) => _eq(id, d.address));
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: Colors.white.withOpacity(0.06),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    d.name,
+                    style: const TextStyle(
+                        color: Colors.white, fontWeight: FontWeight.w600),
+                  ),
+                  Text(
+                    '${d.address}  ·  ${d.batteryLevel ?? '-'}%'
+                    '${d.rssi != null ? '  ·  ${d.rssi}dBm' : ''}',
+                    style: const TextStyle(
+                        color: Colors.white54, fontSize: 11),
+                  ),
+                ],
+              ),
+            ),
+            _miniToggle(
+              label: '采集',
+              value: d.isCollecting,
+              onChanged: (v) => _toggleCollect(d.address, v),
+            ),
+            const SizedBox(width: 8),
+            _miniToggle(
+              label: '陀螺仪',
+              value: gyroOn,
+              enabled: d.supportGyro,
+              onChanged: d.supportGyro
+                  ? (v) => _toggleGyro(d.address, v)
+                  : null,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _miniToggle({
+    required String label,
+    required bool value,
+    bool enabled = true,
+    ValueChanged<bool>? onChanged,
+  }) {
+    return Column(
+      children: [
+        Text(label,
+            style: TextStyle(
+                color: enabled ? Colors.white70 : Colors.white30,
+                fontSize: 10)),
+        SizedBox(
+          height: 28,
+          child: Switch(
+            value: value,
+            onChanged: enabled ? onChanged : null,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+        ),
+      ],
+    );
+  }
+
+  bool _eq(String a, String b) =>
+      a.toUpperCase().replaceAll('-', ':') ==
+      b.toUpperCase().replaceAll('-', ':');
+
+  Future<void> _toggleCollect(String address, bool enable) async {
+    try {
+      await EPStudioSdkFlutter.instance
+          .enableDevice(address, 'collect', enable);
+    } catch (e) {
+      EasyLoading.showToast('切换采集失败: $e');
+    }
+  }
+
+  Future<void> _toggleGyro(String address, bool enable) async {
+    try {
+      await EPStudioSdkFlutter.instance
+          .enableDevice(address, 'gyro', enable);
+      if (enable) {
+        if (!_gyroIds.any((id) => _eq(id, address))) {
+          _gyroIds = [..._gyroIds, address];
+        }
+      } else {
+        _gyroIds = _gyroIds.where((id) => !_eq(id, address)).toList();
+      }
+      await DeviceSessionPrefs.save(
+          deviceIds: _savedIds, gyroDeviceIds: _gyroIds);
+      if (mounted) setState(() {});
+    } catch (e) {
+      EasyLoading.showToast('切换陀螺仪失败: $e');
+    }
+  }
+
+  Future<void> openMultiDeviceDialog() async {
+    if (!GlobalStates.instance.isScanning) {
+      await scan();
+    }
+    if (!mounted) return;
+
+    final selected = {..._savedIds};
+    final gyroSelected = {..._gyroIds};
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setModal) {
+            final devices =
+                context.watch<GlobalState>().devicesList;
+            final scanning = GlobalStates.instance.isScanning;
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            '多设备采集',
+                            style: TextStyle(
+                                fontSize: 18, fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                        if (scanning)
+                          const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        else
+                          IconButton(
+                            tooltip: '重新扫描',
+                            onPressed: () async {
+                              await scan();
+                              setModal(() {});
+                            },
+                            icon: const Icon(Icons.refresh),
+                          ),
+                      ],
+                    ),
+                    const Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        '可同时勾选多台蓝牙设备。开始范式录制时，所有已开启采集/陀螺仪的设备会写入同一会话。',
+                        style: TextStyle(color: Colors.black54, height: 1.4),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      height: 320,
+                      child: devices.isEmpty
+                          ? const Center(child: Text('未发现设备，请靠近后刷新'))
+                          : ListView.builder(
+                              itemCount: devices.length,
+                              itemBuilder: (_, i) {
+                                final d = devices[i];
+                                final checked = selected
+                                    .any((id) => _eq(id, d.address));
+                                final gyro =
+                                    gyroSelected.any((id) => _eq(id, d.address));
+                                return CheckboxListTile(
+                                  value: checked,
+                                  onChanged: (v) {
+                                    setModal(() {
+                                      if (v == true) {
+                                        selected.add(d.address);
+                                      } else {
+                                        selected.removeWhere(
+                                            (id) => _eq(id, d.address));
+                                        gyroSelected.removeWhere(
+                                            (id) => _eq(id, d.address));
+                                      }
+                                    });
+                                  },
+                                  title: Text(d.name),
+                                  subtitle: Text(
+                                    '${d.address}'
+                                    '${d.supportGyro ? ' · 支持陀螺仪' : ''}'
+                                    '${d.isConnecting ? ' · 已连接' : ''}',
+                                  ),
+                                  secondary: d.supportGyro && checked
+                                      ? FilterChip(
+                                          label: const Text('陀螺仪'),
+                                          selected: gyro,
+                                          onSelected: (v) {
+                                            setModal(() {
+                                              if (v) {
+                                                gyroSelected.add(d.address);
+                                              } else {
+                                                gyroSelected.removeWhere(
+                                                    (id) => _eq(id, d.address));
+                                              }
+                                            });
+                                          },
+                                        )
+                                      : null,
+                                );
+                              },
+                            ),
+                    ),
+                    if (selected.length >= 2)
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 8),
+                        child: Text(
+                          '提示：同时多台蓝牙采集时链路可能不够稳定，请尽量靠近设备。',
+                          style: TextStyle(
+                              color: Colors.orange, fontSize: 12),
+                        ),
+                      ),
+                    Row(
                       children: [
                         Expanded(
-                          child: Center(child: Text(device.name)),
+                          child: OutlinedButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            child: const Text('取消'),
+                          ),
                         ),
-                        Container(
-                          width: 25,
-                          height: 25,
-                          decoration: BoxDecoration(
-                            color: (address != null && address == device.address)
-                                ? AppColors.primaryBlue
-                                : Colors.white,
-                            borderRadius: BorderRadius.circular(12.5),
-                            border: Border.all(color: AppColors.primaryBlue, width: 2),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.primaryBlue,
+                            ),
+                            onPressed: () async {
+                              Navigator.pop(ctx);
+                              await connect(
+                                selected.toList(),
+                                gyroIds: gyroSelected.toList(),
+                              );
+                            },
+                            child: Text(
+                              selected.isEmpty
+                                  ? '清空并断开'
+                                  : '连接 ${selected.length} 台',
+                            ),
                           ),
                         ),
                       ],
                     ),
-                  );
-                },
+                  ],
+                ),
               ),
-            ),
-            cancelButton: CupertinoActionSheetAction(
-              onPressed: () {
-                Navigator.pop(context);
-                if (onCancel != null) onCancel();
-              },
-              child: const Text('取消'),
-            ),
-          );
-        },
-      ),
+            );
+          },
+        );
+      },
     );
   }
 
   Future scan() async {
     if (Platform.isAndroid) {
-      bool locationStatus = await RequestPermission(context, {
+      final locationStatus = await RequestPermission(context, {
         'name': '定位',
         'commonPermission': Permission.location,
       }).request();
-      bool bluetoothStatus = await RequestPermission(context, {
+      final bluetoothStatus = await RequestPermission(context, {
         'name': '蓝牙',
         'iosPermission': Permission.bluetooth,
         'androidPermissionGroup': [
@@ -279,8 +499,7 @@ class _DeviceManagerState extends State<DeviceManager> with SingleTickerProvider
       }
       globalState.startScanDevices();
     } else if (Platform.isIOS) {
-      // globalState.updateScreenWidth(MediaQuery.of(context).size.width);
-      bool bluetoothStatus = await RequestPermission(context, {
+      final bluetoothStatus = await RequestPermission(context, {
         'name': '蓝牙',
         'iosPermission': Permission.bluetooth,
         'androidPermissionGroup': [
@@ -295,54 +514,56 @@ class _DeviceManagerState extends State<DeviceManager> with SingleTickerProvider
         return;
       }
       await globalState.startScanDevices();
-    } else {
-      //不做操作
     }
   }
 
-  Future connect(List<String> deviceIds) async {
-    List<AutoConnectDevice> devices = deviceIds.map((item) {
-      return AutoConnectDevice(deviceId: item);
-    }).toList();
-    await operationCtl.autoConnectStart(devices, sceneName);
+  Future connect(List<String> deviceIds, {List<String> gyroIds = const []}) async {
+    EasyLoading.show(status: '连接设备…');
+    try {
+      await operationCtl.autoConnectStart([], sceneName);
+      if (deviceIds.isEmpty) {
+        _savedIds = [];
+        _gyroIds = [];
+        await DeviceSessionPrefs.save(deviceIds: [], gyroDeviceIds: []);
+        return;
+      }
+      final devices =
+          deviceIds.map((id) => AutoConnectDevice(deviceId: id)).toList();
+      await operationCtl.autoConnectStart(devices, sceneName);
 
-    saveDeviceId(deviceIds.isNotEmpty ? deviceIds.first : '');
+      // autoConnect 场景可能已开采集；再按偏好补开陀螺仪
+      for (final id in deviceIds) {
+        try {
+          await EPStudioSdkFlutter.instance
+              .enableDevice(id, 'collect', true);
+        } catch (_) {}
+      }
+      for (final id in gyroIds) {
+        try {
+          await EPStudioSdkFlutter.instance.enableDevice(id, 'gyro', true);
+        } catch (_) {}
+      }
+
+      _savedIds = List<String>.from(deviceIds);
+      _gyroIds = List<String>.from(gyroIds);
+      await DeviceSessionPrefs.save(
+          deviceIds: _savedIds, gyroDeviceIds: _gyroIds);
+      if (deviceIds.length >= 2) {
+        EasyLoading.showToast('已连接 ${deviceIds.length} 台设备');
+      }
+    } catch (e) {
+      EasyLoading.showToast('连接失败: $e');
+    } finally {
+      if (EasyLoading.isShow) EasyLoading.dismiss();
+      if (mounted) setState(() {});
+    }
   }
 
-  Future disconnect() async {
+  Future disconnectAll() async {
     await operationCtl.autoConnectStart([], sceneName);
-    saveDeviceId('');
-  }
-
-  //初始化存储设备ID
-  Future<void> initCommonParams() async {
-    final defaultParams = {
-      'deviceId': "",
-    };
-    final params = await globalState.loadGameParams('common_params_deviceId', defaultParams);
-    if (params['deviceId'] != '') {//存储设备
-      connect([params['deviceId']]);
-    } else {
-      Future.wait([scan()]).then((result) {
-        Future.delayed(Duration(milliseconds: globalState.scanTime + 50), () {
-          initDialog(null);
-        });
-      });
-    }
-  }
-
-  saveDeviceId(String address) {
-    final defaultParams = {
-      'deviceId': address,
-    };
-    globalState.saveGameParams('common_params_deviceId', defaultParams);
-  }
-
-  Future<Map> initCommonParamsDeviceId() async {
-    final defaultParams = {
-      'deviceId': "",
-    };
-    final params = await globalState.loadGameParams('common_params_deviceId', defaultParams);
-    return params;
+    _savedIds = [];
+    _gyroIds = [];
+    await DeviceSessionPrefs.save(deviceIds: [], gyroDeviceIds: []);
+    if (mounted) setState(() {});
   }
 }
