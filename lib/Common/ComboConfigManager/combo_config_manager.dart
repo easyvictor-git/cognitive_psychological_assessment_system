@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 
+import '../../Enums/Game/game.dart';
 import '../../Enums/Scale/scale.dart';
 import '../../Model/combo_config_model.dart';
 
@@ -168,6 +169,19 @@ class ComboConfigManager {
         icon: CupertinoIcons.person_solid,
         color: const Color(0xFFFF9F0A), // Orange
         items: [Scale.mmse, Scale.moca],
+        isPreset: true,
+      ),
+
+      ComboSetupData(
+        id: "combo_stroop_nback_mot",
+        title: "执行功能基础组合",
+        subtitle: "Stroop · N-back · MOT · 仅数据采集不出报告",
+        icon: Icons.psychology,
+        color: const Color(0xFF34C759), // Green
+        items: [Game.stroop, Game.nback, Game.mot],
+        enableLeadOff: false,
+        enableRestingCollection: false,
+        autoGenerateReport: false,
         isPreset: true,
       ),
     ];

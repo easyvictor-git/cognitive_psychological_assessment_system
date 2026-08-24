@@ -5,6 +5,8 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../Common/Utils/app_offline_mode.dart';
+
 import '../../Common/ComboConfigManager/combo_config_manager.dart';
 import '../../Enums/Game/game.dart';
 import '../../Enums/Scale/scale.dart';
@@ -298,8 +300,13 @@ class _ComboSelectionScreenState extends State<ComboAssessmentListPage> {
                     () {
                       // 计算是否有设备连接和档案选择
                       bool hasDevice = globalState.devicesList.any((device) => device.isConnecting);
-                      var patientRes = GuineaPigCtl.instance.getCurrentGuineaPig();
-                      bool hasPatient = patientRes.data != null;
+                      bool hasPatient;
+                      if (AppOfflineMode.enabled) {
+                        hasPatient = GlobalStates.instance.guineaPigId != null;
+                      } else {
+                        var patientRes = GuineaPigCtl.instance.getCurrentGuineaPig();
+                        hasPatient = patientRes.data != null;
+                      }
                       bool hasSelection = combo.items.isNotEmpty;
                       bool canEnter = hasDevice && hasPatient && hasSelection;
 
