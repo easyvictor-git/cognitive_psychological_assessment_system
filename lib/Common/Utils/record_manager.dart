@@ -102,8 +102,8 @@ class RecordManager {
       // 注意：DataRecordCacheStatus.SUCCESS 的状态设置可能在 SDK 内部自动完成
       // 如果需要手动设置，请在此处调用相应的方法
       print('🎬 [RecordManager] 录制已停止');
-      if (AppOfflineMode.enabled) {
-        print('📴 [RecordManager] nocloud：跳过云端上传，数据保留在本地录制目录');
+      if (!AppOfflineMode.allowCloudUpload) {
+        print('📴 [RecordManager] 非联网模式：跳过云端上传，数据保留在本地录制目录');
       } else {
         print('🎬 [RecordManager] 等待 SDK 自动上传...');
         print('⚠️ [RecordManager] 注意：上传逻辑完全由 SDK (epstudio_ctl_flutter) 内部控制');

@@ -491,16 +491,38 @@ class _SwmConfigViewState extends State<SwmConfigView> {
 
 class SwmTutorialView extends StatelessWidget {
   final SwmTaskConfig config;
-  const SwmTutorialView({super.key, required this.config});
+  final bool isInComboMode;
+  final void Function(Map<String, dynamic> data)? onCompleted;
+  final String? teachingVideoAsset;
+  final String? startButtonLabel;
+
+  const SwmTutorialView({
+    super.key,
+    required this.config,
+    this.isInComboMode = false,
+    this.onCompleted,
+    this.teachingVideoAsset,
+    this.startButtonLabel,
+  });
 
   Future<void> _start(BuildContext context) async {
-    await startParadigmFromTutorial(context,
-        gamePage: SwmGameEngine(config: config));
+    await startParadigmFromTutorial(
+      context,
+      teachingVideoAsset: teachingVideoAsset,
+      gamePage: SwmGameEngine(
+        config: config,
+        isInComboMode: isInComboMode,
+        onCompleted: onCompleted,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return ParadigmTutorialPage(
+      automaticallyImplyLeading: !isInComboMode,
+      startButtonLabel: startButtonLabel ??
+          (isInComboMode ? '进入范式练习和范式' : '开始测评'),
       title: '空间工作记忆（剑桥版）',
       subtitle: '彩色箱子分布在左侧，右侧有一列空槽。请用排除法找代币，不要事先看到答案。',
       steps: [
@@ -543,7 +565,15 @@ enum _BoxVisual { closed, empty, tokenFound }
 
 class SwmGameEngine extends StatefulWidget {
   final SwmTaskConfig config;
-  const SwmGameEngine({super.key, required this.config});
+  final bool isInComboMode;
+  final void Function(Map<String, dynamic> data)? onCompleted;
+
+  const SwmGameEngine({
+    super.key,
+    required this.config,
+    this.isInComboMode = false,
+    this.onCompleted,
+  });
   @override
   State<SwmGameEngine> createState() => _SwmGameEngineState();
 }
@@ -925,6 +955,8 @@ class _SwmGameEngineState extends State<SwmGameEngine> {
     }
     final recPath = GlobalStates.instance.currentRecord?.storagePath;
     await RecordManager.instance.safeStopRecord();
+    EasyLoading.show(
+        status: widget.isInComboMode ? '保存数据中...' : '报告生成中...');
     final report = SwmBehaviorController.buildReport(
       recordId: DateTime.now().millisecondsSinceEpoch.toString(),
       guineaPigId: GuineaPigCtl.instance.getCurrentGuineaPig().data?.id,
@@ -955,35 +987,62 @@ class _SwmGameEngineState extends State<SwmGameEngine> {
 
     ParadigmDisplayEegResult? eegResult;
     String? eegProcessingError;
-    try {
-      final eegInput = await ParadigmEegCsvLoader.load(
-        blocks: eegBlocks,
-        trials: swmTrialsToOnsets(report.trials),
-        recordingPath: recPath,
-        paradigmLabel: 'SWM',
-      );
-      eegResult = await ParadigmDisplayEegProcessor.processForReport(
-        eegInput.eeg,
-        eegInput.epochs,
-        ParadigmDisplayEegProfile.swm,
-      );
-    } catch (error) {
-      eegProcessingError = error.toString();
+    if (!widget.isInComboMode) {
+      try {
+        final eegInput = await ParadigmEegCsvLoader.load(
+          blocks: eegBlocks,
+          trials: swmTrialsToOnsets(report.trials),
+          recordingPath: recPath,
+          paradigmLabel: 'SWM',
+        );
+        eegResult = await ParadigmDisplayEegProcessor.processForReport(
+          eegInput.eeg,
+          eegInput.epochs,
+          ParadigmDisplayEegProfile.swm,
+        );
+      } catch (error) {
+        eegProcessingError = error.toString();
+      }
     }
 
     ParadigmEegSessionTracker.instance.clear();
+    if (EasyLoading.isShow) EasyLoading.dismiss();
     if (mounted) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) => SwmCombinedReportView(
-            report: report,
-            eegResult: eegResult,
-            eegProcessingError: eegProcessingError,
-            endReason: reason,
+      if (widget.isInComboMode && widget.onCompleted != null) {
+        final data = <String, dynamic>{
+          'paradigmId': 'swm',
+          'name': 'SWM 空间工作记忆',
+          'totalTrials': report.formalTrials,
+          'accuracy': report.completionRate == null
+              ? 'N/A'
+              : '${(report.completionRate! * 100).toStringAsFixed(1)}%',
+          'color': const Color(0xFF00897B),
+          'metrics': {
+            '完成率': report.completionRate == null
+                ? 'N/A'
+                : '${(report.completionRate! * 100).toStringAsFixed(1)}%',
+            'Within错误':
+                report.meanWithinErrors?.toStringAsFixed(2) ?? 'N/A',
+            'Between错误':
+                report.meanBetweenErrors?.toStringAsFixed(2) ?? 'N/A',
+          },
+        };
+        final cb = widget.onCompleted;
+        Navigator.of(context).pop();
+        cb!(data);
+      } else {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => SwmCombinedReportView(
+              report: report,
+              eegResult: eegResult,
+              eegProcessingError: eegProcessingError,
+              endReason: reason,
+            ),
           ),
-        ),
-      );
+        );
+      }
     }
   }
 

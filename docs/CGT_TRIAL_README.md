@@ -69,5 +69,6 @@ FIXATION
 
 当前结构可以按 adapted computerized CGT 发表，并与使用相同 72 题、下注比例和升降序结构的论文比较原始指标。由于 UI、声音、指令、随机序列和商业评分并非官方实现，不能声称“使用 CANTAB CGT”、不能套官方常模或百分位。
 
-参考：公开两阶段与 5/25/50/75/95% 结构见 [Steyvers et al., 2020](https://pmc.ncbi.nlm.nih.gov/articles/PMC6980771/)；8×9、4 个升序和 4 个降序的公开方法实例见 [Brain, 2008](https://doi.org/10.1093/brain/awn066)；任务目标与指标见 [Cambridge Cognition CGT task page](https://cambridgecognition.com/cambridge-gambling-task-cgt/)。
+设置页的 **六院基础版** 完整保留 72 题、8×9比例和升降序结构，但采用 2 秒下注档及 4 秒颜色选择上限，以降低长电池中的无聊与疲劳污染。该版本可以比较参数匹配的 QDM、risk taking、risk adjustment 等原始指标；delay aversion 不能与经典 5 秒版本直接比较。结果 onset 可用于反馈锁定探索，但赢/输事件数由被试选择和随机结果共同决定，不能预先保证条件平衡。
 
+参考：公开两阶段与 5/25/50/75/95% 结构见 [Steyvers et al., 2020](https://pmc.ncbi.nlm.nih.gov/articles/PMC6980771/)；8×9、4 个升序和 4 个降序的公开方法实例见 [Brain, 2008](https://doi.org/10.1093/brain/awn066)；任务目标与指标见 [Cambridge Cognition CGT task page](https://cambridgecognition.com/cambridge-gambling-task-cgt/)；2 秒下注档以降低无聊效应的改编实例见 [Zois et al., 2014](https://pmc.ncbi.nlm.nih.gov/articles/PMC4107466/)。

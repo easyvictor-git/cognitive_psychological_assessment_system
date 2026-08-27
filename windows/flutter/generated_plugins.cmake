@@ -4,6 +4,7 @@
 
 list(APPEND FLUTTER_PLUGIN_LIST
   app_links
+  audioplayers_windows
   epstudio_base_flutter
   epstudio_da_flutter
   file_selector_windows

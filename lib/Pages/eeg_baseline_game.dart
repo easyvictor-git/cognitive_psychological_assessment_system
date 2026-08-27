@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:audioplayers/audioplayers.dart';
 import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,10 +11,13 @@ import 'package:provider/provider.dart';
 import '../Colors/app_style.dart';
 import '../Common/Utils/paradigm_eeg_session_tracker.dart';
 import '../Common/Utils/paradigm_game_helpers.dart';
+import '../Common/Utils/paradigm_tutorial_copy.dart';
+import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
 import '../Controller/eeg_baseline_behavior_controller.dart';
 import '../States/global_state.dart';
 import '../Widget/paradigm_participant_report.dart';
+import '../Widget/paradigm_tutorial_page.dart';
 
 enum EegBaselineKind {
   eyesClosed,
@@ -83,6 +87,80 @@ class EegCornerSaccadePage extends StatelessWidget {
   const EegCornerSaccadePage({super.key});
   @override
   Widget build(BuildContext context) => const EegBaselineConfigView(kind: EegBaselineKind.cornerSaccade);
+}
+
+/// 组合评估用：说明页 → 闭眼/睁眼静息。
+/// [openEyeCueProtocol]：六院 45s（前5s提示闭眼 → 中间35s闭眼 → 第40s提示音睁眼 → 再提示进入下一范式）。
+class EegBaselineTutorialView extends StatelessWidget {
+  final EegBaselineKind kind;
+  final int durationMs;
+  final bool isInComboMode;
+  final bool openEyeCueProtocol;
+  final void Function(Map<String, dynamic> data)? onCompleted;
+  final String? startButtonLabel;
+
+  const EegBaselineTutorialView({
+    super.key,
+    required this.kind,
+    this.durationMs = 10000,
+    this.isInComboMode = false,
+    this.openEyeCueProtocol = false,
+    this.onCompleted,
+    this.startButtonLabel,
+  });
+
+  Future<void> _start(BuildContext context) async {
+    await startParadigmFromTutorial(
+      context,
+      gamePage: EegBaselineGameEngine(
+        kind: kind,
+        durationMs: durationMs,
+        isInComboMode: isInComboMode,
+        openEyeCueProtocol: openEyeCueProtocol,
+        onCompleted: onCompleted,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (openEyeCueProtocol && kind == EegBaselineKind.eyesClosed) {
+      return ParadigmTutorialPage(
+        automaticallyImplyLeading: !isInComboMode,
+        startButtonLabel:
+            startButtonLabel ?? (isInComboMode ? '进入范式练习和范式' : '开始测评'),
+        title: '闭眼静息 45 秒',
+        subtitle: '中间请保持闭眼；听到提示音后再睁眼。',
+        steps: const [
+          '坐好，尽量少动。',
+          '开始后前几秒：请轻轻闭眼休息，并记住——听到声音后再睁眼。',
+          '之后请保持闭眼，直到听到“嘀”的提示音。',
+          '听到提示音后请睁眼；屏幕会提示可以进入下一个任务。',
+        ],
+        tip: '两段闭眼静息夹在任务之间，用于短时脑电状态比较。',
+        onStart: _start,
+      );
+    }
+    final secs = (durationMs / 1000).round();
+    return ParadigmTutorialPage(
+      automaticallyImplyLeading: !isInComboMode,
+      startButtonLabel:
+          startButtonLabel ?? (isInComboMode ? '进入范式练习和范式' : '开始测评'),
+      title: kind.title,
+      subtitle: kind == EegBaselineKind.eyesClosed
+          ? '接下来请轻轻闭眼休息 $secs 秒，保持安静，尽量不要动。'
+          : '接下来请睁眼注视屏幕中央 $secs 秒，可正常眨眼。',
+      steps: [
+        '坐姿放松，尽量少动。',
+        if (kind == EegBaselineKind.eyesClosed) '听到/看到提示后轻轻闭眼，直到提示结束。',
+        if (kind != EegBaselineKind.eyesClosed) '注视中央十字，不要刻意扫视屏幕。',
+        '倒计时结束后自动开始，无需按键。',
+        '采集约持续 ${ParadigmTutorialCopy.durationMs(durationMs)}。',
+      ],
+      tip: '两段静息用于任务之间的短时脑电状态比较，不是标准长时静息。',
+      onStart: _start,
+    );
+  }
 }
 
 class EegBaselineConfigView extends StatelessWidget {
@@ -204,7 +282,16 @@ class EegBaselineConfigView extends StatelessWidget {
   }
 }
 
-enum _RunPhase { instruction, countdown, running, done }
+enum _RunPhase {
+  instruction,
+  countdown,
+  running,
+  cuePrep,
+  cueClosed,
+  cueOpen,
+  awaitNext,
+  done,
+}
 
 class _CornerSpec {
   final String label;
@@ -221,7 +308,19 @@ const _cornersClockwise = [
 
 class EegBaselineGameEngine extends StatefulWidget {
   final EegBaselineKind kind;
-  const EegBaselineGameEngine({super.key, required this.kind});
+  final int durationMs;
+  final bool isInComboMode;
+  final bool openEyeCueProtocol;
+  final void Function(Map<String, dynamic> data)? onCompleted;
+
+  const EegBaselineGameEngine({
+    super.key,
+    required this.kind,
+    this.durationMs = 10000,
+    this.isInComboMode = false,
+    this.openEyeCueProtocol = false,
+    this.onCompleted,
+  });
 
   @override
   State<EegBaselineGameEngine> createState() => _EegBaselineGameEngineState();
@@ -229,16 +328,26 @@ class EegBaselineGameEngine extends StatefulWidget {
 
 class _EegBaselineGameEngineState extends State<EegBaselineGameEngine> {
   static const _countdownSec = 3;
-  static const _eyesDurationMs = 10000;
   static const _cornerDurationMs = 3000;
+  static const _cuePrepMs = 5000;
+  static const _cueClosedMs = 35000;
+  static const _cueOpenMs = 5000;
+  static const _cueBeepAsset = 'sounds/eyes_open_cue.wav';
+
+  int get _eyesDurationMs => widget.openEyeCueProtocol
+      ? (_cuePrepMs + _cueClosedMs + _cueOpenMs)
+      : widget.durationMs;
 
   _RunPhase _phase = _RunPhase.instruction;
   int _countdown = _countdownSec;
   int _remainingMs = 0;
   int _cornerIndex = 0;
+  int _elapsedCueMs = 0;
   Timer? _timer;
   bool _active = true;
+  bool _beepPlayed = false;
   double _frameMs = 16.67;
+  final _audio = AudioPlayer();
 
   late final DateTime _sessionStart;
   final _segments = <EegBaselineSegmentData>[];
@@ -247,6 +356,7 @@ class _EegBaselineGameEngineState extends State<EegBaselineGameEngine> {
   DateTime? _countdownEnd;
   DateTime? _baselineOnset;
   final _phaseMarkers = <EegBaselinePhaseMarker>[];
+  Map<String, dynamic>? _pendingComboData;
 
   @override
   void initState() {
@@ -266,7 +376,12 @@ class _EegBaselineGameEngineState extends State<EegBaselineGameEngine> {
         phase: 'instruction_onset',
         onsetMs: _epoch(_instructionOnset),
       ));
-      _beginCountdown();
+      if (widget.openEyeCueProtocol &&
+          widget.kind == EegBaselineKind.eyesClosed) {
+        _beginCueProtocol();
+      } else {
+        _beginCountdown();
+      }
     });
   }
 
@@ -274,11 +389,85 @@ class _EegBaselineGameEngineState extends State<EegBaselineGameEngine> {
   void dispose() {
     _active = false;
     _timer?.cancel();
+    _audio.dispose();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();
   }
 
   int _epoch(DateTime? t) => ParadigmGameHelpers.compensatedEpoch(t, _frameMs);
+
+  Future<void> _playOpenEyeBeep() async {
+    try {
+      await _audio.stop();
+      await _audio.play(AssetSource(_cueBeepAsset));
+    } catch (e) {
+      debugPrint('eyes-open beep failed: ');
+      SystemSound.play(SystemSoundType.alert);
+    }
+  }
+
+  void _beginCueProtocol() {
+    _baselineOnset = DateTime.now();
+    _elapsedCueMs = 0;
+    _beepPlayed = false;
+    _phaseMarkers.add(EegBaselinePhaseMarker(
+      phase: 'cue_prep_onset',
+      onsetMs: _epoch(_baselineOnset),
+      meta: {
+        'prepMs': _cuePrepMs,
+        'closedMs': _cueClosedMs,
+        'openMs': _cueOpenMs,
+      },
+    ));
+    setState(() {
+      _phase = _RunPhase.cuePrep;
+      _remainingMs = _cuePrepMs;
+    });
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(milliseconds: 100), (t) {
+      if (!_active || !mounted) {
+        t.cancel();
+        return;
+      }
+      _elapsedCueMs += 100;
+      setState(() {
+        if (_phase == _RunPhase.cuePrep) {
+          _remainingMs = (_cuePrepMs - _elapsedCueMs).clamp(0, _cuePrepMs);
+        } else if (_phase == _RunPhase.cueClosed) {
+          _remainingMs =
+              (_cuePrepMs + _cueClosedMs - _elapsedCueMs).clamp(0, _cueClosedMs);
+        } else if (_phase == _RunPhase.cueOpen) {
+          _remainingMs = (_eyesDurationMs - _elapsedCueMs).clamp(0, _cueOpenMs);
+        }
+      });
+
+      if (_elapsedCueMs >= _cuePrepMs && _phase == _RunPhase.cuePrep) {
+        _phaseMarkers.add(EegBaselinePhaseMarker(
+          phase: 'baseline_onset',
+          onsetMs: _epoch(DateTime.now()),
+        ));
+        setState(() => _phase = _RunPhase.cueClosed);
+      }
+
+      if (_elapsedCueMs >= _cuePrepMs + _cueClosedMs && !_beepPlayed) {
+        _beepPlayed = true;
+        _phaseMarkers.add(EegBaselinePhaseMarker(
+          phase: 'open_eye_cue',
+          onsetMs: _epoch(DateTime.now()),
+        ));
+        _playOpenEyeBeep();
+        setState(() => _phase = _RunPhase.cueOpen);
+      }
+
+      if (_elapsedCueMs >= _eyesDurationMs) {
+        t.cancel();
+        _finishSegment(
+          label: 'eyes_closed_cue45',
+          durationMs: _eyesDurationMs,
+        );
+      }
+    });
+  }
 
   void _beginCountdown() {
     setState(() {
@@ -410,6 +599,9 @@ class _EegBaselineGameEngineState extends State<EegBaselineGameEngine> {
     await ParadigmEegSessionTracker.instance.recordBlockEndAndWriteManifest(blockIndex: 1);
     final recPath = GlobalStates.instance.currentRecord?.storagePath;
     await RecordManager.instance.safeStopRecord();
+    if (widget.isInComboMode) {
+      EasyLoading.show(status: '保存数据中...');
+    }
 
     final endMs = DateTime.now().millisecondsSinceEpoch;
     final report = EegBaselineReportData(
@@ -423,6 +615,13 @@ class _EegBaselineGameEngineState extends State<EegBaselineGameEngine> {
         'title': widget.kind.title,
         'kind': widget.kind.name,
         'countdownSec': _countdownSec,
+        'openEyeCueProtocol': widget.openEyeCueProtocol,
+        if (widget.openEyeCueProtocol) ...{
+          'prepMs': _cuePrepMs,
+          'closedMs': _cueClosedMs,
+          'openMs': _cueOpenMs,
+          'beepAtMs': _cuePrepMs + _cueClosedMs,
+        },
         if (widget.kind != EegBaselineKind.cornerSaccade) 'durationMs': _eyesDurationMs,
         if (widget.kind == EegBaselineKind.cornerSaccade) 'cornerDurationMs': _cornerDurationMs,
       },
@@ -438,7 +637,34 @@ class _EegBaselineGameEngineState extends State<EegBaselineGameEngine> {
       await _ctrl.uploadToCloud(localId);
     }
 
+    if (EasyLoading.isShow) EasyLoading.dismiss();
     if (!mounted) return;
+
+    if (widget.isInComboMode && widget.onCompleted != null) {
+      final data = <String, dynamic>{
+        'paradigmId': widget.kind == EegBaselineKind.eyesClosed
+            ? 'eeg_eyes_closed'
+            : widget.kind.paradigmCode.toLowerCase(),
+        'name': '${widget.kind.title} ${(_eyesDurationMs / 1000).round()}s',
+        'durationMs': _eyesDurationMs,
+        'totalTrials': report.segments.length,
+        'color': const Color(0xFF607D8B),
+        'metrics': {
+          '时长': '${(_eyesDurationMs / 1000).round()} s',
+          '段数': '${report.segments.length}',
+        },
+      };
+      if (widget.openEyeCueProtocol) {
+        _pendingComboData = data;
+        setState(() => _phase = _RunPhase.awaitNext);
+        return;
+      }
+      final cb = widget.onCompleted;
+      Navigator.of(context).pop();
+      cb!(data);
+      return;
+    }
+
     final nav = Navigator.of(context);
     Navigator.pushReplacement(
       context,
@@ -474,6 +700,14 @@ class _EegBaselineGameEngineState extends State<EegBaselineGameEngine> {
     );
   }
 
+  void _continueToNextParadigm() {
+    final data = _pendingComboData;
+    final cb = widget.onCompleted;
+    if (data == null || cb == null) return;
+    Navigator.of(context).pop();
+    cb(data);
+  }
+
   Widget _buildFixation({double size = 28}) {
     return Text(
       '+',
@@ -497,7 +731,108 @@ class _EegBaselineGameEngineState extends State<EegBaselineGameEngine> {
             if (_phase == _RunPhase.instruction) _buildInstruction(),
             if (_phase == _RunPhase.countdown) _buildCountdown(),
             if (_phase == _RunPhase.running) _buildRunning(),
-            if (_phase == _RunPhase.done) const Center(child: CircularProgressIndicator(color: Colors.white54)),
+            if (_phase == _RunPhase.cuePrep) _buildCuePrep(),
+            if (_phase == _RunPhase.cueClosed) _buildCueClosed(),
+            if (_phase == _RunPhase.cueOpen) _buildCueOpen(),
+            if (_phase == _RunPhase.awaitNext) _buildAwaitNext(),
+            if (_phase == _RunPhase.done)
+              const Center(child: CircularProgressIndicator(color: Colors.white54)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCuePrep() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              '请轻轻闭眼休息',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white, fontSize: 28, height: 1.4),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              '听到提示音后再睁眼',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white70, fontSize: 20, height: 1.4),
+            ),
+            const SizedBox(height: 28),
+            Text(
+              '${(_remainingMs / 1000).ceil()}',
+              style: const TextStyle(color: Colors.white38, fontSize: 40),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCueClosed() {
+    return const Center(
+      child: Text(
+        '请保持闭眼',
+        style: TextStyle(color: Colors.white24, fontSize: 22),
+      ),
+    );
+  }
+
+  Widget _buildCueOpen() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: const [
+            Text(
+              '请睁眼',
+              style: TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.w600),
+            ),
+            SizedBox(height: 16),
+            Text(
+              '稍候将提示进入下一个任务',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white70, fontSize: 18),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAwaitNext() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              '闭眼静息已完成',
+              style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              '可以进入下一个范式了',
+              style: TextStyle(color: Colors.white70, fontSize: 18),
+            ),
+            const SizedBox(height: 32),
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: ElevatedButton(
+                onPressed: _continueToNextParadigm,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppStyle.primaryBlue,
+                  foregroundColor: Colors.white,
+                ),
+                child: const Text('进入下一个范式', style: TextStyle(fontSize: 18)),
+              ),
+            ),
           ],
         ),
       ),

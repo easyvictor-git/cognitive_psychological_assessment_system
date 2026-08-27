@@ -19,6 +19,8 @@
 
 公开研究经常采用 4/6/8 箱、每级 4 题。当前刺激外观和具体随机化是本项目实现，因此论文中应写成“computerized spatial working-memory box-search task, based on the CANTAB SWM procedure”，不能写成“administered with CANTAB”或直接套官方常模。
 
+设置页的 **六院基础版** 与上述行为学标准结构相同，优先用于行为指标和搜索期时频分析；不通过增加题量强行把 12 个题级 onset 包装成稳定 ERP。
+
 ## 2. 状态机
 
 ```text
@@ -69,4 +71,3 @@ FIXATION → SEARCH
 可以发表原始错误数、分箱数错误、完成时间和明确定义的策略分；跨文献比较时必须核对箱数、每级题数、布局随机化、反馈、样本和设备。不得将本项目分数换算为官方 CANTAB 常模。
 
 参考：公开 4/6/8 箱、每级 4 题方法与 Box Task 复现实例，[Kessels & Postma, 2018](https://doi.org/10.3758/s13428-017-0966-7)；CANTAB 字段定义见 [NDA CANTAB data structure](https://nda.nih.gov/data_structure?short_name=cantab01)。
-

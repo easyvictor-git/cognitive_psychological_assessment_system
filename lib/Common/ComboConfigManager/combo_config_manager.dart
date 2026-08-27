@@ -36,8 +36,28 @@ class ComboConfigManager {
         }
 
         if (loadedCombos.isNotEmpty) {
-          debugPrint('从存储加载了 ${loadedCombos.length} 个组合配置');
-          return loadedCombos;
+          final presets = generateComboTests();
+          final byId = {for (final c in loadedCombos) c.id: c};
+          for (final preset in presets) {
+            final existing = byId[preset.id];
+            if (existing == null || existing.isPreset) {
+              byId[preset.id] = preset;
+            }
+          }
+          final result = <ComboSetupData>[];
+          final seen = <String>{};
+          for (final p in presets) {
+            result.add(byId[p.id]!);
+            seen.add(p.id);
+          }
+          for (final c in loadedCombos) {
+            if (!seen.contains(c.id)) {
+              result.add(c);
+              seen.add(c.id);
+            }
+          }
+          debugPrint('从存储加载了 ${result.length} 个组合配置（已同步预设）');
+          return result;
         }
       }
 
@@ -175,13 +195,41 @@ class ComboConfigManager {
       ComboSetupData(
         id: "combo_stroop_nback_mot",
         title: "执行功能基础组合",
-        subtitle: "Stroop · N-back · MOT · 仅数据采集不出报告",
+        subtitle: "Stroop · N-back · MOT · 基础版约12分钟 · 仅采集不出报告",
         icon: Icons.psychology,
         color: const Color(0xFF34C759), // Green
         items: [Game.stroop, Game.nback, Game.mot],
         enableLeadOff: false,
         enableRestingCollection: false,
         autoGenerateReport: false,
+        skipParameterConfig: true,
+        estimatedMinutes: 12,
+        isPreset: true,
+      ),
+
+      ComboSetupData(
+        id: "combo_sixth_hospital_battery",
+        title: "六院认知测试",
+        subtitle:
+            "Go/No-Go→Stroop→RVP→闭眼45s→CGT→闭眼45s→N-back→SWM→MOT · 约50分钟 · 含教学视频",
+        icon: Icons.biotech,
+        color: const Color(0xFF007AFF),
+        items: [
+          Game.goNoGo,
+          Game.stroop,
+          Game.rvp,
+          Game.eegEyesClosed,
+          Game.cgt,
+          Game.eegEyesClosed,
+          Game.nback,
+          Game.swm,
+          Game.mot,
+        ],
+        enableLeadOff: false,
+        enableRestingCollection: false,
+        autoGenerateReport: false,
+        skipParameterConfig: true,
+        estimatedMinutes: 50,
         isPreset: true,
       ),
     ];

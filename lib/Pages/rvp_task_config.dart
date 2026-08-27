@@ -564,6 +564,24 @@ class RvpTaskConfig {
 class RvpPresets {
   RvpPresets._();
 
+  /// 六院固定电池：完整保留公开 RVP 的 100 digits/min、三目标和 7 分钟正式流。
+  /// 目标密度不为 ERP 人为提高，避免改变低基率持续注意任务的行为口径。
+  static RvpTaskConfig sixthHospitalBasic() => RvpTaskConfig(
+        presetLabel: '六院基础版',
+        soaScheduleMode: RvpSoaScheduleMode.single,
+        singleSoaMs: 600,
+        digitDisplayMs: 100,
+        isiDurationMs: 500,
+        formalDigitsPerBlock: kRvpCantabFormalDigits7min,
+        totalBlocks: 1,
+        targetSequenceCount: 3,
+        targetSequences: kRvpDefaultTargetSequences,
+        digitsPerTarget: kRvpCantabDigitsPerTarget,
+        practiceDigitCount: 60,
+        practiceDigitsPerTarget: 12,
+        responseWindowMs: 1800,
+      );
+
   static RvpTaskConfig behavioralStandard() => RvpTaskConfig(
         presetLabel: '行为学标准(C组)',
         soaScheduleMode: RvpSoaScheduleMode.single,
@@ -618,6 +636,7 @@ class RvpPresets {
       );
 
   static List<RvpTaskConfig> all() => [
+        sixthHospitalBasic(),
         behavioralStandard(),
         erpFrontal5ch(),
         cantabThreeTargets(),

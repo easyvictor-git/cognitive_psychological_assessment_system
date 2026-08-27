@@ -433,12 +433,30 @@ class _GonogoConfigViewState extends State<GonogoConfigView> {
 
 class GonogoTutorialView extends StatelessWidget {
   final GonogoTaskConfig config;
+  final bool isInComboMode;
+  final void Function(Map<String, dynamic> data)? onCompleted;
+  final String? teachingVideoAsset;
+  final String? startButtonLabel;
 
-  const GonogoTutorialView({super.key, required this.config});
+  const GonogoTutorialView({
+    super.key,
+    required this.config,
+    this.isInComboMode = false,
+    this.onCompleted,
+    this.teachingVideoAsset,
+    this.startButtonLabel,
+  });
 
   Future<void> _start(BuildContext context) async {
-    await startParadigmFromTutorial(context,
-        gamePage: GonogoGameEngine(config: config));
+    await startParadigmFromTutorial(
+      context,
+      teachingVideoAsset: teachingVideoAsset,
+      gamePage: GonogoGameEngine(
+        config: config,
+        isInComboMode: isInComboMode,
+        onCompleted: onCompleted,
+      ),
+    );
   }
 
   @override
@@ -446,6 +464,9 @@ class GonogoTutorialView extends StatelessWidget {
     return ParadigmTutorialPage(
       title: '看到绿圆就点，看到红圆别点',
       subtitle: '训练克制冲动：该点时快，不该点时忍住。',
+      automaticallyImplyLeading: !isInComboMode,
+      startButtonLabel: startButtonLabel ??
+          (isInComboMode ? '进入范式练习和范式' : '开始测评'),
       steps: [
         '屏幕中央会出现一个彩色圆。',
         '绿色圆：尽快点击屏幕任意位置。',
@@ -495,8 +516,15 @@ enum _GonogoPhase { fixation, stimulusVisible, respond, iti, blockRest }
 
 class GonogoGameEngine extends StatefulWidget {
   final GonogoTaskConfig config;
+  final bool isInComboMode;
+  final void Function(Map<String, dynamic> data)? onCompleted;
 
-  const GonogoGameEngine({super.key, required this.config});
+  const GonogoGameEngine({
+    super.key,
+    required this.config,
+    this.isInComboMode = false,
+    this.onCompleted,
+  });
 
   @override
   State<GonogoGameEngine> createState() => _GonogoGameEngineState();
@@ -874,6 +902,8 @@ class _GonogoGameEngineState extends State<GonogoGameEngine> {
     final recordingPath = GlobalStates.instance.currentRecord?.storagePath;
     await RecordManager.instance.safeStopRecord();
     await Future.delayed(const Duration(milliseconds: 500));
+    EasyLoading.show(
+        status: widget.isInComboMode ? '保存数据中...' : '报告生成中...');
 
     final report = _buildReport();
     final eegBlocks = ParadigmEegSessionTracker.instance.blocks
@@ -902,34 +932,71 @@ class _GonogoGameEngineState extends State<GonogoGameEngine> {
 
     GonogoEEGResult? eegResult;
     String? eegProcessingError;
-    try {
-      final eegInput = await GonogoEegCsvAdapter.load(
-        blocks: eegBlocks,
-        trials: report.trials,
-        recordingPath: recordingPath,
-      );
-      eegResult = await GonogoEEGProcessor.processForReport(
-        eegInput.eeg,
-        eegInput.epochs,
-      );
-    } catch (error) {
-      eegProcessingError = error.toString();
+    if (!widget.isInComboMode) {
+      try {
+        final eegInput = await GonogoEegCsvAdapter.load(
+          blocks: eegBlocks,
+          trials: report.trials,
+          recordingPath: recordingPath,
+        );
+        eegResult = await GonogoEEGProcessor.processForReport(
+          eegInput.eeg,
+          eegInput.epochs,
+        );
+      } catch (error) {
+        eegProcessingError = error.toString();
+      }
     }
 
     ParadigmEegSessionTracker.instance.clear();
 
+    if (EasyLoading.isShow) EasyLoading.dismiss();
     if (mounted) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) => GonogoCombinedReportView(
-            report: report,
-            eegResult: eegResult,
-            eegProcessingError: eegProcessingError,
-            endReason: reason,
+      if (widget.isInComboMode && widget.onCompleted != null) {
+        GonogoConditionSummary? go;
+        GonogoConditionSummary? nogo;
+        for (final s in report.summaryByCondition) {
+          if (s.condition.toLowerCase().contains('no')) {
+            nogo = s;
+          } else if (s.condition.toLowerCase().contains('go')) {
+            go = s;
+          }
+        }
+        final data = <String, dynamic>{
+          'paradigmId': 'gonogo',
+          'name': 'Go/No-Go',
+          'totalTrials': report.formalTrials,
+          'accuracy': go == null
+              ? 'N/A'
+              : '${(go.accuracyMean * 100).toStringAsFixed(1)}%',
+          'meanRtMs': go?.rtMean?.toStringAsFixed(0) ?? 'N/A',
+          'color': const Color(0xFF43A047),
+          'metrics': {
+            'Go准确率': go == null
+                ? 'N/A'
+                : '${(go.accuracyMean * 100).toStringAsFixed(1)}%',
+            'NoGo抑制率': nogo == null
+                ? 'N/A'
+                : '${(nogo.accuracyMean * 100).toStringAsFixed(1)}%',
+            'Go RT': '${go?.rtMean?.toStringAsFixed(0) ?? 'N/A'} ms',
+          },
+        };
+        final cb = widget.onCompleted;
+        Navigator.of(context).pop();
+        cb!(data);
+      } else {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => GonogoCombinedReportView(
+              report: report,
+              eegResult: eegResult,
+              eegProcessingError: eegProcessingError,
+              endReason: reason,
+            ),
           ),
-        ),
-      );
+        );
+      }
     }
   }
 

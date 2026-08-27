@@ -46,6 +46,8 @@ dependencies:
   langchain_openai: ^0.1.0
   package_info_plus: ^8.0.2
   path_provider: 2.1.4
+  video_player: ^2.9.2
+  audioplayers: ^6.1.0
   # 如果你还需要处理JSON或HTTP请求，可以取消下面行的注释
   # http: ^1.2.0
 # 内网 Git（10.10.10.27）不通时用本地 path；需要切远程时再改回 git。
@@ -92,6 +94,8 @@ flutter:
     - assets/resource/server.json
     - assets/debug/stroop_real.edf
     - assets/debug/stroop_trails.json
+    - assets/videos/sixth_hospital/
+    - assets/sounds/
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

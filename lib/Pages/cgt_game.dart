@@ -154,16 +154,38 @@ class _CgtConfigViewState extends State<CgtConfigView> {
 
 class CgtTutorialView extends StatelessWidget {
   final CgtTaskConfig config;
-  const CgtTutorialView({super.key, required this.config});
+  final bool isInComboMode;
+  final void Function(Map<String, dynamic> data)? onCompleted;
+  final String? teachingVideoAsset;
+  final String? startButtonLabel;
+
+  const CgtTutorialView({
+    super.key,
+    required this.config,
+    this.isInComboMode = false,
+    this.onCompleted,
+    this.teachingVideoAsset,
+    this.startButtonLabel,
+  });
 
   Future<void> _start(BuildContext context) async {
-    await startParadigmFromTutorial(context,
-        gamePage: CgtGameEngine(config: config));
+    await startParadigmFromTutorial(
+      context,
+      teachingVideoAsset: teachingVideoAsset,
+      gamePage: CgtGameEngine(
+        config: config,
+        isInComboMode: isInComboMode,
+        onCompleted: onCompleted,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return ParadigmTutorialPage(
+      automaticallyImplyLeading: !isInComboMode,
+      startButtonLabel: startButtonLabel ??
+          (isInComboMode ? '进入范式练习和范式' : '开始测评'),
       title: '剑桥博弈',
       subtitle: '根据红盒、蓝盒里的代币数量，决定押哪一边、押多少分。',
       steps: [
@@ -193,7 +215,15 @@ enum _CgtPhase { fixation, decision, betting, outcome, iti }
 
 class CgtGameEngine extends StatefulWidget {
   final CgtTaskConfig config;
-  const CgtGameEngine({super.key, required this.config});
+  final bool isInComboMode;
+  final void Function(Map<String, dynamic> data)? onCompleted;
+
+  const CgtGameEngine({
+    super.key,
+    required this.config,
+    this.isInComboMode = false,
+    this.onCompleted,
+  });
   @override
   State<CgtGameEngine> createState() => _CgtGameEngineState();
 }
@@ -588,6 +618,8 @@ class _CgtGameEngineState extends State<CgtGameEngine> {
     }
     final recPath = GlobalStates.instance.currentRecord?.storagePath;
     await RecordManager.instance.safeStopRecord();
+    EasyLoading.show(
+        status: widget.isInComboMode ? '保存数据中...' : '报告生成中...');
     final assessmentBlockFinalPoints = <int, int>{};
     for (final trial
         in _trials.where((t) => !t.isPractice && t.assessmentBlockIndex > 0)) {
@@ -630,35 +662,55 @@ class _CgtGameEngineState extends State<CgtGameEngine> {
 
     ParadigmDisplayEegResult? eegResult;
     String? eegProcessingError;
-    try {
-      final eegInput = await ParadigmEegCsvLoader.load(
-        blocks: eegBlocks,
-        trials: cgtTrialsToOnsets(report.trials),
-        recordingPath: recPath,
-        paradigmLabel: 'CGT',
-      );
-      eegResult = await ParadigmDisplayEegProcessor.processForReport(
-        eegInput.eeg,
-        eegInput.epochs,
-        ParadigmDisplayEegProfile.cgt,
-      );
-    } catch (error) {
-      eegProcessingError = error.toString();
+    if (!widget.isInComboMode) {
+      try {
+        final eegInput = await ParadigmEegCsvLoader.load(
+          blocks: eegBlocks,
+          trials: cgtTrialsToOnsets(report.trials),
+          recordingPath: recPath,
+          paradigmLabel: 'CGT',
+        );
+        eegResult = await ParadigmDisplayEegProcessor.processForReport(
+          eegInput.eeg,
+          eegInput.epochs,
+          ParadigmDisplayEegProfile.cgt,
+        );
+      } catch (error) {
+        eegProcessingError = error.toString();
+      }
     }
 
     ParadigmEegSessionTracker.instance.clear();
+    if (EasyLoading.isShow) EasyLoading.dismiss();
     if (mounted) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) => CgtCombinedReportView(
-            report: report,
-            eegResult: eegResult,
-            eegProcessingError: eegProcessingError,
-            endReason: reason,
+      if (widget.isInComboMode && widget.onCompleted != null) {
+        final data = <String, dynamic>{
+          'paradigmId': 'cgt',
+          'name': 'CGT 剑桥博弈',
+          'totalTrials': report.formalTrials,
+          'finalPoints': report.finalPoints,
+          'color': const Color(0xFF8E24AA),
+          'metrics': {
+            '最终得分': '${report.finalPoints}',
+            '正式试次': '${report.formalTrials}',
+          },
+        };
+        final cb = widget.onCompleted;
+        Navigator.of(context).pop();
+        cb!(data);
+      } else {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => CgtCombinedReportView(
+              report: report,
+              eegResult: eegResult,
+              eegProcessingError: eegProcessingError,
+              endReason: reason,
+            ),
           ),
-        ),
-      );
+        );
+      }
     }
   }
 

@@ -3,5 +3,5 @@
   "supabaseAnonKey": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzcyNDY3MjAwLCJleHAiOjE5MzAyMzM2MDB9._lYsvl6JNJQq1JwYStj0Snp3o-ttI5cd_drV_L2ODWY",
   "supabaseAccountSuffix": "@nex-rehab.net",
   "teamId": "nex_rehab",
-  "isSyncToRemote": "false"
+  "isSyncToRemote": "true"
 }

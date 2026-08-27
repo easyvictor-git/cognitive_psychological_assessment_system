@@ -16,6 +16,10 @@
 
 配置入口：`/cgt_configuration_view` → 选择预设 **「行为学标准(C组)」** 或对照上表微调。
 
+### 六院基础版
+
+完整保留 72 题和升降序结构；下注档位 2 秒，颜色判断 4 秒上限。用于约 50 分钟的六院长电池，降低无聊与疲劳污染。QDM、risk taking、risk adjustment 可按参数匹配的改编 CGT 报告；delay aversion 不与经典 5 秒版本直接比较。
+
 ## 3. 前额 5 导 ERP 预设
 
 4 个区块（36 题）、每档 1500 ms 的探索版本；不用于行为学标准值比较
@@ -46,7 +50,7 @@
 
 ---
 
-*更新日期：2026-08-19 · App paradigmVersion 2.1 / schema 3*
+*更新日期：2026-08-26 · App paradigmVersion 2.1 / schema 3*
 
 
 ---

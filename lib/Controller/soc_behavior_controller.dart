@@ -181,7 +181,7 @@ class SocBehaviorController {
   }
 
   Future<bool> uploadToCloud(String localId, {Map<String, dynamic>? eegSessionMeta}) async {
-    if (AppOfflineMode.enabled) return true; // nocloud: local-only
+    if (!AppOfflineMode.allowCloudUpload) return true; // online mode only
     try {
       final file = File('${await _dir()}/$localId.json');
       if (!await file.exists()) return false;

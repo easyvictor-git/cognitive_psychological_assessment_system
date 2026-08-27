@@ -24,6 +24,22 @@ import '../ClinicalScale/scale_phq9.dart';
 import '../ClinicalScale/scale_qids.dart';
 import '../ClinicalScale/scale_sai.dart';
 import '../config.dart';
+import '../cgt_game.dart';
+import '../cgt_task_config.dart';
+import '../eeg_baseline_game.dart';
+import '../gonogo_game.dart';
+import '../gonogo_task_config.dart';
+import '../mot_game.dart';
+import '../mot_task_config.dart';
+import '../nback_game.dart';
+import '../nback_task_config.dart';
+import '../rvp_game.dart';
+import '../rvp_task_config.dart';
+import '../stroop_game.dart';
+import '../stroop_task_config.dart';
+import '../swm_game.dart';
+import '../swm_task_config.dart';
+import '../../Common/Utils/sixth_hospital_teaching_videos.dart';
 import 'Components/lead_off.dart';
 import 'Components/resting_collection.dart';
 import 'combo_assessment_complete_page.dart';
@@ -109,6 +125,7 @@ class _ComboAssessmentPageState extends State<ComboAssessmentPage> {
       protocolId: widget.comboData.id,
       protocolName: widget.comboData.title,
       totalItems: _navItems.length,
+      startRecord: !widget.comboData.skipParameterConfig,
     );
   }
 
@@ -536,6 +553,9 @@ class _ComboAssessmentPageState extends State<ComboAssessmentPage> {
   }
 
   Widget _getGamePage(GlobalState globalState, Game game) {
+    if (widget.comboData.skipParameterConfig) {
+      return _buildComboTutorialGame(game);
+    }
     return FutureBuilder(
       future: GameUtils().renderGameParams(globalState, game.title),
       builder: (context, snapshot) {
@@ -549,5 +569,87 @@ class _ComboAssessmentPageState extends State<ComboAssessmentPage> {
         return const Center(child: CircularProgressIndicator());
       },
     );
+  }
+
+  /// 组合内固定预设：说明 →（可选教学视频）→ 作答 → 存数据。
+  /// 六院四项用六院基础版；Stroop/N-back/MOT 用基础版；闭眼静息 45s（提示音睁眼）。
+  Widget _buildComboTutorialGame(Game game) {
+    final isSixth = widget.comboData.id == 'combo_sixth_hospital_battery';
+    final video = isSixth ? SixthHospitalTeachingVideos.assetFor(game) : null;
+    final button = isSixth
+        ? SixthHospitalTeachingVideos.startButtonLabelFor(game)
+        : '进入范式练习和范式';
+
+    switch (game) {
+      case Game.goNoGo:
+        return GonogoTutorialView(
+          config: GonogoPresets.sixthHospitalBasic(),
+          isInComboMode: true,
+          teachingVideoAsset: video,
+          startButtonLabel: button,
+          onCompleted: _markCurrentItemCompleted,
+        );
+      case Game.stroop:
+        return StroopTutorialView(
+          config: StroopPresets.basicBattery(),
+          isInComboMode: true,
+          teachingVideoAsset: video,
+          startButtonLabel: button,
+          onCompleted: _markCurrentItemCompleted,
+        );
+      case Game.rvp:
+        return RvpTutorialView(
+          config: RvpPresets.sixthHospitalBasic(),
+          isInComboMode: true,
+          teachingVideoAsset: video,
+          startButtonLabel: button,
+          onCompleted: _markCurrentItemCompleted,
+        );
+      case Game.eegEyesClosed:
+        return EegBaselineTutorialView(
+          kind: EegBaselineKind.eyesClosed,
+          durationMs: 45000,
+          openEyeCueProtocol: isSixth,
+          isInComboMode: true,
+          startButtonLabel: button,
+          onCompleted: _markCurrentItemCompleted,
+        );
+      case Game.cgt:
+        return CgtTutorialView(
+          config: CgtPresets.sixthHospitalBasic(),
+          isInComboMode: true,
+          teachingVideoAsset: video,
+          startButtonLabel: button,
+          onCompleted: _markCurrentItemCompleted,
+        );
+      case Game.nback:
+        return NbackTutorialView(
+          config: NbackPresets.basicBattery(),
+          isInComboMode: true,
+          teachingVideoAsset: video,
+          startButtonLabel: button,
+          onCompleted: _markCurrentItemCompleted,
+        );
+      case Game.swm:
+        return SwmTutorialView(
+          config: SwmPresets.sixthHospitalBasic(),
+          isInComboMode: true,
+          teachingVideoAsset: video,
+          startButtonLabel: button,
+          onCompleted: _markCurrentItemCompleted,
+        );
+      case Game.mot:
+        return MOTTutorialView(
+          config: MOTPresets.basicBattery(),
+          isInComboMode: true,
+          teachingVideoAsset: video,
+          startButtonLabel: button,
+          onCompleted: _markCurrentItemCompleted,
+        );
+      default:
+        return Center(
+          child: Text('该范式暂不支持组合直跑: ${game.title}'),
+        );
+    }
   }
 }

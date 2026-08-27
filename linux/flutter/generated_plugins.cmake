@@ -3,6 +3,7 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
+  audioplayers_linux
   epstudio_base_flutter
   epstudio_da_flutter
   epstudio_server_flutter

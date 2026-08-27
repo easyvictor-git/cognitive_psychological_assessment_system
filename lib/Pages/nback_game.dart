@@ -509,13 +509,29 @@ class _NbackConfigViewState extends State<NbackConfigView> {
 
 class NbackTutorialView extends StatelessWidget {
   final NbackTaskConfig config;
+  final bool isInComboMode;
+  final void Function(Map<String, dynamic> data)? onCompleted;
+  final String? teachingVideoAsset;
+  final String? startButtonLabel;
 
-  const NbackTutorialView({super.key, required this.config});
+  const NbackTutorialView({
+    super.key,
+    required this.config,
+    this.isInComboMode = false,
+    this.onCompleted,
+    this.teachingVideoAsset,
+    this.startButtonLabel,
+  });
 
   Future<void> _start(BuildContext context) async {
     await startParadigmFromTutorial(
       context,
-      gamePage: NbackGameEngine(config: config),
+      teachingVideoAsset: teachingVideoAsset,
+      gamePage: NbackGameEngine(
+        config: config,
+        isInComboMode: isInComboMode,
+        onCompleted: onCompleted,
+      ),
     );
   }
 
@@ -530,6 +546,9 @@ class NbackTutorialView extends StatelessWidget {
     return ParadigmTutorialPage(
       title: '字母记忆匹配',
       subtitle: '看屏幕中央的字母，只在符合规则时按【匹配】，不要抢按。',
+      automaticallyImplyLeading: !isInComboMode,
+      startButtonLabel: startButtonLabel ??
+          (isInComboMode ? '进入范式练习和范式' : '开始测评'),
       steps: [
         '开始前先看清规则（不同段落规则可能不同）。',
         '中间会出现「+」，请盯住它，不要眨眼乱动。',
@@ -940,7 +959,8 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
     final recordingPath = GlobalStates.instance.currentRecord?.storagePath;
     await RecordManager.instance.safeStopRecord();
     await Future.delayed(const Duration(milliseconds: 500));
-    EasyLoading.show(status: '报告生成中...');
+    EasyLoading.show(
+        status: widget.isInComboMode ? '保存数据中...' : '报告生成中...');
 
     final report = _buildReport();
     final eegBlocks = ParadigmEegSessionTracker.instance.blocks
@@ -969,20 +989,22 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
 
     ParadigmDisplayEegResult? eegResult;
     String? eegProcessingError;
-    try {
-      final eegInput = await ParadigmEegCsvLoader.load(
-        blocks: eegBlocks,
-        trials: nbackTrialsToOnsets(report.trials),
-        recordingPath: recordingPath,
-        paradigmLabel: 'N-back',
-      );
-      eegResult = await ParadigmDisplayEegProcessor.processForReport(
-        eegInput.eeg,
-        eegInput.epochs,
-        ParadigmDisplayEegProfile.nback,
-      );
-    } catch (error) {
-      eegProcessingError = error.toString();
+    if (!widget.isInComboMode) {
+      try {
+        final eegInput = await ParadigmEegCsvLoader.load(
+          blocks: eegBlocks,
+          trials: nbackTrialsToOnsets(report.trials),
+          recordingPath: recordingPath,
+          paradigmLabel: 'N-back',
+        );
+        eegResult = await ParadigmDisplayEegProcessor.processForReport(
+          eegInput.eeg,
+          eegInput.epochs,
+          ParadigmDisplayEegProfile.nback,
+        );
+      } catch (error) {
+        eegProcessingError = error.toString();
+      }
     }
 
     ParadigmEegSessionTracker.instance.clear();
@@ -994,7 +1016,7 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
         final overallAccuracy = summary.isNotEmpty
             ? (summary.first.accuracyMean * 100).toStringAsFixed(1) + '%'
             : 'N/A';
-        widget.onCompleted!({
+        final data = <String, dynamic>{
           'paradigmId': 'nback',
           'name': 'N-Back 工作记忆',
           'totalTrials': report.formalTrials,
@@ -1004,8 +1026,10 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
             '正确率': overallAccuracy,
             '总试次': '${report.formalTrials}',
           },
-        });
+        };
+        final cb = widget.onCompleted;
         Navigator.of(context).pop();
+        cb!(data);
       } else {
         Navigator.pushReplacement(
           context,

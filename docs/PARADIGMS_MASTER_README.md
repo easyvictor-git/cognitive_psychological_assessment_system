@@ -1,7 +1,7 @@
 # 认知范式总手册（19 项 · C 组 · 前额 ERP）
 
 > **读者**：医生、研究负责人、开发联调  
-> **更新**：2026-08-19  
+> **更新**：2026-08-26  
 > **参数金标准（本地备份）**：[参考资料.md](参考资料.md) → `references/暑研最终集合/范式参数表.xlsx`  
 > **原路径（可选）**：`D:\暑研分夹\范式调研\最终集合\范式参数表.xlsx`  
 > **单项技术文档**：`docs/{ID}_TRIAL_README.md`  
@@ -13,7 +13,7 @@
 ## 1. 统一流程
 
 1. 评估中心选范式 → `*_configuration_view`  
-2. 预设：**基础版（约24分钟组合）**、**行为学标准(C组)** 或 **ERP前额探索**（部分范式评估中心可跳过配置直达说明；基础版参数见 [BASIC_BATTERY_PRESET_README.md](BASIC_BATTERY_PRESET_README.md)）
+2. 预设：**基础版（约24分钟组合）**、**行为学标准(C组)** 或 **ERP前额探索**；SWM、RVP、Go/No-Go、CGT 另有 **六院基础版**（部分范式评估中心可跳过配置直达说明；基础版参数见 [BASIC_BATTERY_PRESET_README.md](BASIC_BATTERY_PRESET_README.md)，六院参数见 [SIXTH_HOSPITAL_BATTERY_PRESET_README.md](SIXTH_HOSPITAL_BATTERY_PRESET_README.md)）
 3. 说明页 → 连接设备 → **开始测评**（Block 录制）  
 4. 行为 JSON + EEG CSV 同文件夹  
 5. 任务结束 → **行为 + 脑电综合报告**（雷达 / 行为图 / 前额 EEG）

@@ -96,8 +96,12 @@ class CgtTaskConfig {
   String get difficultyScheduleSummary => useCantabRatioLadder
       ? '公开CGT结构：9 比例 × $ratioCycles 下注区块（$trialsPerBlockLadder 试/录制Block）'
       : '固定 $singleTrialsPerBlock 试 · 红蓝比例博弈';
-  String get scheduleSummary =>
-      '$difficultyScheduleSummary · 起始 $startingPoints 分 · $totalBlocks Block';
+  String get scheduleSummary {
+    final decision =
+        decisionWindowMs <= 0 ? '颜色选择不限时' : '颜色选择 ${decisionWindowMs}ms';
+    return '$difficultyScheduleSummary · 起始 $startingPoints 分 · '
+        '下注档 ${betStepDurationMs}ms · $decision · $totalBlocks Block';
+  }
 
   List<CgtTrialSpec> buildFullSchedule({int? shuffleSeed}) {
     final rng = Random(shuffleSeed ?? DateTime.now().millisecondsSinceEpoch);
@@ -228,6 +232,22 @@ class CgtTaskConfig {
 class CgtPresets {
   CgtPresets._();
 
+  /// 六院固定电池：保留完整 8×9 题和升/降序结构，但采用已有发表先例
+  /// 的 2 秒下注档，降低长电池中的无聊/疲劳污染。颜色判断限制 4 秒，
+  /// 超时显式记录 miss；72 次 outcome 仍可供反馈锁定探索。
+  ///
+  /// 该版本可比较 QDM、risk taking、risk adjustment 等明确口径的原始
+  /// 指标，但 delay aversion 不能与经典 5 秒行为学标准版直接比较。
+  static CgtTaskConfig sixthHospitalBasic() => CgtTaskConfig(
+        presetLabel: '六院基础版',
+        useCantabRatioLadder: true,
+        ratioCycles: kCgtCantabRatioCycles,
+        startingPoints: kCgtCantabStartingPoints,
+        decisionWindowMs: 4000,
+        betStepDurationMs: 2000,
+        practiceTrials: 4,
+      );
+
   static CgtTaskConfig behavioralStandard() => CgtTaskConfig(
         presetLabel: '行为学标准(C组)',
         useCantabRatioLadder: true,
@@ -260,5 +280,5 @@ class CgtPresets {
   static CgtTaskConfig erpFrontal5ch() => erpFrontal();
 
   static List<CgtTaskConfig> all() =>
-      [behavioralStandard(), erpFrontal(), quickDebug()];
+      [sixthHospitalBasic(), behavioralStandard(), erpFrontal(), quickDebug()];
 }

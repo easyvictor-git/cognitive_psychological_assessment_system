@@ -15,12 +15,12 @@ import '../main.dart' show AppColors;
 
 final GlobalState globalState = GlobalState.getInstance();
 OperationCtl operationCtl = EPStudioCtl.instance.operationCtl;
-SceneName sceneName = SceneName.GENERAL;
 
 /// 多设备蓝牙管理：可同时连接多台并分别开关电信号采集 / 陀螺仪。
 ///
-/// 连接必须走 [autoConnectStart] 的「替换目标列表」语义：
-/// 不要先传入空列表，否则 SDK 会把已连接设备当成未授权并立即断开。
+/// 建连用 SDK 的 [connect] + [enableDevice]（与老版六院一致）。
+/// 不要用 [autoConnectStart] 做长连保持：它会周期性 BLE 扫描，双设备时极易把其中一台扫掉。
+/// 断线恢复改用轻量 watchdog + SDK 自带的 taskAutoConnect。
 class DeviceManager extends StatefulWidget {
   const DeviceManager({super.key});
 
@@ -34,6 +34,9 @@ class _DeviceManagerState extends State<DeviceManager>
   late Animation<double> _animation;
   List<String> _savedIds = [];
   List<String> _gyroIds = [];
+  bool _connecting = false;
+  bool _watchdogBusy = false;
+  Timer? _watchdog;
 
   /// 扫描结果快照：SDK 停止扫描后会清空未连接设备，需本地保留以便勾选。
   final Map<String, DeviceInfo> _scanSnapshot = {};
@@ -50,6 +53,11 @@ class _DeviceManagerState extends State<DeviceManager>
   }
 
   Future<void> _bootstrap() async {
+    // 确保没有残留的 autoConnect 扫描循环
+    try {
+      await operationCtl.autoConnectStop();
+    } catch (_) {}
+
     final prefs = await DeviceSessionPrefs.load();
     _savedIds = List<String>.from(prefs['deviceIds'] as List);
     _gyroIds = List<String>.from(prefs['gyroDeviceIds'] as List);
@@ -57,15 +65,64 @@ class _DeviceManagerState extends State<DeviceManager>
         globalState.devicesList.any((e) => e.isConnecting);
     if (!anyConnecting && _savedIds.isNotEmpty) {
       await connect(_savedIds, gyroIds: _gyroIds, silent: true);
+    } else if (_savedIds.isNotEmpty) {
+      _startWatchdog();
     }
     if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
-    operationCtl.autoConnectStop();
+    _stopWatchdog();
+    unawaited(operationCtl.autoConnectStop());
     _controller.dispose();
     super.dispose();
+  }
+
+  void _startWatchdog() {
+    _watchdog?.cancel();
+    if (_savedIds.isEmpty) return;
+    // 间隔稍长，避免频繁扫描；只在确认掉线时才触发重连
+    _watchdog = Timer.periodic(const Duration(seconds: 8), (_) {
+      unawaited(_watchdogTick());
+    });
+  }
+
+  void _stopWatchdog() {
+    _watchdog?.cancel();
+    _watchdog = null;
+  }
+
+  Future<void> _watchdogTick() async {
+    if (!mounted || _connecting || _watchdogBusy || _savedIds.isEmpty) {
+      return;
+    }
+    final dropped = _savedIds.where((id) => !_isDeviceLive(id)).toList();
+    if (dropped.isEmpty) return;
+
+    _watchdogBusy = true;
+    try {
+      await _stopScanQuietly();
+      for (final id in dropped) {
+        if (_savedIds.every((s) => !_eq(s, id))) continue;
+        if (_isDeviceLive(id)) continue;
+        debugPrint('watchdog: $id 已掉线，尝试重连（不启 autoConnect 扫描循环）');
+        try {
+          await _connectOne(id, attempt: 1);
+          if (_gyroIds.any((g) => _eq(g, id))) {
+            try {
+              await EPStudioSdkFlutter.instance.enableDevice(id, 'gyro', true);
+            } catch (_) {}
+          }
+        } catch (e) {
+          debugPrint('watchdog reconnect $id failed: $e');
+        }
+        await Future.delayed(const Duration(milliseconds: 600));
+      }
+    } finally {
+      _watchdogBusy = false;
+      if (mounted) setState(() {});
+    }
   }
 
   void _mergeSnapshot(List<DeviceInfo> live) {
@@ -540,14 +597,97 @@ class _DeviceManagerState extends State<DeviceManager>
     }
   }
 
+  bool _isDeviceConnected(String id) {
+    return globalState.devicesList
+        .any((d) => _eq(d.address, id) && d.isConnecting);
+  }
+
+  /// 真正可用：BLE 已连且采集已开（示波器 / 连接卡片都依赖这个组合）。
+  bool _isDeviceLive(String id) {
+    return globalState.devicesList.any(
+      (d) => _eq(d.address, id) && d.isConnecting && d.isCollecting,
+    );
+  }
+
+  Future<bool> _waitUntil(
+    bool Function() pred, {
+    Duration timeout = const Duration(seconds: 10),
+  }) async {
+    final deadline = DateTime.now().add(timeout);
+    while (DateTime.now().isBefore(deadline)) {
+      if (pred()) return true;
+      await Future.delayed(const Duration(milliseconds: 250));
+    }
+    return pred();
+  }
+
+  Future<void> _forceDisconnect(String id) async {
+    try {
+      await EPStudioSdkFlutter.instance.disconnect([id]);
+    } catch (_) {}
+    // 等 DEVICE 消息把 isConnecting 假状态清掉
+    await Future.delayed(const Duration(milliseconds: 600));
+  }
+
+  Future<void> _stopScanQuietly() async {
+    try {
+      if (GlobalStates.instance.isScanning) {
+        await EPStudioSdkFlutter.instance.stopScan();
+      }
+    } catch (_) {}
+  }
+
+  Future<bool> _connectOne(String id, {required int attempt}) async {
+    // 已真正在采：跳过
+    if (_isDeviceLive(id)) return true;
+
+    // 半死/假连接：UI 显示已连但未采集（长断连后常见），必须先清掉再重连
+    if (_isDeviceConnected(id)) {
+      debugPrint('检测到假连接/半连接 $id，先强制断开再重连');
+      await _forceDisconnect(id);
+    }
+
+    final results = await EPStudioSdkFlutter.instance.connect([id]);
+    final ok = results.isNotEmpty && results.first == true;
+    if (!ok) {
+      throw Exception('SDK 返回连接失败 (attempt $attempt)');
+    }
+
+    final linked = await _waitUntil(() => _isDeviceConnected(id),
+        timeout: const Duration(seconds: 8));
+    if (!linked) {
+      await _forceDisconnect(id);
+      throw Exception('连接后状态未就绪 (attempt $attempt)');
+    }
+
+    await EPStudioSdkFlutter.instance.enableDevice(id, 'collect', true);
+
+    final live = await _waitUntil(() => _isDeviceLive(id),
+        timeout: const Duration(seconds: 8));
+    if (!live) {
+      // enableDevice 在缓存为空时会静默 return，造成“连上了但示波没有”
+      await _forceDisconnect(id);
+      throw Exception('采集未开启，判定为假连接 (attempt $attempt)');
+    }
+    return true;
+  }
+
   Future connect(
     List<String> deviceIds, {
     List<String> gyroIds = const [],
     bool silent = false,
   }) async {
+    if (_connecting) {
+      if (!silent) EasyLoading.showToast('正在连接中，请稍候');
+      return;
+    }
+    _connecting = true;
+
     if (!silent) EasyLoading.show(status: '连接设备…');
     try {
       if (deviceIds.isEmpty) {
+        _stopWatchdog();
+        await operationCtl.autoConnectStop();
         _savedIds = [];
         _gyroIds = [];
         await DeviceSessionPrefs.save(deviceIds: [], gyroDeviceIds: []);
@@ -555,61 +695,112 @@ class _DeviceManagerState extends State<DeviceManager>
         return;
       }
 
+      // 手动建连前：停扫描 + 停 autoConnect，避免和 BLE 建连抢资源。
+      await _stopScanQuietly();
+      try {
+        await operationCtl.autoConnectStop();
+      } catch (_) {}
+      await Future.delayed(const Duration(milliseconds: 300));
+
+      final connectedOk = <String>[];
       final errors = <String>[];
-      for (final id in deviceIds) {
-        try {
-          await EPStudioSdkFlutter.instance.connect([id]);
-          await EPStudioSdkFlutter.instance.enableDevice(id, 'collect', true);
-        } catch (e) {
-          errors.add('$id: $e');
+
+      for (var i = 0; i < deviceIds.length; i++) {
+        final id = deviceIds[i];
+        if (!silent) {
+          EasyLoading.show(
+              status: '连接设备 ${i + 1}/${deviceIds.length}…');
+        }
+
+        var success = false;
+        Object? lastError;
+        for (var attempt = 1; attempt <= 2; attempt++) {
+          try {
+            await _connectOne(id, attempt: attempt);
+            success = true;
+            break;
+          } catch (e) {
+            lastError = e;
+            debugPrint('connect $id attempt $attempt failed: $e');
+            await Future.delayed(Duration(milliseconds: 500 * attempt));
+          }
+        }
+
+        if (success) {
+          connectedOk.add(id);
+        } else {
+          errors.add(
+              '${id.length > 8 ? '${id.substring(0, 8)}…' : id}: $lastError');
+        }
+
+        if (i < deviceIds.length - 1) {
+          await Future.delayed(const Duration(milliseconds: 700));
         }
       }
 
       for (final id in gyroIds) {
+        if (!connectedOk.any((c) => _eq(c, id))) continue;
         try {
           await EPStudioSdkFlutter.instance.enableDevice(id, 'gyro', true);
         } catch (_) {}
       }
 
-      // 把刚连上的设备注册为 autoConnect 的保持目标（防止被 autoConnectDisconnect 踢出）
-      try {
-        final targets =
-            deviceIds.map((id) => AutoConnectDevice(deviceId: id)).toList();
-        await operationCtl.autoConnectStart(targets, sceneName);
-      } catch (_) {}
+      // 最终复核：toast 前再确认仍是「已连 + 采集中」，避免假成功
+      await Future.delayed(const Duration(milliseconds: 400));
+      connectedOk.removeWhere((id) => !_isDeviceLive(id));
 
-      _savedIds = List<String>.from(deviceIds);
-      _gyroIds = List<String>.from(gyroIds);
+      _savedIds = List<String>.from(connectedOk);
+      _gyroIds = gyroIds
+          .where((g) => connectedOk.any((c) => _eq(c, g)))
+          .toList();
       await DeviceSessionPrefs.save(
           deviceIds: _savedIds, gyroDeviceIds: _gyroIds);
 
+      // 不用 autoConnectStart（会周期性扫描导致双设备掉线）
+      // 改用 watchdog：仅在确认掉线时重连
+      if (_savedIds.isNotEmpty) {
+        _startWatchdog();
+      } else {
+        _stopWatchdog();
+      }
+
       if (!silent) {
-        if (errors.isNotEmpty) {
+        if (connectedOk.isEmpty) {
+          EasyLoading.showToast('未连上设备，请靠近后重试');
+        } else if (errors.isNotEmpty ||
+            connectedOk.length < deviceIds.length) {
           EasyLoading.showToast(
-              '${errors.length} 台连接失败，请靠近后重试');
+              '已连接 ${connectedOk.length}/${deviceIds.length} 台，部分失败请重试');
         } else {
-          EasyLoading.showToast(
-              '已连接 ${deviceIds.length} 台设备');
+          EasyLoading.showToast('已连接 ${connectedOk.length} 台设备');
         }
       }
     } catch (e) {
       EasyLoading.showToast('连接失败: $e');
     } finally {
+      _connecting = false;
       if (EasyLoading.isShow) EasyLoading.dismiss();
       if (mounted) setState(() {});
     }
   }
 
   Future disconnectAll() async {
-    final ids = List<String>.from(_savedIds);
+    _stopWatchdog();
+    try {
+      await operationCtl.autoConnectStop();
+    } catch (_) {}
+
+    final ids = <String>{
+      ..._savedIds,
+      ...globalState.devicesList
+          .where((d) => d.isConnecting)
+          .map((d) => d.address),
+    };
     for (final id in ids) {
       try {
         await EPStudioSdkFlutter.instance.disconnect([id]);
       } catch (_) {}
     }
-    try {
-      await operationCtl.autoConnectStart([], sceneName);
-    } catch (_) {}
     _savedIds = [];
     _gyroIds = [];
     await DeviceSessionPrefs.save(deviceIds: [], gyroDeviceIds: []);

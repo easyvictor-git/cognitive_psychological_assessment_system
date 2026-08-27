@@ -457,12 +457,30 @@ class _StroopConfigViewState extends State<StroopConfigView> {
 
 class StroopTutorialView extends StatelessWidget {
   final StroopTaskConfig config;
+  final bool isInComboMode;
+  final void Function(Map<String, dynamic> data)? onCompleted;
+  final String? teachingVideoAsset;
+  final String? startButtonLabel;
 
-  const StroopTutorialView({super.key, required this.config});
+  const StroopTutorialView({
+    super.key,
+    required this.config,
+    this.isInComboMode = false,
+    this.onCompleted,
+    this.teachingVideoAsset,
+    this.startButtonLabel,
+  });
 
   Future<void> _start(BuildContext context) async {
-    await startParadigmFromTutorial(context,
-        gamePage: StroopGameEngine(config: config));
+    await startParadigmFromTutorial(
+      context,
+      teachingVideoAsset: teachingVideoAsset,
+      gamePage: StroopGameEngine(
+        config: config,
+        isInComboMode: isInComboMode,
+        onCompleted: onCompleted,
+      ),
+    );
   }
 
   @override
@@ -474,6 +492,9 @@ class StroopTutorialView extends StatelessWidget {
     return ParadigmTutorialPage(
       title: '看字的颜色',
       subtitle: '屏幕上会出现带颜色的字，请按字的「颜色」按钮，不要按字的意思。',
+      automaticallyImplyLeading: !isInComboMode,
+      startButtonLabel: startButtonLabel ??
+          (isInComboMode ? '进入范式练习和范式' : '开始测评'),
       steps: [
         '中间先出现「+」，请盯住它。',
         '随后出现一个字（可能是 $colorWords 等），字会显示约 ${ParadigmTutorialCopy.durationMs(config.effectiveStimulusDisplayMs)}。',
@@ -880,7 +901,8 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
     final recordingPath = GlobalStates.instance.currentRecord?.storagePath;
     await RecordManager.instance.safeStopRecord();
     await Future.delayed(const Duration(milliseconds: 500));
-    EasyLoading.show(status: '报告生成中...');
+    EasyLoading.show(
+        status: widget.isInComboMode ? '保存数据中...' : '报告生成中...');
 
     final report = _buildReport();
     final eegBlocks = ParadigmEegSessionTracker.instance.blocks
@@ -932,9 +954,9 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
     if (EasyLoading.isShow) EasyLoading.dismiss();
     if (mounted) {
       if (widget.isInComboMode && widget.onCompleted != null) {
-        // 组合模式：传结果数据给上层，然后返回
+        // 先 pop 游戏页，再回调，避免最后一项时把完成页一起 pop 掉
         final summary = report.summaryByCondition;
-        widget.onCompleted!({
+        final data = <String, dynamic>{
           'paradigmId': 'stroop',
           'name': 'Stroop 色词干扰',
           'totalTrials': report.formalTrials,
@@ -951,8 +973,10 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
                 '${report.interferenceRtMs?.toStringAsFixed(0) ?? 'N/A'} ms',
             '总试次': '${report.formalTrials}',
           },
-        });
+        };
+        final cb = widget.onCompleted;
         Navigator.of(context).pop();
+        cb!(data);
       } else {
         Navigator.pushReplacement(
           context,

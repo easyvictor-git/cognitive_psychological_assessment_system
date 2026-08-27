@@ -305,6 +305,23 @@ class GonogoTaskConfig {
 class GonogoPresets {
   GonogoPresets._();
 
+  /// 六院固定电池：在行为学预设的时序和 75/25 比例上扩至 160 题。
+  /// 这样仍只有约 2.8 分钟，同时提供 40 个原始 No-Go epoch，供前额
+  /// No-Go N2/P3 叠加；正式阶段不显示逐题反馈且按键不提前结束试次。
+  static GonogoTaskConfig sixthHospitalBasic() => GonogoTaskConfig(
+        presetLabel: '六院基础版',
+        difficultyScheduleMode: GonogoDifficultyScheduleMode.single,
+        singleNoGoPercent: 25,
+        singleTrialCountPerBlock: 160,
+        totalBlocks: 1,
+        practiceTrials: 10,
+        fixationDurationMs: 0,
+        stimulusDisplayMs: 300,
+        isiDurationMs: 700,
+        responseWindowMs: 500,
+        maxConsecutiveNoGo: 2,
+      );
+
   static GonogoTaskConfig behavioralStandard() => GonogoTaskConfig(
         presetLabel: '行为学标准(C组)',
         difficultyScheduleMode: GonogoDifficultyScheduleMode.single,
@@ -344,6 +361,7 @@ class GonogoPresets {
       );
 
   static List<GonogoTaskConfig> all() => [
+        sixthHospitalBasic(),
         behavioralStandard(),
         erpFrontal5ch(),
         quickDebug(),

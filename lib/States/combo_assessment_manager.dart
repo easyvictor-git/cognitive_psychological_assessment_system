@@ -50,10 +50,11 @@ class ComboAssessmentManager extends ChangeNotifier {
   String? get currentProtocolName => _currentProtocolName;
 
   // 开始组合评估
-  Future<void> startComboAssessment({
+    Future<void> startComboAssessment({
     required String protocolId,
     required String protocolName,
     required int totalItems,
+    bool startRecord = true,
   }) async {
     _isInComboMode = true;
     _currentProtocolId = protocolId;
@@ -64,7 +65,9 @@ class ComboAssessmentManager extends ChangeNotifier {
     _results = [];
     _isRecording = false; // 初始化为未录制状态
 
-    await startRecording();
+    if (startRecord) {
+      await startRecording();
+    }
 
     notifyListeners();
   }

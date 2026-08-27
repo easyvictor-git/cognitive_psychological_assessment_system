@@ -540,6 +540,11 @@ class _ComboAssessmentEditPageState extends State<ComboAssessmentEditPage> {
 
   // 计算总时长
   int get _totalDuration {
+    if (_comboData.skipParameterConfig &&
+        _comboData.estimatedMinutes != null &&
+        _comboData.estimatedMinutes! > 0) {
+      return _comboData.estimatedMinutes!;
+    }
     int total = 0;
     for (var item in _selectedItems) {
       if (item is Scale) {

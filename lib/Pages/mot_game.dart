@@ -538,27 +538,60 @@ class _MOTConfigViewState extends State<MOTConfigView> {
 
 class MOTTutorialView extends StatelessWidget {
   final MOTTaskConfig config;
+  final bool isInComboMode;
+  final void Function(Map<String, dynamic> data)? onCompleted;
+  final String? teachingVideoAsset;
+  final String? startButtonLabel;
 
-  const MOTTutorialView({super.key, required this.config});
+  const MOTTutorialView({
+    super.key,
+    required this.config,
+    this.isInComboMode = false,
+    this.onCompleted,
+    this.teachingVideoAsset,
+    this.startButtonLabel,
+  });
 
   Future<void> _start(BuildContext context) async {
-    await startParadigmFromTutorial(context,
-        gamePage: MOTGameEngine(config: config));
+    await startParadigmFromTutorial(
+      context,
+      teachingVideoAsset: teachingVideoAsset,
+      gamePage: MOTGameEngine(
+        config: config,
+        isInComboMode: isInComboMode,
+        onCompleted: onCompleted,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final steps = isInComboMode
+        ? [
+            '屏幕上会出现很多球。开头有几个球会闪一下——记住它们。',
+            '所有球一起动的时候，只用眼睛跟着刚才闪过的球，先不要点。',
+            '球停住后，用手指点出你记住的那些球，然后按「完成选择」。',
+            '先练习几轮；正式测试时尽量又快又准。',
+          ]
+        : [
+            '先看屏幕中央的十字。',
+            '有几个球会闪一下，表示「这是要记住的目标」（可能有多个）。',
+            '然后所有球变成同色并开始移动——用眼睛跟着目标走，这时不要点屏幕。',
+            '球停住后，点你认为是目标的所有球（可以点多颗），再按【完成选择】。',
+            '练习几轮会告诉你点对没有；正式测试一般不再每轮提示。',
+          ];
     return ParadigmTutorialPage(
       title: '多目标追踪',
-      subtitle: '好几个球在动，只要盯住一开始标记过的那几个，最后点出来。',
-      steps: [
-        '先看屏幕中央的十字。',
-        '有几个球会闪一下，表示「这是要记住的目标」（可能有多个）。',
-        '然后所有球变成同色并开始移动——用眼睛跟着目标走，这时不要点屏幕。',
-        '球停住后，点你认为是目标的所有球（可以点多颗），再按【完成选择】。',
-        '练习几轮会告诉你点对没有；正式测试一般不再每轮提示。',
-      ],
-      tip: '追踪时眼睛跟着球走，不要靠猜最后停在哪。',
+      subtitle: isInComboMode
+          ? '记住开头闪过的球，球动起来时用眼睛跟着它们，停住后再点出来。'
+          : '好几个球在动，只要盯住一开始标记过的那几个，最后点出来。',
+      automaticallyImplyLeading: !isInComboMode,
+      startButtonLabel: startButtonLabel ??
+          (isInComboMode ? '进入范式练习和范式' : '开始测评'),
+      steps: steps,
+      tip: isInComboMode
+          ? '没有教学视频：看完这几步就可以开始。眼睛跟着目标走，不要乱点。'
+          : '追踪时眼睛跟着球走，不要靠猜最后停在哪。',
       onStart: _start,
     );
   }
@@ -570,8 +603,15 @@ class MOTTutorialView extends StatelessWidget {
 
 class MOTGameEngine extends StatefulWidget {
   final MOTTaskConfig config;
+  final bool isInComboMode;
+  final void Function(Map<String, dynamic> data)? onCompleted;
 
-  const MOTGameEngine({super.key, required this.config});
+  const MOTGameEngine({
+    super.key,
+    required this.config,
+    this.isInComboMode = false,
+    this.onCompleted,
+  });
 
   @override
   State<MOTGameEngine> createState() => _MOTGameEngineState();
@@ -1127,7 +1167,8 @@ class _MOTGameEngineState extends State<MOTGameEngine>
         .recordBlockEndAndWriteManifest(blockIndex: 1);
     await RecordManager.instance.safeStopRecord();
     await Future.delayed(const Duration(seconds: 1));
-    EasyLoading.show(status: '报告生成中...');
+    EasyLoading.show(
+        status: widget.isInComboMode ? '保存数据中...' : '报告生成中...');
 
     final report = _buildReportData();
     final eegBlocks = ParadigmEegSessionTracker.instance.blocks
@@ -1155,37 +1196,54 @@ class _MOTGameEngineState extends State<MOTGameEngine>
 
     ParadigmDisplayEegResult? eegResult;
     String? eegProcessingError;
-    try {
-      final eegInput = await ParadigmEegCsvLoader.load(
-        blocks: eegBlocks,
-        trials: motTrialsToOnsets(report.trials),
-        recordingPath: recordingPath,
-        paradigmLabel: 'MOT',
-      );
-      eegResult = await ParadigmDisplayEegProcessor.processForReport(
-        eegInput.eeg,
-        eegInput.epochs,
-        ParadigmDisplayEegProfile.mot,
-      );
-    } catch (error) {
-      eegProcessingError = error.toString();
+    if (!widget.isInComboMode) {
+      try {
+        final eegInput = await ParadigmEegCsvLoader.load(
+          blocks: eegBlocks,
+          trials: motTrialsToOnsets(report.trials),
+          recordingPath: recordingPath,
+          paradigmLabel: 'MOT',
+        );
+        eegResult = await ParadigmDisplayEegProcessor.processForReport(
+          eegInput.eeg,
+          eegInput.epochs,
+          ParadigmDisplayEegProfile.mot,
+        );
+      } catch (error) {
+        eegProcessingError = error.toString();
+      }
     }
 
     ParadigmEegSessionTracker.instance.clear();
 
     if (EasyLoading.isShow) EasyLoading.dismiss();
     if (mounted) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) => MotCombinedReportView(
-            report: report,
-            eegResult: eegResult,
-            eegProcessingError: eegProcessingError,
-            endReason: reason,
+      if (widget.isInComboMode && widget.onCompleted != null) {
+        final data = <String, dynamic>{
+          'paradigmId': 'mot',
+          'name': 'MOT 多目标追踪',
+          'totalTrials': report.formalTrials,
+          'color': const Color(0xFF5C6BC0),
+          'metrics': {
+            '总试次': '${report.formalTrials}',
+          },
+        };
+        final cb = widget.onCompleted;
+        Navigator.of(context).pop();
+        cb!(data);
+      } else {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => MotCombinedReportView(
+              report: report,
+              eegResult: eegResult,
+              eegProcessingError: eegProcessingError,
+              endReason: reason,
+            ),
           ),
-        ),
-      );
+        );
+      }
     }
   }
 

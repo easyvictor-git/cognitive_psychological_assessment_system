@@ -422,11 +422,30 @@ class _RvpConfigViewState extends State<RvpConfigView> {
 
 class RvpTutorialView extends StatelessWidget {
   final RvpTaskConfig config;
-  const RvpTutorialView({super.key, required this.config});
+  final bool isInComboMode;
+  final void Function(Map<String, dynamic> data)? onCompleted;
+  final String? teachingVideoAsset;
+  final String? startButtonLabel;
+
+  const RvpTutorialView({
+    super.key,
+    required this.config,
+    this.isInComboMode = false,
+    this.onCompleted,
+    this.teachingVideoAsset,
+    this.startButtonLabel,
+  });
 
   Future<void> _start(BuildContext context) async {
-    await startParadigmFromTutorial(context,
-        gamePage: RvpGameEngine(config: config));
+    await startParadigmFromTutorial(
+      context,
+      teachingVideoAsset: teachingVideoAsset,
+      gamePage: RvpGameEngine(
+        config: config,
+        isInComboMode: isInComboMode,
+        onCompleted: onCompleted,
+      ),
+    );
   }
 
   @override
@@ -438,6 +457,9 @@ class RvpTutorialView extends StatelessWidget {
       return '连续看到 $a、$b，再出现 $c 时立刻按键（三个数字必须紧挨着出现）。';
     }).join('\n');
     return ParadigmTutorialPage(
+      automaticallyImplyLeading: !isInComboMode,
+      startButtonLabel: startButtonLabel ??
+          (isInComboMode ? '进入范式练习和范式' : '开始测评'),
       title: '数字哨兵',
       subtitle: '数字会一个接一个快闪，发现特定「三连」的第三个数字时马上按按钮。',
       steps: [
@@ -510,7 +532,15 @@ class _RvpDigitRuntime {
 
 class RvpGameEngine extends StatefulWidget {
   final RvpTaskConfig config;
-  const RvpGameEngine({super.key, required this.config});
+  final bool isInComboMode;
+  final void Function(Map<String, dynamic> data)? onCompleted;
+
+  const RvpGameEngine({
+    super.key,
+    required this.config,
+    this.isInComboMode = false,
+    this.onCompleted,
+  });
 
   @override
   State<RvpGameEngine> createState() => _RvpGameEngineState();
@@ -806,6 +836,8 @@ class _RvpGameEngineState extends State<RvpGameEngine> {
     final recordingPath = GlobalStates.instance.currentRecord?.storagePath;
     await RecordManager.instance.safeStopRecord();
     await Future.delayed(const Duration(milliseconds: 400));
+    EasyLoading.show(
+        status: widget.isInComboMode ? '保存数据中...' : '报告生成中...');
 
     final sessionMeta = {
       'paradigmName': 'RVP',
@@ -856,35 +888,68 @@ class _RvpGameEngineState extends State<RvpGameEngine> {
 
     ParadigmDisplayEegResult? eegResult;
     String? eegProcessingError;
-    try {
-      final eegInput = await ParadigmEegCsvLoader.load(
-        blocks: eegBlocks,
-        trials: rvpTrialsToOnsets(report.trials),
-        recordingPath: recordingPath,
-        paradigmLabel: 'RVP',
-      );
-      eegResult = await ParadigmDisplayEegProcessor.processForReport(
-        eegInput.eeg,
-        eegInput.epochs,
-        ParadigmDisplayEegProfile.rvp,
-      );
-    } catch (error) {
-      eegProcessingError = error.toString();
+    if (!widget.isInComboMode) {
+      try {
+        final eegInput = await ParadigmEegCsvLoader.load(
+          blocks: eegBlocks,
+          trials: rvpTrialsToOnsets(report.trials),
+          recordingPath: recordingPath,
+          paradigmLabel: 'RVP',
+        );
+        eegResult = await ParadigmDisplayEegProcessor.processForReport(
+          eegInput.eeg,
+          eegInput.epochs,
+          ParadigmDisplayEegProfile.rvp,
+        );
+      } catch (error) {
+        eegProcessingError = error.toString();
+      }
     }
 
     ParadigmEegSessionTracker.instance.clear();
 
+    if (EasyLoading.isShow) EasyLoading.dismiss();
     if (mounted) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) => RvpCombinedReportView(
-            report: report,
-            eegResult: eegResult,
-            eegProcessingError: eegProcessingError,
+      if (widget.isInComboMode && widget.onCompleted != null) {
+        final aPrime = RvpBehaviorController.computeAPrime(
+          report.hitCount,
+          report.missCount,
+          report.falseAlarmCount,
+          report.correctRejectionCount,
+        );
+        final hitDenom = report.hitCount + report.missCount;
+        final hitRate = hitDenom == 0
+            ? null
+            : report.hitCount / hitDenom;
+        final data = <String, dynamic>{
+          'paradigmId': 'rvp',
+          'name': 'RVP 快速视觉信息处理',
+          'totalTrials': report.anchorCount,
+          'accuracy': hitRate == null
+              ? 'N/A'
+              : '${(hitRate * 100).toStringAsFixed(1)}%',
+          'color': const Color(0xFF1E88E5),
+          'metrics': {
+            '命中': '${report.hitCount}',
+            '虚报': '${report.falseAlarmCount}',
+            "A'": aPrime?.toStringAsFixed(3) ?? 'N/A',
+          },
+        };
+        final cb = widget.onCompleted;
+        Navigator.of(context).pop();
+        cb!(data);
+      } else {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => RvpCombinedReportView(
+              report: report,
+              eegResult: eegResult,
+              eegProcessingError: eegProcessingError,
+            ),
           ),
-        ),
-      );
+        );
+      }
     }
   }
 

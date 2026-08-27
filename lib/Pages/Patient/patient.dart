@@ -235,8 +235,18 @@ class _DashboardLevel1State extends State<DashboardLevel1> {
 
   @override
   void initState() {
-    // TODO: implement initState
     super.initState();
+    AppOfflineMode.instance.addListener(_onNetworkModeChanged);
+    guineapig_dbListModel();
+  }
+
+  @override
+  void dispose() {
+    AppOfflineMode.instance.removeListener(_onNetworkModeChanged);
+    super.dispose();
+  }
+
+  void _onNetworkModeChanged() {
     guineapig_dbListModel();
   }
 
@@ -246,39 +256,70 @@ class _DashboardLevel1State extends State<DashboardLevel1> {
   }
 
   guineapig_dbListModel() async {
+    if (AppOfflineMode.instance.useLocalSubjects) {
+      await LocalSubjectStore.instance.hydrateIntoSdkState();
+      final pigs = await LocalSubjectStore.instance.list();
+      guineapigList = pigs
+          .map((g) => SupabaseGuineapigVO(
+                id: g.id,
+                name: g.name,
+                gender: g.gender,
+                age: g.age,
+                teamId: g.teamId,
+                createTime: g.createTime,
+                updateTime: g.updateTime,
+                remark: g.remark,
+              ))
+          .toList();
+      if (mounted) setState(() {});
+      return;
+    }
+
     SupabaseGuineapigVO supabaseGuineapigVO = SupabaseGuineapigVO();
     var currentResult = await UserCtl.instance.currentUser();
+    final teamId = (currentResult.result == true && currentResult.data != null)
+        ? (currentResult.data as UserVO).teamId
+        : '';
+    if (teamId.isEmpty) {
+      guineapigList = [];
+      if (mounted) setState(() {});
+      return;
+    }
+
     var res = await EPStudioCtl.instance.supabaseCtl.dbListModel(supabaseGuineapigVO,
             (data) => SupabaseGuineapigVO.fromJson(data),
         filter: (f) => f
-            .eq(
-            "team_id",
-            currentResult != null
-                ? (currentResult.data as UserVO).teamId
-                : "")
+            .eq("team_id", teamId)
             .eq("delete_flag", 0)
             .order("update_time", ascending: false),
-        column: "id,team_id,name,creator_id,gender,age,remark,meta_data");
+        column: "id,team_id,name,creator_id,gender,age,remark,meta_data,create_time,update_time");
     SDKLogger.instance.i("患者列表 : ${res}");
     if (res.result) {
       var configSchemeList = res.data;
 
       // 清空现有患者列表
       guineapigList.clear();
+      GlobalStates.instance.guineaPig.clear();
 
-      if (configSchemeList == null || (configSchemeList != null && configSchemeList.isEmpty) ) {
+      if (configSchemeList == null || configSchemeList.isEmpty) {
+        if (mounted) setState(() {});
         return;
       }
 
-      guineapigList = configSchemeList;
+      guineapigList = List<SupabaseGuineapigVO>.from(configSchemeList);
 
       if (guineapigList.isNotEmpty) {
-        var source = guineapigList.asMap().map((key, value) => MapEntry(value.id!, value.toGuineaPig()));
+        final source = <String, GuineaPig>{};
+        for (final value in guineapigList) {
+          final id = value.id;
+          if (id == null || id.isEmpty) continue;
+          source[id] = value.toGuineaPig();
+        }
         GlobalStates.instance.guineaPig.addAll(source);
       }
 
       // 更新UI
-      setState(() {});
+      if (mounted) setState(() {});
     }
   }
 
@@ -311,7 +352,7 @@ class _DashboardLevel1State extends State<DashboardLevel1> {
       );
     }).toList();
 
-    // 过滤和排序
+    // 过滤；保持 guineapigList 顺序（云端/本地均为新→旧），年龄按钮可改排
     List<Patient> filteredList = patientList.where((p) {
       bool nameMatch = p.name.contains(_searchKey);
       bool genderMatch = _selectedGender == "全部" || p.gender == _selectedGender;
@@ -319,7 +360,17 @@ class _DashboardLevel1State extends State<DashboardLevel1> {
       return nameMatch && genderMatch && riskMatch;
     }).toList();
 
-    filteredList.sort((a, b) => _sortByAgeAsc ? a.age.compareTo(b.age) : b.age.compareTo(a.age));
+    if (_sortByAgeAsc) {
+      // 默认 true：按源列表顺序（新建在前），不按年龄打乱
+      filteredList.sort((a, b) {
+        final ia = guineapigList.indexWhere((g) => (g.id ?? '') == a.id);
+        final ib = guineapigList.indexWhere((g) => (g.id ?? '') == b.id);
+        if (ia >= 0 && ib >= 0) return ia.compareTo(ib);
+        return 0;
+      });
+    } else {
+      filteredList.sort((a, b) => b.age.compareTo(a.age));
+    }
 
     return Scaffold(
       backgroundColor: AppStyle.bg,
@@ -502,11 +553,6 @@ class _DashboardLevel1State extends State<DashboardLevel1> {
         ),
       ),
     );
-  }
-
-  @override
-  void dispose() {
-    super.dispose();
   }
 
   Widget _buildHeaderButton({required Widget child}) {
@@ -2543,7 +2589,7 @@ class _AddPatientPageState extends State<AddPatientPage> {
       return;
     }
 
-    if (AppOfflineMode.enabled) {
+    if (AppOfflineMode.instance.useLocalSubjects) {
       try {
         await LocalSubjectStore.instance.create(
           name: _nameController.text.trim(),
@@ -2551,9 +2597,19 @@ class _AddPatientPageState extends State<AddPatientPage> {
           birthday: _selectedDate,
           age: age,
         );
+        if (AppOfflineMode.instance.allowSubjectCloudSync) {
+          // ignore: unawaited_futures
+          LocalSubjectStore.instance.syncPendingToCloud();
+        }
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('患者已保存到本地（离线模式）')),
+          SnackBar(
+            content: Text(
+              AppOfflineMode.instance.mode == AppNetworkMode.localDeferred
+                  ? '患者已保存到本地（有网后可同步）'
+                  : '患者已保存到本地（保密模式，不上云）',
+            ),
+          ),
         );
         Navigator.pop(context, true);
       } catch (e) {

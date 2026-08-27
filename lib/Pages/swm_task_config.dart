@@ -335,6 +335,21 @@ class SwmTaskConfig {
 class SwmPresets {
   SwmPresets._();
 
+  /// 六院固定电池：保留公开研究常见的 4/6/8 箱、每级 4 题结构。
+  ///
+  /// SWM 的 12 个题目 onset 不足以单独承担稳定 ERP；该预设优先保证
+  /// 行为指标可比性，并把连续搜索期留给前额时频分析。
+  static SwmTaskConfig sixthHospitalBasic() => SwmTaskConfig(
+        presetLabel: '六院基础版',
+        customDifficultyLevels: List<int>.from(kSwmCantabCLevels),
+        trialsPerDifficultyLevel: 0,
+        problemTimeLimitMs: 0,
+        enableStrategyScoring: true,
+        practiceBoxCount: 3,
+        practiceTrials: 4,
+        useCantabFixedBoxLayout: false,
+      );
+
   static SwmTaskConfig behavioralStandard() => SwmTaskConfig(
         presetLabel: '行为学标准(C组)',
         customDifficultyLevels: List<int>.from(kSwmCantabCLevels),
@@ -365,5 +380,5 @@ class SwmPresets {
   static SwmTaskConfig erpFrontal5ch() => erpFrontal();
 
   static List<SwmTaskConfig> all() =>
-      [behavioralStandard(), erpFrontal(), quickDebug()];
+      [sixthHospitalBasic(), behavioralStandard(), erpFrontal(), quickDebug()];
 }

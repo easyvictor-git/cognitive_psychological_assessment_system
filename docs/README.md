@@ -1,6 +1,6 @@
 # 项目文档索引
 
-> **更新**：2026-08-23  
+> **更新**：2026-08-26  
 > 按用途分区；**Trial 级 EEG 对齐**以 [EEG_TRIAL_ALIGNMENT_README.md](EEG_TRIAL_ALIGNMENT_README.md) 为准。  
 > **综合报告**以 [PARADIGM_REPORT_README.md](PARADIGM_REPORT_README.md) 为准。  
 > **暑研/设计表备份**见 [参考资料.md](参考资料.md)。
@@ -28,6 +28,7 @@
 |------|--------|
 | **[PARADIGMS_MASTER_README.md](PARADIGMS_MASTER_README.md)** | **19 范式总手册**（路由、医生指南、ERP 对比、报告状态） |
 | **[BASIC_BATTERY_PRESET_README.md](BASIC_BATTERY_PRESET_README.md)** | **基础版约20分钟参数、时间预算、文献依据与可比性边界** |
+| **[SIXTH_HOSPITAL_BATTERY_PRESET_README.md](SIXTH_HOSPITAL_BATTERY_PRESET_README.md)** | **六院最终7项、均值约50分钟预算、2秒CGT与ERP/静息安排** |
 | **[PARADIGM_REPORT_README.md](PARADIGM_REPORT_README.md)** | **行为+脑电综合报告**（共享壳、图表2、各范式入口） |
 | **[参考资料.md](参考资料.md)** | 参数表 xlsx / 报告设计表 / 暑研说明 **本地备份** |
 | [PARADIGM_BUILD_GUIDE.md](PARADIGM_BUILD_GUIDE.md) | 规划 → 脚手架 → 实现 |

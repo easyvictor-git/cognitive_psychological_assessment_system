@@ -243,7 +243,7 @@ class SSTBehaviorController {
     String? dataRecordId,
     Map<String, dynamic>? eegSessionMeta,
   }) async {
-    if (AppOfflineMode.enabled) return true; // nocloud: local-only
+    if (!AppOfflineMode.allowCloudUpload) return true; // online mode only
     try {
       final storagePath = await _getStoragePath();
       final filePath = '$storagePath/$localId.json';

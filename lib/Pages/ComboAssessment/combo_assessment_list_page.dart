@@ -106,14 +106,7 @@ class _ComboSelectionScreenState extends State<ComboAssessmentListPage> {
       ) {
 
     // 计算预估总时长
-    int totalMinutes = 0;
-    for (var item in combo.items) {
-      if (item is Scale) {
-        totalMinutes += item.duration;
-      } else if (item is Game) {
-        totalMinutes += item.duration;
-      }
-    }
+    int totalMinutes = combo.displayDurationMinutes;
 
     return Container(
       width: 300,
@@ -301,7 +294,7 @@ class _ComboSelectionScreenState extends State<ComboAssessmentListPage> {
                       // 计算是否有设备连接和档案选择
                       bool hasDevice = globalState.devicesList.any((device) => device.isConnecting);
                       bool hasPatient;
-                      if (AppOfflineMode.enabled) {
+                      if (AppOfflineMode.instance.useLocalSubjects) {
                         hasPatient = GlobalStates.instance.guineaPigId != null;
                       } else {
                         var patientRes = GuineaPigCtl.instance.getCurrentGuineaPig();

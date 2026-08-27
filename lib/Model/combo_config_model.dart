@@ -20,6 +20,10 @@ class ComboSetupData {
   bool enableRestingCollection;
   bool autoGenerateReport;
   bool isPreset;
+  /// 跳过参数配置页，直接进入范式介绍 → 作答 → 存数据。
+  bool skipParameterConfig;
+  /// 组合预估总时长（分钟）。为空时按各项目 duration 求和。
+  int? estimatedMinutes;
 
   ComboSetupData({
     required this.id,
@@ -32,7 +36,24 @@ class ComboSetupData {
     this.enableRestingCollection = false,
     this.autoGenerateReport = true,
     this.isPreset = false,
+    this.skipParameterConfig = false,
+    this.estimatedMinutes,
   });
+
+  int get displayDurationMinutes {
+    if (estimatedMinutes != null && estimatedMinutes! > 0) {
+      return estimatedMinutes!;
+    }
+    int total = 0;
+    for (final item in items) {
+      if (item is Scale) {
+        total += item.duration;
+      } else if (item is Game) {
+        total += item.duration;
+      }
+    }
+    return total;
+  }
 
   // ========== JSON 序列化（只存枚举名） ==========
 
@@ -57,6 +78,8 @@ class ComboSetupData {
       'enableRestingCollection': enableRestingCollection,
       'autoGenerateReport': autoGenerateReport,
       'isPreset': isPreset,
+      'skipParameterConfig': skipParameterConfig,
+      'estimatedMinutes': estimatedMinutes,
     };
   }
 
@@ -95,6 +118,8 @@ class ComboSetupData {
       enableRestingCollection: json['enableRestingCollection'] as bool? ?? false,
       autoGenerateReport: json['autoGenerateReport'] as bool? ?? true,
       isPreset: json['isPreset'] as bool? ?? false,
+      skipParameterConfig: json['skipParameterConfig'] as bool? ?? false,
+      estimatedMinutes: json['estimatedMinutes'] as int?,
     );
   }
 
@@ -130,6 +155,8 @@ class ComboSetupData {
       enableRestingCollection: enableRestingCollection,
       autoGenerateReport: autoGenerateReport,
       isPreset: isPreset,
+      skipParameterConfig: skipParameterConfig,
+      estimatedMinutes: estimatedMinutes,
     );
   }
 
@@ -145,6 +172,8 @@ class ComboSetupData {
     bool? enableRestingCollection,
     bool? autoGenerateReport,
     bool? isPreset,
+    bool? skipParameterConfig,
+    int? estimatedMinutes,
   }) {
     return ComboSetupData(
       id: id ?? this.id,
@@ -157,6 +186,8 @@ class ComboSetupData {
       enableRestingCollection: enableRestingCollection ?? this.enableRestingCollection,
       autoGenerateReport: autoGenerateReport ?? this.autoGenerateReport,
       isPreset: isPreset ?? this.isPreset,
+      skipParameterConfig: skipParameterConfig ?? this.skipParameterConfig,
+      estimatedMinutes: estimatedMinutes ?? this.estimatedMinutes,
     );
   }
 }

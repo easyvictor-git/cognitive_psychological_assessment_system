@@ -20,6 +20,8 @@
 
 公开 CANTAB 页面给出的核心参数是 2–9、每分钟 100 个数字、1 或 3 条序列和约 7 分钟。当前实现保存全部生成流并禁止未标记的偶然目标窗；它是独立实现，不能套官方常模。
 
+设置页的 **六院基础版** 完整沿用上述行为学标准参数。其正式目标约 23 个，只适合作为目标锁定 ERP 的探索性数据；预设不提高目标密度，以免改变低基率持续注意任务的行为口径。
+
 ## 2. 连续流与固定 SOA
 
 RVP 的最小数据单元是一个实际呈现数字，不是“按键后结束”的离散试次。数字显示、空屏和下一数字按固定 SOA 推进；按键不会改变后续 onset。
@@ -59,4 +61,3 @@ RVP 的最小数据单元是一个实际呈现数字，不是“按键后结束�
 行为学标准预设可与参数相同的 RVP 文献做方法层面的比较。若改为旧版 1000 ms / 420 数字，应在论文中称为 slower adapted RVP，而不是标准 100 digits/min 版本。不能使用 Cambridge Cognition 的商业常模或百分位。
 
 参考：[Cambridge Cognition RVP task page](https://cambridgecognition.com/rapid-visual-information-processing-rvp/)；字段口径见 [NDA CANTAB data structure](https://nda.nih.gov/data_structure?short_name=cantab01)。
-

@@ -9,6 +9,8 @@ class ParadigmTutorialPage extends StatelessWidget {
   final List<String> steps;
   final Widget? extra;
   final String? tip;
+  final bool automaticallyImplyLeading;
+  final String startButtonLabel;
   final Future<void> Function(BuildContext context) onStart;
 
   const ParadigmTutorialPage({
@@ -18,13 +20,18 @@ class ParadigmTutorialPage extends StatelessWidget {
     required this.steps,
     this.extra,
     this.tip,
+    this.automaticallyImplyLeading = true,
+    this.startButtonLabel = '开始测评',
     required this.onStart,
   });
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('怎么玩')),
+      appBar: AppBar(
+        title: const Text('怎么玩'),
+        automaticallyImplyLeading: automaticallyImplyLeading,
+      ),
       body: SafeArea(
         child: Column(
           children: [
@@ -79,7 +86,7 @@ class ParadigmTutorialPage extends StatelessWidget {
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
-                  child: const Text('开始测评', style: TextStyle(fontSize: 18)),
+                  child: Text(startButtonLabel, style: const TextStyle(fontSize: 18)),
                 ),
               ),
             ),

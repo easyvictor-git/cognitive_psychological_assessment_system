@@ -262,7 +262,7 @@ class NbackBehaviorController {
 
   Future<bool> uploadToCloud(String localId,
       {Map<String, dynamic>? eegSessionMeta}) async {
-    if (AppOfflineMode.enabled) return true; // nocloud: local-only
+    if (!AppOfflineMode.allowCloudUpload) return true; // online mode only
     try {
       final dirPath = await _getStoragePath();
       final file = File('$dirPath/$localId.json');

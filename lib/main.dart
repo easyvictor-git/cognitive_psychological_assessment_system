@@ -9,7 +9,6 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'Enums/Game/game.dart';
 import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:epstudio_sdk_flutter/epstudio_sdk_flutter.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/widgets.dart';
@@ -81,6 +80,139 @@ class _BypassCertHttpOverrides extends HttpOverrides {
   }
 }
 
+/// 云端登录（联网硬依赖；无 WiFi 本地为后台软尝试）。
+/// 按联网模式切换 SDK 的远程鉴权开关。
+///
+/// `AppConfig.isSyncToRemote` 决定 `UserCtl.login` 走 Supabase（true）
+/// 还是本地 SQLite 用户表（false）。nocloud 曾把 server.json 写成 false，
+/// 导致「联网模式」也无法云端登录。
+///
+/// 范式/EEG 是否上云仍由 [AppOfflineMode.allowParadigmCloudUpload] 等业务闸门控制。
+void applySdkRemoteAuthForMode(AppNetworkMode mode) {
+  final needRemoteAuth = mode == AppNetworkMode.online ||
+      mode == AppNetworkMode.localDeferred;
+  AppConfig.instance.isSyncToRemote = needRemoteAuth;
+  print(
+    '🌐 [Main] AppConfig.isSyncToRemote=$needRemoteAuth '
+    '(mode=${mode.title})',
+  );
+}
+
+Future<bool> _loginCloud({
+  int maxRetries = 3,
+  AppNetworkMode? forMode,
+}) async {
+  final mode = forMode ?? AppOfflineMode.instance.mode;
+  applySdkRemoteAuthForMode(mode);
+  if (!AppConfig.instance.isSyncToRemote) {
+    print('📴 [Main] 当前模式不需要云端登录，跳过');
+    return false;
+  }
+
+  // 已登录则直接复用（避免 user_has_login）
+  final existing = await UserCtl.instance.currentUser();
+  if (existing.result == true && existing.data != null) {
+    print('✅ [Main] 已处于登录状态: ${existing.data}');
+    await EPStudioCtl.instance.operationCtl.initData(timeout: 10);
+    await EPStudioCtl.instance.supabaseCtl.init([SceneName.GENERAL]);
+    return true;
+  }
+
+  const delay = Duration(seconds: 2);
+  final logger = SDKLogger.instance;
+  for (var attempt = 1; attempt <= maxRetries; attempt++) {
+    final user = await UserCtl.instance.login('admin', '123456');
+    await EPStudioCtl.instance.operationCtl.initData(timeout: 10);
+    await EPStudioCtl.instance.supabaseCtl.init([SceneName.GENERAL]);
+    if (user.result) {
+      print('✅ [Main] 用户登录成功 (第 $attempt 次): ${user.data}');
+      logger.i('登陆成功: $user');
+      return true;
+    }
+    print(
+      '⚠️ [Main] 登录失败 (第 $attempt/$maxRetries 次): '
+      'code=${user.code} desc=${user.desc}',
+    );
+    // 若已有会话被标记为已登录，尝试当作成功
+    if (user.code.contains('user_has_login') ||
+        user.desc.contains('已登录') ||
+        user.desc.contains('has_login')) {
+      final cur = await UserCtl.instance.currentUser();
+      if (cur.result == true && cur.data != null) return true;
+    }
+    if (attempt < maxRetries) await Future.delayed(delay);
+  }
+  logger.e('登陆失败，已重试 $maxRetries 次');
+  return false;
+}
+
+/// 「无 WiFi 本地」：有网则软登录并推送未同步被试（失败不影响启动）。
+Future<void> _softSyncLocalSubjects() async {
+  if (!AppOfflineMode.instance.allowSubjectCloudSync) return;
+  try {
+    final current = await UserCtl.instance.currentUser();
+    final loggedIn = current.result == true && current.data != null;
+    if (!loggedIn) {
+      final ok = await _loginCloud(maxRetries: 1);
+      if (!ok) {
+        print('📴 [Main] 无 WiFi 本地：暂无网络/登录，被试同步稍后重试');
+        return;
+      }
+    }
+    final n = await LocalSubjectStore.instance.syncPendingToCloud();
+    if (n > 0) print('✅ [Main] 已同步 $n 名本地被试到云端');
+  } catch (e) {
+    print('⚠️ [Main] 被试软同步失败: $e');
+  }
+}
+
+/// 联网模式：清空本地缓存后从云端拉被试。返回加载条数；未登录返回 -1。
+Future<int> refreshCloudSubjectsIntoSdk() async {
+  GlobalStates.instance.guineaPig.clear();
+  GlobalStates.instance.guineaPigId = null;
+
+  final currentResult = await UserCtl.instance.currentUser();
+  final String teamId =
+      (currentResult.result == true && currentResult.data != null)
+          ? (currentResult.data as UserVO).teamId
+          : '';
+  if (teamId.isEmpty) {
+    print('⚠️ [Main] 云端被试刷新跳过：未登录或 teamId 为空');
+    return -1;
+  }
+
+  final supabaseGuineapigVO = SupabaseGuineapigVO();
+  final res = await EPStudioCtl.instance.supabaseCtl.dbListModel(
+    supabaseGuineapigVO,
+    (data) => SupabaseGuineapigVO.fromJson(data),
+    filter: (f) => f
+        .eq('team_id', teamId)
+        .eq('delete_flag', 0)
+        .order('update_time', ascending: false),
+    column:
+        'id,team_id,name,creator_id,gender,age,remark,meta_data,create_time,update_time',
+  );
+
+  if (!res.result) {
+    print('❌ [Main] 云端被试拉取失败: $res');
+    return 0;
+  }
+  final list = res.data;
+  if (list == null || list.isEmpty) {
+    print('⚠️ [Main] 云端被试列表为空');
+    return 0;
+  }
+  final source = <String, GuineaPig>{};
+  for (final value in list) {
+    final id = value.id;
+    if (id == null || id.isEmpty) continue;
+    source[id] = value.toGuineaPig();
+  }
+  GlobalStates.instance.guineaPig.addAll(source);
+  print('✅ [Main] 云端被试已加载: ${source.length}');
+  return source.length;
+}
+
 Future<void> main() async {
   // 临时绕过过期的服务器 SSL 证书，待服务器续签后删除此行
   HttpOverrides.global = _BypassCertHttpOverrides();
@@ -93,41 +225,27 @@ Future<void> main() async {
   await EPStudioCtl.instance.init();
   print('✅ [Main] EPStudioCtl 初始化完成');
 
-  final logger = SDKLogger.instance;
+  await AppOfflineMode.instance.load();
+  final mode = AppOfflineMode.instance.mode;
+  print('🌐 [Main] 联网模式: ${mode.title}');
+  // server.json 会被 init 读入；此处按当前模式覆盖，保证联网走 Supabase 登录
+  applySdkRemoteAuthForMode(mode);
 
-  if (AppOfflineMode.enabled) {
-    print('📴 [Main] nocloud 离线模式：跳过云端登录');
+  if (AppOfflineMode.instance.skipCloudLoginAtStartup) {
+    print('📴 [Main] ${mode.title}：跳过强制云端登录');
     try {
       await EPStudioCtl.instance.operationCtl.initData(timeout: 3);
     } catch (e) {
-      print('⚠️ [Main] operationCtl.initData 离线跳过: $e');
+      print('⚠️ [Main] operationCtl.initData 跳过: $e');
     }
     await LocalSubjectStore.instance.hydrateIntoSdkState();
     print('✅ [Main] 本地被试已加载 (${GlobalStates.instance.guineaPig.length})');
+    // 无 WiFi 本地：后台尝试同步被试（保密本地永不推云）
+    unawaited(_softSyncLocalSubjects());
   } else {
-    // 登录，最多重试 3 次（冷启动时 Supabase Auth 可能还未就绪）
-    const int maxLoginRetries = 3;
-    const Duration loginRetryDelay = Duration(seconds: 2);
-    bool loginSuccess = false;
-    for (int attempt = 1; attempt <= maxLoginRetries; attempt++) {
-      final user = await UserCtl.instance.login("admin", "123456");
-      await EPStudioCtl.instance.operationCtl.initData(timeout: 10);
-      await EPStudioCtl.instance.supabaseCtl.init([SceneName.GENERAL]);
-
-      if (user.result) {
-        print('✅ [Main] 用户登录成功 (第 $attempt 次): ${user.data}');
-        logger.i("登陆成功: $user");
-        loginSuccess = true;
-        break;
-      }
-      print('⚠️ [Main] 登录失败 (第 $attempt/$maxLoginRetries 次): $user');
-      if (attempt < maxLoginRetries) {
-        await Future.delayed(loginRetryDelay);
-      }
-    }
+    final loginSuccess = await _loginCloud();
     if (!loginSuccess) {
-      print('❌ [Main] 登录最终失败，将以未登录状态启动，患者数据不可用');
-      logger.e("登陆失败，已重试 $maxLoginRetries 次");
+      print('❌ [Main] 联网模式登录失败，将以未登录状态启动，患者数据不可用');
     }
   }
 
@@ -307,48 +425,46 @@ class _MainDashboardState extends State<MainDashboard> {
   @override
   void initState() {
     super.initState();
+    AppOfflineMode.instance.addListener(_onNetworkModeChanged);
     // 进入主界面时查询患者列表
     _fetchPatientList();
     initApplicationScene();
   }
 
+  @override
+  void dispose() {
+    AppOfflineMode.instance.removeListener(_onNetworkModeChanged);
+    super.dispose();
+  }
+
+  void _onNetworkModeChanged() {
+    if (!mounted) return;
+    setState(() {});
+    // 切到联网时，AdminPage 会先登录再 setMode；此处再拉一次云端档案。
+    _fetchPatientList();
+    initApplicationScene();
+  }
+
   initApplicationScene() async{
-    if (AppOfflineMode.enabled) return;
+    if (!AppOfflineMode.instance.allowParadigmCloudUpload) return;
     await EPStudioCtl.instance.supabaseCtl.init([SceneName.EEG]);
   }
 
   // 查询患者列表
   void _fetchPatientList() async {
-    if (AppOfflineMode.enabled) {
+    if (AppOfflineMode.instance.useLocalSubjects) {
       await LocalSubjectStore.instance.hydrateIntoSdkState();
+      unawaited(_softSyncLocalSubjects());
       if (mounted) setState(() {});
       return;
     }
-    // 调用与 patient.dart 中相同的逻辑获取患者列表
-    SupabaseGuineapigVO supabaseGuineapigVO = SupabaseGuineapigVO();
-    var currentResult = await UserCtl.instance.currentUser();
-    final String teamId = (currentResult != null && currentResult.result == true && currentResult.data != null)
-        ? (currentResult.data as UserVO).teamId
-        : "";
-    if (teamId.isEmpty) return;
-
-    var res = await EPStudioCtl.instance.supabaseCtl.dbListModel(
-      supabaseGuineapigVO,
-      (data) => SupabaseGuineapigVO.fromJson(data),
-      filter: (f) => f
-          .eq("team_id", teamId)
-          .eq("delete_flag", 0)
-          .order("update_time", ascending: false),
-      column: "id,team_id,name,creator_id,gender,age,remark,meta_data"
-    );
-
-    if (res.result) {
-      var configSchemeList = res.data;
-      if (configSchemeList != null && configSchemeList.isNotEmpty) {
-        var source = configSchemeList.asMap().map((key, value) => MapEntry(value.id!, value.toGuineaPig()));
-        GlobalStates.instance.guineaPig.addAll(source);
-      }
+    final n = await refreshCloudSubjectsIntoSdk();
+    if (n < 0 && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('尚未登录云端，无法加载被试档案')),
+      );
     }
+    if (mounted) setState(() {});
   }
 
   // 页面列表
@@ -382,6 +498,14 @@ class _MainDashboardState extends State<MainDashboard> {
     // 从 GlobalStates 获取患者列表
     var guineaPigMap = GlobalStates.instance.guineaPig;
     List<dynamic> allPatients = guineaPigMap.values.toList();
+    // 新建档案优先：按 createTime / updateTime 降序
+    allPatients.sort((a, b) {
+      final ac = (a.createTime ?? a.updateTime ?? '').toString();
+      final bc = (b.createTime ?? b.updateTime ?? '').toString();
+      final byTime = bc.compareTo(ac);
+      if (byTime != 0) return byTime;
+      return (b.name ?? '').toString().compareTo((a.name ?? '').toString());
+    });
 
     // 临时变量存储选中的患者
     Patient? selectedPatient = _currentPatient;
@@ -571,7 +695,7 @@ class _MainDashboardState extends State<MainDashboard> {
   }
 
   void setCurrentPatient(Patient? patient) {
-    if (AppOfflineMode.enabled) {
+    if (AppOfflineMode.instance.useLocalSubjects) {
       LocalSubjectStore.instance.selectCurrent(patient?.id);
     } else {
       GuineaPigCtl.instance.setCurrentGuineaPigCache(patient?.id);
@@ -635,6 +759,26 @@ class _MainDashboardState extends State<MainDashboard> {
                       Text(
                         pageTitles[_selectedIndex],
                         style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800, color: AppColors.textMain, letterSpacing: -1),
+                      ),
+                      const SizedBox(width: 12),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppOfflineMode.instance.mode == AppNetworkMode.online
+                              ? AppColors.primaryBlue.withOpacity(0.12)
+                              : Colors.orange.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          AppOfflineMode.instance.bannerLabel,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppOfflineMode.instance.mode == AppNetworkMode.online
+                                ? AppColors.primaryBlue
+                                : Colors.orange.shade800,
+                          ),
+                        ),
                       ),
                       const Spacer(),
                       // 患者显示胶囊
@@ -1377,6 +1521,34 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
         ),
 
         const SizedBox(height: 32),
+        const Text("NETWORK", style: TextStyle(color: AppColors.textSub, fontWeight: FontWeight.bold, fontSize: 12, letterSpacing: 1.5)),
+        const SizedBox(height: 12),
+        Container(
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.withOpacity(0.1))),
+          child: Column(
+            children: [
+              _buildSettingItem(
+                icon: CupertinoIcons.wifi,
+                title: "联网模式",
+                value: AppOfflineMode.instance.mode.title,
+                isFirst: true,
+                context: context,
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(56, 0, 20, 16),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    AppOfflineMode.instance.mode.subtitle,
+                    style: const TextStyle(fontSize: 12, color: AppColors.textSub, height: 1.35),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 32),
         const Text("DATA EXPORT", style: TextStyle(color: AppColors.textSub, fontWeight: FontWeight.bold, fontSize: 12, letterSpacing: 1.5)),
         const SizedBox(height: 12),
 
@@ -1409,6 +1581,85 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
     );
   }
 
+  Future<void> _showNetworkModePicker() async {
+    final current = AppOfflineMode.instance.mode;
+    final picked = await showDialog<AppNetworkMode>(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          title: const Text('选择联网模式'),
+          content: SizedBox(
+            width: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: AppNetworkMode.values.map((m) {
+                final selected = m == current;
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    selected ? CupertinoIcons.checkmark_circle_fill : CupertinoIcons.circle,
+                    color: selected ? AppColors.primaryBlue : Colors.grey,
+                  ),
+                  title: Text(m.title, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text(m.subtitle, style: const TextStyle(fontSize: 12)),
+                  onTap: () => Navigator.pop(ctx, m),
+                );
+              }).toList(),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
+          ],
+        );
+      },
+    );
+    if (picked == null || picked == current || !mounted) return;
+
+    EasyLoading.show(status: '切换模式…');
+    try {
+      if (picked == AppNetworkMode.online) {
+        // 先按目标模式打开 SDK 远程鉴权，再登录，再持久化模式 / 拉档
+        final ok = await _loginCloud(forMode: picked);
+        if (!ok) {
+          applySdkRemoteAuthForMode(current);
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  '云端登录失败，仍保持原模式。请确认网络后重试（需走 Supabase 鉴权）',
+                ),
+              ),
+            );
+          }
+          return;
+        }
+        await AppOfflineMode.instance.setMode(picked);
+        await EPStudioCtl.instance.supabaseCtl.init([SceneName.EEG]);
+        final n = await refreshCloudSubjectsIntoSdk();
+        if (mounted && n >= 0) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('已切换为「${picked.title}」，加载云端被试 $n 人')),
+          );
+        }
+      } else {
+        await AppOfflineMode.instance.setMode(picked);
+        applySdkRemoteAuthForMode(picked);
+        await LocalSubjectStore.instance.hydrateIntoSdkState();
+        if (picked == AppNetworkMode.localDeferred) {
+          await _softSyncLocalSubjects();
+        }
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('已切换为「${picked.title}」')),
+          );
+        }
+      }
+      if (mounted) setState(() {});
+    } finally {
+      if (EasyLoading.isShow) EasyLoading.dismiss();
+    }
+  }
+
   Widget _buildSettingItem({
     required IconData icon,
     required String title,
@@ -1429,7 +1680,9 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
         ],
       ),
       onTap: (){
-        if (title == "Task Settings") {
+        if (title == "联网模式") {
+          _showNetworkModePicker();
+        } else if (title == "Task Settings") {
           context.push("/task_settings");
         } else if (title == "数据管理") {
           context.push("/session_data_manager");
@@ -1438,6 +1691,13 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
           // 从 GlobalStates 获取患者列表
           var guineaPigMap = GlobalStates.instance.guineaPig;
           List<dynamic> patients = guineaPigMap.values.toList();
+          patients.sort((a, b) {
+            final ac = (a.createTime ?? a.updateTime ?? '').toString();
+            final bc = (b.createTime ?? b.updateTime ?? '').toString();
+            final byTime = bc.compareTo(ac);
+            if (byTime != 0) return byTime;
+            return (b.name ?? '').toString().compareTo((a.name ?? '').toString());
+          });
 
           showDialog(
             context: context,
