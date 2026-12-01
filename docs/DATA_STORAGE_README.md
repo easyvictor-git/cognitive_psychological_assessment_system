@@ -49,6 +49,10 @@
 ├── sst_behavioral_records/<epochMs>.json
 ├── fear_image_records/<epochMs>.json
 ├── …（其它范式 *_behavioral_records/）
+├── lead_off_records/<measurementId>.json        ← 每次阻抗检测（含失败/重测）
+├── combo_battery_records/<comboSessionId>.json  ← 整套组合总清单
+├── phq9_behavioral_records/<reportId>.json      ← RXWK PHQ-9 全部回答与报告
+├── gad7_behavioral_records/<reportId>.json      ← RXWK GAD-7 全部回答与报告
 ├── eeg_session_index/<sessionId>.json   ← 数据管理用 EEG 路径索引
 └── session_exports/…                   ← 用户导出的数据包
 
@@ -178,8 +182,21 @@ PAL 2.1 的云端 `trialsData` 同步包含 `summary`、`stageAttempts`、`trial
 | Raven | 2.1.0 / 3 | 每题保存完整 `itemSpecification`（矩阵格、选项、规则、答案）；ERP 默认锁定矩阵 `stimulusOnset` |
 | Go/No-Go | 2.0 / 2 | 固定 onset 间隔；实际刺激 onset/offset、实际可见时长、Go/No-Go 显式结局、反应数、计划/实际 SOA、阶段 markers 与 schedule seed |
 | CGT | 2.1 / 3 | 颜色决策、逐档下注与结果阶段 onset；8×9 区块、token box、概率/下注/积分上下文、区块低积分终止记录与全部 phase markers |
+| Dot-Probe | 2.0 / 2 | 实际词对/探针 onset 与 offset、固定词对 ID/类别/刺激集版本；乳腺专项另存四种效价的注意偏向汇总 |
+| IGT | 2.0 / 2 | 每次选择的牌堆内抽取序号、收益/损失/净变化、实际反馈 onset/offset 与反馈阶段 markers；经典收益协议 ID |
+| 个体化脑电校准 | pilot 1.0.0 / 2 | 固定180秒时间表；阶段 instruction/animation/action onset，以及逐次动作、放松、眼动/头动方向提示 marker；保存组合会话、相机、设备与陀螺仪元数据 |
+| LeadOff | 1.0.0 / 1 | 每次检测的流程位置、开始/结束、设备、五个 sensing 通道与 REF 的状态/阻抗 kΩ、100/200 kΩ分档、是否允许继续；失败和重测也分别保存 |
+| 综合评估总清单 | 1.0.0 / 1 | `comboSessionId`、计划顺序、已完成子项（含子范式 session/local record/EEG manifests）、全部 LeadOff 测量与 completed/aborted 状态 |
 
 `phaseMarkers[]` 的统一结构为 `{phase, onsetMs, meta?}`。`onsetMs` 是 Unix epoch 毫秒；`meta` 保存该事件发生时的条件快照，不能用 session 结束时的最终状态反推。
+
+### 5.5 RXWK 量表统一归档（2026-11-03）
+
+PHQ-9 与 GAD-7 在 RXWK 组合中先写入 `phq9_behavioral_records/<reportId>.json`、`gad7_behavioral_records/<reportId>.json`，再允许完成当前项目。完整载荷包含 `report`、`answers`、`question_scores`、`answer_timestamps`、`trial_data` 和 `session_meta`；逐题记录含题号、题干、选项文字、分数和答题时间。两类量表不单独生成 EEG block。
+
+两目录已纳入 `SessionDataCatalog`。数据管理页选择 RXWK 总清单导出时，会自动带上同 `comboSessionId` 的量表和范式；每个量表包另外生成 `report_<PHQ9|GAD7>.json`、`report_<PHQ9|GAD7>.txt`，PDF 报告入口生成量表专用 1 页报告。
+
+旧 RXWK 量表从总清单 `manifest.completedItems` 只读恢复。优先使用已有独立量表文件，恢复记录不回写历史清单、不自动上传；`recoveredFrom` 明确标识来源，未知开始时间与独立同步状态保留空值。详细路径见 [RXWK_BREAST_STUDY_PRESET_README.md](RXWK_BREAST_STUDY_PRESET_README.md)。
 
 ---
 
@@ -194,6 +211,7 @@ PAL 2.1 的云端 `trialsData` 同步包含 `summary`、`stageAttempts`、`trial
 | Stroop / N-back / WCST / MOT / … | `<PARADIGM>_<被试姓名>.json`（如 `STROOP_张三.json`） |
 | EEG 基线 | `<paradigmCode>_<被试姓名>.json`（如 `EEG_EyesClosed_张三.json`） |
 | 眼电校准 | `EOG_CALIB_<被试姓名>.json` |
+| 个体化脑电校准 | `EEG_PERSONAL_CALIB_<被试姓名>.json` |
 
 **云端不会自动包含这些 JSON**：SDK 在 `stopRecord()` 时扫描并上传录制目录内已有文件；行为学副本与会话汇总写在 stop **之后**，仅供平板本地离线对齐。
 
@@ -236,6 +254,10 @@ PAL 2.1 的云端 `trialsData` 同步包含 `summary`、`stageAttempts`、`trial
 | `SWM` | `swm_behavioral_records` |
 | `RAVEN` | `raven_behavioral_records` |
 | `EOG_CALIB` | `eog_calib_behavioral_records` |
+| `EEG_PERSONAL_CALIB` | `personal_eeg_calib_behavioral_records` |
+| `LEADOFF` | `lead_off_records`（不对应连续 EEG block） |
+| `COGNITIVE_BATTERY` | `combo_battery_records`（组合索引，不重复存子范式原始数据） |
+| `PHQ9` / `GAD7` | `phq9_behavioral_records` / `gad7_behavioral_records`（RXWK 量表科研镜像） |
 | `FLANKER` / `DMS` / `DOTPROBE` / `IGT` / `TMT` / `RT` / `SOC` / `MOTOR` | 对应 `*_behavioral_records` |
 | `EEG_EyesClosed` / `EEG_EyesOpen` / `EEG_CornerSaccade` | `eeg_baseline_records`（云端 `paradigm_name` 为三选一，不是 `EEGBASELINE`） |
 
@@ -245,10 +267,14 @@ PAL 2.1 的云端 `trialsData` 同步包含 `summary`、`stageAttempts`、`trial
 |---|---|---|
 | SST | `1.1` | — |
 | FearImage | `1.0` | — |
-| Stroop / N-back / GoNoGo / WCST / MOT | `2.0` | `2` |
+| Stroop / N-back / GoNoGo / WCST / MOT / Dot-Probe / IGT | `2.0` | `2` |
 | PAL / RVP / CGT / Raven | `2.1` / `2.1.0` | `3` |
 | SWM | `2.2` | `2` |
 | EOG_CALIB | `1.0.0` | `1` |
+| EEG_PERSONAL_CALIB | `1.0.0-pilot` | `2` |
+| LEADOFF | `1.0.0` | `1` |
+| COGNITIVE_BATTERY | `1.0.0` | `1` |
+| PHQ9 / GAD7（RXWK 科研镜像） | `1.0.0` | `1` |
 | EEG 基线 | `1.0` | — |
 
 #### `trials_data` 形态（不要假定全是 SST 的 `summary`）
@@ -263,12 +289,37 @@ PAL 2.1 的云端 `trialsData` 同步包含 `summary`、`stageAttempts`、`trial
 | RVP / Raven / 多数 1.x | 多为 `trials` + `meta`（汇总进 `meta`） |
 | EEG 基线 | `segments` + `meta`（**不是** `trials`） |
 | EOG_CALIB | `segments` + `phaseMarkers` + `meta` |
+| EEG_PERSONAL_CALIB | `phases` + `events` + `aborted` + `meta` |
+| LEADOFF | `measurement` + `meta` |
+| COGNITIVE_BATTERY | `plannedItems` + `completedItems` + `leadOffMeasurements` + `status` + `meta` |
+| PHQ9 / GAD7 | `report` + `answers` + `questionScores` + `answerTimestamps` + `trials` + `meta` |
+
+RXWK 量表的原临床报告仍保存于 `t_evaluation_records.report_data`；`t_behavioral_records` 中的 PHQ9/GAD7 是组合科研导出镜像，按 `meta.comboSessionId` 与范式统一聚合。两通道分别记录同步结果，临床报告上云成功不代表科研镜像已上云。保密/无 WiFi 本地模式不上传这两个 RXWK 通道。
 
 `trials_data.meta` 可含：
 
 - `startTime` / `endTime`（Unix ms）
 - `eegSessionId`、`eegTotalBlocks`
 - `eegBlockManifests[]`（各 Block 的 `storageFolder` / `cloudStoragePrefix`；**云端匹配 EEG 的首选依据**）
+- 组合运行的数据还含统一 `comboProtocolId` / `comboProtocolName` / `comboSessionId`；第三方脚本用 `comboSessionId` 聚合同一套流程。
+
+### 7.1.1 六院/高原研究组合与 LeadOff 的关联字段
+
+每次 `LEADOFF.trials_data.measurement` 均记录：
+
+- `sequenceIndex`、`checkpointId`、`checkpointLabel`；
+- `beforeItemIndex`、`beforeParadigmCode`：在第几个项目/范式前检测；
+- `overlapContext`：`calibration_instruction`（校准说明页首检）、`tutorial_then_teaching_video`（说明页起跑并贯穿教学视频；脚本应兼容旧值 `teaching_video` / `paradigm_tutorial`）、或 `standalone`；
+- `startedAtMs`、`endedAtMs`、`durationMs`；
+- `devices[].channels[]`，其中 `impedanceKOhm` 是数值，`rawValue` 保留 SDK 原值；列表含五个 sensing 通道及 `REF`；
+- `quality=good|warning|critical|unavailable|error` 与 `canContinue`；判定为全部通道（含 REF）≤100 kΩ 为 good，最大值 100–200 kΩ 为 warning，任一值 >200 kΩ、饱和或缺失为 critical。
+
+`COGNITIVE_BATTERY` 是下载入口：先读取它的 `comboSessionId` 和计划清单，再下载所有 `trials_data.meta.comboSessionId` 相同的子范式、静息、校准和 LeadOff 行。LeadOff 本身会临时停采，**没有** `eegBlockManifests`；其它正式记录必须有 manifest，缺失时才使用时间邻近回退。
+
+正式研究组合协议 ID：六院为 `combo_sixth_hospital_battery`；高原测评为
+`combo_high_altitude_battery`；记忆与决策为
+`combo_memory_decision_eeg_battery`；乳腺 RXWK 为
+`combo_rxwk_breast_study`。各自预期子项与时间口径见对应组合预设文档。
 
 PAL 2.1 额外写入：`summary`、`stageAttempts[]`、`trials[]`。
 
@@ -435,4 +486,5 @@ Mock EEG 由 `GlobalState` 生成，**不等于** 真实 996 Hz；仅用于 UI/�
 | [PARADIGM_COPY_CHECKLIST.md](PARADIGM_COPY_CHECKLIST.md) | 新范式复制一页清单 |
 | [EEG_TRIAL_ALIGNMENT_README.md](EEG_TRIAL_ALIGNMENT_README.md) | JSON+CSV 对齐、多 Block 索引 |
 | [CLOUD_DATA_DOWNLOAD.md](CLOUD_DATA_DOWNLOAD.md) | 云端批处理拉取协议（脚本） |
+| [SIXTH_HOSPITAL_DATA_PIPELINE.md](SIXTH_HOSPITAL_DATA_PIPELINE.md) | 六院整套组合的聚合键、预期数据、下载与质控契约 |
 | [SST_TRIAL_README.md](SST_TRIAL_README.md) | SST trial 时序与补偿 |

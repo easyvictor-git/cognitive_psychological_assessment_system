@@ -6,7 +6,6 @@ import 'package:cognitive_psychological_assessment_system/Enums/Game/game.dart';
 import 'package:cognitive_psychological_assessment_system/Enums/Scale/scale.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/widgets.dart';
 import '../../Components/IconColorPickerDialog/icon_color_picker_dialog.dart';
 import '../../Model/combo_config_model.dart';
 
@@ -18,7 +17,8 @@ class ComboAssessmentConfigPage extends StatefulWidget {
   const ComboAssessmentConfigPage({super.key});
 
   @override
-  State<ComboAssessmentConfigPage> createState() => _ComboAssessmentConfigPageState();
+  State<ComboAssessmentConfigPage> createState() =>
+      _ComboAssessmentConfigPageState();
 }
 
 class _ComboAssessmentConfigPageState extends State<ComboAssessmentConfigPage> {
@@ -47,7 +47,8 @@ class _ComboAssessmentConfigPageState extends State<ComboAssessmentConfigPage> {
   @override
   Widget build(BuildContext context) {
     final filteredList = _comboTests
-        .where((item) => item.title.toLowerCase().contains(_searchQuery.toLowerCase()))
+        .where((item) =>
+            item.title.toLowerCase().contains(_searchQuery.toLowerCase()))
         .toList();
 
     return Padding(
@@ -73,7 +74,11 @@ class _ComboAssessmentConfigPageState extends State<ComboAssessmentConfigPage> {
                     child: TextField(
                       onChanged: (val) => setState(() => _searchQuery = val),
                       decoration: const InputDecoration(
-                        prefixIcon: Icon(Icons.search, color: Colors.grey, size: 24,),
+                        prefixIcon: Icon(
+                          Icons.search,
+                          color: Colors.grey,
+                          size: 24,
+                        ),
                         hintText: "搜索评估方案...",
                         border: InputBorder.none,
                         isDense: true,
@@ -81,7 +86,9 @@ class _ComboAssessmentConfigPageState extends State<ComboAssessmentConfigPage> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 12,),
+                const SizedBox(
+                  width: 12,
+                ),
                 ElevatedButton.icon(
                   onPressed: () async {
                     // 新增评估方案
@@ -111,46 +118,48 @@ class _ComboAssessmentConfigPageState extends State<ComboAssessmentConfigPage> {
               ],
             ),
           ),
-          const SizedBox(height: 20,),
+          const SizedBox(
+            height: 20,
+          ),
           Expanded(
             child: filteredList.isEmpty
                 ? const Center(
-              child: Text(
-                "没有找到匹配的评估方案",
-                style: TextStyle(color: Colors.grey),
-              ),
-            )
+                    child: Text(
+                      "没有找到匹配的评估方案",
+                      style: TextStyle(color: Colors.grey),
+                    ),
+                  )
                 : ListView.separated(
-              padding: const EdgeInsets.all(0),
-              itemCount: filteredList.length,
-              separatorBuilder: (c, i) => const SizedBox(height: 10),
-              itemBuilder: (context, index) {
-                final item = filteredList[index];
-                return Dismissible(
-                  key: Key(item.id),
-                  direction: DismissDirection.endToStart,
-                  confirmDismiss: (d) async {
-                    // 检查是否为默认方案，默认不可删除
-                    if (item.isPreset) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('默认方案不可删除')),
+                    padding: const EdgeInsets.all(0),
+                    itemCount: filteredList.length,
+                    separatorBuilder: (c, i) => const SizedBox(height: 10),
+                    itemBuilder: (context, index) {
+                      final item = filteredList[index];
+                      return Dismissible(
+                        key: Key(item.id),
+                        direction: DismissDirection.endToStart,
+                        confirmDismiss: (d) async {
+                          // 检查是否为默认方案，默认不可删除
+                          if (item.isPreset) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('默认方案不可删除')),
+                            );
+                            return false;
+                          }
+                          return await _showDeleteDialog(
+                            context,
+                            "评估方案",
+                            item.title,
+                          );
+                        },
+                        onDismissed: (d) {
+                          _deleteConfig(item);
+                        },
+                        background: _buildDismissBackground(),
+                        child: _buildAssessmentItem(item, context),
                       );
-                      return false;
-                    }
-                    return await _showDeleteDialog(
-                      context,
-                      "评估方案",
-                      item.title,
-                    );
-                  },
-                  onDismissed: (d) {
-                    _deleteConfig(item);
-                  },
-                  background: _buildDismissBackground(),
-                  child: _buildAssessmentItem(item, context),
-                );
-              },
-            ),
+                    },
+                  ),
           )
         ],
       ),
@@ -164,12 +173,6 @@ class _ComboAssessmentConfigPageState extends State<ComboAssessmentConfigPage> {
 
     return GestureDetector(
       onTap: () async {
-        if (item.isPreset) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('默认方案不可编辑')),
-          );
-          return;
-        }
         final result = await Navigator.push(
           context,
           MaterialPageRoute(
@@ -246,7 +249,7 @@ class _ComboAssessmentConfigPageState extends State<ComboAssessmentConfigPage> {
             ),
             // 统计信息
             Expanded(
-              flex: 2,
+              flex: 3,
               child: Row(
                 children: [
                   _buildTag("量表 $scaleCount"),
@@ -257,32 +260,68 @@ class _ComboAssessmentConfigPageState extends State<ComboAssessmentConfigPage> {
             ),
             // 开关状态
             Expanded(
-              flex: 2,
+              flex: 3,
               child: Row(
                 children: [
                   Icon(
-                    item.enableLeadOff ? Icons.check_circle : Icons.radio_button_unchecked,
+                    item.enableLeadOff
+                        ? Icons.check_circle
+                        : Icons.radio_button_unchecked,
                     size: 16,
                     color: item.enableLeadOff ? Colors.green : Colors.grey,
                   ),
                   const SizedBox(width: 4),
-                  const Text("阻抗", style: TextStyle(fontSize: 12, color: Colors.grey)),
+                  const Text("阻抗",
+                      style: TextStyle(fontSize: 12, color: Colors.grey)),
                   const SizedBox(width: 12),
                   Icon(
-                    item.enableRestingCollection ? Icons.check_circle : Icons.radio_button_unchecked,
+                    item.enablePersonalEegCalibration
+                        ? Icons.check_circle
+                        : Icons.radio_button_unchecked,
                     size: 16,
-                    color: item.enableRestingCollection ? Colors.green : Colors.grey,
+                    color: item.enablePersonalEegCalibration
+                        ? Colors.green
+                        : Colors.grey,
                   ),
                   const SizedBox(width: 4),
-                  const Text("静息", style: TextStyle(fontSize: 12, color: Colors.grey)),
+                  const Text("校准",
+                      style: TextStyle(fontSize: 12, color: Colors.grey)),
                   const SizedBox(width: 12),
                   Icon(
-                    item.autoGenerateReport ? Icons.check_circle : Icons.radio_button_unchecked,
+                    item.enableVideoRecording
+                        ? Icons.videocam
+                        : Icons.videocam_off_outlined,
+                    size: 16,
+                    color:
+                        item.enableVideoRecording ? Colors.green : Colors.grey,
+                  ),
+                  const SizedBox(width: 4),
+                  const Text("视频",
+                      style: TextStyle(fontSize: 12, color: Colors.grey)),
+                  const SizedBox(width: 12),
+                  Icon(
+                    item.enableRestingCollection
+                        ? Icons.check_circle
+                        : Icons.radio_button_unchecked,
+                    size: 16,
+                    color: item.enableRestingCollection
+                        ? Colors.green
+                        : Colors.grey,
+                  ),
+                  const SizedBox(width: 4),
+                  const Text("静息",
+                      style: TextStyle(fontSize: 12, color: Colors.grey)),
+                  const SizedBox(width: 12),
+                  Icon(
+                    item.autoGenerateReport
+                        ? Icons.check_circle
+                        : Icons.radio_button_unchecked,
                     size: 16,
                     color: item.autoGenerateReport ? Colors.green : Colors.grey,
                   ),
                   const SizedBox(width: 4),
-                  const Text("报告", style: TextStyle(fontSize: 12, color: Colors.grey)),
+                  const Text("报告",
+                      style: TextStyle(fontSize: 12, color: Colors.grey)),
                 ],
               ),
             ),
@@ -321,7 +360,8 @@ class _ComboAssessmentConfigPageState extends State<ComboAssessmentConfigPage> {
     );
   }
 
-  Future<bool?> _showDeleteDialog(BuildContext context, String type, String name) {
+  Future<bool?> _showDeleteDialog(
+      BuildContext context, String type, String name) {
     return showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -353,7 +393,8 @@ class ComboAssessmentEditPage extends StatefulWidget {
   const ComboAssessmentEditPage({super.key, this.comboData});
 
   @override
-  State<ComboAssessmentEditPage> createState() => _ComboAssessmentEditPageState();
+  State<ComboAssessmentEditPage> createState() =>
+      _ComboAssessmentEditPageState();
 }
 
 class _ComboAssessmentEditPageState extends State<ComboAssessmentEditPage> {
@@ -543,7 +584,7 @@ class _ComboAssessmentEditPageState extends State<ComboAssessmentEditPage> {
     if (_comboData.skipParameterConfig &&
         _comboData.estimatedMinutes != null &&
         _comboData.estimatedMinutes! > 0) {
-      return _comboData.estimatedMinutes!;
+      return _comboData.displayDurationMinutes;
     }
     int total = 0;
     for (var item in _selectedItems) {
@@ -553,7 +594,7 @@ class _ComboAssessmentEditPageState extends State<ComboAssessmentEditPage> {
         total += item.duration;
       }
     }
-    return total;
+    return total + (_comboData.enablePersonalEegCalibration ? 3 : 0);
   }
 
   @override
@@ -570,7 +611,9 @@ class _ComboAssessmentEditPageState extends State<ComboAssessmentEditPage> {
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
-          widget.comboData == null ? "新增评估方案" : "编辑评估方案",
+          widget.comboData == null
+              ? "新增评估方案"
+              : (_comboData.isPreset ? "评估方案运行设置" : "编辑评估方案"),
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         centerTitle: true,
@@ -580,8 +623,11 @@ class _ComboAssessmentEditPageState extends State<ComboAssessmentEditPage> {
             child: TextButton(
               onPressed: _saveAssessment,
               child: Text(
-                widget.comboData == null ? "新增保存" : "编辑保存",
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                widget.comboData == null
+                    ? "新增保存"
+                    : (_comboData.isPreset ? "保存运行设置" : "编辑保存"),
+                style:
+                    const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               ),
             ),
           )
@@ -620,8 +666,10 @@ class _ComboAssessmentEditPageState extends State<ComboAssessmentEditPage> {
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: IconButton(
-                          icon: Icon(_comboData.icon, size: 40, color: _comboData.color),
-                          onPressed: _showIconColorPicker,
+                          icon: Icon(_comboData.icon,
+                              size: 40, color: _comboData.color),
+                          onPressed:
+                              _comboData.isPreset ? null : _showIconColorPicker,
                           padding: EdgeInsets.zero,
                           tooltip: '点击更换图标与颜色',
                           splashRadius: 40,
@@ -630,16 +678,20 @@ class _ComboAssessmentEditPageState extends State<ComboAssessmentEditPage> {
                       const SizedBox(height: 16),
                       TextField(
                         controller: _nameController,
+                        readOnly: _comboData.isPreset,
                         textAlign: TextAlign.center,
                         maxLines: 2,
-                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                            fontSize: 20, fontWeight: FontWeight.bold),
                         decoration: const InputDecoration(
                           fillColor: Colors.transparent,
                           border: InputBorder.none,
                           hintText: "输入评估方案名称",
                         ),
                       ),
-                      Text("ID: ${_comboData.id}", style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                      Text("ID: ${_comboData.id}",
+                          style: const TextStyle(
+                              fontSize: 12, color: Colors.grey)),
                       const SizedBox(height: 20),
 
                       // 统计面板
@@ -653,9 +705,15 @@ class _ComboAssessmentEditPageState extends State<ComboAssessmentEditPage> {
                           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                           children: [
                             _buildStatItem("$scaleCount", "量表"),
-                            Container(width: 1, height: 24, color: Colors.grey.shade300),
+                            Container(
+                                width: 1,
+                                height: 24,
+                                color: Colors.grey.shade300),
                             _buildStatItem("$gameCount", "游戏"),
-                            Container(width: 1, height: 24, color: Colors.grey.shade300),
+                            Container(
+                                width: 1,
+                                height: 24,
+                                color: Colors.grey.shade300),
                             _buildStatItem("约 $_totalDuration min", "总时长"),
                           ],
                         ),
@@ -663,15 +721,43 @@ class _ComboAssessmentEditPageState extends State<ComboAssessmentEditPage> {
                       const SizedBox(height: 24),
 
                       // 开关配置
-                      _buildSwitchItem("阻抗检测", _comboData.enableLeadOff, (v) {
+                      _buildSwitchItem(
+                          "开始说明时首检阻抗（必检门槛）", _comboData.enableLeadOff, (v) {
                         setState(() => _comboData.enableLeadOff = v);
                       }),
                       const SizedBox(height: 12),
-                      _buildSwitchItem("静息采集", _comboData.enableRestingCollection, (v) {
+                      _buildSwitchItem("180秒个体化脑电校准",
+                          _comboData.enablePersonalEegCalibration, (v) {
+                        setState(
+                            () => _comboData.enablePersonalEegCalibration = v);
+                      }),
+                      const SizedBox(height: 12),
+                      _buildSwitchItem(
+                          "同步前置摄像头视频（仅本地）", _comboData.enableVideoRecording,
+                          (v) {
+                        setState(() => _comboData.enableVideoRecording = v);
+                      }),
+                      const SizedBox(height: 12),
+                      _buildSwitchItem(
+                          "说明页起跑、贯穿教学视频复测阻抗",
+                          _comboData.enableInterleavedLeadOff,
+                          (v) {
+                        setState(() => _comboData.enableInterleavedLeadOff = v);
+                      }),
+                      const SizedBox(height: 12),
+                      _buildSwitchItem(
+                          "全部任务后单独复测阻抗（额外占时）", _comboData.enablePostLeadOff,
+                          (v) {
+                        setState(() => _comboData.enablePostLeadOff = v);
+                      }),
+                      const SizedBox(height: 12),
+                      _buildSwitchItem(
+                          "静息采集", _comboData.enableRestingCollection, (v) {
                         setState(() => _comboData.enableRestingCollection = v);
                       }),
                       const SizedBox(height: 12),
-                      _buildSwitchItem("自动生成报告", _comboData.autoGenerateReport, (v) {
+                      _buildSwitchItem("自动生成报告", _comboData.autoGenerateReport,
+                          (v) {
                         setState(() => _comboData.autoGenerateReport = v);
                       }),
                       const SizedBox(height: 24),
@@ -682,6 +768,7 @@ class _ComboAssessmentEditPageState extends State<ComboAssessmentEditPage> {
                       ),
                       TextField(
                         controller: _descController,
+                        readOnly: _comboData.isPreset,
                         maxLines: 4,
                         style: const TextStyle(fontSize: 13, height: 1.4),
                       ),
@@ -702,13 +789,21 @@ class _ComboAssessmentEditPageState extends State<ComboAssessmentEditPage> {
                     children: [
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: const [
-                          Text("评估内容序列", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                          Text("长按拖拽调整顺序，点击删除移除项目", style: TextStyle(fontSize: 12, color: Colors.grey)),
+                        children: [
+                          const Text("评估内容序列",
+                              style: TextStyle(
+                                  fontSize: 18, fontWeight: FontWeight.bold)),
+                          Text(
+                            _comboData.isPreset
+                                ? "预设方案的项目和顺序固定；运行前置项可在左侧调整"
+                                : "长按拖拽调整顺序，点击删除移除项目",
+                            style: const TextStyle(
+                                fontSize: 12, color: Colors.grey),
+                          ),
                         ],
                       ),
                       ElevatedButton.icon(
-                        onPressed: _showAddDialog,
+                        onPressed: _comboData.isPreset ? null : _showAddDialog,
                         icon: const Icon(Icons.add, size: 18),
                         label: const Text("添加评估项目"),
                         style: ElevatedButton.styleFrom(
@@ -720,24 +815,24 @@ class _ComboAssessmentEditPageState extends State<ComboAssessmentEditPage> {
                     ],
                   ),
                   const SizedBox(height: 16),
-
                   Expanded(
                     child: _selectedItems.isEmpty
                         ? _buildEmptyState()
                         : ReorderableListView.builder(
-                      buildDefaultDragHandles: false,
-                      padding: const EdgeInsets.only(bottom: 24),
-                      onReorder: _onReorder,
-                      itemCount: _selectedItems.length,
-                      itemBuilder: (context, index) {
-                        final item = _selectedItems[index];
-                        return Container(
-                          key: ValueKey(item.toString()),
-                          margin: const EdgeInsets.only(bottom: 12),
-                          child: _buildItemCard(item, index),
-                        );
-                      },
-                    ),
+                            buildDefaultDragHandles: false,
+                            padding: const EdgeInsets.only(bottom: 24),
+                            onReorder:
+                                _comboData.isPreset ? (_, __) {} : _onReorder,
+                            itemCount: _selectedItems.length,
+                            itemBuilder: (context, index) {
+                              final item = _selectedItems[index];
+                              return Container(
+                                key: ValueKey(item.toString()),
+                                margin: const EdgeInsets.only(bottom: 12),
+                                child: _buildItemCard(item, index),
+                              );
+                            },
+                          ),
                   ),
                 ],
               ),
@@ -775,6 +870,7 @@ class _ComboAssessmentEditPageState extends State<ComboAssessmentEditPage> {
         children: [
           ReorderableDragStartListener(
             index: index,
+            enabled: !_comboData.isPreset,
             child: Container(
               width: 44,
               height: 80,
@@ -785,15 +881,24 @@ class _ComboAssessmentEditPageState extends State<ComboAssessmentEditPage> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text("0${index + 1}", style: const TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.bold)),
+                  Text("0${index + 1}",
+                      style: const TextStyle(
+                          fontSize: 10,
+                          color: Colors.grey,
+                          fontWeight: FontWeight.bold)),
                   const SizedBox(height: 4),
-                  const Icon(Icons.drag_indicator, color: Colors.grey, size: 20),
+                  Icon(
+                    _comboData.isPreset
+                        ? Icons.lock_outline
+                        : Icons.drag_indicator,
+                    color: Colors.grey,
+                    size: 20,
+                  ),
                 ],
               ),
             ),
           ),
           const SizedBox(width: 12),
-
           Container(
             width: 48,
             height: 48,
@@ -804,22 +909,25 @@ class _ComboAssessmentEditPageState extends State<ComboAssessmentEditPage> {
             child: Icon(icon, size: 24, color: color),
           ),
           const SizedBox(width: 16),
-
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                Text(title,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, fontSize: 16)),
                 const SizedBox(height: 4),
-                Text(subTitle, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                Text(subTitle,
+                    style: const TextStyle(fontSize: 12, color: Colors.grey)),
               ],
             ),
           ),
-
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
-              color: isScale ? Colors.blue.withOpacity(0.1) : Colors.green.withOpacity(0.1),
+              color: isScale
+                  ? Colors.blue.withOpacity(0.1)
+                  : Colors.green.withOpacity(0.1),
               borderRadius: BorderRadius.circular(4),
             ),
             child: Text(
@@ -832,11 +940,12 @@ class _ComboAssessmentEditPageState extends State<ComboAssessmentEditPage> {
             ),
           ),
           const SizedBox(width: 12),
-
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
-              color: isScale ? Colors.blue.withOpacity(0.1) : Colors.green.withOpacity(0.1),
+              color: isScale
+                  ? Colors.blue.withOpacity(0.1)
+                  : Colors.green.withOpacity(0.1),
               borderRadius: BorderRadius.circular(4),
             ),
             child: Text(
@@ -849,10 +958,10 @@ class _ComboAssessmentEditPageState extends State<ComboAssessmentEditPage> {
             ),
           ),
           const SizedBox(width: 12),
-
           IconButton(
-            icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 20),
-            onPressed: () => _removeItem(index),
+            icon: const Icon(Icons.delete_outline,
+                color: Colors.redAccent, size: 20),
+            onPressed: _comboData.isPreset ? null : () => _removeItem(index),
           ),
           const SizedBox(width: 8),
         ],
@@ -897,10 +1006,10 @@ class _ComboAssessmentEditPageState extends State<ComboAssessmentEditPage> {
   }
 
   Widget _buildSwitchItem(
-      String label,
-      bool value,
-      Function(bool) onChanged,
-      ) {
+    String label,
+    bool value,
+    Function(bool) onChanged,
+  ) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -968,7 +1077,8 @@ class _AddItemDialogState extends State<_AddItemDialog> {
 
     if (_searchQuery.isNotEmpty) {
       items = items.where((item) {
-        final title = item is Scale ? item.title : (item is Game ? item.title : '');
+        final title =
+            item is Scale ? item.title : (item is Game ? item.title : '');
         return title.toLowerCase().contains(_searchQuery.toLowerCase());
       }).toList();
     }
@@ -1012,75 +1122,88 @@ class _AddItemDialogState extends State<_AddItemDialog> {
               ),
             ),
             const SizedBox(height: 12),
-
             Expanded(
               child: _filteredItems.isEmpty
                   ? Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.search_off, size: 48, color: Colors.grey.shade300),
-                    const SizedBox(height: 8),
-                    Text(
-                      _searchQuery.isNotEmpty ? "没有找到匹配的项目" : "所有项目已添加",
-                      style: TextStyle(color: Colors.grey.shade400, fontSize: 14),
-                    ),
-                  ],
-                ),
-              )
-                  : ListView.builder(
-                itemCount: _filteredItems.length,
-                itemBuilder: (ctx, idx) {
-                  final item = _filteredItems[idx];
-                  final isScale = item is Scale;
-                  final title = isScale ? item.title : (item as Game).title;
-                  final subTitle = isScale ? item.subTitle : (item as Game).subTitle;
-                  final icon = isScale ? item.icon : item.icon;
-                  final color = isScale ? item.color : item.color;
-                  final duration = isScale ? item.duration : (item as Game).duration;
-                  final isSelected = _selected.contains(item);
-
-                  return CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: isSelected,
-                    activeColor: isScale ? const Color(0xFF007AFF) : const Color(0xFF34C759),
-                    title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                    subtitle: Row(
-                      mainAxisAlignment: MainAxisAlignment.start,
-                      children: [
-                        Text(subTitle),
-                        const SizedBox(width: 20,),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Colors.grey[100],
-                            borderRadius: BorderRadius.circular(20),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.search_off,
+                              size: 48, color: Colors.grey.shade300),
+                          const SizedBox(height: 8),
+                          Text(
+                            _searchQuery.isNotEmpty ? "没有找到匹配的项目" : "所有项目已添加",
+                            style: TextStyle(
+                                color: Colors.grey.shade400, fontSize: 14),
                           ),
-                          child: Text(
-                            "约 ${duration}min",
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.grey,
-                            ),
-                          ),
-                        )
-                      ],
-                    ),
-                    secondary: Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: color.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(6),
+                        ],
                       ),
-                      child: Icon(icon, size: 18, color: color),
+                    )
+                  : ListView.builder(
+                      itemCount: _filteredItems.length,
+                      itemBuilder: (ctx, idx) {
+                        final item = _filteredItems[idx];
+                        final isScale = item is Scale;
+                        final title =
+                            isScale ? item.title : (item as Game).title;
+                        final subTitle =
+                            isScale ? item.subTitle : (item as Game).subTitle;
+                        final icon = isScale ? item.icon : item.icon;
+                        final color = isScale ? item.color : item.color;
+                        final duration =
+                            isScale ? item.duration : (item as Game).duration;
+                        final isSelected = _selected.contains(item);
+
+                        return CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
+                          value: isSelected,
+                          activeColor: isScale
+                              ? const Color(0xFF007AFF)
+                              : const Color(0xFF34C759),
+                          title: Text(title,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.bold, fontSize: 15)),
+                          subtitle: Row(
+                            mainAxisAlignment: MainAxisAlignment.start,
+                            children: [
+                              Text(subTitle),
+                              const SizedBox(
+                                width: 20,
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: Colors.grey[100],
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  "约 ${duration}min",
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.grey,
+                                  ),
+                                ),
+                              )
+                            ],
+                          ),
+                          secondary: Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: color.withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Icon(icon, size: 18, color: color),
+                          ),
+                          onChanged: (v) => setState(
+                            () => v == true
+                                ? _selected.add(item)
+                                : _selected.remove(item),
+                          ),
+                        );
+                      },
                     ),
-                    onChanged: (v) => setState(
-                          () => v == true ? _selected.add(item) : _selected.remove(item),
-                    ),
-                  );
-                },
-              ),
             ),
           ],
         ),
@@ -1094,9 +1217,9 @@ class _AddItemDialogState extends State<_AddItemDialog> {
           onPressed: _selected.isEmpty
               ? null
               : () {
-            widget.onConfirm(_selected);
-            Navigator.pop(context);
-          },
+                  widget.onConfirm(_selected);
+                  Navigator.pop(context);
+                },
           style: ElevatedButton.styleFrom(
             backgroundColor: const Color(0xFF007AFF),
             foregroundColor: Colors.white,
@@ -1118,24 +1241,25 @@ class _AddItemDialogState extends State<_AddItemDialog> {
         ),
       ),
       selected: isSelected,
-      onSelected: (selected) => setState(() => _filterType = selected ? type : null),
+      onSelected: (selected) =>
+          setState(() => _filterType = selected ? type : null),
       selectedColor: type == 'scale'
           ? Colors.blue.withOpacity(0.15)
           : type == 'game'
-          ? Colors.green.withOpacity(0.15)
-          : Colors.grey.withOpacity(0.15),
+              ? Colors.green.withOpacity(0.15)
+              : Colors.grey.withOpacity(0.15),
       backgroundColor: const Color(0xFFF2F2F7),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: isSelected
             ? BorderSide(
-          color: type == 'scale'
-              ? Colors.blue
-              : type == 'game'
-              ? Colors.green
-              : Colors.grey,
-          width: 1.5,
-        )
+                color: type == 'scale'
+                    ? Colors.blue
+                    : type == 'game'
+                        ? Colors.green
+                        : Colors.grey,
+                width: 1.5,
+              )
             : BorderSide.none,
       ),
     );

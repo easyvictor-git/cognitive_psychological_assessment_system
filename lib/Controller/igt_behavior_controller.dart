@@ -28,7 +28,11 @@ class IgtTrialData {
   final int netChange;
   final int balanceAfter;
   final double penaltyClarity;
+  final int rewardAmount;
+  final int penaltyAmount;
+  final int deckDrawIndex;
   final int? choiceOnset;
+  final int? feedbackOnset;
   final int? feedbackEnd;
   final List<IgtPhaseMarker> phaseMarkers;
 
@@ -41,7 +45,11 @@ class IgtTrialData {
     required this.netChange,
     required this.balanceAfter,
     required this.penaltyClarity,
+    this.rewardAmount = 0,
+    this.penaltyAmount = 0,
+    this.deckDrawIndex = 0,
     this.choiceOnset,
+    this.feedbackOnset,
     this.feedbackEnd,
     this.phaseMarkers = const [],
   });
@@ -55,7 +63,11 @@ class IgtTrialData {
         'netChange': netChange,
         'balanceAfter': balanceAfter,
         'penaltyClarity': penaltyClarity,
+        'rewardAmount': rewardAmount,
+        'penaltyAmount': penaltyAmount,
+        'deckDrawIndex': deckDrawIndex,
         if (choiceOnset != null) 'choiceOnset': choiceOnset,
+        if (feedbackOnset != null) 'feedbackOnset': feedbackOnset,
         if (feedbackEnd != null) 'feedbackEnd': feedbackEnd,
         'phaseMarkers': phaseMarkers.map((m) => m.toJson()).toList(),
         'paradigmFamily': 'IGT',
@@ -91,7 +103,8 @@ class IgtReportData {
 }
 
 class IgtBehaviorController {
-  static final IgtBehaviorController _instance = IgtBehaviorController._internal();
+  static final IgtBehaviorController _instance =
+      IgtBehaviorController._internal();
   factory IgtBehaviorController() => _instance;
   IgtBehaviorController._internal();
 
@@ -99,7 +112,8 @@ class IgtBehaviorController {
   static const _cloudTableName = 't_behavioral_records';
 
   Future<String> _dir() async {
-    final d = Directory('${(await getApplicationDocumentsDirectory()).path}/$_tableName');
+    final d = Directory(
+        '${(await getApplicationDocumentsDirectory()).path}/$_tableName');
     if (!await d.exists()) await d.create(recursive: true);
     return d.path;
   }
@@ -137,9 +151,12 @@ class IgtBehaviorController {
       final path = '$recordingFolderPath/IGT_$safeName.json';
       await File(path).writeAsString(jsonEncode({
         'paradigm': 'IGT',
-        'version': '1.0',
+        'version': '2.0',
         'subject': patientName,
-        'meta': {...report.sessionMeta, if (eegSessionMeta != null) ...eegSessionMeta},
+        'meta': {
+          ...report.sessionMeta,
+          if (eegSessionMeta != null) ...eegSessionMeta
+        },
         'trials': report.trials.map((t) => t.toJson()).toList(),
       }));
       return path;
@@ -148,19 +165,21 @@ class IgtBehaviorController {
     }
   }
 
-  Future<bool> uploadToCloud(String localId, {Map<String, dynamic>? eegSessionMeta}) async {
+  Future<bool> uploadToCloud(String localId,
+      {Map<String, dynamic>? eegSessionMeta}) async {
     if (!AppOfflineMode.allowCloudUpload) return true; // online mode only
     try {
       final file = File('${await _dir()}/$localId.json');
       if (!await file.exists()) return false;
-      final localData = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+      final localData =
+          jsonDecode(await file.readAsString()) as Map<String, dynamic>;
       final result = await EPStudioCtl.instance.supabaseCtl.dbInsert(
         _cloudTableName,
         {
           'subjectId': localData['guinea_pig_id']?.toString() ?? '',
           'sessionId': localData['session_id']?.toString() ?? '',
           'paradigmName': 'IGT',
-          'paradigmVersion': '1.0',
+          'paradigmVersion': '2.0',
           'trialsData': {
             'meta': {
               ...?localData['session_meta'] as Map<String, dynamic>?,
@@ -172,7 +191,8 @@ class IgtBehaviorController {
         },
       );
       if (result.result) {
-        final updated = Map<String, dynamic>.from(localData)..['sync_status'] = 1;
+        final updated = Map<String, dynamic>.from(localData)
+          ..['sync_status'] = 1;
         await file.writeAsString(jsonEncode(updated));
         return true;
       }

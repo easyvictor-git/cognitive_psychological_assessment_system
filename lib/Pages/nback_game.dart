@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 
 import '../Colors/app_style.dart';
 import '../Common/Utils/paradigm_eeg_session_tracker.dart';
+import '../Common/Utils/paradigm_game_helpers.dart';
 import '../Common/Utils/paradigm_tutorial_copy.dart';
 import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
@@ -513,6 +514,7 @@ class NbackTutorialView extends StatelessWidget {
   final void Function(Map<String, dynamic> data)? onCompleted;
   final String? teachingVideoAsset;
   final String? startButtonLabel;
+  final bool previewOnly;
 
   const NbackTutorialView({
     super.key,
@@ -521,12 +523,15 @@ class NbackTutorialView extends StatelessWidget {
     this.onCompleted,
     this.teachingVideoAsset,
     this.startButtonLabel,
+    this.previewOnly = false,
   });
 
   Future<void> _start(BuildContext context) async {
     await startParadigmFromTutorial(
       context,
       teachingVideoAsset: teachingVideoAsset,
+      previewOnly: previewOnly,
+      onPreviewCompleted: onCompleted,
       gamePage: NbackGameEngine(
         config: config,
         isInComboMode: isInComboMode,
@@ -537,6 +542,8 @@ class NbackTutorialView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hasVideo =
+        teachingVideoAsset != null && teachingVideoAsset!.isNotEmpty;
     final levels = config.resolveDifficultyLevels();
     final matchRules = ParadigmTutorialCopy.nbackMatchRules(
       levels: levels,
@@ -545,25 +552,30 @@ class NbackTutorialView extends StatelessWidget {
     );
     return ParadigmTutorialPage(
       title: '字母记忆匹配',
-      subtitle: '看屏幕中央的字母，只在符合规则时按【匹配】，不要抢按。',
+      subtitle: hasVideo ? '看中央字母，符合规则时按【匹配】。' : '看屏幕中央的字母，只在符合规则时按【匹配】，不要抢按。',
       automaticallyImplyLeading: !isInComboMode,
-      startButtonLabel: startButtonLabel ??
-          (isInComboMode ? '进入范式练习和范式' : '开始测评'),
-      steps: [
-        '开始前先看清规则（不同段落规则可能不同）。',
-        '中间会出现「+」，请盯住它，不要眨眼乱动。',
-        '随后出现一个大写英文字母，约 ${ParadigmTutorialCopy.durationMs(config.stimulusDisplayMs)} 后消失。',
-        ...matchRules,
-        ParadigmTutorialCopy.respondWithin(config.responseWindowMs),
-        if (config.enablePractice) '练习阶段会提示对错，帮助熟悉【匹配】键；正式测试一般不再提示。',
-        ParadigmTutorialCopy.practiceThenFormal(
-          enablePractice: config.enablePractice,
-          practiceCount: config.practiceTrials,
-          formalCount: config.formalTrialCount,
-        ),
-        ParadigmTutorialCopy.sessionSegments(config.totalBlocks),
-      ],
-      tip: '只用一只手操作即可；字母都是大写，没有小写。',
+      startButtonLabel:
+          startButtonLabel ?? (isInComboMode ? '进入范式练习和范式' : '开始测评'),
+      deferLeadOffGateToVideo: hasVideo,
+      steps: hasVideo
+          ? ParadigmTutorialCopy.stepsWithTeachingVideo(const [
+              '每段开始前会提示本段规则（如与上几格字母相同）。',
+              '符合规则时按【匹配】，否则不要按；先做练习再正式测试。',
+            ])
+          : [
+              '开始前先看清规则（不同段落规则可能不同）。',
+              '随后出现一个大写英文字母，约 ${ParadigmTutorialCopy.durationMs(config.stimulusDisplayMs)} 后消失。',
+              ...matchRules,
+              ParadigmTutorialCopy.respondWithin(config.responseWindowMs),
+              if (config.enablePractice) '练习阶段会提示对错，帮助熟悉【匹配】键；正式测试一般不再提示。',
+              ParadigmTutorialCopy.practiceThenFormal(
+                enablePractice: config.enablePractice,
+                practiceCount: config.practiceTrials,
+                formalCount: config.formalTrialCount,
+              ),
+              ParadigmTutorialCopy.sessionSegments(config.totalBlocks),
+            ],
+      tip: hasVideo ? null : '只用一只手操作即可；字母都是大写，没有小写。',
       onStart: _start,
     );
   }
@@ -573,7 +585,7 @@ class NbackTutorialView extends StatelessWidget {
 // 游戏引擎
 // =============================================================================
 
-enum _NbackPhase { fixation, stimulus, respond, iti, blockRest }
+enum _NbackPhase { levelCue, fixation, stimulus, respond, iti, blockRest }
 
 class NbackGameEngine extends StatefulWidget {
   final NbackTaskConfig config;
@@ -609,6 +621,8 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
   Timer? _phaseTimer;
   Timer? _hideStimulusTimer;
   String? _itiFeedback;
+  String? _levelCueTitle;
+  String? _levelCueBody;
 
   double _frameCompensationMs = 16.67;
   int _lastRecordedFormalBlock = 0;
@@ -706,7 +720,17 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
           spec.blockIndex > prev.blockIndex) {
         await _onFormalBlockBoundary(prev.blockIndex);
       }
+      if (!_isRunning || !mounted) return;
+      final levelChanged = prev.nLevel != spec.nLevel;
+      final phaseChanged = prev.isPractice != spec.isPractice;
+      if (levelChanged || phaseChanged) {
+        await _showLevelCue(spec,
+            enteringFormal: phaseChanged && !spec.isPractice);
+      }
+    } else {
+      await _showLevelCue(spec, enteringFormal: false);
     }
+    if (!_isRunning || !mounted) return;
 
     _currentSpec = spec;
     _fixationOnset = null;
@@ -715,10 +739,42 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
     _responseOnset = null;
     _soaFromPreviousMs = null;
     _hasResponded = false;
+    _itiFeedback = null;
     _enterFixation();
   }
 
+  Future<void> _showLevelCue(
+    NbackTrialSpec spec, {
+    required bool enteringFormal,
+  }) async {
+    ParadigmGameHelpers.dismissPracticeFeedback();
+    final target = widget.config.zeroBackTargetLetter.trim().toUpperCase();
+    final rule = switch (spec.nLevel) {
+      0 => '看到字母「$target」就按【匹配】',
+      1 => '与「上一个」字母相同就按【匹配】',
+      2 => '与「上上个」字母相同就按【匹配】',
+      _ => '与往前第 ${spec.nLevel} 个字母相同就按【匹配】',
+    };
+    final title = enteringFormal
+        ? '正式测试 · ${spec.nLevel}-back'
+        : (spec.isPractice
+            ? '练习 · ${spec.nLevel}-back'
+            : '进入 ${spec.nLevel}-back');
+    _phaseTimer?.cancel();
+    _hideStimulusTimer?.cancel();
+    if (!mounted) return;
+    setState(() {
+      _phase = _NbackPhase.levelCue;
+      _currentSpec = spec;
+      _levelCueTitle = title;
+      _levelCueBody = rule;
+      _itiFeedback = null;
+    });
+    await Future.delayed(const Duration(milliseconds: 2000));
+  }
+
   void _enterFixation() {
+    ParadigmGameHelpers.dismissPracticeFeedback();
     _phaseTimer?.cancel();
     _hideStimulusTimer?.cancel();
     setState(() => _phase = _NbackPhase.fixation);
@@ -782,9 +838,10 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
   void _finalizeTrial(
       {required bool userResponded, required bool fromTimeout}) {
     final spec = _currentSpec!;
-    final isTarget = spec.nLevel == 0
-        ? spec.letter == widget.config.zeroBackTargetLetter
-        : spec.isTarget;
+    final targetLetter =
+        widget.config.zeroBackTargetLetter.trim().toUpperCase();
+    final letter = spec.letter.trim().toUpperCase();
+    final isTarget = spec.nLevel == 0 ? letter == targetLetter : spec.isTarget;
     final isCorrect = isTarget == userResponded;
     final trialEnd = DateTime.now();
     final actualOffset = _stimulusOffsetTime ?? trialEnd;
@@ -903,8 +960,16 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
   void _enterIti() {
     _hideStimulusTimer?.cancel();
     setState(() => _phase = _NbackPhase.iti);
-    _phaseTimer =
-        Timer(Duration(milliseconds: widget.config.isiDurationMs), () {
+    final isi = widget.config.isiDurationMs;
+    // 反馈只保留可读时长，避免长 ISI 时字还挂在屏上进下一题。
+    final fbHoldMs = (isi * 0.55).round().clamp(350, 750);
+    if ((_itiFeedback?.isNotEmpty ?? false) && fbHoldMs < isi) {
+      Timer(Duration(milliseconds: fbHoldMs), () {
+        if (!mounted || _phase != _NbackPhase.iti) return;
+        setState(() => _itiFeedback = null);
+      });
+    }
+    _phaseTimer = Timer(Duration(milliseconds: isi), () {
       _itiFeedback = null;
       if (_isRunning) _beginTrial();
     });
@@ -959,8 +1024,7 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
     final recordingPath = GlobalStates.instance.currentRecord?.storagePath;
     await RecordManager.instance.safeStopRecord();
     await Future.delayed(const Duration(milliseconds: 500));
-    EasyLoading.show(
-        status: widget.isInComboMode ? '保存数据中...' : '报告生成中...');
+    EasyLoading.show(status: widget.isInComboMode ? '保存数据中...' : '报告生成中...');
 
     final report = _buildReport();
     final eegBlocks = ParadigmEegSessionTracker.instance.blocks
@@ -970,10 +1034,11 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
     final patientId = report.guineaPigId;
     final eegMeta =
         ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
+    String? localRecordId;
 
     if (patientId != null && patientId.isNotEmpty) {
       ParadigmEegSessionTracker.instance.setBehavioralRecordId(report.recordId);
-      final localId = await _controller.saveToLocal(report);
+      localRecordId = await _controller.saveToLocal(report);
       if (recordingPath != null && patientName != null) {
         await ParadigmEegSessionTracker.instance
             .writeSessionManifestTo(recordingPath);
@@ -984,7 +1049,7 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
           eegSessionMeta: eegMeta,
         );
       }
-      await _controller.uploadToCloud(localId, eegSessionMeta: eegMeta);
+      await _controller.uploadToCloud(localRecordId, eegSessionMeta: eegMeta);
     }
 
     ParadigmDisplayEegResult? eegResult;
@@ -1018,6 +1083,9 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
             : 'N/A';
         final data = <String, dynamic>{
           'paradigmId': 'nback',
+          'sessionId': report.sessionId,
+          'localRecordId': localRecordId,
+          'eegBlockManifests': eegMeta['eegBlockManifests'],
           'name': 'N-Back 工作记忆',
           'totalTrials': report.formalTrials,
           'accuracy': overallAccuracy,
@@ -1096,25 +1164,14 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
     );
   }
 
-  /// 固定尺寸锚点：注视「+」与字母共用同一几何中心，避免阶段切换时布局跳动。
+  /// 固定尺寸锚点：字母居中；注视/ISI 阶段不显示十字（仅空屏等待）。
   Widget _buildAnchoredStimulus(BuildContext context, NbackTrialSpec? spec) {
-    const fixationColor = Colors.black54;
     const fg = AppStyle.textMain;
     final letterSize = _stimulusFontSize(context);
     final slotSize = letterSize * 1.15;
 
     Widget? content;
-    if (_phase == _NbackPhase.fixation || _phase == _NbackPhase.iti) {
-      content = const Text(
-        '+',
-        style: TextStyle(
-          color: fixationColor,
-          fontSize: 56,
-          fontWeight: FontWeight.w300,
-          height: 1,
-        ),
-      );
-    } else if (_phase == _NbackPhase.stimulus && spec != null) {
+    if (_phase == _NbackPhase.stimulus && spec != null) {
       content = Text(
         spec.letter,
         style: TextStyle(
@@ -1150,6 +1207,42 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
       );
     }
 
+    if (_phase == _NbackPhase.levelCue) {
+      return Scaffold(
+        backgroundColor: _stageBg,
+        appBar: _buildStageAppBar(spec),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _levelCueTitle ?? '',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.bold,
+                    color: AppStyle.textMain,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  _levelCueBody ?? '',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    height: 1.4,
+                    color: AppStyle.textMain,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     return PopScope(
       canPop: false,
       child: Scaffold(
@@ -1166,14 +1259,17 @@ class _NbackGameEngineState extends State<NbackGameEngine> {
                 Positioned(
                   left: 24,
                   right: 24,
-                  bottom: 88,
-                  child: Text(
-                    _itiFeedback!,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: AppStyle.textMain,
+                  top: 12,
+                  child: SafeArea(
+                    bottom: false,
+                    child: Text(
+                      _itiFeedback!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: AppStyle.textMain,
+                      ),
                     ),
                   ),
                 ),

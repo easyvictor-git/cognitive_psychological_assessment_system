@@ -45,7 +45,8 @@ class _IgtConfigViewState extends State<IgtConfigView> {
   }
 
   Future<void> _loadParams() async {
-    final m = await GlobalState.getInstance().loadGameParams(_paramsKey, _config.toJson());
+    final m = await GlobalState.getInstance()
+        .loadGameParams(_paramsKey, _config.toJson());
     if (!mounted) return;
     setState(() => _config.applyPreset(IgtTaskConfig.fromJson(m)));
   }
@@ -67,9 +68,12 @@ class _IgtConfigViewState extends State<IgtConfigView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(_config.presetLabel.isEmpty ? '自定义' : _config.presetLabel,
+                  Text(
+                      _config.presetLabel.isEmpty ? '自定义' : _config.presetLabel,
                       style: const TextStyle(fontWeight: FontWeight.bold)),
-                  Text(_config.scheduleSummary, style: const TextStyle(color: AppStyle.textSub, height: 1.4)),
+                  Text(_config.scheduleSummary,
+                      style: const TextStyle(
+                          color: AppStyle.textSub, height: 1.4)),
                 ],
               ),
             ),
@@ -80,12 +84,14 @@ class _IgtConfigViewState extends State<IgtConfigView> {
                   .map((p) => FilterChip(
                         label: Text(p.presetLabel),
                         selected: _config.presetLabel == p.presetLabel,
-                        onSelected: (_) => setState(() => _config.applyPreset(p)),
+                        onSelected: (_) =>
+                            setState(() => _config.applyPreset(p)),
                       ))
                   .toList(),
             ),
             ExpansionTile(
-              title: const Text('选择与 Block', style: TextStyle(fontWeight: FontWeight.bold)),
+              title: const Text('选择与 Block',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
               initiallyExpanded: true,
               children: [
                 paradigmConfigIntSlider(
@@ -123,7 +129,8 @@ class _IgtConfigViewState extends State<IgtConfigView> {
               ],
             ),
             ExpansionTile(
-              title: const Text('练习', style: TextStyle(fontWeight: FontWeight.bold)),
+              title: const Text('练习',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
               children: [
                 SwitchListTile(
                   title: const Text('启用练习'),
@@ -156,7 +163,8 @@ class _IgtConfigViewState extends State<IgtConfigView> {
               height: 52,
               child: ElevatedButton(
                 onPressed: () async {
-                  await GlobalState.getInstance().saveGameParams(_paramsKey, _config.toJson());
+                  await GlobalState.getInstance()
+                      .saveGameParams(_paramsKey, _config.toJson());
                   if (!context.mounted) return;
                   if (fromSetting) {
                     context.pop();
@@ -164,7 +172,9 @@ class _IgtConfigViewState extends State<IgtConfigView> {
                     context.push('/igt_tutorial_view', extra: _config);
                   }
                 },
-                style: ElevatedButton.styleFrom(backgroundColor: AppStyle.primaryBlue, foregroundColor: Colors.white),
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: AppStyle.primaryBlue,
+                    foregroundColor: Colors.white),
                 child: Text(fromSetting ? '保存配置' : '下一步：说明'),
               ),
             ),
@@ -177,22 +187,52 @@ class _IgtConfigViewState extends State<IgtConfigView> {
 
 class IgtTutorialView extends StatelessWidget {
   final IgtTaskConfig config;
-  const IgtTutorialView({super.key, required this.config});
+  final bool isInComboMode;
+  final void Function(Map<String, dynamic> data)? onCompleted;
+  final String? teachingVideoAsset;
+  final String? startButtonLabel;
+  final bool previewOnly;
+  const IgtTutorialView({
+    super.key,
+    required this.config,
+    this.isInComboMode = false,
+    this.onCompleted,
+    this.teachingVideoAsset,
+    this.startButtonLabel,
+    this.previewOnly = false,
+  });
 
   Future<void> _start(BuildContext context) async {
-    await startParadigmFromTutorial(context, gamePage: IgtGameEngine(config: config));
+    await startParadigmFromTutorial(
+      context,
+      gamePage: IgtGameEngine(
+        config: config,
+        isInComboMode: isInComboMode,
+        onCompleted: onCompleted,
+        teachingMaterialId: teachingVideoAsset == null
+            ? 'igt_text_neutral_v1'
+            : 'igt_video_rule_disclosure_v1',
+      ),
+      teachingVideoAsset: teachingVideoAsset,
+      previewOnly: previewOnly,
+      onPreviewCompleted: onCompleted,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return ParadigmTutorialPage(
+      automaticallyImplyLeading: !isInComboMode,
+      startButtonLabel: startButtonLabel ??
+          (teachingVideoAsset == null ? '进入范式练习和范式' : '进入教学视频'),
       title: '爱荷华赌博',
       subtitle: '反复从四副牌里选一副，有的牌长期更划算，有的短期诱人但长期吃亏。',
       steps: [
         '屏幕上有 A、B、C、D 四副牌，每次请选其中一副。',
         '选完后会显示你赢或输了多少「游戏币」，余额会更新。',
         '规则不会提前告诉你，只能通过多次选择慢慢摸索。',
-        '起始有 ${config.startingMoney} 游戏币，共进行约 ${config.formalChoiceCount} 次选择，结束时余额越高越好。',
+        '起始有 ${config.startingMoney} 游戏币，结束时余额越高越好。',
+        if (config.hideFormalProgress) '任务会连续进行多次选择，达到预定次数后自动结束。',
         '没有「撤销」：选完就进入下一次。',
       ],
       tip: '不要只盯最近一次输赢，留意哪副牌长期更稳。',
@@ -203,7 +243,16 @@ class IgtTutorialView extends StatelessWidget {
 
 class IgtGameEngine extends StatefulWidget {
   final IgtTaskConfig config;
-  const IgtGameEngine({super.key, required this.config});
+  final bool isInComboMode;
+  final void Function(Map<String, dynamic> data)? onCompleted;
+  final String teachingMaterialId;
+  const IgtGameEngine({
+    super.key,
+    required this.config,
+    this.isInComboMode = false,
+    this.onCompleted,
+    this.teachingMaterialId = 'igt_text_neutral_v1',
+  });
 
   @override
   State<IgtGameEngine> createState() => _IgtGameEngineState();
@@ -220,6 +269,8 @@ class _IgtGameEngineState extends State<IgtGameEngine> {
   final IgtBehaviorController _controller = IgtBehaviorController();
   DateTime? _sessionStart;
   final _rng = Random();
+  final Map<String, int> _deckDrawCounts = {'A': 0, 'B': 0, 'C': 0, 'D': 0};
+  bool _acceptingChoice = true;
 
   @override
   void initState() {
@@ -238,28 +289,51 @@ class _IgtGameEngineState extends State<IgtGameEngine> {
   IgtChoiceSpec? get _currentSpec =>
       _scheduleIndex < _schedule.length ? _schedule[_scheduleIndex] : null;
 
-  void _onDeckTap(String deckId) {
-    if (!_isRunning || _scheduleIndex >= _schedule.length) return;
+  Future<void> _onDeckTap(String deckId) async {
+    if (!_isRunning || !_acceptingChoice || _scheduleIndex >= _schedule.length)
+      return;
+    final deckDrawIndex = _deckDrawCounts[deckId] ?? 0;
+    if (widget.config.useClassicPayoffSchedule &&
+        deckDrawIndex >= widget.config.maxDrawsPerDeck) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('这副牌已经抽完，请选择其他牌堆')),
+      );
+      return;
+    }
+    _acceptingChoice = false;
     final spec = _schedule[_scheduleIndex];
     final choiceOnset = DateTime.now().millisecondsSinceEpoch;
     final isBad = deckId == 'A' || deckId == 'B';
     final clarity = spec.penaltyClarity;
-    final winBase = isBad ? widget.config.baseWinBad : widget.config.baseWinGood;
-    final winAmount = winBase + (_rng.nextInt(10) - 5);
+    var winAmount = 0;
     var punishAmount = 0;
-    if (_rng.nextDouble() < widget.config.punishProbability) {
-      if (isBad) {
-        punishAmount = (winAmount * clarity * (0.8 + _rng.nextDouble() * 0.4)).round();
-      } else {
-        punishAmount = (winAmount * (0.2 + _rng.nextDouble())).round();
+    if (widget.config.useClassicPayoffSchedule) {
+      final payoff = widget.config.payoffForDeck(deckId, deckDrawIndex);
+      winAmount = payoff.reward;
+      punishAmount = payoff.penalty;
+    } else {
+      final winBase =
+          isBad ? widget.config.baseWinBad : widget.config.baseWinGood;
+      winAmount = winBase + (_rng.nextInt(10) - 5);
+      if (_rng.nextDouble() < widget.config.punishProbability) {
+        punishAmount = isBad
+            ? (winAmount * clarity * (0.8 + _rng.nextDouble() * 0.4)).round()
+            : (winAmount * (0.2 + _rng.nextDouble())).round();
       }
     }
     final net = winAmount - punishAmount;
+    _deckDrawCounts[deckId] = deckDrawIndex + 1;
     setState(() {
       _money += net;
-      _lastFeedback = net >= 0 ? '+$net' : '$net';
+      _lastFeedback = punishAmount > 0
+          ? '赢 +$winAmount　罚 -$punishAmount　净 ${net >= 0 ? "+$net" : net}'
+          : '赢 +$winAmount';
       _feedbackColor = net >= 0 ? Colors.green : Colors.red;
     });
+    await WidgetsBinding.instance.endOfFrame;
+    final feedbackOnset = DateTime.now().millisecondsSinceEpoch;
+    await Future.delayed(
+        Duration(milliseconds: widget.config.feedbackDurationMs));
     final feedbackEnd = DateTime.now().millisecondsSinceEpoch;
     _completed.add(IgtTrialData(
       trialIndex: _completed.length,
@@ -270,27 +344,49 @@ class _IgtGameEngineState extends State<IgtGameEngine> {
       netChange: net,
       balanceAfter: _money,
       penaltyClarity: clarity,
+      rewardAmount: winAmount,
+      penaltyAmount: punishAmount,
+      deckDrawIndex: deckDrawIndex + 1,
       choiceOnset: choiceOnset,
+      feedbackOnset: feedbackOnset,
       feedbackEnd: feedbackEnd,
       phaseMarkers: [
-        IgtPhaseMarker(phase: 'choice_onset', onsetMs: choiceOnset, meta: {'deck': deckId}),
-        IgtPhaseMarker(phase: 'feedback_end', onsetMs: feedbackEnd, meta: {'net': net}),
+        IgtPhaseMarker(
+            phase: 'choice_onset',
+            onsetMs: choiceOnset,
+            meta: {'deck': deckId}),
+        IgtPhaseMarker(
+            phase: 'reward_onset',
+            onsetMs: feedbackOnset,
+            meta: {'reward': winAmount}),
+        if (punishAmount > 0)
+          IgtPhaseMarker(
+              phase: 'penalty_onset',
+              onsetMs: feedbackOnset,
+              meta: {'penalty': punishAmount}),
+        IgtPhaseMarker(
+            phase: 'feedback_onset',
+            onsetMs: feedbackOnset,
+            meta: {'net': net}),
+        IgtPhaseMarker(
+            phase: 'feedback_end', onsetMs: feedbackEnd, meta: {'net': net}),
       ],
     ));
     _scheduleIndex++;
     if (_scheduleIndex >= _schedule.length) {
-      Future.delayed(const Duration(milliseconds: 800), () => _finishGame('完成所有选择'));
+      if (mounted) setState(() => _lastFeedback = null);
+      await _finishGame('完成所有选择');
       return;
     }
-    Future.delayed(const Duration(milliseconds: 800), () {
-      if (mounted) setState(() => _lastFeedback = null);
-    });
+    if (mounted) setState(() => _lastFeedback = null);
+    _acceptingChoice = true;
   }
 
   Future<void> _finishGame(String reason) async {
     if (!_isRunning) return;
     _isRunning = false;
-    await ParadigmEegSessionTracker.instance.recordBlockEndAndWriteManifest(blockIndex: widget.config.totalBlocks);
+    await ParadigmEegSessionTracker.instance
+        .recordBlockEndAndWriteManifest(blockIndex: widget.config.totalBlocks);
     final recordingPath = GlobalStates.instance.currentRecord?.storagePath;
     await RecordManager.instance.safeStopRecord();
     final startMs = _sessionStart!.millisecondsSinceEpoch;
@@ -305,22 +401,58 @@ class _IgtGameEngineState extends State<IgtGameEngine> {
       finalBalance: _money,
       badDeckChoices: trials.where((t) => t.isBadDeck).length,
       goodDeckChoices: trials.where((t) => !t.isBadDeck).length,
-      sessionMeta: {'presetLabel': widget.config.presetLabel, 'endReason': reason},
+      sessionMeta: {
+        'schemaVersion': 2,
+        'presetLabel': widget.config.presetLabel,
+        'endReason': reason,
+        'protocolId': widget.config.useClassicPayoffSchedule
+            ? 'igt_classic_10_card_schedule_repeated_v1'
+            : 'igt_legacy_random_penalty',
+        'teachingMaterialId': widget.teachingMaterialId,
+        'useClassicPayoffSchedule': widget.config.useClassicPayoffSchedule,
+        'feedbackDurationMs': widget.config.feedbackDurationMs,
+        'maxDrawsPerDeck': widget.config.maxDrawsPerDeck,
+      },
       trials: trials,
     );
     final eegBlocks = ParadigmEegSessionTracker.instance.blocks
         .map((block) => Map<String, dynamic>.from(block))
         .toList();
     final patientName = GuineaPigCtl.instance.getCurrentGuineaPig().data?.name;
-    final eegMeta = ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
+    final eegMeta =
+        ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
+    String? localRecordId;
     if (report.guineaPigId != null && report.guineaPigId!.isNotEmpty) {
       ParadigmEegSessionTracker.instance.setBehavioralRecordId(report.recordId);
-      final localId = await _controller.saveToLocal(report);
+      localRecordId = await _controller.saveToLocal(report);
       if (recordingPath != null && patientName != null) {
-        await ParadigmEegSessionTracker.instance.writeSessionManifestTo(recordingPath);
-        await _controller.saveToRecordingFolder(report, recordingPath, patientName, eegSessionMeta: eegMeta);
+        await ParadigmEegSessionTracker.instance
+            .writeSessionManifestTo(recordingPath);
+        await _controller.saveToRecordingFolder(
+            report, recordingPath, patientName,
+            eegSessionMeta: eegMeta);
       }
-      await _controller.uploadToCloud(localId, eegSessionMeta: eegMeta);
+      await _controller.uploadToCloud(localRecordId, eegSessionMeta: eegMeta);
+    }
+
+    if (widget.isInComboMode && widget.onCompleted != null) {
+      ParadigmEegSessionTracker.instance.clear();
+      if (!mounted) return;
+      final cb = widget.onCompleted!;
+      Navigator.of(context).pop();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        cb({
+          'paradigmId': 'igt',
+          'name': 'IGT 爱荷华赌博',
+          'recordId': report.recordId,
+          'localRecordId': localRecordId,
+          'sessionId': report.sessionId,
+          'totalChoices': report.totalChoices,
+          'finalBalance': report.finalBalance,
+          'eegBlockManifests': eegMeta['eegBlockManifests'],
+        });
+      });
+      return;
     }
 
     ParadigmDisplayEegResult? eegResult;
@@ -364,8 +496,14 @@ class _IgtGameEngineState extends State<IgtGameEngine> {
       canPop: false,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(spec == null ? 'IGT' : '${spec.isPractice ? "练习" : "Block ${spec.blockIndex}"} · $_scheduleIndex/${_schedule.length}'),
-          leading: IconButton(icon: const Icon(Icons.close), onPressed: () => _finishGame('用户退出')),
+          title: Text(spec == null
+              ? 'IGT'
+              : widget.config.hideFormalProgress && !spec.isPractice
+                  ? 'IGT 爱荷华赌博'
+                  : '${spec.isPractice ? "练习" : "Block ${spec.blockIndex}"} · $_scheduleIndex/${_schedule.length}'),
+          leading: IconButton(
+              icon: const Icon(Icons.close),
+              onPressed: () => _finishGame('用户退出')),
         ),
         body: Column(
           children: [
@@ -379,13 +517,17 @@ class _IgtGameEngineState extends State<IgtGameEngine> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('当前资金', style: TextStyle(color: Colors.grey, fontSize: 13)),
-                      Text('\$$_money', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+                      const Text('当前资金',
+                          style: TextStyle(color: Colors.grey, fontSize: 13)),
+                      Text('\$$_money',
+                          style: const TextStyle(
+                              fontSize: 28, fontWeight: FontWeight.bold)),
                     ],
                   ),
-                  if (spec != null)
+                  if (spec != null && !widget.config.useClassicPayoffSchedule)
                     Text('清晰度 ${spec.penaltyClarity.toStringAsFixed(1)}',
-                        style: const TextStyle(color: AppStyle.textSub, fontSize: 13)),
+                        style: const TextStyle(
+                            color: AppStyle.textSub, fontSize: 13)),
                 ],
               ),
             ),
@@ -396,7 +538,10 @@ class _IgtGameEngineState extends State<IgtGameEngine> {
                   if (_lastFeedback != null)
                     Text(
                       _lastFeedback!,
-                      style: TextStyle(fontSize: 48, fontWeight: FontWeight.bold, color: _feedbackColor),
+                      style: TextStyle(
+                          fontSize: 48,
+                          fontWeight: FontWeight.bold,
+                          color: _feedbackColor),
                     )
                   else
                     const Text(
@@ -427,7 +572,10 @@ class _IgtGameEngineState extends State<IgtGameEngine> {
                             width: cardW,
                             height: cardH,
                             isRisky: id == 'A' || id == 'B',
-                            showHint: showHint,
+                            showHint: showHint &&
+                                !widget.config.useClassicPayoffSchedule,
+                            neutralAppearance:
+                                widget.config.useClassicPayoffSchedule,
                             onTap: () => _onDeckTap(id),
                           ),
                         );
@@ -451,6 +599,7 @@ class _IgtDeckCard extends StatelessWidget {
   final double height;
   final bool isRisky;
   final bool showHint;
+  final bool neutralAppearance;
   final VoidCallback onTap;
 
   const _IgtDeckCard({
@@ -459,12 +608,17 @@ class _IgtDeckCard extends StatelessWidget {
     required this.height,
     required this.isRisky,
     required this.showHint,
+    this.neutralAppearance = false,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final accent = isRisky ? const Color(0xFFB71C1C) : const Color(0xFF1B5E20);
+    final accent = neutralAppearance
+        ? const Color(0xFF334155)
+        : isRisky
+            ? const Color(0xFFB71C1C)
+            : const Color(0xFF1B5E20);
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -478,7 +632,8 @@ class _IgtDeckCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(10),
             border: Border.all(color: accent.withOpacity(0.35), width: 1.5),
             boxShadow: const [
-              BoxShadow(color: Colors.black12, blurRadius: 8, offset: Offset(0, 3)),
+              BoxShadow(
+                  color: Colors.black12, blurRadius: 8, offset: Offset(0, 3)),
             ],
           ),
           child: Stack(
@@ -486,7 +641,8 @@ class _IgtDeckCard extends StatelessWidget {
               Positioned.fill(
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(9),
-                  child: CustomPaint(painter: _IgtCardBackPainter(accent: accent)),
+                  child:
+                      CustomPaint(painter: _IgtCardBackPainter(accent: accent)),
                 ),
               ),
               Positioned(
@@ -521,7 +677,8 @@ class _IgtDeckCard extends StatelessWidget {
               if (showHint)
                 Center(
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                     decoration: BoxDecoration(
                       color: Colors.white.withOpacity(0.88),
                       borderRadius: BorderRadius.circular(6),
@@ -529,7 +686,10 @@ class _IgtDeckCard extends StatelessWidget {
                     child: Text(
                       isRisky ? '高奖高罚' : '低奖低罚',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: width * 0.11, color: accent, fontWeight: FontWeight.w600),
+                      style: TextStyle(
+                          fontSize: width * 0.11,
+                          color: accent,
+                          fontWeight: FontWeight.w600),
                     ),
                   ),
                 ),
@@ -582,13 +742,15 @@ class _IgtCardBackPainter extends CustomPainter {
 class IgtReportView extends StatelessWidget {
   final IgtReportData report;
   final String endReason;
-  const IgtReportView({super.key, required this.report, required this.endReason});
+  const IgtReportView(
+      {super.key, required this.report, required this.endReason});
 
   @override
   Widget build(BuildContext context) {
     final prudent = report.goodDeckChoices;
     final risky = report.badDeckChoices;
-    final prudentPct = report.totalChoices > 0 ? prudent / report.totalChoices * 100 : 0.0;
+    final prudentPct =
+        report.totalChoices > 0 ? prudent / report.totalChoices * 100 : 0.0;
     return ParadigmParticipantReportPage(
       taskTitle: '爱荷华赌博 IGT',
       domainLine: '评估在不确定奖惩下的决策学习与风险权衡，是决策神经科学标志任务',

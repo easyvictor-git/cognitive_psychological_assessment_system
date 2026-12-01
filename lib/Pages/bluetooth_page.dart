@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 
 import '../States/global_state.dart';
 import '../Widget/device_manager.dart';
+import '../Widget/lead_off_probe.dart';
 import '../main.dart' show AppColors;
 
 /// 设备 MAC 在 EPData / DeviceInfo 间可能出现大小写或分隔符差异
@@ -18,7 +19,8 @@ bool _deviceIdsEqual(String a, String b) {
 }
 
 // ================= 蓝牙监测页面 =================
-// 布局：顶部蓝牙设备管理卡片 + 底部示波器（占2/3以上高度）
+// 布局：整页可上下滚动；示波器高度在首次进入（未连接）时锁定，之后不变；
+// 连接设备 / 阻抗等新 UI 只增加内容总高度，通过上下滑动查看。
 
 class BluetoothPage extends StatefulWidget {
   const BluetoothPage({super.key});
@@ -29,6 +31,33 @@ class BluetoothPage extends StatefulWidget {
 
 class _BluetoothPageState extends State<BluetoothPage> {
   bool _pause = false;
+
+  /// 标题 + DeviceManager。首次布局时冻结顶部高度（未连接时），
+  /// 之后连接导致 DeviceManager 变高也不再改示波器高度。
+  final GlobalKey _baselineTopKey = GlobalKey();
+  double? _frozenTopHeight;
+  double? _oscilloscopeHeight;
+
+  void _syncOscilloscopeHeight(double viewportH) {
+    if (!mounted || viewportH <= 0) return;
+
+    // 只采一次「未连接前」的顶部高度并永久冻结
+    if (_frozenTopHeight == null) {
+      final box =
+          _baselineTopKey.currentContext?.findRenderObject() as RenderBox?;
+      if (box == null || box.size.height <= 0) return;
+      _frozenTopHeight = box.size.height;
+    }
+
+    // 原布局：Column[baselineTop, gap12, Expanded(示波器)]
+    const gapBeforeOsc = 12.0;
+    final next =
+        (viewportH - _frozenTopHeight! - gapBeforeOsc).clamp(240.0, viewportH);
+    if (_oscilloscopeHeight == null ||
+        (_oscilloscopeHeight! - next).abs() > 1.0) {
+      setState(() => _oscilloscopeHeight = next);
+    }
+  }
 
   /// 任意设备已蓝牙连接（不等同于已有波形数据）
   bool _hasConnectingDevice(List<DeviceInfo> devicesList) {
@@ -167,66 +196,91 @@ class _BluetoothPageState extends State<BluetoothPage> {
     final hasCollecting = gs.collectingDevices.isNotEmpty;
     final effectiveKey = _resolveSelectedKey(gs.visibleChannel, options);
 
+    // 整页可滚动：示波器高度 =「无阻抗区时」视口剩余高度（固定），阻抗等新 UI 只增高内容。
     return Container(
       color: AppColors.bg,
       padding: const EdgeInsets.fromLTRB(40, 20, 40, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // ── 顶部：蓝牙设备管理区 ──────────────────────────────
-          const Row(
-            children: [
-              Icon(CupertinoIcons.bluetooth, size: 16, color: AppColors.textSub),
-              SizedBox(width: 6),
-              Text(
-                'DEVICE CONNECTION',
-                style: TextStyle(
-                  color: AppColors.textSub,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 11,
-                  letterSpacing: 1.5,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final viewportH = constraints.maxHeight;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            _syncOscilloscopeHeight(viewportH);
+          });
+          final oscH = _oscilloscopeHeight ?? (viewportH * 0.62);
+
+          return SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Column(
+                  key: _baselineTopKey,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: const [
+                    Row(
+                      children: [
+                        Icon(CupertinoIcons.bluetooth,
+                            size: 16, color: AppColors.textSub),
+                        SizedBox(width: 6),
+                        Text(
+                          'DEVICE CONNECTION',
+                          style: TextStyle(
+                            color: AppColors.textSub,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 11,
+                            letterSpacing: 1.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: 12),
+                    DeviceManager(),
+                  ],
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          const DeviceManager(),
-
-          const SizedBox(height: 12),
-
-          // ── 底部：示波器区（占满剩余高度，即页面2/3以上）──────
-          Expanded(
-            child: Container(
-              decoration: BoxDecoration(
-                color: const Color(0xFF1A1A2E),
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [BoxShadow(color: const Color(0xFF2D3748).withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 5))],
-              ),
-              clipBehavior: Clip.hardEdge,
-              child: Column(
-                children: [
-                  // 控制栏
-                  _buildOscilloscopeToolbar(options, effectiveKey),
-                  // 波形图
-                  Expanded(
-                    child: effectiveKey != null
-                        ? _OscilloscopeChart(
-                      // 勿把 pause 放进 Key，否则切换暂停会销毁 State，冻结波形丢失导致「暂停无效」
-                      key: ValueKey(effectiveKey),
-                      data: _buildChartData(
-                          effectiveKey, dataList, devicesList),
-                      pause: _pause,
-                    )
-                        : (hasConnecting
-                        ? _buildWaitingOrNoChannelState(
-                        devicesList, collectingReady: hasCollecting)
-                        : _buildEmptyState()),
+                const SizedBox(height: 12),
+                const LeadOffProbeCard(),
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: oscH,
+                  width: double.infinity,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF1A1A2E),
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF2D3748).withOpacity(0.3),
+                          blurRadius: 10,
+                          offset: const Offset(0, 5),
+                        ),
+                      ],
+                    ),
+                    clipBehavior: Clip.hardEdge,
+                    child: Column(
+                      children: [
+                        _buildOscilloscopeToolbar(options, effectiveKey),
+                        Expanded(
+                          child: effectiveKey != null
+                              ? _OscilloscopeChart(
+                                  key: ValueKey(effectiveKey),
+                                  data: _buildChartData(
+                                      effectiveKey, dataList, devicesList),
+                                  pause: _pause,
+                                )
+                              : (hasConnecting
+                                  ? _buildWaitingOrNoChannelState(
+                                      devicesList,
+                                      collectingReady: hasCollecting,
+                                    )
+                                  : _buildEmptyState()),
+                        ),
+                      ],
+                    ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ),
-        ],
+          );
+        },
       ),
     );
   }

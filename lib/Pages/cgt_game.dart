@@ -158,6 +158,7 @@ class CgtTutorialView extends StatelessWidget {
   final void Function(Map<String, dynamic> data)? onCompleted;
   final String? teachingVideoAsset;
   final String? startButtonLabel;
+  final bool previewOnly;
 
   const CgtTutorialView({
     super.key,
@@ -166,12 +167,15 @@ class CgtTutorialView extends StatelessWidget {
     this.onCompleted,
     this.teachingVideoAsset,
     this.startButtonLabel,
+    this.previewOnly = false,
   });
 
   Future<void> _start(BuildContext context) async {
     await startParadigmFromTutorial(
       context,
       teachingVideoAsset: teachingVideoAsset,
+      previewOnly: previewOnly,
+      onPreviewCompleted: onCompleted,
       gamePage: CgtGameEngine(
         config: config,
         isInComboMode: isInComboMode,
@@ -182,30 +186,39 @@ class CgtTutorialView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hasVideo =
+        teachingVideoAsset != null && teachingVideoAsset!.isNotEmpty;
     return ParadigmTutorialPage(
       automaticallyImplyLeading: !isInComboMode,
-      startButtonLabel: startButtonLabel ??
-          (isInComboMode ? '进入范式练习和范式' : '开始测评'),
+      startButtonLabel:
+          startButtonLabel ?? (isInComboMode ? '进入范式练习和范式' : '开始测评'),
+      deferLeadOffGateToVideo: hasVideo,
       title: '剑桥博弈',
-      subtitle: '根据红盒、蓝盒里的代币数量，决定押哪一边、押多少分。',
-      steps: [
-        '先看「+」。',
-        '屏幕上会出现红色盒子和蓝色盒子，盒内数字表示该颜色代币有多少枚。',
-        '先点你认为更可能藏有代币的颜色（红或蓝）。',
-        '随后下注比例会按 5%、25%、50%、75%、95% 升序或降序逐个亮起；亮到你愿意押的比例时点击。',
-        '系统会从两色代币中随机抽一枚：押中颜色则加上你押的分数，押错则扣除同样分数。',
-        '每个正式下注区块以 ${config.startingPoints} 分起步；押中的分数会增加，押错则扣除。',
-        if (config.decisionWindowMs <= 0)
-          '颜色选择不限时；每档下注比例亮起 ${ParadigmTutorialCopy.durationMs(config.betStepDurationMs)}。'
-        else
-          '请在 ${ParadigmTutorialCopy.durationMs(config.decisionWindowMs)} 内选择颜色；每档下注比例亮起 ${ParadigmTutorialCopy.durationMs(config.betStepDurationMs)}。',
-        ParadigmTutorialCopy.practiceThenFormal(
-          enablePractice: config.enablePractice,
-          practiceCount: config.practiceTrials,
-          formalCount: config.formalTrialCount,
-        ),
-      ],
-      tip: '下注顺序有时从小到大、有时从大到小；不要只因为某个比例先出现就立刻选择。',
+      subtitle:
+          hasVideo ? '选红/蓝盒，再选下注比例；押中加分、押错扣分。' : '根据红盒、蓝盒里的代币数量，决定押哪一边、押多少分。',
+      steps: hasVideo
+          ? ParadigmTutorialCopy.stepsWithTeachingVideo(const [
+              '先看两色盒内代币数，点你认为更可能中奖的颜色。',
+              '再按亮起比例下注；顺序有时升有时降。',
+            ])
+          : [
+              '先看「+」。',
+              '屏幕上会出现红色盒子和蓝色盒子，盒内数字表示该颜色代币有多少枚。',
+              '先点你认为更可能藏有代币的颜色（红或蓝）。',
+              '随后下注比例会按 5%、25%、50%、75%、95% 升序或降序逐个亮起；亮到你愿意押的比例时点击。',
+              '系统会从两色代币中随机抽一枚：押中颜色则加上你押的分数，押错则扣除同样分数。',
+              '每个正式下注区块以 ${config.startingPoints} 分起步；押中的分数会增加，押错则扣除。',
+              if (config.decisionWindowMs <= 0)
+                '颜色选择不限时；每档下注比例亮起 ${ParadigmTutorialCopy.durationMs(config.betStepDurationMs)}。'
+              else
+                '请在 ${ParadigmTutorialCopy.durationMs(config.decisionWindowMs)} 内选择颜色；每档下注比例亮起 ${ParadigmTutorialCopy.durationMs(config.betStepDurationMs)}。',
+              ParadigmTutorialCopy.practiceThenFormal(
+                enablePractice: config.enablePractice,
+                practiceCount: config.practiceTrials,
+                formalCount: config.formalTrialCount,
+              ),
+            ],
+      tip: hasVideo ? null : '下注顺序有时从小到大、有时从大到小；不要只因为某个比例先出现就立刻选择。',
       onStart: _start,
     );
   }
@@ -511,7 +524,10 @@ class _CgtGameEngineState extends State<CgtGameEngine> {
         ? widget.config.practiceShowFeedback
         : widget.config.formalShowFeedback;
     if (fb && !miss && won != null) {
-      EasyLoading.showToast(won ? '赢 +$_chosenBet' : '输 -$_chosenBet');
+      ParadigmGameHelpers.showPracticeFeedback(
+        won ? '赢 +$_chosenBet' : '输 -$_chosenBet',
+        interStimulusGapMs: widget.config.outcomeDisplayMs,
+      );
     }
   }
 
@@ -618,8 +634,7 @@ class _CgtGameEngineState extends State<CgtGameEngine> {
     }
     final recPath = GlobalStates.instance.currentRecord?.storagePath;
     await RecordManager.instance.safeStopRecord();
-    EasyLoading.show(
-        status: widget.isInComboMode ? '保存数据中...' : '报告生成中...');
+    EasyLoading.show(status: widget.isInComboMode ? '保存数据中...' : '报告生成中...');
     final assessmentBlockFinalPoints = <int, int>{};
     for (final trial
         in _trials.where((t) => !t.isPractice && t.assessmentBlockIndex > 0)) {
@@ -647,9 +662,10 @@ class _CgtGameEngineState extends State<CgtGameEngine> {
         .toList();
     final eegMeta =
         ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
+    String? localRecordId;
     if (pid != null && pid.isNotEmpty) {
       ParadigmEegSessionTracker.instance.setBehavioralRecordId(report.recordId);
-      final localId = await _ctrl.saveToLocal(report);
+      localRecordId = await _ctrl.saveToLocal(report);
       final name = GuineaPigCtl.instance.getCurrentGuineaPig().data?.name;
       if (recPath != null && name != null) {
         await ParadigmEegSessionTracker.instance
@@ -657,7 +673,7 @@ class _CgtGameEngineState extends State<CgtGameEngine> {
         await _ctrl.saveToRecordingFolder(report, recPath, name,
             eegSessionMeta: eegMeta);
       }
-      await _ctrl.uploadToCloud(localId, eegSessionMeta: eegMeta);
+      await _ctrl.uploadToCloud(localRecordId, eegSessionMeta: eegMeta);
     }
 
     ParadigmDisplayEegResult? eegResult;
@@ -686,6 +702,9 @@ class _CgtGameEngineState extends State<CgtGameEngine> {
       if (widget.isInComboMode && widget.onCompleted != null) {
         final data = <String, dynamic>{
           'paradigmId': 'cgt',
+          'sessionId': report.sessionId,
+          'localRecordId': localRecordId,
+          'eegBlockManifests': eegMeta['eegBlockManifests'],
           'name': 'CGT 剑桥博弈',
           'totalTrials': report.formalTrials,
           'finalPoints': report.finalPoints,

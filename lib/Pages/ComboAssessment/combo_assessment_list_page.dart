@@ -43,7 +43,8 @@ class _ComboSelectionScreenState extends State<ComboAssessmentListPage> {
   // 加载评估方案配置
   Future<void> _loadComboProtocols() async {
     // 创建带有默认值的评估方案
-    List<ComboSetupData> list = await ComboConfigManager.instance.getAllCombos();
+    List<ComboSetupData> list =
+        await ComboConfigManager.instance.getAllCombos();
 
     if (mounted) {
       setState(() {
@@ -75,7 +76,9 @@ class _ComboSelectionScreenState extends State<ComboAssessmentListPage> {
 
     return Container(
       padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(color: const Color(0xFFF9F9F9), borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(
+          color: const Color(0xFFF9F9F9),
+          borderRadius: BorderRadius.circular(8)),
       child: Row(
         children: [
           Icon(
@@ -83,14 +86,22 @@ class _ComboSelectionScreenState extends State<ComboAssessmentListPage> {
             color: color,
             size: 24,
           ),
-          const SizedBox(width: 12,),
+          const SizedBox(
+            width: 12,
+          ),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.black87), overflow: TextOverflow.ellipsis),
+                Text(title,
+                    style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.black87),
+                    overflow: TextOverflow.ellipsis),
                 const SizedBox(height: 4),
-                Text("$subTitle • $duration min", style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                Text("$subTitle • $duration min",
+                    style: const TextStyle(fontSize: 11, color: Colors.grey)),
               ],
             ),
           ),
@@ -100,11 +111,10 @@ class _ComboSelectionScreenState extends State<ComboAssessmentListPage> {
   }
 
   Widget _buildProtocolCard(
-      List<DeviceInfo> devicesList,
-      ComboSetupData combo,
-      VoidCallback onTap,
-      ) {
-
+    List<DeviceInfo> devicesList,
+    ComboSetupData combo,
+    VoidCallback onTap,
+  ) {
     // 计算预估总时长
     int totalMinutes = combo.displayDurationMinutes;
 
@@ -147,7 +157,8 @@ class _ComboSelectionScreenState extends State<ComboAssessmentListPage> {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: Colors.grey[100],
                   borderRadius: BorderRadius.circular(20),
@@ -216,17 +227,17 @@ class _ComboSelectionScreenState extends State<ComboAssessmentListPage> {
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
-              child: const Row(
+              child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(
+                  const Icon(
                     Icons.play_arrow,
                     size: 18,
                   ),
-                  SizedBox(width: 8),
+                  const SizedBox(width: 8),
                   Text(
-                    "开始评估",
-                    style: TextStyle(
+                    combo.isSpeedTest ? '开始流程预览' : '开始评估',
+                    style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                     ),
@@ -252,7 +263,8 @@ class _ComboSelectionScreenState extends State<ComboAssessmentListPage> {
 
   @override
   Widget build(BuildContext context) {
-    List<DeviceInfo> devicesList = context.select((GlobalState globalState) => globalState.devicesList);
+    List<DeviceInfo> devicesList =
+        context.select((GlobalState globalState) => globalState.devicesList);
     // 获取屏幕尺寸，确保布局不随键盘变化
     final screenHeight = MediaQuery.of(context).size.height;
     final screenWidth = MediaQuery.of(context).size.width;
@@ -270,65 +282,71 @@ class _ComboSelectionScreenState extends State<ComboAssessmentListPage> {
             Expanded(
               child: _comboTests.isEmpty
                   ? const Center(
-                child: Text(
-                  "暂无评估组合",
-                  style: TextStyle(
-                    color: Colors.grey,
-                    fontSize: 16,
-                  ),
-                ),
-              )
+                      child: Text(
+                        "暂无评估组合",
+                        style: TextStyle(
+                          color: Colors.grey,
+                          fontSize: 16,
+                        ),
+                      ),
+                    )
                   : ListView.separated(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                itemCount: _comboTests.length,
-                separatorBuilder: (context, index) =>
-                const SizedBox(width: 16),
-                itemBuilder: (context, index) {
-                  final combo = _comboTests[index];
+                      scrollDirection: Axis.horizontal,
+                      physics: const BouncingScrollPhysics(),
+                      itemCount: _comboTests.length,
+                      separatorBuilder: (context, index) =>
+                          const SizedBox(width: 16),
+                      itemBuilder: (context, index) {
+                        final combo = _comboTests[index];
 
-                  return _buildProtocolCard(
-                    devicesList,
-                    combo,
-                    () {
-                      // 计算是否有设备连接和档案选择
-                      bool hasDevice = globalState.devicesList.any((device) => device.isConnecting);
-                      bool hasPatient;
-                      if (AppOfflineMode.instance.useLocalSubjects) {
-                        hasPatient = GlobalStates.instance.guineaPigId != null;
-                      } else {
-                        var patientRes = GuineaPigCtl.instance.getCurrentGuineaPig();
-                        hasPatient = patientRes.data != null;
-                      }
-                      bool hasSelection = combo.items.isNotEmpty;
-                      bool canEnter = hasDevice && hasPatient && hasSelection;
+                        return _buildProtocolCard(
+                          devicesList,
+                          combo,
+                          () {
+                            // 计算是否有设备连接和档案选择
+                            bool hasDevice = globalState.devicesList
+                                .any((device) => device.isConnecting);
+                            bool hasPatient;
+                            if (AppOfflineMode.instance.useLocalSubjects) {
+                              hasPatient =
+                                  GlobalStates.instance.guineaPigId != null;
+                            } else {
+                              var patientRes =
+                                  GuineaPigCtl.instance.getCurrentGuineaPig();
+                              hasPatient = patientRes.data != null;
+                            }
+                            bool hasSelection = combo.items.isNotEmpty;
+                            // 流程预览只检查说明与视频，不需要设备或受试者档案。
+                            bool canEnter = hasSelection &&
+                                (combo.isSpeedTest ||
+                                    (hasDevice && hasPatient));
 
-                      if (canEnter) {
-                        // 导航到组合评估详细页面
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => ComboAssessmentPage(
-                              comboData: combo,
-                            ),
-                          ),
+                            if (canEnter) {
+                              // 导航到组合评估详细页面
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => ComboAssessmentPage(
+                                    comboData: combo,
+                                  ),
+                                ),
+                              );
+                            } else {
+                              // 显示提示
+                              String message = '';
+                              if (!hasDevice) {
+                                message = '请先连接设备';
+                              } else if (!hasPatient) {
+                                message = '请先选择档案';
+                              } else if (!hasSelection) {
+                                message = '请至少选择一个量表或游戏';
+                              }
+                              _showMessage(message);
+                            }
+                          },
                         );
-                      } else {
-                        // 显示提示
-                        String message = '';
-                        if (!hasDevice) {
-                          message = '请先连接设备';
-                        } else if (!hasPatient) {
-                          message = '请先选择档案';
-                        } else if (!hasSelection) {
-                          message = '请至少选择一个量表或游戏';
-                        }
-                        _showMessage(message);
-                      }
-                    },
-                  );
-                },
-              ),
+                      },
+                    ),
             ),
 
             const SizedBox(height: 10),

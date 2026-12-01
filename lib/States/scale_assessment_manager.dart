@@ -3,6 +3,8 @@ import 'package:epstudio_sdk_flutter/epstudio_sdk_flutter.dart';
 import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 
+import '../Common/Utils/video_record_prefs.dart';
+import '../Common/Utils/local_video_keep.dart';
 import '../Pages/config.dart';
 
 class ScaleAssessmentManager extends ChangeNotifier {
@@ -11,8 +13,8 @@ class ScaleAssessmentManager extends ChangeNotifier {
   factory ScaleAssessmentManager() => _instance;
   ScaleAssessmentManager._internal();
 
-  // 是否开启视频录制
-  final bool _enableVideoRecord = true;
+  // 是否开启视频录制（系统设置 或 六院等强制会话）
+  bool get _enableVideoRecord => VideoRecordPrefs.instance.effectiveEnabled;
 
   // 当前是否在组合评估模式中
   bool _isInComboMode = false;
@@ -77,10 +79,25 @@ class ScaleAssessmentManager extends ChangeNotifier {
     }
 
     try {
+      var useVideo = _enableVideoRecord;
+      if (useVideo) {
+        try {
+          print("初始化摄像头...");
+          await OperationCtl.instance.initCamera(
+            location: CameraLocation.front,
+            resolution: Resolution.high,
+            forceInit: true,
+          );
+        } catch (e) {
+          print("摄像头初始化失败，降级为无视频: $e");
+          useVideo = false;
+        }
+      }
       print("组合评估开始录制...");
       var res = await OperationCtl.instance.startRecord(
         ApplicationScene.WORKSTATION,
         // guineaPig: globalState.currentPatient?.id,
+        isVideo: useVideo,
       );
 
       if (res.result) {
@@ -89,7 +106,7 @@ class ScaleAssessmentManager extends ChangeNotifier {
       }
 
       _isRecording = true;
-      print("组合评估录制已开始");
+      print("组合评估录制已开始 (video=$useVideo)");
     } catch (e) {
       print("组合评估开始录制失败: $e");
     }
@@ -145,13 +162,32 @@ class ScaleAssessmentManager extends ChangeNotifier {
     try {
       print("组合评估停止录制...");
       EasyLoading.show(status: "数据停止记录");
+      final rec = GlobalStates.instance.currentRecord;
+      final storagePath = rec?.storagePath;
+      final storageFolder = rec?.folder;
+      final recordId = rec?.id;
+      final recordName = rec?.name;
+      final wantPairing = _enableVideoRecord;
+
       var stopResult = await OperationCtl.instance.stopRecordUntilComplete();
 
       print("stopRecord result: $stopResult");
 
       print('销毁摄像头...');
-      if (_enableVideoRecord) {
+      if (wantPairing) {
         await OperationCtl.instance.disposeCamera();
+        if (storagePath != null && storagePath.isNotEmpty) {
+          await LocalVideoKeep.writePairingForStoragePath(
+            storagePath,
+            storageFolder: storageFolder,
+            recordId: recordId,
+            recordName: recordName,
+            extra: {
+              'comboProtocolId': _currentProtocolId,
+              'comboProtocolName': _currentProtocolName,
+            },
+          );
+        }
       }
 
       // 强制关闭弹窗

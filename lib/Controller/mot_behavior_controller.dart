@@ -263,8 +263,9 @@ class MOTBehaviorController {
   Future<String?> saveToRecordingFolder(
     MOTReportData reportData,
     String recordingFolderPath,
-    String patientName,
-  ) async {
+    String patientName, {
+    Map<String, dynamic>? eegSessionMeta,
+  }) async {
     try {
       final safeName = patientName.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
       final filePath = '$recordingFolderPath/MOT_$safeName.json';
@@ -283,6 +284,7 @@ class MOTBehaviorController {
           'recordId': reportData.recordId,
           'guineaPigId': reportData.guineaPigId,
           'sessionId': reportData.sessionId,
+          if (eegSessionMeta != null) ...eegSessionMeta,
         },
         'summaryByLoad':
             reportData.summaryByLoad.map((s) => s.toJson()).toList(),

@@ -9,6 +9,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 
 import '../Common/Utils/device_session_prefs.dart';
+import '../Common/Utils/lead_off_session.dart';
 import '../Common/Utils/request_permission.dart';
 import '../States/global_state.dart';
 import '../main.dart' show AppColors;
@@ -97,6 +98,10 @@ class _DeviceManagerState extends State<DeviceManager>
     if (!mounted || _connecting || _watchdogBusy || _savedIds.isEmpty) {
       return;
     }
+    // 阻抗检测会临时停采；此时绝不能当成掉线重连
+    if (LeadOffSession.isActive) return;
+    if (globalState.devicesList.any((d) => d.isLeadOffDetecting)) return;
+
     final dropped = _savedIds.where((id) => !_isDeviceLive(id)).toList();
     if (dropped.isEmpty) return;
 
@@ -106,6 +111,9 @@ class _DeviceManagerState extends State<DeviceManager>
       for (final id in dropped) {
         if (_savedIds.every((s) => !_eq(s, id))) continue;
         if (_isDeviceLive(id)) continue;
+        // 检测窗口内再次确认，避免竞态
+        if (LeadOffSession.isActive) return;
+        if (_isLeadOffBusy(id)) continue;
         debugPrint('watchdog: $id 已掉线，尝试重连（不启 autoConnect 扫描循环）');
         try {
           await _connectOne(id, attempt: 1);
@@ -123,6 +131,12 @@ class _DeviceManagerState extends State<DeviceManager>
       _watchdogBusy = false;
       if (mounted) setState(() {});
     }
+  }
+
+  bool _isLeadOffBusy(String id) {
+    return globalState.devicesList.any(
+      (d) => _eq(d.address, id) && d.isLeadOffDetecting,
+    );
   }
 
   void _mergeSnapshot(List<DeviceInfo> live) {
@@ -640,6 +654,12 @@ class _DeviceManagerState extends State<DeviceManager>
   Future<bool> _connectOne(String id, {required int attempt}) async {
     // 已真正在采：跳过
     if (_isDeviceLive(id)) return true;
+
+    // 阻抗检测中：SDK 会临时 stopCollect，绝不能当假连接强拆
+    if (_isLeadOffBusy(id) || LeadOffSession.isActive) {
+      debugPrint('跳过重连：$id 正在阻抗检测');
+      return true;
+    }
 
     // 半死/假连接：UI 显示已连但未采集（长断连后常见），必须先清掉再重连
     if (_isDeviceConnected(id)) {

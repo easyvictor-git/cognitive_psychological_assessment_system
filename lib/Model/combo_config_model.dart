@@ -17,11 +17,30 @@ class ComboSetupData {
   List<dynamic> items;
 
   bool enableLeadOff;
+
+  /// 组合开始后、正式任务前运行 180 秒个体化脑电校准。
+  bool enablePersonalEegCalibration;
+
+  /// 全部任务结束后再次运行阻抗检测，用于记录电极状态漂移。
+  bool enablePostLeadOff;
+
+  /// 在任务说明页启动阻抗检测，并贯穿后续教学视频（同一趟，视频结束再卡关）。
+  bool enableInterleavedLeadOff;
+
+  /// 组合范式开录时是否同步保存前置摄像头视频（仅本地）。
+  bool enableVideoRecording;
   bool enableRestingCollection;
   bool autoGenerateReport;
   bool isPreset;
+
   /// 跳过参数配置页，直接进入范式介绍 → 作答 → 存数据。
   bool skipParameterConfig;
+
+  /// 六院流程预览：只浏览说明页和教学视频，不采集、不运行正式范式。
+  ///
+  /// 字段名保留 `isSpeedTest` 以兼容既有本地 JSON。
+  bool isSpeedTest;
+
   /// 组合预估总时长（分钟）。为空时按各项目 duration 求和。
   int? estimatedMinutes;
 
@@ -33,16 +52,22 @@ class ComboSetupData {
     required this.color,
     required this.items,
     this.enableLeadOff = false,
+    this.enablePersonalEegCalibration = false,
+    this.enablePostLeadOff = false,
+    this.enableInterleavedLeadOff = false,
+    this.enableVideoRecording = false,
     this.enableRestingCollection = false,
     this.autoGenerateReport = true,
     this.isPreset = false,
     this.skipParameterConfig = false,
+    this.isSpeedTest = false,
     this.estimatedMinutes,
   });
 
   int get displayDurationMinutes {
+    final calibrationMinutes = enablePersonalEegCalibration ? 3 : 0;
     if (estimatedMinutes != null && estimatedMinutes! > 0) {
-      return estimatedMinutes!;
+      return estimatedMinutes! + calibrationMinutes;
     }
     int total = 0;
     for (final item in items) {
@@ -52,7 +77,7 @@ class ComboSetupData {
         total += item.duration;
       }
     }
-    return total;
+    return total + calibrationMinutes;
   }
 
   // ========== JSON 序列化（只存枚举名） ==========
@@ -66,19 +91,27 @@ class ComboSetupData {
       'iconName': IconMapper.toName(icon),
       'color': color.value,
       // 只存枚举名
-      'items': items.map((item) {
-        if (item is Scale) {
-          return 'Scale.${item.code}';
-        } else if (item is Game) {
-          return 'Game.${item.code}';
-        }
-        return null;
-      }).where((e) => e != null).toList(),
+      'items': items
+          .map((item) {
+            if (item is Scale) {
+              return 'Scale.${item.code}';
+            } else if (item is Game) {
+              return 'Game.${item.code}';
+            }
+            return null;
+          })
+          .where((e) => e != null)
+          .toList(),
       'enableLeadOff': enableLeadOff,
+      'enablePersonalEegCalibration': enablePersonalEegCalibration,
+      'enablePostLeadOff': enablePostLeadOff,
+      'enableInterleavedLeadOff': enableInterleavedLeadOff,
+      'enableVideoRecording': enableVideoRecording,
       'enableRestingCollection': enableRestingCollection,
       'autoGenerateReport': autoGenerateReport,
       'isPreset': isPreset,
       'skipParameterConfig': skipParameterConfig,
+      'isSpeedTest': isSpeedTest,
       'estimatedMinutes': estimatedMinutes,
     };
   }
@@ -93,14 +126,14 @@ class ComboSetupData {
       if (str.startsWith('Scale.')) {
         final code = str.substring(6);
         final scale = Scale.values.firstWhere(
-              (s) => s.code == code,
+          (s) => s.code == code,
           orElse: () => throw ArgumentError('未找到量表: $code'),
         );
         itemsList.add(scale);
       } else if (str.startsWith('Game.')) {
         final code = str.substring(5);
         final game = Game.values.firstWhere(
-              (g) => g.code == code,
+          (g) => g.code == code,
           orElse: () => throw ArgumentError('未找到游戏: $code'),
         );
         itemsList.add(game);
@@ -115,10 +148,18 @@ class ComboSetupData {
       color: Color(json['color'] as int),
       items: itemsList,
       enableLeadOff: json['enableLeadOff'] as bool? ?? false,
-      enableRestingCollection: json['enableRestingCollection'] as bool? ?? false,
+      enablePersonalEegCalibration:
+          json['enablePersonalEegCalibration'] as bool? ?? false,
+      enablePostLeadOff: json['enablePostLeadOff'] as bool? ?? false,
+      enableInterleavedLeadOff:
+          json['enableInterleavedLeadOff'] as bool? ?? false,
+      enableVideoRecording: json['enableVideoRecording'] as bool? ?? false,
+      enableRestingCollection:
+          json['enableRestingCollection'] as bool? ?? false,
       autoGenerateReport: json['autoGenerateReport'] as bool? ?? true,
       isPreset: json['isPreset'] as bool? ?? false,
       skipParameterConfig: json['skipParameterConfig'] as bool? ?? false,
+      isSpeedTest: json['isSpeedTest'] as bool? ?? false,
       estimatedMinutes: json['estimatedMinutes'] as int?,
     );
   }
@@ -152,10 +193,15 @@ class ComboSetupData {
       color: color, // Color 是不可变对象，可以直接引用
       items: List.from(items), // 创建新列表，但元素本身是不可变枚举，所以是深拷贝
       enableLeadOff: enableLeadOff,
+      enablePersonalEegCalibration: enablePersonalEegCalibration,
+      enablePostLeadOff: enablePostLeadOff,
+      enableInterleavedLeadOff: enableInterleavedLeadOff,
+      enableVideoRecording: enableVideoRecording,
       enableRestingCollection: enableRestingCollection,
       autoGenerateReport: autoGenerateReport,
       isPreset: isPreset,
       skipParameterConfig: skipParameterConfig,
+      isSpeedTest: isSpeedTest,
       estimatedMinutes: estimatedMinutes,
     );
   }
@@ -169,10 +215,15 @@ class ComboSetupData {
     Color? color,
     List<dynamic>? items,
     bool? enableLeadOff,
+    bool? enablePersonalEegCalibration,
+    bool? enablePostLeadOff,
+    bool? enableInterleavedLeadOff,
+    bool? enableVideoRecording,
     bool? enableRestingCollection,
     bool? autoGenerateReport,
     bool? isPreset,
     bool? skipParameterConfig,
+    bool? isSpeedTest,
     int? estimatedMinutes,
   }) {
     return ComboSetupData(
@@ -183,10 +234,18 @@ class ComboSetupData {
       color: color ?? this.color,
       items: items != null ? List.from(items) : List.from(this.items),
       enableLeadOff: enableLeadOff ?? this.enableLeadOff,
-      enableRestingCollection: enableRestingCollection ?? this.enableRestingCollection,
+      enablePersonalEegCalibration:
+          enablePersonalEegCalibration ?? this.enablePersonalEegCalibration,
+      enablePostLeadOff: enablePostLeadOff ?? this.enablePostLeadOff,
+      enableInterleavedLeadOff:
+          enableInterleavedLeadOff ?? this.enableInterleavedLeadOff,
+      enableVideoRecording: enableVideoRecording ?? this.enableVideoRecording,
+      enableRestingCollection:
+          enableRestingCollection ?? this.enableRestingCollection,
       autoGenerateReport: autoGenerateReport ?? this.autoGenerateReport,
       isPreset: isPreset ?? this.isPreset,
       skipParameterConfig: skipParameterConfig ?? this.skipParameterConfig,
+      isSpeedTest: isSpeedTest ?? this.isSpeedTest,
       estimatedMinutes: estimatedMinutes ?? this.estimatedMinutes,
     );
   }

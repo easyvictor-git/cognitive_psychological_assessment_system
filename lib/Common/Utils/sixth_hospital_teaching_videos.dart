@@ -12,6 +12,7 @@ class SixthHospitalTeachingVideos {
   static const cgt = '$root/CGT_Intro.mp4';
   static const nback = '$root/N-back_Intro.mp4';
   static const swm = '$root/SWM_Intro.mp4';
+  static const wcst = '$root/WCST_Intro.mp4';
 
   static String? assetFor(Game game) {
     switch (game) {
@@ -27,6 +28,8 @@ class SixthHospitalTeachingVideos {
         return nback;
       case Game.swm:
         return swm;
+      case Game.wcst:
+        return wcst;
       default:
         return null;
     }

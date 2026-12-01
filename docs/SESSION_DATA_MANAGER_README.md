@@ -1,6 +1,6 @@
 # 数据管理（本地会话浏览与导出）
 
-> **更新**：2026-08-23  
+> **更新**：2026-11-03  
 > **入口**：系统设置 → DATA EXPORT → **数据管理**（路由 `/session_data_manager`）  
 > **云端拉取脚本**：见 [CLOUD_DATA_DOWNLOAD.md](CLOUD_DATA_DOWNLOAD.md)
 
@@ -18,11 +18,22 @@
 | 来源 | 路径 |
 |------|------|
 | 行为学 | `Documents/<paradigm>_behavioral_records/<id>.json` |
+| RXWK 量表 | `Documents/phq9_behavioral_records/<reportId>.json`、`Documents/gad7_behavioral_records/<reportId>.json` |
 | EEG 索引 | `Documents/eeg_session_index/<sessionId>.json`（`ParadigmEegSessionTracker`） |
 | 导出产物（App 内） | `<导出根>/session_exports/yyyyMMdd_n/...` |
 | 导出根（Android） | 内部存储 `Documents/认知心理评估/`（失败时回退应用私有 Documents） |
 
 通过 `session_id` 关联行为记录与 EEG 索引。
+
+## RXWK 量表与整套导出
+
+PHQ9/GAD7 与认知范式在同一列表中显示，可单独导出数据或 PDF。量表数据包含完整答案 JSON、报告 JSON 和可阅读的 TXT；“多选导出报告”生成专用 1 页 PDF，不计算范式正确率、反应时或 ERP。
+
+选择 RXWK 的“综合评估总清单”，点击“导出 RXWK 整套（含量表）”，会自动纳入同 `comboSessionId` 的量表、范式、静息、校准及阻抗记录，统一进入本次 `session_exports/<日期_批次>/`。默认按范式/被试分类；选择“被试优先”时沿用被试/范式布局。
+
+用该总清单“导出报告”时，自动生成 PHQ9/GAD7 与 RT、Dot-Probe、N-back 的报告；静息、校准、LeadOff 和总清单作为原始记录随数据包导出。
+
+旧 RXWK 总清单中的量表答案会在扫描时只读恢复成 PHQ9/GAD7 条目；已有独立量表 JSON 时优先使用它，不重复导出。旧记录的未知时间与同步状态保留为空。范围仅为 RXWK，六院等其它组合的导出行为保持原状。
 
 ## 代码
 

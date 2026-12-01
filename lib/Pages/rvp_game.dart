@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 
 import '../Colors/app_style.dart';
 import '../Common/Utils/paradigm_eeg_session_tracker.dart';
+import '../Common/Utils/paradigm_game_helpers.dart';
 import '../Common/Utils/paradigm_tutorial_copy.dart';
 import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
@@ -426,6 +427,7 @@ class RvpTutorialView extends StatelessWidget {
   final void Function(Map<String, dynamic> data)? onCompleted;
   final String? teachingVideoAsset;
   final String? startButtonLabel;
+  final bool previewOnly;
 
   const RvpTutorialView({
     super.key,
@@ -434,12 +436,15 @@ class RvpTutorialView extends StatelessWidget {
     this.onCompleted,
     this.teachingVideoAsset,
     this.startButtonLabel,
+    this.previewOnly = false,
   });
 
   Future<void> _start(BuildContext context) async {
     await startParadigmFromTutorial(
       context,
       teachingVideoAsset: teachingVideoAsset,
+      previewOnly: previewOnly,
+      onPreviewCompleted: onCompleted,
       gamePage: RvpGameEngine(
         config: config,
         isInComboMode: isInComboMode,
@@ -450,6 +455,8 @@ class RvpTutorialView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hasVideo =
+        teachingVideoAsset != null && teachingVideoAsset!.isNotEmpty;
     final seqLines = config.activeTargetSequences().map((s) {
       final a = s[0];
       final b = s[1];
@@ -458,21 +465,28 @@ class RvpTutorialView extends StatelessWidget {
     }).join('\n');
     return ParadigmTutorialPage(
       automaticallyImplyLeading: !isInComboMode,
-      startButtonLabel: startButtonLabel ??
-          (isInComboMode ? '进入范式练习和范式' : '开始测评'),
+      startButtonLabel:
+          startButtonLabel ?? (isInComboMode ? '进入范式练习和范式' : '开始测评'),
+      deferLeadOffGateToVideo: hasVideo,
       title: '数字哨兵',
-      subtitle: '数字会一个接一个快闪，发现特定「三连」的第三个数字时马上按按钮。',
-      steps: [
-        '盯住屏幕中央。',
-        '每次出现一个数字（2～9），大约 ${ParadigmTutorialCopy.durationMs(config.digitDisplayMs)} 后消失，再出现下一个。',
-        '你要记住最近两个数字，对照下面的目标：',
-        seqLines,
-        '不是目标时不要乱按；漏按目标会算错误。',
-        '练习约 ${config.practiceDigitCount} 个数字（${RvpTaskConfig.formatDurationZh(config.practiceDurationSec)}），会有提示。',
-        '正式约 ${config.formalDigitCountTotal} 个数字（${RvpTaskConfig.formatDurationZh(config.formalDurationSec)}），'
-            '大约会遇到 ${config.estimatedFormalTargetCount} 次需要按键的情况，一般不再提示对错。',
-      ],
-      tip: '节奏较快，提前把手指放在按钮附近，但别抢按。',
+      subtitle:
+          hasVideo ? '数字快闪，发现目标三连的第三个时按键。' : '数字会一个接一个快闪，发现特定「三连」的第三个数字时马上按按钮。',
+      steps: hasVideo
+          ? ParadigmTutorialCopy.stepsWithTeachingVideo(const [
+              '盯住屏幕中央，数字会连续闪过。',
+              '目标序列与按键时机见教学视频；非目标不要乱按。',
+            ])
+          : [
+              '盯住屏幕中央。',
+              '每次出现一个数字（2～9），大约 ${ParadigmTutorialCopy.durationMs(config.digitDisplayMs)} 后消失，再出现下一个。',
+              '你要记住最近两个数字，对照下面的目标：',
+              seqLines,
+              '不是目标时不要乱按；漏按目标会算错误。',
+              '练习约 ${config.practiceDigitCount} 个数字（${RvpTaskConfig.formatDurationZh(config.practiceDurationSec)}），会有提示。',
+              '正式约 ${config.formalDigitCountTotal} 个数字（${RvpTaskConfig.formatDurationZh(config.formalDurationSec)}），'
+                  '大约会遇到 ${config.estimatedFormalTargetCount} 次需要按键的情况，一般不再提示对错。',
+            ],
+      tip: hasVideo ? null : '节奏较快，提前把手指放在按钮附近，但别抢按。',
       onStart: _start,
     );
   }
@@ -624,7 +638,8 @@ class _RvpGameEngineState extends State<RvpGameEngine> {
     _openAnchor = null;
     _anchorTimer?.cancel();
     if (a.event.isPractice && widget.config.practiceShowFeedback) {
-      EasyLoading.showToast('漏报', duration: const Duration(milliseconds: 400));
+      ParadigmGameHelpers.showPracticeFeedback('漏报',
+          interStimulusGapMs: a.event.soaMs);
     }
   }
 
@@ -661,8 +676,8 @@ class _RvpGameEngineState extends State<RvpGameEngine> {
           meta: {'outcome': 'hit'},
         ));
         if (a.event.isPractice && widget.config.practiceShowFeedback) {
-          EasyLoading.showToast('正确',
-              duration: const Duration(milliseconds: 400));
+          ParadigmGameHelpers.showPracticeFeedback('正确',
+              interStimulusGapMs: a.event.soaMs);
         }
         _openAnchor = null;
         return;
@@ -685,7 +700,8 @@ class _RvpGameEngineState extends State<RvpGameEngine> {
       meta: {'outcome': current.outcome, 'rtMs': current.rt},
     ));
     if (current.event.isPractice && widget.config.practiceShowFeedback) {
-      EasyLoading.showToast('非目标', duration: const Duration(milliseconds: 400));
+      ParadigmGameHelpers.showPracticeFeedback('非目标',
+          interStimulusGapMs: current.event.soaMs);
     }
   }
 
@@ -774,6 +790,7 @@ class _RvpGameEngineState extends State<RvpGameEngine> {
           _isiTimer?.cancel();
           _isiTimer = Timer(Duration(milliseconds: e.isiDurationMs), () {
             if (!_running || !mounted) return;
+            ParadigmGameHelpers.dismissPracticeFeedback();
             _index++;
             _advanceStream();
           });
@@ -836,8 +853,7 @@ class _RvpGameEngineState extends State<RvpGameEngine> {
     final recordingPath = GlobalStates.instance.currentRecord?.storagePath;
     await RecordManager.instance.safeStopRecord();
     await Future.delayed(const Duration(milliseconds: 400));
-    EasyLoading.show(
-        status: widget.isInComboMode ? '保存数据中...' : '报告生成中...');
+    EasyLoading.show(status: widget.isInComboMode ? '保存数据中...' : '报告生成中...');
 
     final sessionMeta = {
       'paradigmName': 'RVP',
@@ -872,10 +888,11 @@ class _RvpGameEngineState extends State<RvpGameEngine> {
     final patientId = report.guineaPigId;
     final eegMeta =
         ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
+    String? localRecordId;
 
     if (patientId != null && patientId.isNotEmpty) {
       ParadigmEegSessionTracker.instance.setBehavioralRecordId(report.recordId);
-      final localId = await _controller.saveToLocal(report);
+      localRecordId = await _controller.saveToLocal(report);
       if (recordingPath != null && patientName != null) {
         await ParadigmEegSessionTracker.instance
             .writeSessionManifestTo(recordingPath);
@@ -883,7 +900,7 @@ class _RvpGameEngineState extends State<RvpGameEngine> {
             report, recordingPath, patientName,
             eegSessionMeta: eegMeta);
       }
-      await _controller.uploadToCloud(localId, eegSessionMeta: eegMeta);
+      await _controller.uploadToCloud(localRecordId, eegSessionMeta: eegMeta);
     }
 
     ParadigmDisplayEegResult? eegResult;
@@ -918,11 +935,12 @@ class _RvpGameEngineState extends State<RvpGameEngine> {
           report.correctRejectionCount,
         );
         final hitDenom = report.hitCount + report.missCount;
-        final hitRate = hitDenom == 0
-            ? null
-            : report.hitCount / hitDenom;
+        final hitRate = hitDenom == 0 ? null : report.hitCount / hitDenom;
         final data = <String, dynamic>{
           'paradigmId': 'rvp',
+          'sessionId': report.sessionId,
+          'localRecordId': localRecordId,
+          'eegBlockManifests': eegMeta['eegBlockManifests'],
           'name': 'RVP 快速视觉信息处理',
           'totalTrials': report.anchorCount,
           'accuracy': hitRate == null
@@ -1036,7 +1054,7 @@ class _RvpGameEngineState extends State<RvpGameEngine> {
                 ],
               ),
             ),
-            // 中间刺激区：数字 / 十字注视点
+            // 中间刺激区：数字 / ISI 空屏（无注视十字）
             Expanded(
               child: ColoredBox(
                 color: _bg,
@@ -1054,7 +1072,7 @@ class _RvpGameEngineState extends State<RvpGameEngine> {
                               height: 1,
                             ),
                           )
-                        : const _RvpFixationCross(key: ValueKey<String>('fix')),
+                        : const SizedBox.shrink(key: ValueKey<String>('isi')),
                   ),
                 ),
               ),
@@ -1098,28 +1116,6 @@ class _RvpGameEngineState extends State<RvpGameEngine> {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// ISI 空屏时的十字注视点（白底中央）
-class _RvpFixationCross extends StatelessWidget {
-  const _RvpFixationCross({super.key});
-
-  static const _color = Color(0xFF2D3748);
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 56,
-      height: 56,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Container(width: 40, height: 3, color: _color),
-          Container(width: 3, height: 40, color: _color),
-        ],
       ),
     );
   }

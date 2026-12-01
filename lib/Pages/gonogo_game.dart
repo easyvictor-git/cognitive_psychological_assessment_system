@@ -10,6 +10,7 @@ import '../Colors/app_style.dart';
 import '../Common/Algorithms/gonogo_eeg_csv_adapter.dart';
 import '../Common/Algorithms/gonogo_eeg_processor.dart';
 import '../Common/Utils/paradigm_eeg_session_tracker.dart';
+import '../Common/Utils/paradigm_game_helpers.dart';
 import '../Common/Utils/paradigm_tutorial_copy.dart';
 import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
@@ -437,6 +438,7 @@ class GonogoTutorialView extends StatelessWidget {
   final void Function(Map<String, dynamic> data)? onCompleted;
   final String? teachingVideoAsset;
   final String? startButtonLabel;
+  final bool previewOnly;
 
   const GonogoTutorialView({
     super.key,
@@ -445,12 +447,15 @@ class GonogoTutorialView extends StatelessWidget {
     this.onCompleted,
     this.teachingVideoAsset,
     this.startButtonLabel,
+    this.previewOnly = false,
   });
 
   Future<void> _start(BuildContext context) async {
     await startParadigmFromTutorial(
       context,
       teachingVideoAsset: teachingVideoAsset,
+      previewOnly: previewOnly,
+      onPreviewCompleted: onCompleted,
       gamePage: GonogoGameEngine(
         config: config,
         isInComboMode: isInComboMode,
@@ -461,25 +466,33 @@ class GonogoTutorialView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hasVideo =
+        teachingVideoAsset != null && teachingVideoAsset!.isNotEmpty;
     return ParadigmTutorialPage(
       title: '看到绿圆就点，看到红圆别点',
-      subtitle: '训练克制冲动：该点时快，不该点时忍住。',
+      subtitle: hasVideo ? '绿点、红别点；细节见教学视频。' : '训练克制冲动：该点时快，不该点时忍住。',
       automaticallyImplyLeading: !isInComboMode,
-      startButtonLabel: startButtonLabel ??
-          (isInComboMode ? '进入范式练习和范式' : '开始测评'),
-      steps: [
-        '屏幕中央会出现一个彩色圆。',
-        '绿色圆：尽快点击屏幕任意位置。',
-        '红色圆：什么都不要点，忍住手指。',
-        '圆大约显示 ${ParadigmTutorialCopy.durationMs(config.stimulusDisplayMs)}；'
-            '从圆出现起，你约有 ${ParadigmTutorialCopy.durationMs(config.responseWindowMs)} 时间反应。',
-        '绿色没点到算漏；红色误点算冲动错误。',
-        ParadigmTutorialCopy.practiceThenFormal(
-          enablePractice: config.enablePractice,
-          practiceCount: config.practiceTrials,
-          formalCount: config.formalTrialCount,
-        ),
-      ],
+      startButtonLabel:
+          startButtonLabel ?? (isInComboMode ? '进入范式练习和范式' : '开始测评'),
+      deferLeadOffGateToVideo: hasVideo,
+      steps: hasVideo
+          ? ParadigmTutorialCopy.stepsWithTeachingVideo(const [
+              '屏幕中央出现彩色圆：绿色尽快点，红色忍住别点。',
+              '先做几个练习，再进入正式测试。',
+            ])
+          : [
+              '屏幕中央会出现一个彩色圆。',
+              '绿色圆：尽快点击屏幕任意位置。',
+              '红色圆：什么都不要点，忍住手指。',
+              '圆大约显示 ${ParadigmTutorialCopy.durationMs(config.stimulusDisplayMs)}；'
+                  '从圆出现起，你约有 ${ParadigmTutorialCopy.durationMs(config.responseWindowMs)} 时间反应。',
+              '绿色没点到算漏；红色误点算冲动错误。',
+              ParadigmTutorialCopy.practiceThenFormal(
+                enablePractice: config.enablePractice,
+                practiceCount: config.practiceTrials,
+                formalCount: config.formalTrialCount,
+              ),
+            ],
       extra: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -488,7 +501,7 @@ class GonogoTutorialView extends StatelessWidget {
           _signalLegend(Colors.red, '红色 · 不要点'),
         ],
       ),
-      tip: '眼睛看圆，手别提前悬空乱点。',
+      tip: hasVideo ? null : '眼睛看圆，手别提前悬空乱点。',
       onStart: _start,
     );
   }
@@ -637,6 +650,9 @@ class _GonogoGameEngineState extends State<GonogoGameEngine> {
     final spec = _schedule[_scheduleIndex];
     if (_scheduleIndex > 0) {
       final prev = _schedule[_scheduleIndex - 1];
+      if (prev.isPractice && !spec.isPractice) {
+        ParadigmGameHelpers.dismissPracticeFeedback();
+      }
       if (!prev.isPractice &&
           !spec.isPractice &&
           spec.blockIndex > prev.blockIndex) {
@@ -824,12 +840,15 @@ class _GonogoGameEngineState extends State<GonogoGameEngine> {
         ? widget.config.practiceShowFeedback
         : widget.config.formalShowFeedback;
     if (showFb) {
+      final gap = widget.config.stimulusDisplayMs + widget.config.isiDurationMs;
       if (isGo && isMiss) {
-        EasyLoading.showToast('漏报');
+        ParadigmGameHelpers.showPracticeFeedback('漏报', interStimulusGapMs: gap);
       } else if (!isGo && userResponded) {
-        EasyLoading.showToast('冲动错误');
+        ParadigmGameHelpers.showPracticeFeedback('冲动错误',
+            interStimulusGapMs: gap);
       } else {
-        EasyLoading.showToast(isCorrect ? '正确' : '错误');
+        ParadigmGameHelpers.showPracticeFeedback(isCorrect ? '正确' : '错误',
+            interStimulusGapMs: gap);
       }
     }
 
@@ -849,6 +868,7 @@ class _GonogoGameEngineState extends State<GonogoGameEngine> {
         (plannedOnsetIntervalMs - widget.config.responseWindowMs)
             .clamp(0, 60000);
     _phaseTimer = Timer(Duration(milliseconds: remainingMs), () {
+      ParadigmGameHelpers.dismissPracticeFeedback();
       if (_isRunning) _beginTrial();
     });
   }
@@ -902,8 +922,7 @@ class _GonogoGameEngineState extends State<GonogoGameEngine> {
     final recordingPath = GlobalStates.instance.currentRecord?.storagePath;
     await RecordManager.instance.safeStopRecord();
     await Future.delayed(const Duration(milliseconds: 500));
-    EasyLoading.show(
-        status: widget.isInComboMode ? '保存数据中...' : '报告生成中...');
+    EasyLoading.show(status: widget.isInComboMode ? '保存数据中...' : '报告生成中...');
 
     final report = _buildReport();
     final eegBlocks = ParadigmEegSessionTracker.instance.blocks
@@ -913,10 +932,11 @@ class _GonogoGameEngineState extends State<GonogoGameEngine> {
     final patientId = report.guineaPigId;
     final eegMeta =
         ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
+    String? localRecordId;
 
     if (patientId != null && patientId.isNotEmpty) {
       ParadigmEegSessionTracker.instance.setBehavioralRecordId(report.recordId);
-      final localId = await _controller.saveToLocal(report);
+      localRecordId = await _controller.saveToLocal(report);
       if (recordingPath != null && patientName != null) {
         await ParadigmEegSessionTracker.instance
             .writeSessionManifestTo(recordingPath);
@@ -927,7 +947,7 @@ class _GonogoGameEngineState extends State<GonogoGameEngine> {
           eegSessionMeta: eegMeta,
         );
       }
-      await _controller.uploadToCloud(localId, eegSessionMeta: eegMeta);
+      await _controller.uploadToCloud(localRecordId, eegSessionMeta: eegMeta);
     }
 
     GonogoEEGResult? eegResult;
@@ -964,6 +984,9 @@ class _GonogoGameEngineState extends State<GonogoGameEngine> {
         }
         final data = <String, dynamic>{
           'paradigmId': 'gonogo',
+          'sessionId': report.sessionId,
+          'localRecordId': localRecordId,
+          'eegBlockManifests': eegMeta['eegBlockManifests'],
           'name': 'Go/No-Go',
           'totalTrials': report.formalTrials,
           'accuracy': go == null

@@ -227,6 +227,15 @@ enum Game {
     color: Color(0xFFE53935), // red
     route: '/eeg_record_view',
   ),
+  eegCalib(
+    code: 'eeg_calib',
+    title: '脑电校准',
+    subTitle: '180秒 · 个体化诱发校准',
+    duration: 3,
+    icon: Icons.tune,
+    color: Color(0xFF5E35B1), // deepPurple
+    route: '/eeg_calib_view',
+  ),
   ;
 
   final String code;

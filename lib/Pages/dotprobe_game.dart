@@ -51,7 +51,8 @@ class _DotProbeConfigViewState extends State<DotProbeConfigView> {
   }
 
   Future<void> _loadParams() async {
-    final m = await GlobalState.getInstance().loadGameParams(_paramsKey, _config.toJson());
+    final m = await GlobalState.getInstance()
+        .loadGameParams(_paramsKey, _config.toJson());
     if (!mounted) return;
     setState(() => _config.applyPreset(DotProbeTaskConfig.fromJson(m)));
   }
@@ -73,11 +74,18 @@ class _DotProbeConfigViewState extends State<DotProbeConfigView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(_config.presetLabel.isEmpty ? '自定义配置' : '预设：${_config.presetLabel}',
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                  Text(
+                      _config.presetLabel.isEmpty
+                          ? '自定义配置'
+                          : '预设：${_config.presetLabel}',
+                      style: const TextStyle(
+                          fontWeight: FontWeight.bold, fontSize: 15)),
                   const SizedBox(height: 8),
-                  Text(_config.scheduleSummary, style: const TextStyle(color: AppStyle.textSub, height: 1.4)),
-                  Text('≈ ${_config.estimatedDurationMinutes().toStringAsFixed(1)} 分钟',
+                  Text(_config.scheduleSummary,
+                      style: const TextStyle(
+                          color: AppStyle.textSub, height: 1.4)),
+                  Text(
+                      '≈ ${_config.estimatedDurationMinutes().toStringAsFixed(1)} 分钟',
                       style: const TextStyle(color: AppStyle.textSub)),
                 ],
               ),
@@ -91,12 +99,14 @@ class _DotProbeConfigViewState extends State<DotProbeConfigView> {
                   .map((p) => FilterChip(
                         label: Text(p.presetLabel),
                         selected: _config.presetLabel == p.presetLabel,
-                        onSelected: (_) => setState(() => _config.applyPreset(p)),
+                        onSelected: (_) =>
+                            setState(() => _config.applyPreset(p)),
                       ))
                   .toList(),
             ),
             ExpansionTile(
-              title: const Text('Block 与刺激时长', style: TextStyle(fontWeight: FontWeight.bold)),
+              title: const Text('Block 与刺激时长',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
               initiallyExpanded: true,
               children: [
                 _intSlider('正式 Block 数', _config.totalBlocks, 1, 4, (v) {
@@ -105,19 +115,23 @@ class _DotProbeConfigViewState extends State<DotProbeConfigView> {
                     _config.presetLabel = '';
                   });
                 }),
-                _intSlider('每 Block 试次数', _config.singleTrialCountPerBlock, 20, 120, (v) {
+                _intSlider(
+                    '每 Block 试次数', _config.singleTrialCountPerBlock, 20, 120,
+                    (v) {
                   setState(() {
                     _config.singleTrialCountPerBlock = v;
                     _config.presetLabel = '';
                   });
                 }),
-                _intSlider('刺激呈现 (ms)', _config.singleStimDurationMs, 200, 1000, (v) {
+                _intSlider('刺激呈现 (ms)', _config.singleStimDurationMs, 200, 1000,
+                    (v) {
                   setState(() {
                     _config.singleStimDurationMs = (v ~/ 50) * 50;
                     _config.presetLabel = '';
                   });
                 }),
-                _intSlider('反应窗 (ms)', _config.responseWindowMs, 800, 2500, (v) {
+                _intSlider('反应窗 (ms)', _config.responseWindowMs, 800, 2500,
+                    (v) {
                   setState(() {
                     _config.responseWindowMs = (v ~/ 100) * 100;
                     _config.presetLabel = '';
@@ -131,7 +145,8 @@ class _DotProbeConfigViewState extends State<DotProbeConfigView> {
               height: 52,
               child: ElevatedButton(
                 onPressed: () async {
-                  await GlobalState.getInstance().saveGameParams(_paramsKey, _config.toJson());
+                  await GlobalState.getInstance()
+                      .saveGameParams(_paramsKey, _config.toJson());
                   if (!context.mounted) return;
                   if (fromSetting) {
                     context.pop();
@@ -142,7 +157,8 @@ class _DotProbeConfigViewState extends State<DotProbeConfigView> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppStyle.primaryBlue,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
                 ),
                 child: Text(fromSetting ? '保存配置' : '下一步：说明'),
               ),
@@ -153,13 +169,16 @@ class _DotProbeConfigViewState extends State<DotProbeConfigView> {
     );
   }
 
-  Widget _intSlider(String label, int value, int min, int max, ValueChanged<int> onChanged) {
+  Widget _intSlider(
+      String label, int value, int min, int max, ValueChanged<int> onChanged) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('$label：$value', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+          Text('$label：$value',
+              style:
+                  const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
           Slider(
             value: value.clamp(min, max).toDouble(),
             min: min.toDouble(),
@@ -175,15 +194,42 @@ class _DotProbeConfigViewState extends State<DotProbeConfigView> {
 
 class DotProbeTutorialView extends StatelessWidget {
   final DotProbeTaskConfig config;
-  const DotProbeTutorialView({super.key, required this.config});
+  final bool isInComboMode;
+  final void Function(Map<String, dynamic> data)? onCompleted;
+  final String? teachingVideoAsset;
+  final String? startButtonLabel;
+  final bool previewOnly;
+
+  const DotProbeTutorialView({
+    super.key,
+    required this.config,
+    this.isInComboMode = false,
+    this.onCompleted,
+    this.teachingVideoAsset,
+    this.startButtonLabel,
+    this.previewOnly = false,
+  });
 
   Future<void> _start(BuildContext context) async {
-    await startParadigmFromTutorial(context, gamePage: DotProbeGameEngine(config: config));
+    await startParadigmFromTutorial(
+      context,
+      gamePage: DotProbeGameEngine(
+        config: config,
+        isInComboMode: isInComboMode,
+        onCompleted: onCompleted,
+      ),
+      teachingVideoAsset: teachingVideoAsset,
+      previewOnly: previewOnly,
+      onPreviewCompleted: onCompleted,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return ParadigmTutorialPage(
+      automaticallyImplyLeading: !isInComboMode,
+      startButtonLabel: startButtonLabel ??
+          (teachingVideoAsset == null ? '进入范式练习和范式' : '进入教学视频'),
       title: '点探测',
       subtitle: '先看到左右两个词，词消失后出现一个小圆点，请尽快点圆点所在的一侧。',
       steps: [
@@ -207,7 +253,14 @@ class DotProbeTutorialView extends StatelessWidget {
 
 class DotProbeGameEngine extends StatefulWidget {
   final DotProbeTaskConfig config;
-  const DotProbeGameEngine({super.key, required this.config});
+  final bool isInComboMode;
+  final void Function(Map<String, dynamic> data)? onCompleted;
+  const DotProbeGameEngine({
+    super.key,
+    required this.config,
+    this.isInComboMode = false,
+    this.onCompleted,
+  });
 
   @override
   State<DotProbeGameEngine> createState() => _DotProbeGameEngineState();
@@ -223,7 +276,9 @@ class _DotProbeGameEngineState extends State<DotProbeGameEngine> {
   DateTime? _sessionStart;
   DateTime? _fixationOnset;
   DateTime? _stimulusOnset;
+  DateTime? _stimulusOffset;
   DateTime? _probeOnset;
+  DateTime? _probeOffset;
   DateTime? _responseOnset;
   Timer? _phaseTimer;
   int _lastRecordedFormalBlock = 0;
@@ -246,10 +301,13 @@ class _DotProbeGameEngineState extends State<DotProbeGameEngine> {
     );
     _sessionMeta = {
       'paradigmName': 'DOTPROBE',
+      'schemaVersion': 2,
       'presetLabel': widget.config.presetLabel,
       'scheduleSummary': widget.config.scheduleSummary,
       'formalTrialCount': widget.config.formalTrialCount,
       'responseWindowMs': widget.config.responseWindowMs,
+      'stimulusSetId': widget.config.stimulusSetId,
+      'useBreastCancerStimulusSet': widget.config.useBreastCancerStimulusSet,
     };
     WidgetsBinding.instance.addPostFrameCallback((_) => _beginTrial());
   }
@@ -261,7 +319,8 @@ class _DotProbeGameEngineState extends State<DotProbeGameEngine> {
     super.dispose();
   }
 
-  String _sideLabel(DotProbeSide s) => s == DotProbeSide.left ? 'left' : 'right';
+  String _sideLabel(DotProbeSide s) =>
+      s == DotProbeSide.left ? 'left' : 'right';
 
   Future<void> _beginTrial() async {
     if (!_isRunning || !mounted) return;
@@ -272,12 +331,15 @@ class _DotProbeGameEngineState extends State<DotProbeGameEngine> {
     final spec = _schedule[_scheduleIndex];
     if (_scheduleIndex > 0) {
       final prev = _schedule[_scheduleIndex - 1];
-      if (!prev.isPractice && !spec.isPractice && spec.blockIndex > prev.blockIndex) {
+      if (!prev.isPractice &&
+          !spec.isPractice &&
+          spec.blockIndex > prev.blockIndex) {
         await _onFormalBlockBoundary(prev.blockIndex);
       }
     }
     _currentSpec = spec;
-    _fixationOnset = _stimulusOnset = _probeOnset = _responseOnset = null;
+    _fixationOnset = _stimulusOnset =
+        _stimulusOffset = _probeOnset = _probeOffset = _responseOnset = null;
     _enterFixation();
   }
 
@@ -287,7 +349,9 @@ class _DotProbeGameEngineState extends State<DotProbeGameEngine> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _fixationOnset = DateTime.now();
     });
-    _phaseTimer = Timer(Duration(milliseconds: widget.config.fixationDurationMs), _enterStimulus);
+    _phaseTimer = Timer(
+        Duration(milliseconds: widget.config.fixationDurationMs),
+        _enterStimulus);
   }
 
   void _enterStimulus() {
@@ -297,10 +361,12 @@ class _DotProbeGameEngineState extends State<DotProbeGameEngine> {
       if (mounted) _stimulusOnset = DateTime.now();
     });
     final spec = _currentSpec!;
-    _phaseTimer = Timer(Duration(milliseconds: spec.stimDurationMs), _enterProbe);
+    _phaseTimer =
+        Timer(Duration(milliseconds: spec.stimDurationMs), _enterProbe);
   }
 
   void _enterProbe() {
+    _stimulusOffset = DateTime.now();
     setState(() => _phase = _DotProbePhase.probe);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _probeOnset = DateTime.now();
@@ -318,14 +384,18 @@ class _DotProbeGameEngineState extends State<DotProbeGameEngine> {
     _finalizeTrial(responseSide: side, fromTimeout: false);
   }
 
-  void _finalizeTrial({required DotProbeSide? responseSide, required bool fromTimeout}) {
+  void _finalizeTrial(
+      {required DotProbeSide? responseSide, required bool fromTimeout}) {
     final spec = _currentSpec!;
     final isMiss = fromTimeout || responseSide == null;
-    final isCorrect = !isMiss && _sideLabel(responseSide!) == _sideLabel(spec.probeSide);
+    final isCorrect =
+        !isMiss && _sideLabel(responseSide) == _sideLabel(spec.probeSide);
     int? rt;
     if (!isMiss && _probeOnset != null && _responseOnset != null) {
-      rt = _responseOnset!.millisecondsSinceEpoch - _probeOnset!.millisecondsSinceEpoch;
+      rt = _responseOnset!.millisecondsSinceEpoch -
+          _probeOnset!.millisecondsSinceEpoch;
     }
+    _probeOffset = DateTime.now();
     _completed.add(DotProbeTrialData(
       trialIndex: _completed.length,
       blockIndex: spec.blockIndex,
@@ -341,14 +411,22 @@ class _DotProbeGameEngineState extends State<DotProbeGameEngine> {
       isMiss: isMiss,
       fixationOnset: _fixationOnset?.millisecondsSinceEpoch,
       stimulusOnset: _stimulusOnset?.millisecondsSinceEpoch,
+      stimulusOffset: _stimulusOffset?.millisecondsSinceEpoch,
       probeOnset: _probeOnset?.millisecondsSinceEpoch,
+      probeOffset: _probeOffset?.millisecondsSinceEpoch,
       responseOnset: _responseOnset?.millisecondsSinceEpoch,
       trialEnd: DateTime.now().millisecondsSinceEpoch,
       rt: rt,
       trialSeed: spec.trialSeed,
+      pairId: spec.pairId,
+      pairType: spec.pairType,
+      stimulusSetId: spec.stimulusSetId,
     ));
-    final showFb = spec.isPractice ? widget.config.practiceShowFeedback : widget.config.formalShowFeedback;
-    if (showFb) EasyLoading.showToast(isMiss ? '超时' : (isCorrect ? '正确' : '错误'));
+    final showFb = spec.isPractice
+        ? widget.config.practiceShowFeedback
+        : widget.config.formalShowFeedback;
+    if (showFb)
+      EasyLoading.showToast(isMiss ? '超时' : (isCorrect ? '正确' : '错误'));
     if (!spec.isPractice && spec.blockIndex > _lastRecordedFormalBlock) {
       _lastRecordedFormalBlock = spec.blockIndex;
     }
@@ -358,7 +436,8 @@ class _DotProbeGameEngineState extends State<DotProbeGameEngine> {
 
   void _enterIti() {
     setState(() => _phase = _DotProbePhase.iti);
-    _phaseTimer = Timer(Duration(milliseconds: widget.config.isiDurationMs), () {
+    _phaseTimer =
+        Timer(Duration(milliseconds: widget.config.isiDurationMs), () {
       if (_isRunning) _beginTrial();
     });
   }
@@ -366,7 +445,8 @@ class _DotProbeGameEngineState extends State<DotProbeGameEngine> {
   Future<void> _onFormalBlockBoundary(int completedBlockIndex) async {
     if (!mounted) return;
     setState(() => _phase = _DotProbePhase.blockRest);
-    await ParadigmEegSessionTracker.instance.recordBlockEndAndWriteManifest(blockIndex: completedBlockIndex);
+    await ParadigmEegSessionTracker.instance
+        .recordBlockEndAndWriteManifest(blockIndex: completedBlockIndex);
     await RecordManager.instance.safeStopRecord();
     if (!mounted || !_isRunning) return;
     await showDialog<void>(
@@ -374,8 +454,12 @@ class _DotProbeGameEngineState extends State<DotProbeGameEngine> {
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
         title: const Text('休息片刻'),
-        content: Text('Block $completedBlockIndex 已完成，准备进入 Block ${completedBlockIndex + 1}。'),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('继续'))],
+        content: Text(
+            'Block $completedBlockIndex 已完成，准备进入 Block ${completedBlockIndex + 1}。'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('继续'))
+        ],
       ),
     );
     if (!mounted || !_isRunning) return;
@@ -387,7 +471,8 @@ class _DotProbeGameEngineState extends State<DotProbeGameEngine> {
     _isRunning = false;
     _phaseTimer?.cancel();
     if (_lastRecordedFormalBlock > 0) {
-      await ParadigmEegSessionTracker.instance.recordBlockEndAndWriteManifest(blockIndex: _lastRecordedFormalBlock);
+      await ParadigmEegSessionTracker.instance
+          .recordBlockEndAndWriteManifest(blockIndex: _lastRecordedFormalBlock);
     }
     final recordingPath = GlobalStates.instance.currentRecord?.storagePath;
     await RecordManager.instance.safeStopRecord();
@@ -398,15 +483,41 @@ class _DotProbeGameEngineState extends State<DotProbeGameEngine> {
         .toList();
     final patientName = GuineaPigCtl.instance.getCurrentGuineaPig().data?.name;
     final patientId = report.guineaPigId;
-    final eegMeta = ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
+    final eegMeta =
+        ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
+    String? localRecordId;
     if (patientId != null && patientId.isNotEmpty) {
       ParadigmEegSessionTracker.instance.setBehavioralRecordId(report.recordId);
-      final localId = await _controller.saveToLocal(report);
+      localRecordId = await _controller.saveToLocal(report);
       if (recordingPath != null && patientName != null) {
-        await ParadigmEegSessionTracker.instance.writeSessionManifestTo(recordingPath);
-        await _controller.saveToRecordingFolder(report, recordingPath, patientName, eegSessionMeta: eegMeta);
+        await ParadigmEegSessionTracker.instance
+            .writeSessionManifestTo(recordingPath);
+        await _controller.saveToRecordingFolder(
+            report, recordingPath, patientName,
+            eegSessionMeta: eegMeta);
       }
-      await _controller.uploadToCloud(localId, eegSessionMeta: eegMeta);
+      await _controller.uploadToCloud(localRecordId, eegSessionMeta: eegMeta);
+    }
+
+    if (widget.isInComboMode && widget.onCompleted != null) {
+      ParadigmEegSessionTracker.instance.clear();
+      if (!mounted) return;
+      final cb = widget.onCompleted!;
+      Navigator.of(context).pop();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        cb({
+          'paradigmId': 'dot_probe',
+          'name': '点探测 Dot-Probe',
+          'recordId': report.recordId,
+          'localRecordId': localRecordId,
+          'sessionId': report.sessionId,
+          'formalTrials': report.formalTrials,
+          'stimulusSetId': widget.config.stimulusSetId,
+          'attentionBiasByPairType': report.attentionBiasByPairType,
+          'eegBlockManifests': eegMeta['eegBlockManifests'],
+        });
+      });
+      return;
     }
 
     ParadigmDisplayEegResult? eegResult;
@@ -457,8 +568,12 @@ class _DotProbeGameEngineState extends State<DotProbeGameEngine> {
       practiceTrials: trials.where((t) => t.isPractice).length,
       sessionMeta: Map<String, dynamic>.from(_sessionMeta),
       trials: trials,
-      summaryByCondition: DotProbeBehaviorController.computeSummaryByCondition(trials),
-      attentionBiasRtMs: DotProbeBehaviorController.computeAttentionBiasRt(trials),
+      summaryByCondition:
+          DotProbeBehaviorController.computeSummaryByCondition(trials),
+      attentionBiasRtMs:
+          DotProbeBehaviorController.computeAttentionBiasRt(trials),
+      attentionBiasByPairType:
+          DotProbeBehaviorController.computeAttentionBiasByPairType(trials),
     );
   }
 
@@ -468,12 +583,17 @@ class _DotProbeGameEngineState extends State<DotProbeGameEngine> {
       autofocus: true,
       onKey: (e) {
         if (e is! RawKeyDownEvent || _phase != _DotProbePhase.probe) return;
-        if (e.logicalKey == LogicalKeyboardKey.arrowLeft) _onResponse(DotProbeSide.left);
-        if (e.logicalKey == LogicalKeyboardKey.arrowRight) _onResponse(DotProbeSide.right);
+        if (e.logicalKey == LogicalKeyboardKey.arrowLeft)
+          _onResponse(DotProbeSide.left);
+        if (e.logicalKey == LogicalKeyboardKey.arrowRight)
+          _onResponse(DotProbeSide.right);
       },
       child: ParadigmCenteredStimulusStage(
-        stimulus: _phase == _DotProbePhase.fixation || _phase == _DotProbePhase.iti
-            ? const Text('+', style: TextStyle(fontSize: 56, color: Colors.black54, height: 1))
+        stimulus: _phase == _DotProbePhase.fixation ||
+                _phase == _DotProbePhase.iti
+            ? const Text('+',
+                style:
+                    TextStyle(fontSize: 56, color: Colors.black54, height: 1))
             : _phase == _DotProbePhase.stimulus && spec != null
                 ? Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -481,18 +601,28 @@ class _DotProbeGameEngineState extends State<DotProbeGameEngine> {
                       SizedBox(
                         width: 180,
                         child: Text(
-                          spec.emotionalSide == DotProbeSide.left ? spec.emotionalWord : spec.neutralWord,
+                          spec.emotionalSide == DotProbeSide.left
+                              ? spec.emotionalWord
+                              : spec.neutralWord,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 38, fontWeight: FontWeight.bold, height: 1.2),
+                          style: const TextStyle(
+                              fontSize: 38,
+                              fontWeight: FontWeight.bold,
+                              height: 1.2),
                         ),
                       ),
                       const SizedBox(width: 72),
                       SizedBox(
                         width: 180,
                         child: Text(
-                          spec.emotionalSide == DotProbeSide.right ? spec.emotionalWord : spec.neutralWord,
+                          spec.emotionalSide == DotProbeSide.right
+                              ? spec.emotionalWord
+                              : spec.neutralWord,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 38, fontWeight: FontWeight.bold, height: 1.2),
+                          style: const TextStyle(
+                              fontSize: 38,
+                              fontWeight: FontWeight.bold,
+                              height: 1.2),
                         ),
                       ),
                     ],
@@ -508,7 +638,8 @@ class _DotProbeGameEngineState extends State<DotProbeGameEngine> {
                             width: 28,
                             height: 28,
                             decoration: BoxDecoration(
-                              color: Colors.black.withOpacity(widget.config.probeOpacity),
+                              color: Colors.black
+                                  .withOpacity(widget.config.probeOpacity),
                               shape: BoxShape.circle,
                             ),
                           ),
@@ -520,10 +651,12 @@ class _DotProbeGameEngineState extends State<DotProbeGameEngine> {
           child: SizedBox(
             height: 40,
             child: Center(
-              child: _phase == _DotProbePhase.probe && (spec?.isPractice ?? false)
+              child: _phase == _DotProbePhase.probe &&
+                      (spec?.isPractice ?? false)
                   ? Text(
                       '点圆点所在一侧（点屏幕左半/右半）',
-                      style: TextStyle(fontSize: 15, color: Colors.grey.shade700),
+                      style:
+                          TextStyle(fontSize: 15, color: Colors.grey.shade700),
                     )
                   : const SizedBox.shrink(),
             ),
@@ -569,7 +702,8 @@ class _DotProbeGameEngineState extends State<DotProbeGameEngine> {
 class DotProbeReportView extends StatelessWidget {
   final DotProbeReportData report;
   final String endReason;
-  const DotProbeReportView({super.key, required this.report, required this.endReason});
+  const DotProbeReportView(
+      {super.key, required this.report, required this.endReason});
 
   @override
   Widget build(BuildContext context) {

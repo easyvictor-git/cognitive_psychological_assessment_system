@@ -495,6 +495,7 @@ class SwmTutorialView extends StatelessWidget {
   final void Function(Map<String, dynamic> data)? onCompleted;
   final String? teachingVideoAsset;
   final String? startButtonLabel;
+  final bool previewOnly;
 
   const SwmTutorialView({
     super.key,
@@ -503,12 +504,15 @@ class SwmTutorialView extends StatelessWidget {
     this.onCompleted,
     this.teachingVideoAsset,
     this.startButtonLabel,
+    this.previewOnly = false,
   });
 
   Future<void> _start(BuildContext context) async {
     await startParadigmFromTutorial(
       context,
       teachingVideoAsset: teachingVideoAsset,
+      previewOnly: previewOnly,
+      onPreviewCompleted: onCompleted,
       gamePage: SwmGameEngine(
         config: config,
         isInComboMode: isInComboMode,
@@ -521,8 +525,10 @@ class SwmTutorialView extends StatelessWidget {
   Widget build(BuildContext context) {
     return ParadigmTutorialPage(
       automaticallyImplyLeading: !isInComboMode,
-      startButtonLabel: startButtonLabel ??
-          (isInComboMode ? '进入范式练习和范式' : '开始测评'),
+      startButtonLabel:
+          startButtonLabel ?? (isInComboMode ? '进入范式练习和范式' : '开始测评'),
+      deferLeadOffGateToVideo:
+          teachingVideoAsset != null && teachingVideoAsset!.isNotEmpty,
       title: '空间工作记忆（剑桥版）',
       subtitle: '彩色箱子分布在左侧，右侧有一列空槽。请用排除法找代币，不要事先看到答案。',
       steps: [
@@ -890,7 +896,12 @@ class _SwmGameEngineState extends State<SwmGameEngine> {
     final fb = _spec!.isPractice
         ? widget.config.practiceShowFeedback
         : widget.config.formalShowFeedback;
-    if (fb) EasyLoading.showToast(msg);
+    if (fb) {
+      ParadigmGameHelpers.showPracticeFeedback(
+        msg,
+        interStimulusGapMs: widget.config.isiDurationMs,
+      );
+    }
   }
 
   void _endProblem({required bool completed, required bool timedOut}) {
@@ -955,8 +966,7 @@ class _SwmGameEngineState extends State<SwmGameEngine> {
     }
     final recPath = GlobalStates.instance.currentRecord?.storagePath;
     await RecordManager.instance.safeStopRecord();
-    EasyLoading.show(
-        status: widget.isInComboMode ? '保存数据中...' : '报告生成中...');
+    EasyLoading.show(status: widget.isInComboMode ? '保存数据中...' : '报告生成中...');
     final report = SwmBehaviorController.buildReport(
       recordId: DateTime.now().millisecondsSinceEpoch.toString(),
       guineaPigId: GuineaPigCtl.instance.getCurrentGuineaPig().data?.id,
@@ -972,9 +982,10 @@ class _SwmGameEngineState extends State<SwmGameEngine> {
         .toList();
     final eegMeta =
         ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
+    String? localRecordId;
     if (pid != null && pid.isNotEmpty) {
       ParadigmEegSessionTracker.instance.setBehavioralRecordId(report.recordId);
-      final localId = await _ctrl.saveToLocal(report);
+      localRecordId = await _ctrl.saveToLocal(report);
       final name = GuineaPigCtl.instance.getCurrentGuineaPig().data?.name;
       if (recPath != null && name != null) {
         await ParadigmEegSessionTracker.instance
@@ -982,7 +993,7 @@ class _SwmGameEngineState extends State<SwmGameEngine> {
         await _ctrl.saveToRecordingFolder(report, recPath, name,
             eegSessionMeta: eegMeta);
       }
-      await _ctrl.uploadToCloud(localId, eegSessionMeta: eegMeta);
+      await _ctrl.uploadToCloud(localRecordId, eegSessionMeta: eegMeta);
     }
 
     ParadigmDisplayEegResult? eegResult;
@@ -1011,6 +1022,9 @@ class _SwmGameEngineState extends State<SwmGameEngine> {
       if (widget.isInComboMode && widget.onCompleted != null) {
         final data = <String, dynamic>{
           'paradigmId': 'swm',
+          'sessionId': report.sessionId,
+          'localRecordId': localRecordId,
+          'eegBlockManifests': eegMeta['eegBlockManifests'],
           'name': 'SWM 空间工作记忆',
           'totalTrials': report.formalTrials,
           'accuracy': report.completionRate == null
@@ -1021,10 +1035,8 @@ class _SwmGameEngineState extends State<SwmGameEngine> {
             '完成率': report.completionRate == null
                 ? 'N/A'
                 : '${(report.completionRate! * 100).toStringAsFixed(1)}%',
-            'Within错误':
-                report.meanWithinErrors?.toStringAsFixed(2) ?? 'N/A',
-            'Between错误':
-                report.meanBetweenErrors?.toStringAsFixed(2) ?? 'N/A',
+            'Within错误': report.meanWithinErrors?.toStringAsFixed(2) ?? 'N/A',
+            'Between错误': report.meanBetweenErrors?.toStringAsFixed(2) ?? 'N/A',
           },
         };
         final cb = widget.onCompleted;

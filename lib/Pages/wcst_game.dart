@@ -208,26 +208,63 @@ class _WcstConfigViewState extends State<WcstConfigView> {
 
 class WcstTutorialView extends StatelessWidget {
   final WcstTaskConfig config;
-  const WcstTutorialView({super.key, required this.config});
+  final bool isInComboMode;
+  final void Function(Map<String, dynamic> data)? onCompleted;
+  final String? teachingVideoAsset;
+  final String startButtonLabel;
+  final bool previewOnly;
+
+  const WcstTutorialView({
+    super.key,
+    required this.config,
+    this.isInComboMode = false,
+    this.onCompleted,
+    this.teachingVideoAsset,
+    this.startButtonLabel = '进入教学视频',
+    this.previewOnly = false,
+  });
 
   Future<void> _start(BuildContext context) async {
-    await startParadigmFromTutorial(context,
-        gamePage: WcstGameEngine(config: config));
+    await startParadigmFromTutorial(
+      context,
+      teachingVideoAsset: teachingVideoAsset,
+      teachingVideoTitle: 'WCST 教学视频',
+      previewOnly: previewOnly,
+      onPreviewCompleted: onCompleted,
+      gamePage: WcstGameEngine(
+        config: config,
+        isInComboMode: isInComboMode,
+        onCompleted: onCompleted,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final hasVideo =
+        teachingVideoAsset != null && teachingVideoAsset!.isNotEmpty;
     return ParadigmTutorialPage(
+      automaticallyImplyLeading: !isInComboMode,
+      startButtonLabel: startButtonLabel.isNotEmpty
+          ? startButtonLabel
+          : (isInComboMode ? '进入范式练习和范式' : '开始测评'),
+      deferLeadOffGateToVideo: hasVideo,
       title: '卡片分类',
-      subtitle: '根据反馈猜规则：把上方反应牌点到下方四张「样例牌」中的一张。',
-      steps: [
-        '上方每次出现一张反应牌（题目）。',
-        '下方固定有四张样例牌；请点选你认为该与反应牌归为一类的那一张（按颜色、形状或数量，规则不会告诉你）。',
-        '点完后会提示对或错；请根据对错调整下一次的选择。',
-        '连续对 ${config.ruleSwitchAfterCorrect} 次后，规则可能会悄悄改变，要继续根据新的反馈摸索。',
-        '共约 ${config.formalTrialCount} 张牌；每次反馈大约 ${ParadigmTutorialCopy.durationMs(config.feedbackDurationMs)}。',
-      ],
-      tip: '不要死守一种分类方式，一旦发现连续出错，试着换另一种特征（颜色/形状/数量）。',
+      subtitle:
+          hasVideo ? '把上方牌点到下方样例之一，根据对错猜规则。' : '根据反馈猜规则：把上方反应牌点到下方四张「样例牌」中的一张。',
+      steps: hasVideo
+          ? ParadigmTutorialCopy.stepsWithTeachingVideo(const [
+              '每次点一张下方样例牌；系统会提示对或错。',
+              '规则可能是颜色、形状或数量，且可能悄悄改变。',
+            ])
+          : [
+              '上方每次出现一张反应牌（题目）。',
+              '下方固定有四张样例牌；请点选你认为该与反应牌归为一类的那一张（按颜色、形状或数量，规则不会告诉你）。',
+              '点完后会提示对或错；请根据对错调整下一次的选择。',
+              '连续对 ${config.ruleSwitchAfterCorrect} 次后，规则可能会悄悄改变，要继续根据新的反馈摸索。',
+              '共约 ${config.formalTrialCount} 张牌；每次反馈大约 ${ParadigmTutorialCopy.durationMs(config.feedbackDurationMs)}。',
+            ],
+      tip: hasVideo ? null : '不要死守一种分类方式，一旦发现连续出错，试着换另一种特征（颜色/形状/数量）。',
       onStart: _start,
     );
   }
@@ -235,7 +272,15 @@ class WcstTutorialView extends StatelessWidget {
 
 class WcstGameEngine extends StatefulWidget {
   final WcstTaskConfig config;
-  const WcstGameEngine({super.key, required this.config});
+  final bool isInComboMode;
+  final void Function(Map<String, dynamic> data)? onCompleted;
+
+  const WcstGameEngine({
+    super.key,
+    required this.config,
+    this.isInComboMode = false,
+    this.onCompleted,
+  });
 
   @override
   State<WcstGameEngine> createState() => _WcstGameEngineState();
@@ -428,8 +473,7 @@ class _WcstGameEngineState extends State<WcstGameEngine> {
           ));
 
           if (_categoriesCompleted >= widget.config.maxCategories) {
-            _finishGame(
-                '已完成全部 ${widget.config.maxCategories} 个分类（无需做完所有卡片）');
+            _finishGame('已完成全部 ${widget.config.maxCategories} 个分类（无需做完所有卡片）');
             return;
           }
           _scheduleIndex++;
@@ -446,7 +490,7 @@ class _WcstGameEngineState extends State<WcstGameEngine> {
         .recordBlockEndAndWriteManifest(blockIndex: widget.config.totalBlocks);
     final recordingPath = GlobalStates.instance.currentRecord?.storagePath;
     await RecordManager.instance.safeStopRecord();
-    EasyLoading.show(status: '报告生成中...');
+    EasyLoading.show(status: widget.isInComboMode ? '保存数据中...' : '报告生成中...');
     final startMs = _sessionStart!.millisecondsSinceEpoch;
     final trials = List<WcstTrialData>.from(_completed);
     final acc = trials.isEmpty
@@ -479,8 +523,9 @@ class _WcstGameEngineState extends State<WcstGameEngine> {
         .toList();
     final eegMeta =
         ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
+    String? localId;
     if (report.guineaPigId != null && report.guineaPigId!.isNotEmpty) {
-      final localId = await _controller.saveToLocal(report);
+      localId = await _controller.saveToLocal(report);
       if (recordingPath != null && patientName != null) {
         await _controller.saveToRecordingFolder(
             report, recordingPath, patientName,
@@ -491,36 +536,59 @@ class _WcstGameEngineState extends State<WcstGameEngine> {
 
     ParadigmDisplayEegResult? eegResult;
     String? eegProcessingError;
-    try {
-      final eegInput = await ParadigmEegCsvLoader.load(
-        blocks: eegBlocks,
-        trials: wcstTrialsToOnsets(report.trials),
-        recordingPath: recordingPath,
-        paradigmLabel: 'WCST',
-      );
-      eegResult = await ParadigmDisplayEegProcessor.processForReport(
-        eegInput.eeg,
-        eegInput.epochs,
-        ParadigmDisplayEegProfile.wcst,
-      );
-    } catch (error) {
-      eegProcessingError = error.toString();
+    if (!widget.isInComboMode) {
+      try {
+        final eegInput = await ParadigmEegCsvLoader.load(
+          blocks: eegBlocks,
+          trials: wcstTrialsToOnsets(report.trials),
+          recordingPath: recordingPath,
+          paradigmLabel: 'WCST',
+        );
+        eegResult = await ParadigmDisplayEegProcessor.processForReport(
+          eegInput.eeg,
+          eegInput.epochs,
+          ParadigmDisplayEegProfile.wcst,
+        );
+      } catch (error) {
+        eegProcessingError = error.toString();
+      }
     }
 
     ParadigmEegSessionTracker.instance.clear();
     if (EasyLoading.isShow) EasyLoading.dismiss();
     if (mounted) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) => WcstCombinedReportView(
-            report: report,
-            eegResult: eegResult,
-            eegProcessingError: eegProcessingError,
-            endReason: reason,
+      if (widget.isInComboMode && widget.onCompleted != null) {
+        final data = <String, dynamic>{
+          'paradigmId': 'wcst',
+          'sessionId': report.sessionId,
+          'localRecordId': localId,
+          'eegBlockManifests': eegMeta['eegBlockManifests'],
+          'name': 'WCST 规则解码',
+          'totalTrials': report.totalTrials,
+          'accuracy': '${(acc * 100).toStringAsFixed(1)}%',
+          'color': const Color(0xFF00897B),
+          'metrics': {
+            '正确率': '${(acc * 100).toStringAsFixed(1)}%',
+            '完成分类': '${report.categoriesCompleted}',
+            '总试次': '${report.totalTrials}',
+          },
+        };
+        final cb = widget.onCompleted;
+        Navigator.of(context).pop();
+        cb!(data);
+      } else {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => WcstCombinedReportView(
+              report: report,
+              eegResult: eegResult,
+              eegProcessingError: eegProcessingError,
+              endReason: reason,
+            ),
           ),
-        ),
-      );
+        );
+      }
     }
   }
 

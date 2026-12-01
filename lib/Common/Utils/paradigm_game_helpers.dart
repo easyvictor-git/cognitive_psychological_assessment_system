@@ -76,4 +76,25 @@ class ParadigmGameHelpers {
       dismissReportGenerating();
     }
   }
+
+  /// 练习反馈：靠上、短时，避免挡住中央刺激、拖到下一题/正式段。
+  /// [interStimulusGapMs] 取 ISI / SOA / 试次间隔；显示约一半，夹在 350–750ms。
+  static void showPracticeFeedback(
+    String message, {
+    int? interStimulusGapMs,
+    int minMs = 350,
+    int maxMs = 750,
+  }) {
+    final gap = interStimulusGapMs ?? 800;
+    final ms = ((gap * 0.55).round()).clamp(minMs, maxMs);
+    EasyLoading.showToast(
+      message,
+      duration: Duration(milliseconds: ms),
+      toastPosition: EasyLoadingToastPosition.top,
+    );
+  }
+
+  static void dismissPracticeFeedback() {
+    if (EasyLoading.isShow) EasyLoading.dismiss();
+  }
 }

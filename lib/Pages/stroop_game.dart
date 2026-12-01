@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import '../Colors/app_style.dart';
 import '../Common/Algorithms/paradigm_display_eeg.dart';
 import '../Common/Utils/paradigm_eeg_session_tracker.dart';
+import '../Common/Utils/paradigm_game_helpers.dart';
 import '../Common/Utils/paradigm_tutorial_copy.dart';
 import '../Common/Utils/paradigm_tutorial_start.dart';
 import '../Common/Utils/record_manager.dart';
@@ -461,6 +462,7 @@ class StroopTutorialView extends StatelessWidget {
   final void Function(Map<String, dynamic> data)? onCompleted;
   final String? teachingVideoAsset;
   final String? startButtonLabel;
+  final bool previewOnly;
 
   const StroopTutorialView({
     super.key,
@@ -469,12 +471,15 @@ class StroopTutorialView extends StatelessWidget {
     this.onCompleted,
     this.teachingVideoAsset,
     this.startButtonLabel,
+    this.previewOnly = false,
   });
 
   Future<void> _start(BuildContext context) async {
     await startParadigmFromTutorial(
       context,
       teachingVideoAsset: teachingVideoAsset,
+      previewOnly: previewOnly,
+      onPreviewCompleted: onCompleted,
       gamePage: StroopGameEngine(
         config: config,
         isInComboMode: isInComboMode,
@@ -493,8 +498,10 @@ class StroopTutorialView extends StatelessWidget {
       title: '看字的颜色',
       subtitle: '屏幕上会出现带颜色的字，请按字的「颜色」按钮，不要按字的意思。',
       automaticallyImplyLeading: !isInComboMode,
-      startButtonLabel: startButtonLabel ??
-          (isInComboMode ? '进入范式练习和范式' : '开始测评'),
+      startButtonLabel:
+          startButtonLabel ?? (isInComboMode ? '进入范式练习和范式' : '开始测评'),
+      deferLeadOffGateToVideo:
+          teachingVideoAsset != null && teachingVideoAsset!.isNotEmpty,
       steps: [
         '中间先出现「+」，请盯住它。',
         '随后出现一个字（可能是 $colorWords 等），字会显示约 ${ParadigmTutorialCopy.durationMs(config.effectiveStimulusDisplayMs)}。',
@@ -640,6 +647,9 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
     final spec = _schedule[_scheduleIndex];
     if (_scheduleIndex > 0) {
       final prev = _schedule[_scheduleIndex - 1];
+      if (prev.isPractice && !spec.isPractice) {
+        ParadigmGameHelpers.dismissPracticeFeedback();
+      }
       if (!prev.isPractice &&
           !spec.isPractice &&
           spec.blockIndex > prev.blockIndex) {
@@ -828,10 +838,14 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
         ? widget.config.practiceShowFeedback
         : widget.config.formalShowFeedback;
     if (showFb) {
+      final gap = widget.config.fixationDurationMs +
+          widget.config.responseWindowMs +
+          widget.config.isiDurationMs;
       if (isMiss) {
-        EasyLoading.showToast('超时');
+        ParadigmGameHelpers.showPracticeFeedback('超时', interStimulusGapMs: gap);
       } else {
-        EasyLoading.showToast(isCorrect ? '正确' : '错误');
+        ParadigmGameHelpers.showPracticeFeedback(isCorrect ? '正确' : '错误',
+            interStimulusGapMs: gap);
       }
     }
 
@@ -848,6 +862,7 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
     setState(() => _phase = _StroopPhase.iti);
     _phaseTimer =
         Timer(Duration(milliseconds: widget.config.isiDurationMs), () {
+      ParadigmGameHelpers.dismissPracticeFeedback();
       if (_isRunning) _beginTrial();
     });
   }
@@ -901,8 +916,7 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
     final recordingPath = GlobalStates.instance.currentRecord?.storagePath;
     await RecordManager.instance.safeStopRecord();
     await Future.delayed(const Duration(milliseconds: 500));
-    EasyLoading.show(
-        status: widget.isInComboMode ? '保存数据中...' : '报告生成中...');
+    EasyLoading.show(status: widget.isInComboMode ? '保存数据中...' : '报告生成中...');
 
     final report = _buildReport();
     final eegBlocks = ParadigmEegSessionTracker.instance.blocks
@@ -912,10 +926,11 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
     final patientId = report.guineaPigId;
     final eegMeta =
         ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
+    String? localRecordId;
 
     if (patientId != null && patientId.isNotEmpty) {
       ParadigmEegSessionTracker.instance.setBehavioralRecordId(report.recordId);
-      final localId = await _controller.saveToLocal(report);
+      localRecordId = await _controller.saveToLocal(report);
       if (recordingPath != null && patientName != null) {
         await ParadigmEegSessionTracker.instance
             .writeSessionManifestTo(recordingPath);
@@ -926,7 +941,7 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
           eegSessionMeta: eegMeta,
         );
       }
-      await _controller.uploadToCloud(localId, eegSessionMeta: eegMeta);
+      await _controller.uploadToCloud(localRecordId, eegSessionMeta: eegMeta);
     }
 
     ParadigmDisplayEegResult? eegResult;
@@ -958,6 +973,9 @@ class _StroopGameEngineState extends State<StroopGameEngine> {
         final summary = report.summaryByCondition;
         final data = <String, dynamic>{
           'paradigmId': 'stroop',
+          'sessionId': report.sessionId,
+          'localRecordId': localRecordId,
+          'eegBlockManifests': eegMeta['eegBlockManifests'],
           'name': 'Stroop 色词干扰',
           'totalTrials': report.formalTrials,
           'interferenceRtMs': report.interferenceRtMs,

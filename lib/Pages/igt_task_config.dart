@@ -20,6 +20,23 @@ class IgtChoiceSpec {
   });
 }
 
+class IgtPayoff {
+  final int reward;
+  final int penalty;
+  const IgtPayoff(this.reward, this.penalty);
+
+  int get net => reward - penalty;
+}
+
+/// 公开文献中最常用的 10 张牌收益表。每副牌按自己的抽取次数推进并循环，
+/// 保留 A/C 高频小惩罚、B/D 低频大惩罚及 A/B 长期亏损、C/D 长期获利。
+const Map<String, List<int>> kIgtClassicPenaltySchedule = {
+  'A': [0, 0, 150, 0, 300, 0, 200, 0, 250, 350],
+  'B': [0, 0, 0, 0, 0, 0, 0, 0, 1250, 0],
+  'C': [0, 0, 50, 0, 50, 0, 50, 0, 50, 50],
+  'D': [0, 0, 0, 0, 0, 0, 0, 0, 0, 250],
+};
+
 class IgtTaskConfig {
   IgtDifficultyScheduleMode difficultyScheduleMode;
   double minPenaltyClarity;
@@ -40,6 +57,11 @@ class IgtTaskConfig {
   int practiceChoices;
   double practicePenaltyClarity;
 
+  bool useClassicPayoffSchedule;
+  int feedbackDurationMs;
+  bool hideFormalProgress;
+  int maxDrawsPerDeck;
+
   String presetLabel;
 
   IgtTaskConfig({
@@ -59,6 +81,10 @@ class IgtTaskConfig {
     this.enablePractice = true,
     this.practiceChoices = 10,
     this.practicePenaltyClarity = 3.0,
+    this.useClassicPayoffSchedule = false,
+    this.feedbackDurationMs = 900,
+    this.hideFormalProgress = false,
+    this.maxDrawsPerDeck = 40,
     this.presetLabel = '',
   }) : customClarityLevels = customClarityLevels ?? [2.0];
 
@@ -100,9 +126,21 @@ class IgtTaskConfig {
   int get practiceChoiceCount => enablePractice ? practiceChoices : 0;
   int get totalChoiceCount => practiceChoiceCount + formalChoiceCount;
 
-  String get scheduleSummary =>
-      '惩罚清晰度 ${resolveDifficultyLevels().join("→")} · 正式 $formalChoiceCount 选（$totalBlocks Block）'
-      '${enablePractice ? " + 练习 $practiceChoices" : ""}';
+  IgtPayoff payoffForDeck(String deckId, int zeroBasedDeckDrawIndex) {
+    if (useClassicPayoffSchedule) {
+      final penaltySchedule = kIgtClassicPenaltySchedule[deckId] ?? const [0];
+      final reward = deckId == 'A' || deckId == 'B' ? 100 : 50;
+      final penalty =
+          penaltySchedule[zeroBasedDeckDrawIndex % penaltySchedule.length];
+      return IgtPayoff(reward, penalty);
+    }
+    return const IgtPayoff(0, 0);
+  }
+
+  String get scheduleSummary => useClassicPayoffSchedule
+      ? '经典四牌堆固定收益表 · 正式 $formalChoiceCount 选 · 不提前公开牌堆规则'
+      : '惩罚清晰度 ${resolveDifficultyLevels().join("→")} · 正式 $formalChoiceCount 选（$totalBlocks Block）'
+          '${enablePractice ? " + 练习 $practiceChoices" : ""}';
 
   List<IgtChoiceSpec> buildFullSchedule({int? shuffleSeed}) {
     final rng = Random(shuffleSeed ?? DateTime.now().millisecondsSinceEpoch);
@@ -158,6 +196,10 @@ class IgtTaskConfig {
         'enablePractice': enablePractice,
         'practiceChoices': practiceChoices,
         'practicePenaltyClarity': practicePenaltyClarity,
+        'useClassicPayoffSchedule': useClassicPayoffSchedule,
+        'feedbackDurationMs': feedbackDurationMs,
+        'hideFormalProgress': hideFormalProgress,
+        'maxDrawsPerDeck': maxDrawsPerDeck,
         'presetLabel': presetLabel,
       };
 
@@ -171,10 +213,15 @@ class IgtTaskConfig {
       minPenaltyClarity: (json['minPenaltyClarity'] as num?)?.toDouble() ?? 3.0,
       maxPenaltyClarity: (json['maxPenaltyClarity'] as num?)?.toDouble() ?? 2.0,
       clarityStep: (json['clarityStep'] as num?)?.toDouble() ?? 0.5,
-      choicesPerClarityLevel: (json['choicesPerClarityLevel'] as num?)?.toInt() ?? 100,
+      choicesPerClarityLevel:
+          (json['choicesPerClarityLevel'] as num?)?.toInt() ?? 100,
       singleChoiceCount: (json['singleChoiceCount'] as num?)?.toInt() ?? 100,
-      singlePenaltyClarity: (json['singlePenaltyClarity'] as num?)?.toDouble() ?? 2.0,
-      customClarityLevels: (json['customClarityLevels'] as List?)?.map((e) => (e as num).toDouble()).toList() ?? [2.0],
+      singlePenaltyClarity:
+          (json['singlePenaltyClarity'] as num?)?.toDouble() ?? 2.0,
+      customClarityLevels: (json['customClarityLevels'] as List?)
+              ?.map((e) => (e as num).toDouble())
+              .toList() ??
+          [2.0],
       totalBlocks: (json['totalBlocks'] as num?)?.toInt() ?? 1,
       startingMoney: (json['startingMoney'] as num?)?.toInt() ?? 2000,
       baseWinBad: (json['baseWinBad'] as num?)?.toInt() ?? 100,
@@ -182,7 +229,13 @@ class IgtTaskConfig {
       punishProbability: (json['punishProbability'] as num?)?.toDouble() ?? 0.5,
       enablePractice: json['enablePractice'] as bool? ?? true,
       practiceChoices: (json['practiceChoices'] as num?)?.toInt() ?? 10,
-      practicePenaltyClarity: (json['practicePenaltyClarity'] as num?)?.toDouble() ?? 3.0,
+      practicePenaltyClarity:
+          (json['practicePenaltyClarity'] as num?)?.toDouble() ?? 3.0,
+      useClassicPayoffSchedule:
+          json['useClassicPayoffSchedule'] as bool? ?? false,
+      feedbackDurationMs: (json['feedbackDurationMs'] as num?)?.toInt() ?? 900,
+      hideFormalProgress: json['hideFormalProgress'] as bool? ?? false,
+      maxDrawsPerDeck: (json['maxDrawsPerDeck'] as num?)?.toInt() ?? 40,
       presetLabel: json['presetLabel'] as String? ?? '',
     );
   }
@@ -205,6 +258,10 @@ class IgtTaskConfig {
     enablePractice = c.enablePractice;
     practiceChoices = c.practiceChoices;
     practicePenaltyClarity = c.practicePenaltyClarity;
+    useClassicPayoffSchedule = c.useClassicPayoffSchedule;
+    feedbackDurationMs = c.feedbackDurationMs;
+    hideFormalProgress = c.hideFormalProgress;
+    maxDrawsPerDeck = c.maxDrawsPerDeck;
     presetLabel = preset.presetLabel;
   }
 }
@@ -213,12 +270,19 @@ class IgtPresets {
   IgtPresets._();
 
   static IgtTaskConfig behavioralStandard() => IgtTaskConfig(
-        presetLabel: '行为学标准(C组)',
+        presetLabel: '经典IGT研究版',
         singlePenaltyClarity: 2.0,
         singleChoiceCount: 100,
         totalBlocks: 1,
-        practiceChoices: 10,
+        enablePractice: false,
+        practiceChoices: 0,
+        useClassicPayoffSchedule: true,
+        feedbackDurationMs: 900,
+        hideFormalProgress: true,
+        maxDrawsPerDeck: 40,
       );
+
+  static IgtTaskConfig classicResearch() => behavioralStandard();
 
   static IgtTaskConfig erpExploration() => IgtTaskConfig(
         presetLabel: 'ERP探索',
@@ -233,8 +297,11 @@ class IgtPresets {
   static IgtTaskConfig quickDebug() => IgtTaskConfig(
         presetLabel: '快速调试',
         singleChoiceCount: 20,
-        practiceChoices: 4,
+        enablePractice: false,
+        practiceChoices: 0,
+        useClassicPayoffSchedule: true,
       );
 
-  static List<IgtTaskConfig> all() => [behavioralStandard(), erpExploration(), quickDebug()];
+  static List<IgtTaskConfig> all() =>
+      [behavioralStandard(), erpExploration(), quickDebug()];
 }

@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 
 import '../Colors/app_style.dart';
 import '../Common/Utils/paradigm_tutorial_start.dart';
+import '../Common/Utils/paradigm_game_helpers.dart';
 import '../Common/Utils/record_manager.dart';
 import '../Widget/paradigm_tutorial_page.dart';
 import '../Widget/paradigm_participant_report.dart';
@@ -542,6 +543,7 @@ class MOTTutorialView extends StatelessWidget {
   final void Function(Map<String, dynamic> data)? onCompleted;
   final String? teachingVideoAsset;
   final String? startButtonLabel;
+  final bool previewOnly;
 
   const MOTTutorialView({
     super.key,
@@ -550,12 +552,15 @@ class MOTTutorialView extends StatelessWidget {
     this.onCompleted,
     this.teachingVideoAsset,
     this.startButtonLabel,
+    this.previewOnly = false,
   });
 
   Future<void> _start(BuildContext context) async {
     await startParadigmFromTutorial(
       context,
       teachingVideoAsset: teachingVideoAsset,
+      previewOnly: previewOnly,
+      onPreviewCompleted: onCompleted,
       gamePage: MOTGameEngine(
         config: config,
         isInComboMode: isInComboMode,
@@ -586,8 +591,8 @@ class MOTTutorialView extends StatelessWidget {
           ? '记住开头闪过的球，球动起来时用眼睛跟着它们，停住后再点出来。'
           : '好几个球在动，只要盯住一开始标记过的那几个，最后点出来。',
       automaticallyImplyLeading: !isInComboMode,
-      startButtonLabel: startButtonLabel ??
-          (isInComboMode ? '进入范式练习和范式' : '开始测评'),
+      startButtonLabel:
+          startButtonLabel ?? (isInComboMode ? '进入范式练习和范式' : '开始测评'),
       steps: steps,
       tip: isInComboMode
           ? '没有教学视频：看完这几步就可以开始。眼睛跟着目标走，不要乱点。'
@@ -905,6 +910,7 @@ class _MOTGameEngineState extends State<MOTGameEngine>
     setState(() => _phase = _MotPhase.iti);
     _phaseTimer =
         Timer(Duration(milliseconds: widget.config.itiDurationMs), () {
+      ParadigmGameHelpers.dismissPracticeFeedback();
       _scheduleIndex++;
       _beginTrial();
     });
@@ -1089,10 +1095,15 @@ class _MOTGameEngineState extends State<MOTGameEngine>
     _completedTrials.add(result);
 
     if (spec.isPractice && widget.config.practiceShowFeedback) {
-      EasyLoading.showToast(
-          '练习：$correct/${spec.targetLoad} 正确 · F1 ${(f1 * 100).toStringAsFixed(0)}%');
+      ParadigmGameHelpers.showPracticeFeedback(
+        '练习：$correct/${spec.targetLoad} 正确 · F1 ${(f1 * 100).toStringAsFixed(0)}%',
+        interStimulusGapMs: widget.config.itiDurationMs,
+      );
     } else if (!spec.isPractice && widget.config.formalShowFeedback) {
-      EasyLoading.showToast('F1 ${(f1 * 100).toStringAsFixed(0)}%');
+      ParadigmGameHelpers.showPracticeFeedback(
+        'F1 ${(f1 * 100).toStringAsFixed(0)}%',
+        interStimulusGapMs: widget.config.itiDurationMs,
+      );
     }
 
     _enterIti();
@@ -1167,8 +1178,7 @@ class _MOTGameEngineState extends State<MOTGameEngine>
         .recordBlockEndAndWriteManifest(blockIndex: 1);
     await RecordManager.instance.safeStopRecord();
     await Future.delayed(const Duration(seconds: 1));
-    EasyLoading.show(
-        status: widget.isInComboMode ? '保存数据中...' : '报告生成中...');
+    EasyLoading.show(status: widget.isInComboMode ? '保存数据中...' : '报告生成中...');
 
     final report = _buildReportData();
     final eegBlocks = ParadigmEegSessionTracker.instance.blocks
@@ -1176,19 +1186,24 @@ class _MOTGameEngineState extends State<MOTGameEngine>
         .toList();
     final patientId = report.guineaPigId;
 
+    final eegMeta =
+        ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
+    String? localRecordId;
     if (patientId != null && patientId.isNotEmpty) {
       ParadigmEegSessionTracker.instance.setBehavioralRecordId(report.recordId);
-      final localId = await _controller.saveToLocal(report);
+      localRecordId = await _controller.saveToLocal(report);
       if (recordingPath != null && patientName != null) {
         await ParadigmEegSessionTracker.instance
             .writeSessionManifestTo(recordingPath);
         await _controller.saveToRecordingFolder(
-            report, recordingPath, patientName);
+          report,
+          recordingPath,
+          patientName,
+          eegSessionMeta: eegMeta,
+        );
       }
-      final eegMeta =
-          ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
-      final ok =
-          await _controller.uploadToCloud(localId, eegSessionMeta: eegMeta);
+      final ok = await _controller.uploadToCloud(localRecordId,
+          eegSessionMeta: eegMeta);
       if (!ok) print('⚠️ [MOT] 上传失败，已存本地');
     } else {
       print('⚠️ [MOT] 未选被试，跳过保存');
@@ -1221,6 +1236,9 @@ class _MOTGameEngineState extends State<MOTGameEngine>
       if (widget.isInComboMode && widget.onCompleted != null) {
         final data = <String, dynamic>{
           'paradigmId': 'mot',
+          'sessionId': report.sessionId,
+          'localRecordId': localRecordId,
+          'eegBlockManifests': eegMeta['eegBlockManifests'],
           'name': 'MOT 多目标追踪',
           'totalTrials': report.formalTrials,
           'color': const Color(0xFF5C6BC0),

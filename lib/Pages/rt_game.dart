@@ -19,7 +19,8 @@ import '../States/global_state.dart';
 import 'rt_combined_rpt.dart';
 import 'rt_task_config.dart';
 
-export 'rt_task_config.dart' show RtTaskConfig, RtPresets, RtDifficultyScheduleMode;
+export 'rt_task_config.dart'
+    show RtTaskConfig, RtPresets, RtDifficultyScheduleMode;
 
 class RtPage extends StatelessWidget {
   const RtPage({super.key});
@@ -44,7 +45,8 @@ class _RtConfigViewState extends State<RtConfigView> {
   }
 
   Future<void> _loadParams() async {
-    final m = await GlobalState.getInstance().loadGameParams(_paramsKey, _config.toJson());
+    final m = await GlobalState.getInstance()
+        .loadGameParams(_paramsKey, _config.toJson());
     if (!mounted) return;
     setState(() => _config.applyPreset(RtTaskConfig.fromJson(m)));
   }
@@ -65,20 +67,25 @@ class _RtConfigViewState extends State<RtConfigView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(_config.presetLabel.isEmpty ? '自定义' : _config.presetLabel,
+                  Text(
+                      _config.presetLabel.isEmpty ? '自定义' : _config.presetLabel,
                       style: const TextStyle(fontWeight: FontWeight.bold)),
-                  Text(_config.scheduleSummary, style: const TextStyle(color: AppStyle.textSub)),
+                  Text(_config.scheduleSummary,
+                      style: const TextStyle(color: AppStyle.textSub)),
                 ],
               ),
             ),
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,
-              children: RtPresets.all().map((p) => FilterChip(
-                    label: Text(p.presetLabel),
-                    selected: _config.presetLabel == p.presetLabel,
-                    onSelected: (_) => setState(() => _config.applyPreset(p)),
-                  )).toList(),
+              children: RtPresets.all()
+                  .map((p) => FilterChip(
+                        label: Text(p.presetLabel),
+                        selected: _config.presetLabel == p.presetLabel,
+                        onSelected: (_) =>
+                            setState(() => _config.applyPreset(p)),
+                      ))
+                  .toList(),
             ),
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
@@ -108,7 +115,8 @@ class _RtConfigViewState extends State<RtConfigView> {
               height: 52,
               child: ElevatedButton(
                 onPressed: () async {
-                  await GlobalState.getInstance().saveGameParams(_paramsKey, _config.toJson());
+                  await GlobalState.getInstance()
+                      .saveGameParams(_paramsKey, _config.toJson());
                   if (!context.mounted) return;
                   if (fromSetting) {
                     context.pop();
@@ -128,10 +136,33 @@ class _RtConfigViewState extends State<RtConfigView> {
 
 class RtTutorialView extends StatelessWidget {
   final RtTaskConfig config;
-  const RtTutorialView({super.key, required this.config});
+  final bool isInComboMode;
+  final void Function(Map<String, dynamic> data)? onCompleted;
+  final String? teachingVideoAsset;
+  final String? startButtonLabel;
+  final bool previewOnly;
+  const RtTutorialView({
+    super.key,
+    required this.config,
+    this.isInComboMode = false,
+    this.onCompleted,
+    this.teachingVideoAsset,
+    this.startButtonLabel,
+    this.previewOnly = false,
+  });
 
   Future<void> _start(BuildContext context) async {
-    await startParadigmFromTutorial(context, gamePage: RtGameEngine(config: config));
+    await startParadigmFromTutorial(
+      context,
+      gamePage: RtGameEngine(
+        config: config,
+        isInComboMode: isInComboMode,
+        onCompleted: onCompleted,
+      ),
+      teachingVideoAsset: teachingVideoAsset,
+      previewOnly: previewOnly,
+      onPreviewCompleted: onCompleted,
+    );
   }
 
   @override
@@ -139,13 +170,15 @@ class RtTutorialView extends StatelessWidget {
     final hasChoice = config.resolveDifficultyLevels().contains(2);
     final hasSimple = config.resolveDifficultyLevels().contains(1);
     return ParadigmTutorialPage(
+      automaticallyImplyLeading: !isInComboMode,
+      startButtonLabel: startButtonLabel ??
+          (teachingVideoAsset == null ? '进入范式练习和范式' : '进入教学视频'),
       title: '反应时间',
       subtitle: '含简单反应 (SRT) 与选择反应 (CRT) 两种任务，可能同一会话交替出现。',
       steps: [
         '先看「+」，保持安静等待。',
         '等待时间长短不固定，大约 ${ParadigmTutorialCopy.durationRangeMs(config.foreperiodMinMs, config.foreperiodMaxMs)}。',
-        if (hasSimple)
-          '简单反应 SRT：按住屏幕下方「起始键」，中央黄色圆圈内出现十字图案后，尽快松开起始键并触摸该黄圈。',
+        if (hasSimple) '简单反应 SRT：按住屏幕下方「起始键」，中央黄色圆圈内出现十字图案后，尽快松开起始键并触摸该黄圈。',
         if (hasChoice) '选择反应 CRT：横排五个黄色圆圈，图案随机出现在其中一个，尽快触摸有图案的那个圆圈。',
         '图案出现前松手或点错位置算抢跑/错误。',
         ParadigmTutorialCopy.practiceThenFormal(
@@ -164,7 +197,14 @@ enum _RtPhase { fixation, waiting, stimulus, iti }
 
 class RtGameEngine extends StatefulWidget {
   final RtTaskConfig config;
-  const RtGameEngine({super.key, required this.config});
+  final bool isInComboMode;
+  final void Function(Map<String, dynamic> data)? onCompleted;
+  const RtGameEngine({
+    super.key,
+    required this.config,
+    this.isInComboMode = false,
+    this.onCompleted,
+  });
   @override
   State<RtGameEngine> createState() => _RtGameEngineState();
 }
@@ -228,7 +268,9 @@ class _RtGameEngineState extends State<RtGameEngine> {
     final spec = _schedule[_idx];
     if (_idx > 0) {
       final prev = _schedule[_idx - 1];
-      if (!prev.isPractice && !spec.isPractice && spec.blockIndex > prev.blockIndex) {
+      if (!prev.isPractice &&
+          !spec.isPractice &&
+          spec.blockIndex > prev.blockIndex) {
         await ParadigmGameHelpers.onFormalBlockBoundary(
           context: context,
           completedBlockIndex: prev.blockIndex,
@@ -244,7 +286,8 @@ class _RtGameEngineState extends State<RtGameEngine> {
     setState(() => _phase = _RtPhase.fixation);
     ParadigmGameHelpers.stampOnset((t) => _fixationOnset = t);
     _timer?.cancel();
-    _timer = Timer(Duration(milliseconds: widget.config.fixationDurationMs), _startWaiting);
+    _timer = Timer(Duration(milliseconds: widget.config.fixationDurationMs),
+        _startWaiting);
   }
 
   void _startWaiting() {
@@ -263,7 +306,8 @@ class _RtGameEngineState extends State<RtGameEngine> {
     if (!_waitingTimerStarted) {
       _waitingTimerStarted = true;
       _timer?.cancel();
-      _timer = Timer(Duration(milliseconds: _spec!.foreperiodMs), _showStimulus);
+      _timer =
+          Timer(Duration(milliseconds: _spec!.foreperiodMs), _showStimulus);
     }
   }
 
@@ -322,15 +366,21 @@ class _RtGameEngineState extends State<RtGameEngine> {
     _finalize(miss: false, premature: false, responseSlot: slot);
   }
 
-  void _finalize({required bool miss, required bool premature, int? responseSlot}) {
+  void _finalize(
+      {required bool miss, required bool premature, int? responseSlot}) {
     final spec = _spec!;
     var correctMiss = miss;
     if (!miss && !premature && spec.isChoice) {
       correctMiss = responseSlot != spec.stimulusSlot;
     }
     int? rt;
-    if (!miss && !premature && _stimulusOnset != null && _responseOnset != null) {
-      rt = (_responseOnset!.millisecondsSinceEpoch - _stimulusOnset!.millisecondsSinceEpoch - _frameMs.round())
+    if (!miss &&
+        !premature &&
+        _stimulusOnset != null &&
+        _responseOnset != null) {
+      rt = (_responseOnset!.millisecondsSinceEpoch -
+              _stimulusOnset!.millisecondsSinceEpoch -
+              _frameMs.round())
           .clamp(0, 999999);
     }
     final end = DateTime.now();
@@ -352,12 +402,15 @@ class _RtGameEngineState extends State<RtGameEngine> {
       trialSeed: spec.trialSeed,
     ));
     if (!spec.isPractice) _lastBlock = spec.blockIndex;
-    final fb = spec.isPractice ? widget.config.practiceShowFeedback : widget.config.formalShowFeedback;
+    final fb = spec.isPractice
+        ? widget.config.practiceShowFeedback
+        : widget.config.formalShowFeedback;
     if (fb && !miss && rt != null) EasyLoading.showToast('${rt}ms');
     _idx++;
     setState(() => _phase = _RtPhase.iti);
     _timer?.cancel();
-    _timer = Timer(Duration(milliseconds: widget.config.isiDurationMs), _nextTrial);
+    _timer =
+        Timer(Duration(milliseconds: widget.config.isiDurationMs), _nextTrial);
   }
 
   Future<void> _finish(String reason) async {
@@ -365,9 +418,11 @@ class _RtGameEngineState extends State<RtGameEngine> {
     _active = false;
     _timer?.cancel();
     if (_lastBlock > 0) {
-      await ParadigmEegSessionTracker.instance.recordBlockEndAndWriteManifest(blockIndex: _lastBlock);
+      await ParadigmEegSessionTracker.instance
+          .recordBlockEndAndWriteManifest(blockIndex: _lastBlock);
     } else if (_trials.any((t) => !t.isPractice)) {
-      await ParadigmEegSessionTracker.instance.recordBlockEndAndWriteManifest(blockIndex: 1);
+      await ParadigmEegSessionTracker.instance
+          .recordBlockEndAndWriteManifest(blockIndex: 1);
     }
     final recPath = GlobalStates.instance.currentRecord?.storagePath;
     await RecordManager.instance.safeStopRecord();
@@ -387,16 +442,40 @@ class _RtGameEngineState extends State<RtGameEngine> {
         .map((block) => Map<String, dynamic>.from(block))
         .toList();
     final pid = report.guineaPigId;
-    final eegMeta = ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
+    final eegMeta =
+        ParadigmEegSessionTracker.instance.buildTrialsDataMetaExtension();
+    String? localRecordId;
     if (pid != null && pid.isNotEmpty) {
       ParadigmEegSessionTracker.instance.setBehavioralRecordId(report.recordId);
-      final localId = await _ctrl.saveToLocal(report);
+      localRecordId = await _ctrl.saveToLocal(report);
       final name = GuineaPigCtl.instance.getCurrentGuineaPig().data?.name;
       if (recPath != null && name != null) {
-        await ParadigmEegSessionTracker.instance.writeSessionManifestTo(recPath);
-        await _ctrl.saveToRecordingFolder(report, recPath, name, eegSessionMeta: eegMeta);
+        await ParadigmEegSessionTracker.instance
+            .writeSessionManifestTo(recPath);
+        await _ctrl.saveToRecordingFolder(report, recPath, name,
+            eegSessionMeta: eegMeta);
       }
-      await _ctrl.uploadToCloud(localId, eegSessionMeta: eegMeta);
+      await _ctrl.uploadToCloud(localRecordId, eegSessionMeta: eegMeta);
+    }
+
+    if (widget.isInComboMode && widget.onCompleted != null) {
+      ParadigmEegSessionTracker.instance.clear();
+      if (!mounted) return;
+      final cb = widget.onCompleted!;
+      Navigator.of(context).pop();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        cb({
+          'paradigmId': 'rt',
+          'name': 'RT 反应时间',
+          'recordId': report.recordId,
+          'localRecordId': localRecordId,
+          'sessionId': report.sessionId,
+          'formalTrials': report.formalTrials,
+          'rtMeanMs': report.rtMeanMs,
+          'eegBlockManifests': eegMeta['eegBlockManifests'],
+        });
+      });
+      return;
     }
 
     ParadigmDisplayEegResult? eegResult;
@@ -435,7 +514,8 @@ class _RtGameEngineState extends State<RtGameEngine> {
 
   static const _yellow = Color(0xFFFFEB3B);
 
-  Widget _stimulusMark() => const Icon(Icons.add, color: Colors.black87, size: 40);
+  Widget _stimulusMark() =>
+      const Icon(Icons.add, color: Colors.black87, size: 40);
 
   Widget _yellowCircle({required bool showStimulus, double size = 88}) {
     return Container(
@@ -464,12 +544,14 @@ class _RtGameEngineState extends State<RtGameEngine> {
         decoration: BoxDecoration(
           color: active ? Colors.orange.shade700 : Colors.grey.shade800,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: active ? Colors.orange : Colors.white24, width: 2),
+          border: Border.all(
+              color: active ? Colors.orange : Colors.white24, width: 2),
         ),
         alignment: Alignment.center,
         child: Text(
           active ? '按住中…' : '按住起始键',
-          style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+          style: const TextStyle(
+              color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
         ),
       ),
     );
@@ -483,7 +565,8 @@ class _RtGameEngineState extends State<RtGameEngine> {
         Expanded(
           child: Center(
             child: showFix
-                ? const Text('+', style: TextStyle(color: Colors.white54, fontSize: 56))
+                ? const Text('+',
+                    style: TextStyle(color: Colors.white54, fontSize: 56))
                 : GestureDetector(
                     onTap: _onSrtTargetTap,
                     behavior: HitTestBehavior.opaque,
@@ -496,14 +579,17 @@ class _RtGameEngineState extends State<RtGameEngine> {
         ),
         SizedBox(
           height: 88,
-          child: (_phase == _RtPhase.waiting || _phase == _RtPhase.stimulus) ? _homeButton() : null,
+          child: (_phase == _RtPhase.waiting || _phase == _RtPhase.stimulus)
+              ? _homeButton()
+              : null,
         ),
         SizedBox(
           height: 30,
           child: _phase == _RtPhase.waiting
               ? const Padding(
                   padding: EdgeInsets.only(bottom: 12),
-                  child: Text('请按住起始键等待图案', style: TextStyle(color: Colors.white54, fontSize: 14)),
+                  child: Text('请按住起始键等待图案',
+                      style: TextStyle(color: Colors.white54, fontSize: 14)),
                 )
               : null,
         ),
@@ -515,7 +601,9 @@ class _RtGameEngineState extends State<RtGameEngine> {
     final showStim = _phase == _RtPhase.stimulus;
     final activeSlot = _spec?.stimulusSlot ?? 0;
     if (_phase == _RtPhase.fixation) {
-      return const Center(child: Text('+', style: TextStyle(color: Colors.white54, fontSize: 56)));
+      return const Center(
+          child:
+              Text('+', style: TextStyle(color: Colors.white54, fontSize: 56)));
     }
     if (_phase == _RtPhase.iti) {
       return const SizedBox.shrink();
@@ -549,8 +637,10 @@ class _RtGameEngineState extends State<RtGameEngine> {
       child: Scaffold(
         backgroundColor: Colors.black87,
         appBar: AppBar(
-          title: Text('RT · ${_trials.length}/${_schedule.length}${modeLabel.isEmpty ? "" : " · $modeLabel"}'),
-          leading: IconButton(icon: const Icon(Icons.close), onPressed: () => _finish('退出')),
+          title: Text(
+              'RT · ${_trials.length}/${_schedule.length}${modeLabel.isEmpty ? "" : " · $modeLabel"}'),
+          leading: IconButton(
+              icon: const Icon(Icons.close), onPressed: () => _finish('退出')),
         ),
         body: spec == null
             ? const SizedBox.shrink()

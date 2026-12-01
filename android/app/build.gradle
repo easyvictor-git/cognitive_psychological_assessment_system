@@ -24,7 +24,8 @@ if (flutterVersionName == null) {
 
 android {
     namespace "com.example.cognitive_psychological_assessment_system"
-    compileSdk flutter.compileSdkVersion
+    // android-35 本机 SDK 包损坏会导致 aapt2 失败；34 可用。audioplayers 的 35 提示仅为警告。
+    compileSdk 34
     ndkVersion flutter.ndkVersion
 
     compileOptions {

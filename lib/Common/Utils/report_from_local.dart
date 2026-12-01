@@ -214,6 +214,38 @@ class ReportFromLocal {
     String? err,
   ) {
     switch (code) {
+      case 'PHQ9':
+      case 'GAD7':
+        final report = asMap(raw['report']);
+        return ParadigmDisplayReportModel(
+          title: '${record.paradigmTitle} 报告',
+          appBarTitle: record.paradigmTitle,
+          startTimeMs: record.startTime?.millisecondsSinceEpoch ??
+              record.endTime?.millisecondsSinceEpoch ??
+              0,
+          endReason: '量表完成',
+          subjectName: record.subjectName,
+          radarAxes: const [],
+          insightPrimary: asStr(report['desc']),
+          insightEeg: '自评量表不计算范式正确率、反应时或 ERP。',
+          outcomeTitle: '量表结果',
+          outcomes: const [],
+          miniMetrics: [
+            (
+              '总分',
+              '${report['totalScore'] ?? '—'}/${report['maxScore'] ?? '—'}'
+            ),
+            ('症状分级', asStr(report['severityLevel'], '—')),
+            (
+              '已答题数',
+              '${(raw['question_scores'] as List? ?? report['questionScores'] as List? ?? const []).length}'
+            ),
+          ],
+          focusErpLabel: '',
+          controlErpLabel: '',
+          eegResult: null,
+          eegProcessingError: null,
+        );
       case 'STROOP':
         return buildStroopReportModel(
           report: _stroop(raw, record),
@@ -365,7 +397,9 @@ class ReportFromLocal {
         raw['end_time'],
         record.endTime?.millisecondsSinceEpoch ?? 0,
       ),
-      sessionMeta: asMap(raw['session_meta'] ?? raw['sessionMeta']),
+      sessionMeta: asMap(
+        raw['session_meta'] ?? raw['sessionMeta'] ?? raw['meta'],
+      ),
       trials: trialMaps(raw),
     );
   }
@@ -1047,6 +1081,8 @@ class ReportFromLocal {
           DotProbeBehaviorController.computeSummaryByCondition(trials),
       attentionBiasRtMs: asDoubleN(raw['attention_bias_rt_ms']) ??
           DotProbeBehaviorController.computeAttentionBiasRt(trials),
+      attentionBiasByPairType:
+          DotProbeBehaviorController.computeAttentionBiasByPairType(trials),
     );
   }
 
@@ -1066,11 +1102,16 @@ class ReportFromLocal {
         isMiss: asBool(m['isMiss']),
         fixationOnset: asIntN(m['fixationOnset']),
         stimulusOnset: asIntN(m['stimulusOnset']),
+        stimulusOffset: asIntN(m['stimulusOffset']),
         probeOnset: asIntN(m['probeOnset']),
+        probeOffset: asIntN(m['probeOffset']),
         responseOnset: asIntN(m['responseOnset']),
         trialEnd: asInt(m['trialEnd']),
         rt: asIntN(m['rt']),
         trialSeed: asInt(m['trialSeed']),
+        pairId: asStr(m['pairId'], 'generic'),
+        pairType: asStr(m['pairType'], 'generic_emotional'),
+        stimulusSetId: asStr(m['stimulusSetId'], 'generic_v1'),
       );
 
   static TmtReportData _tmt(Map<String, dynamic> raw, SessionDataRecord r) {
@@ -1131,7 +1172,11 @@ class ReportFromLocal {
         netChange: asInt(m['netChange']),
         balanceAfter: asInt(m['balanceAfter']),
         penaltyClarity: asDouble(m['penaltyClarity']),
+        rewardAmount: asInt(m['rewardAmount']),
+        penaltyAmount: asInt(m['penaltyAmount']),
+        deckDrawIndex: asInt(m['deckDrawIndex']),
         choiceOnset: asIntN(m['choiceOnset']),
+        feedbackOnset: asIntN(m['feedbackOnset']),
         feedbackEnd: asIntN(m['feedbackEnd']),
       );
 

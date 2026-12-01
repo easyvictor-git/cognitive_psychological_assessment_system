@@ -1,14 +1,16 @@
 import 'dart:math';
 
 import 'package:cognitive_psychological_assessment_system/Enums/Scale/scale.dart';
-import 'package:cognitive_psychological_assessment_system/main.dart';
 import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:epstudio_base_flutter/epstudio_base_flutter.dart' as base;
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import '../../Common/Algorithms/eeg_analyzer.dart';
-import '../../Common/Algorithms/paradigm_analyzer.dart';
 import '../../Model/report_model.dart';
+import '../../Common/Utils/app_offline_mode.dart';
+import '../../Common/Utils/research_combo_protocols.dart';
+import '../../Controller/clinical_scale_record_controller.dart';
+import '../../States/combo_assessment_manager.dart';
 import 'Components/ScaleReportContent/scale_report_content.dart';
 
 void main() {
@@ -100,24 +102,28 @@ class GAD7AssessmentPage extends StatefulWidget {
 
 class _GAD7AssessmentPageState extends State<GAD7AssessmentPage> {
   final Map<int, int> _answers = {};
-  final Map<int, int> _answerTimestamps = {};  // 记录每道题的答题时间戳
+  final Map<int, int> _answerTimestamps = {}; // 记录每道题的答题时间戳
   final ScrollController _scrollController = ScrollController();
+  final int _startedAtMs = DateTime.now().millisecondsSinceEpoch;
+  bool _submitting = false;
 
   int get totalScore => _answers.values.fold(0, (sum, score) => sum + score);
   bool get isComplete => _answers.length == questionsData.length;
 
   String evaluationType = "evaluationClinicalScales";
 
-  addEvaluationRecord(EvaluationRecordsVO recordsVO) async {
-    var result = await EPStudioCtl.instance.supabaseCtl.addEvaluationRecord(recordsVO);
-    print("result 添加评估报告: ${result}");
-    if (result.result) {
+  Future<void> addEvaluationRecord(EvaluationRecordsVO recordsVO) async {
+    try {
+      final result =
+          await EPStudioCtl.instance.supabaseCtl.addEvaluationRecord(recordsVO);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(result.result ? '报告已上传' : '临床报告上传失败'),
+      ));
+    } catch (_) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('报告已上传')),
-      );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('报告上传失败')),
+        const SnackBar(content: Text('临床报告上传失败，请检查网络')),
       );
     }
   }
@@ -152,6 +158,7 @@ class _GAD7AssessmentPageState extends State<GAD7AssessmentPage> {
 
   // 提交并跳转到结果页
   Future<void> _submit() async {
+    if (_submitting) return;
     if (!isComplete) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -185,24 +192,69 @@ class _GAD7AssessmentPageState extends State<GAD7AssessmentPage> {
         color: resultData['color'],
         desc: resultData['desc'],
         questionScores: questionScores,
-        AIDesc: ''
-    );
+        AIDesc: '');
     var res = GuineaPigCtl.instance.getCurrentGuineaPig();
     // print("res getCurrentGuineaPig : ${res}");
     GuineaPig? guineaPig;
     if (res.data != null) {
       guineaPig = res.data;
     }
+    final combo = ComboAssessmentManager();
+    final isRxwk = widget.isInComboMode &&
+        combo.currentProtocolId == kRxwkBreastStudyComboId;
+    Map<String, dynamic>? researchRecord;
+    final reportPayload = {
+      ...reportModel.toJson(),
+      if (combo.isInComboMode) ...{
+        'comboProtocolId': combo.currentProtocolId,
+        'comboProtocolName': combo.currentProtocolName,
+        'comboSessionId': combo.currentSessionId,
+      },
+    };
+    if (isRxwk) {
+      setState(() => _submitting = true);
+      researchRecord = ClinicalScaleRecordController.buildRecord(
+        code: 'GAD7',
+        recordId: id,
+        subjectId: guineaPig?.id ?? '',
+        subjectName: guineaPig?.name ?? '',
+        startTimeMs: _startedAtMs,
+        endTimeMs: DateTime.now().millisecondsSinceEpoch,
+        report: reportPayload,
+        questions: questionsData,
+        optionLabels: optionsData.map((o) => o['label'].toString()).toList(),
+        questionScores: questionScores,
+        answerTimestamps: _answerTimestamps,
+        comboMeta: {
+          'comboProtocolId': combo.currentProtocolId,
+          'comboProtocolName': combo.currentProtocolName,
+          'comboSessionId': combo.currentSessionId,
+        },
+      );
+      try {
+        await ClinicalScaleRecordController().saveToLocal(researchRecord);
+      } catch (e) {
+        if (!mounted) return;
+        setState(() => _submitting = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('量表本地保存失败，请重试：$e')),
+        );
+        return;
+      }
+      ClinicalScaleRecordController().uploadToCloud(researchRecord);
+    }
     EvaluationRecordsVO recordsVO = EvaluationRecordsVO(
         id: id,
-        evaluationName : name,
+        evaluationName: name,
         evaluationType: evaluationType,
-        subjects: {guineaPig?.id ?? "" : {}},
-        reportData : reportModel.toJson(),
+        subjects: {guineaPig?.id ?? "": {}},
+        reportData: reportPayload,
         startTime: nowTime,
-        endTime: nowTime
-    );
-    addEvaluationRecord(recordsVO);
+        endTime: nowTime);
+    if (!isRxwk || AppOfflineMode.allowCloudUpload) {
+      addEvaluationRecord(recordsVO);
+    }
+    if (!mounted) return;
 
     if (widget.isInComboMode) {
       showDialog(
@@ -210,7 +262,8 @@ class _GAD7AssessmentPageState extends State<GAD7AssessmentPage> {
         barrierDismissible: false,
         builder: (BuildContext context) {
           return Dialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             child: Container(
               padding: const EdgeInsets.all(32),
               width: 400,
@@ -218,34 +271,64 @@ class _GAD7AssessmentPageState extends State<GAD7AssessmentPage> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Container(
-                    width: 80, height: 80,
-                    decoration: BoxDecoration(color: const Color(0xFFDFF0D8), borderRadius: BorderRadius.circular(40)),
-                    child: const Icon(Icons.check_circle, size: 48, color: Colors.green),
+                    width: 80,
+                    height: 80,
+                    decoration: BoxDecoration(
+                        color: const Color(0xFFDFF0D8),
+                        borderRadius: BorderRadius.circular(40)),
+                    child: const Icon(Icons.check_circle,
+                        size: 48, color: Colors.green),
                   ),
                   const SizedBox(height: 24),
-                  const Text("提交成功", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.black87)),
+                  const Text("提交成功",
+                      style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black87)),
                   const SizedBox(height: 16),
-                  const Text("您的测评数据已成功保存", style: TextStyle(fontSize: 16, color: Colors.black54), textAlign: TextAlign.center),
+                  const Text("您的测评数据已成功保存",
+                      style: TextStyle(fontSize: 16, color: Colors.black54),
+                      textAlign: TextAlign.center),
                   const SizedBox(height: 32),
                   SizedBox(
-                    width: double.infinity, height: 56,
+                    width: double.infinity,
+                    height: 56,
                     child: FilledButton(
-                      onPressed: () { Navigator.of(context).pop(); if (widget.onCompleted != null) { widget.onCompleted!({
-                        'id': id,
-                        'totalScore': totalScore,
-                        'answers': Map.from(_answers),
-                        'questionScores': questionScores,
-                        'interpretation': resultData['desc'],
-                        'level': resultData['level'],
-                        'color': resultData['color'],
-                        'maxScore': 21,
-                        'scaleName': name,
-                        'optionMaxScore': optionMaxScore,
-                        'completedAt': DateTime.now().toIso8601String(),
-                        'answerTimestamps': Map.from(_answerTimestamps),
-                      }); } else { Navigator.of(context).pop(true); } },
-                      style: FilledButton.styleFrom(backgroundColor: Colors.blueGrey, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                      child: const Text("下一步", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        if (widget.onCompleted != null) {
+                          widget.onCompleted!({
+                            if (researchRecord != null) ...{
+                              'localRecordId': id,
+                              'sessionId': id,
+                              'paradigmCode': 'GAD7',
+                              'report': reportPayload,
+                              'sessionMeta': researchRecord['session_meta'],
+                            },
+                            'id': id,
+                            'totalScore': totalScore,
+                            'answers': Map.from(_answers),
+                            'questionScores': questionScores,
+                            'interpretation': resultData['desc'],
+                            'level': resultData['level'],
+                            'color': resultData['color'],
+                            'maxScore': 21,
+                            'scaleName': name,
+                            'optionMaxScore': optionMaxScore,
+                            'completedAt': DateTime.now().toIso8601String(),
+                            'answerTimestamps': Map.from(_answerTimestamps),
+                          });
+                        } else {
+                          Navigator.of(context).pop(true);
+                        }
+                      },
+                      style: FilledButton.styleFrom(
+                          backgroundColor: Colors.blueGrey,
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12))),
+                      child: const Text("下一步",
+                          style: TextStyle(
+                              fontSize: 18, fontWeight: FontWeight.bold)),
                     ),
                   ),
                 ],
@@ -272,7 +355,9 @@ class _GAD7AssessmentPageState extends State<GAD7AssessmentPage> {
       if (shouldReset == true) {
         setState(() {
           _answers.clear();
-          _scrollController.animateTo(0, duration: const Duration(milliseconds: 10), curve: Curves.easeOut);
+          _scrollController.animateTo(0,
+              duration: const Duration(milliseconds: 10),
+              curve: Curves.easeOut);
         });
       }
     }
@@ -336,9 +421,11 @@ class _GAD7AssessmentPageState extends State<GAD7AssessmentPage> {
                   selectedScore: _answers[index],
                   activeColor: primaryColor,
                   onSelect: (score) {
+                    if (_submitting) return;
                     setState(() {
                       _answers[index] = score;
-                      _answerTimestamps[index] = DateTime.now().millisecondsSinceEpoch;  // 记录时间戳
+                      _answerTimestamps[index] =
+                          DateTime.now().millisecondsSinceEpoch; // 记录时间戳
                     });
                   },
                 );
@@ -387,7 +474,7 @@ class _GAD7AssessmentPageState extends State<GAD7AssessmentPage> {
             ),
             const Spacer(),
             ElevatedButton(
-              onPressed: _submit,
+              onPressed: _submitting ? null : _submit,
               style: ElevatedButton.styleFrom(
                 backgroundColor: primaryColor,
                 foregroundColor: Colors.white,
@@ -400,7 +487,8 @@ class _GAD7AssessmentPageState extends State<GAD7AssessmentPage> {
               ),
               child: Text(
                 widget.isInComboMode ? "提交" : "查看结果",
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                style:
+                    const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               ),
             ),
           ],
@@ -419,7 +507,7 @@ class AssessmentResultPage extends StatefulWidget {
   final Map<String, dynamic> resultData;
   final List<int> questionScores;
   final String id;
-  final Map<int, int>? answerTimestamps;  // 答题时间戳（可选）
+  final Map<int, int>? answerTimestamps; // 答题时间戳（可选）
 
   const AssessmentResultPage({
     super.key,
@@ -463,13 +551,26 @@ const Set<String> _kFrontalChannels = {'Fp1', 'Fp2', 'Fz', 'F3', 'F4'};
 
 /// 硬编码占位 intensity（channelIntensity 为 null 时回退使用）
 const Map<String, double> _kFallbackIntensity = {
-  'Fp1': 0.90, 'Fp2': 0.85, 'F7': 0.60, 'F3': 0.75,
-  'Fz': 0.80,  'F4': 0.70,  'F8': 0.55, 'T3': 0.40,
-  'C3': 0.65,  'Cz': 0.70,  'C4': 0.60, 'T4': 0.35,
-  'T5': 0.50,  'P3': 0.60,  'Pz': 0.65, 'P4': 0.55,
-  'T6': 0.45,  'O1': 0.55,  'O2': 0.50,
+  'Fp1': 0.90,
+  'Fp2': 0.85,
+  'F7': 0.60,
+  'F3': 0.75,
+  'Fz': 0.80,
+  'F4': 0.70,
+  'F8': 0.55,
+  'T3': 0.40,
+  'C3': 0.65,
+  'Cz': 0.70,
+  'C4': 0.60,
+  'T4': 0.35,
+  'T5': 0.50,
+  'P3': 0.60,
+  'Pz': 0.65,
+  'P4': 0.55,
+  'T6': 0.45,
+  'O1': 0.55,
+  'O2': 0.50,
 };
-
 
 // GAD7报告内容组件（可嵌入其他页面）
 class GAD7ReportContent extends StatelessWidget {
@@ -515,16 +616,13 @@ class GAD7ReportContent extends StatelessWidget {
           child: const Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.warning_amber_rounded,
-                  color: Colors.orange, size: 20),
+              Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 20),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   "注：本测试仅作为筛查工具，不能直接作为诊断依据。如果您的症状持续存在或加重，请及时寻求专业心理医生。",
                   style: TextStyle(
-                      fontSize: 13,
-                      color: Color(0xFF9A4C08),
-                      height: 1.4),
+                      fontSize: 13, color: Color(0xFF9A4C08), height: 1.4),
                 ),
               ),
             ],
@@ -551,12 +649,9 @@ class _BrainTopographyGridCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Text('脑电地形图',
-                  style: TextStyle(
-                      fontSize: 11, fontWeight: FontWeight.bold)),
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
               Text(
-                eegResult != null
-                    ? '前额5通道 · Fp1/Fp2/Fz/F3/F4'
-                    : 'Topography',
+                eegResult != null ? '前额5通道 · Fp1/Fp2/Fz/F3/F4' : 'Topography',
                 style: const TextStyle(fontSize: 9, color: Colors.grey),
               ),
             ],
@@ -597,18 +692,17 @@ class _BrainTopographyGridCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Container(
-            padding: const EdgeInsets.symmetric(
-                horizontal: 8, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             decoration: BoxDecoration(
                 color: Colors.indigo.withOpacity(0.05),
                 borderRadius: BorderRadius.circular(6)),
             child: Text(
               eegResult != null
                   ? '前额五通道地形图（N200/N450窗口）显示Fz及周边区域激活较强，'
-                  '其中N450窗口激活更显著，表明前额叶冲突监测与抑制控制正常发挥。'
-                  '共叠加 ${eegResult!.nIncongruentCorrect} 个有效不一致正确试次。'
+                      '其中N450窗口激活更显著，表明前额叶冲突监测与抑制控制正常发挥。'
+                      '共叠加 ${eegResult!.nIncongruentCorrect} 个有效不一致正确试次。'
                   : '脑电地形图显示前额叶皮层（Fp1、F3）激活较强，特别是在N450成分上，'
-                  '表明抑制控制过程活跃。顶叶和枕叶区域激活适中，整体脑电分布符合认知任务的正常模式。',
+                      '表明抑制控制过程活跃。顶叶和枕叶区域激活适中，整体脑电分布符合认知任务的正常模式。',
               style: const TextStyle(
                   fontSize: 10, color: Colors.black87, height: 1.4),
             ),
@@ -665,11 +759,10 @@ class EEGTopographyPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    final double headW =
-    max(min(size.width, size.height) / 2 - 10, 50.0);
+    final double headW = max(min(size.width, size.height) / 2 - 10, 50.0);
     final double headH = headW * 1.15;
-    final headRect = Rect.fromCenter(
-        center: center, width: headW * 2, height: headH * 2);
+    final headRect =
+        Rect.fromCenter(center: center, width: headW * 2, height: headH * 2);
 
     canvas.drawOval(headRect, Paint()..color = Colors.grey.shade100);
 
@@ -691,19 +784,19 @@ class EEGTopographyPainter extends CustomPainter {
     if (channelIntensity == null) {
       return _kAllElectrodes
           .map((e) => {
-        'name': e['name'],
-        'pos': e['pos'],
-        'intensity': _kFallbackIntensity[e['name']] ?? 0.5,
-      })
+                'name': e['name'],
+                'pos': e['pos'],
+                'intensity': _kFallbackIntensity[e['name']] ?? 0.5,
+              })
           .toList();
     }
     // 真实数据模式：前额 5 通道用真实值，其余填 0
     return _kAllElectrodes
         .map((e) => {
-      'name': e['name'],
-      'pos': e['pos'],
-      'intensity': channelIntensity![e['name'] as String] ?? 0.0,
-    })
+              'name': e['name'],
+              'pos': e['pos'],
+              'intensity': channelIntensity![e['name'] as String] ?? 0.0,
+            })
         .toList();
   }
 
@@ -731,16 +824,14 @@ class EEGTopographyPainter extends CustomPainter {
           totalI += (e['intensity'] as double) * w;
           totalW += w;
         }
-        final intensity =
-        (totalW > 0 ? totalI / totalW : 0.0).clamp(0.0, 1.0);
+        final intensity = (totalW > 0 ? totalI / totalW : 0.0).clamp(0.0, 1.0);
         canvas.drawCircle(
             point, cellSize * 0.6, Paint()..color = _heatColor(intensity));
       }
     }
   }
 
-  void _drawElectrodes(
-      Canvas canvas, Offset center, double hw, double hh) {
+  void _drawElectrodes(Canvas canvas, Offset center, double hw, double hh) {
     final bool realMode = channelIntensity != null;
     final double eSize = hw / 25;
     final double fSize = hw / 14;
@@ -762,8 +853,7 @@ class EEGTopographyPainter extends CustomPainter {
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      tp.paint(
-          canvas, Offset(ep.dx - tp.width / 2, ep.dy + eSize + 2));
+      tp.paint(canvas, Offset(ep.dx - tp.width / 2, ep.dy + eSize + 2));
     }
   }
 
@@ -793,7 +883,8 @@ class ColorScale extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(size: const Size(30, double.infinity), painter: ColorScalePainter());
+    return CustomPaint(
+        size: const Size(30, double.infinity), painter: ColorScalePainter());
   }
 }
 
@@ -825,17 +916,33 @@ class ColorScalePainter extends CustomPainter {
 
       canvas.drawRect(
           Rect.fromLTWH(scaleLeft, y, scaleWidth, scaleHeight / 100),
-          Paint()..color = color
-      );
+          Paint()..color = color);
     }
 
     canvas.drawRect(
         Rect.fromLTWH(scaleLeft, scaleTop, scaleWidth, scaleHeight),
-        Paint()..color = Colors.grey.shade400..style = PaintingStyle.stroke..strokeWidth = 1
-    );
+        Paint()
+          ..color = Colors.grey.shade400
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1);
 
-    TextPainter(text: const TextSpan(text: "High", style: TextStyle(color: Colors.black, fontSize: 9, fontWeight: FontWeight.bold)), textDirection: TextDirection.ltr)..layout()..paint(canvas, Offset(scaleLeft + scaleWidth + 5, scaleTop));
-    TextPainter(text: const TextSpan(text: "Low", style: TextStyle(color: Colors.black, fontSize: 9, fontWeight: FontWeight.bold)), textDirection: TextDirection.ltr)..layout()..paint(canvas, Offset(scaleLeft + scaleWidth + 5, scaleTop + scaleHeight - 12));
+    TextPainter(
+        text: const TextSpan(
+            text: "High",
+            style: TextStyle(
+                color: Colors.black, fontSize: 9, fontWeight: FontWeight.bold)),
+        textDirection: TextDirection.ltr)
+      ..layout()
+      ..paint(canvas, Offset(scaleLeft + scaleWidth + 5, scaleTop));
+    TextPainter(
+        text: const TextSpan(
+            text: "Low",
+            style: TextStyle(
+                color: Colors.black, fontSize: 9, fontWeight: FontWeight.bold)),
+        textDirection: TextDirection.ltr)
+      ..layout()
+      ..paint(canvas,
+          Offset(scaleLeft + scaleWidth + 5, scaleTop + scaleHeight - 12));
   }
 
   @override
@@ -858,8 +965,7 @@ class ERPOverlayCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Text('ERP (Overlay)',
-                  style: TextStyle(
-                      fontSize: 12, fontWeight: FontWeight.bold)),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
               const Icon(Icons.graphic_eq, size: 14, color: Colors.grey),
             ],
           ),
@@ -878,34 +984,30 @@ class ERPOverlayCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: const [
-              Text('-200ms',
-                  style: TextStyle(fontSize: 8, color: Colors.grey)),
+              Text('-200ms', style: TextStyle(fontSize: 8, color: Colors.grey)),
               Text('N200',
-                  style: TextStyle(
-                      fontSize: 8, fontWeight: FontWeight.bold)),
+                  style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold)),
               Text('N450',
                   style: TextStyle(
                       fontSize: 8,
                       fontWeight: FontWeight.bold,
                       color: Colors.redAccent)),
-              Text('+800ms',
-                  style: TextStyle(fontSize: 8, color: Colors.grey)),
+              Text('+800ms', style: TextStyle(fontSize: 8, color: Colors.grey)),
             ],
           ),
           const SizedBox(height: 8),
           Container(
-            padding: const EdgeInsets.symmetric(
-                horizontal: 8, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             decoration: BoxDecoration(
                 color: Colors.indigo.withOpacity(0.05),
                 borderRadius: BorderRadius.circular(6)),
             child: Text(
               eegResult != null
                   ? 'ERP 波形（Fz 通道）。红色=不一致·答对，蓝色=一致·答对。'
-                  'N200（~200ms）和 N450（~450ms）成分清晰可见，'
-                  '不一致条件 N450 幅值更大，符合 Stroop 冲突监测机制。'
+                      'N200（~200ms）和 N450（~450ms）成分清晰可见，'
+                      '不一致条件 N450 幅值更大，符合 Stroop 冲突监测机制。'
                   : 'ERP波形显示清晰的N200和N450成分，其中N450波幅较大，表明冲突监测和'
-                  '抑制控制过程正常激活。波形形态规则，无明显异常，符合认知任务的典型ERP特征。',
+                      '抑制控制过程正常激活。波形形态规则，无明显异常，符合认知任务的典型ERP特征。',
               style: const TextStyle(
                   fontSize: 10, color: Colors.black87, height: 1.4),
             ),
@@ -955,18 +1057,16 @@ class ERPOverlayPainter extends CustomPainter {
 
     // 一致条件（蓝）
     if (erpCongruent != null && erpCongruent!.isNotEmpty) {
-      _drawERPLine(
-          canvas, erpCongruent!, w, midY, amplScale,
+      _drawERPLine(canvas, erpCongruent!, w, midY, amplScale,
           Colors.blue.withOpacity(0.65), 1.8);
     }
     // 不一致条件（红）
     _drawERPLine(
-        canvas, erpIncongruent!, w, midY, amplScale,
-        Colors.redAccent, 2.5);
+        canvas, erpIncongruent!, w, midY, amplScale, Colors.redAccent, 2.5);
   }
 
-  void _drawERPLine(Canvas canvas, List<double> erp, double w,
-      double midY, double scale, Color color, double sw) {
+  void _drawERPLine(Canvas canvas, List<double> erp, double w, double midY,
+      double scale, Color color, double sw) {
     if (erp.isEmpty) return;
     final path = Path();
     final n = erp.length;
@@ -992,17 +1092,16 @@ class ERPOverlayPainter extends CustomPainter {
     for (int i = 0; i < 20; i++) {
       double noise() => (rng.nextDouble() - 0.5) * 30;
       final p = Path()..moveTo(0, midY);
-      p.cubicTo(w * 0.2, midY + 40 + noise(), w * 0.25,
-          midY + 35 + noise(), w * 0.3, midY + noise());
-      p.cubicTo(w * 0.5, midY - 20 + noise(), w * 0.55,
-          midY + 60 + noise(), w * 0.6, midY + 50 + noise());
+      p.cubicTo(w * 0.2, midY + 40 + noise(), w * 0.25, midY + 35 + noise(),
+          w * 0.3, midY + noise());
+      p.cubicTo(w * 0.5, midY - 20 + noise(), w * 0.55, midY + 60 + noise(),
+          w * 0.6, midY + 50 + noise());
       p.quadraticBezierTo(w * 0.8, midY + noise(), w, midY);
       canvas.drawPath(p, ghostPaint);
     }
     final pInc = Path()..moveTo(0, midY);
     pInc.cubicTo(w * 0.2, midY + 40, w * 0.25, midY + 35, w * 0.3, midY);
-    pInc.cubicTo(
-        w * 0.5, midY - 20, w * 0.55, midY + 65, w * 0.6, midY + 55);
+    pInc.cubicTo(w * 0.5, midY - 20, w * 0.55, midY + 65, w * 0.6, midY + 55);
     pInc.quadraticBezierTo(w * 0.8, midY, w, midY);
     final pCon = Path()..moveTo(0, midY);
     pCon.cubicTo(w * 0.2, midY + 20, w * 0.25, midY + 15, w * 0.3, midY);
@@ -1024,8 +1123,7 @@ class ERPOverlayPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant ERPOverlayPainter old) =>
-      old.erpIncongruent != erpIncongruent ||
-          old.erpCongruent != erpCongruent;
+      old.erpIncongruent != erpIncongruent || old.erpCongruent != erpCongruent;
 }
 
 class ThetaStackCard extends StatelessWidget {
@@ -1044,19 +1142,16 @@ class ThetaStackCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: const [
               Text('Theta Stack',
-                  style: TextStyle(
-                      fontSize: 12, fontWeight: FontWeight.bold)),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
               Text('4-8Hz',
-                  style: TextStyle(
-                      fontSize: 10, color: Colors.deepOrange)),
+                  style: TextStyle(fontSize: 10, color: Colors.deepOrange)),
             ],
           ),
           const SizedBox(height: 4),
           Expanded(
             child: CustomPaint(
               size: Size.infinite,
-              painter: ThetaStackPainter(
-                  thetaStrips: eegResult?.thetaStrips),
+              painter: ThetaStackPainter(thetaStrips: eegResult?.thetaStrips),
             ),
           ),
           const SizedBox(height: 4),
@@ -1092,18 +1187,17 @@ class ThetaStackCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Container(
-            padding: const EdgeInsets.symmetric(
-                horizontal: 8, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             decoration: BoxDecoration(
                 color: Colors.indigo.withOpacity(0.05),
                 borderRadius: BorderRadius.circular(6)),
             child: Text(
               eegResult != null
                   ? 'Theta（4-8Hz）Stack 图（Fz 通道，每行一个 trial）。'
-                  '红/黄色峰表示 Theta 功率增强，不一致条件（冲突）试次峰值更高、更集中于 400-600ms，'
-                  '与前额叶认知控制激活一致。'
+                      '红/黄色峰表示 Theta 功率增强，不一致条件（冲突）试次峰值更高、更集中于 400-600ms，'
+                      '与前额叶认知控制激活一致。'
                   : 'Theta波在刺激呈现后400-600ms期间出现明显增强，特别是在冲突条件下，'
-                  '表明前额叶皮层的认知控制功能正常发挥。Theta波分布均匀，无异常激活模式。',
+                      '表明前额叶皮层的认知控制功能正常发挥。Theta波分布均匀，无异常激活模式。',
               style: const TextStyle(
                   fontSize: 10, color: Colors.black87, height: 1.4),
             ),
@@ -1167,8 +1261,7 @@ class ThetaStackPainter extends CustomPainter {
           const Color(0xFF000066), const Color(0xFF0055CC), v / 0.35)!;
     } else if (v <= 0.65) {
       return Color.lerp(
-          const Color(0xFF0055CC), const Color(0xFFFFD700),
-          (v - 0.35) / 0.30)!;
+          const Color(0xFF0055CC), const Color(0xFFFFD700), (v - 0.35) / 0.30)!;
     } else {
       return Color.lerp(
           const Color(0xFFFFD700), Colors.red, (v - 0.65) / 0.35)!;
@@ -1196,9 +1289,11 @@ class ThetaStackPainter extends CustomPainter {
         final d2 = xn - hxN2;
         final v4 = exp(-d4 * d4 / (2 * 0.0025)); // sigma≈0.05
         final v2 = exp(-d2 * d2 / (2 * 0.0016)) * 0.55; // sigma≈0.04
-        final noise = ((rng.nextDouble() + rng.nextDouble() +
-            rng.nextDouble() + rng.nextDouble()) -
-            2.0) *
+        final noise = ((rng.nextDouble() +
+                    rng.nextDouble() +
+                    rng.nextDouble() +
+                    rng.nextDouble()) -
+                2.0) *
             0.19;
         final val = (max(v4, v2) + noise).clamp(0.0, 1.0);
         paint.color = _heatmapColor(val);
@@ -1236,7 +1331,12 @@ class _GlassCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10, offset: const Offset(0, 4))],
+        boxShadow: [
+          BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 10,
+              offset: const Offset(0, 4))
+        ],
         border: Border.all(color: Colors.black.withOpacity(0.03)),
       ),
       child: child,
@@ -1279,7 +1379,8 @@ class ScoreLineChart extends StatelessWidget {
   final Color themeColor;
   final List<int> questionScores;
 
-  const ScoreLineChart({super.key, required this.themeColor, required this.questionScores});
+  const ScoreLineChart(
+      {super.key, required this.themeColor, required this.questionScores});
 
   @override
   Widget build(BuildContext context) {

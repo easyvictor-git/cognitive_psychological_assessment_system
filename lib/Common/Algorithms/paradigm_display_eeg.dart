@@ -1098,12 +1098,16 @@ class ParadigmEegCsvLoader {
   }
 
   static Future<List<_CsvChannel>> _readFiveChannels(String storagePath) async {
+    // 本地录制：…/<folder>/EP/*.csv；云端下载：…/block_N/*.csv（无 EP 子目录）。
     final epDirectory = Directory('$storagePath${Platform.pathSeparator}EP');
-    if (!await epDirectory.exists()) {
-      throw ParadigmEegCsvException('未找到 EEG CSV 目录：${epDirectory.path}');
+    final scanDir = await epDirectory.exists()
+        ? epDirectory
+        : Directory(storagePath);
+    if (!await scanDir.exists()) {
+      throw ParadigmEegCsvException('未找到 EEG CSV 目录：${scanDir.path}');
     }
     final groups = <String, Map<int, File>>{};
-    await for (final entity in epDirectory.list(followLinks: false)) {
+    await for (final entity in scanDir.list(followLinks: false)) {
       if (entity is! File) continue;
       final fileName = entity.uri.pathSegments.last;
       final match = _filePattern.firstMatch(fileName);

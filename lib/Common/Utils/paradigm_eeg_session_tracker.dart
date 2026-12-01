@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -14,7 +15,8 @@ import 'package:path_provider/path_provider.dart';
 /// 供「数据管理」页按 session 找回本地 EEG 路径。
 class ParadigmEegSessionTracker {
   ParadigmEegSessionTracker._();
-  static final ParadigmEegSessionTracker instance = ParadigmEegSessionTracker._();
+  static final ParadigmEegSessionTracker instance =
+      ParadigmEegSessionTracker._();
 
   static const String paradigmEegBlockFileName = 'paradigm_eeg_block.json';
   static const String paradigmEegSessionFileName = 'paradigm_eeg_session.json';
@@ -28,12 +30,27 @@ class ParadigmEegSessionTracker {
   int? _totalBlocks;
   String? _guineaPigId;
   String? _behavioralRecordId;
+  Map<String, dynamic> _runContext = const {};
 
   final List<Map<String, dynamic>> _blocks = [];
 
   List<Map<String, dynamic>> get blocks => List.unmodifiable(_blocks);
 
   bool get hasSession => _sessionId != null;
+
+  String? get paradigmName => _paradigmName;
+  String? get sessionId => _sessionId;
+  String? get guineaPigId => _guineaPigId;
+  String? get behavioralRecordId => _behavioralRecordId;
+
+  /// 组合级上下文不会随单个范式 [clear] 清除，保证整套任务共享配对键。
+  void setRunContext(Map<String, dynamic> context) {
+    _runContext = Map<String, dynamic>.from(context);
+  }
+
+  void clearRunContext() {
+    _runContext = const {};
+  }
 
   void startSession({
     required String paradigmName,
@@ -50,8 +67,28 @@ class ParadigmEegSessionTracker {
     _blocks.clear();
   }
 
+  /// 行为学本地 ID 产生后调用：回写内存 block、磁盘 block JSON，并 patch 本地行为学记录。
   void setBehavioralRecordId(String recordId) {
     _behavioralRecordId = recordId;
+    for (final b in _blocks) {
+      b['behavioralRecordId'] = recordId;
+    }
+    unawaited(_persistBehavioralIdUpdate());
+  }
+
+  Future<void> _persistBehavioralIdUpdate() async {
+    for (final entry in _blocks) {
+      final path = entry['storagePath']?.toString();
+      if (path == null || path.isEmpty) continue;
+      try {
+        final jsonText = const JsonEncoder.withIndent('  ').convert(entry);
+        await File('$path/$paradigmEegBlockFileName').writeAsString(jsonText);
+      } catch (e) {
+        print(
+            '⚠️ [ParadigmEegSessionTracker] 回写 block behavioralRecordId 失败: $e');
+      }
+    }
+    await _writeDocumentsSessionIndex();
   }
 
   void clear() {
@@ -70,7 +107,8 @@ class ParadigmEegSessionTracker {
     final record = GlobalStates.instance.currentRecord;
     final storagePath = record?.storagePath;
     if (storagePath == null || storagePath.isEmpty) {
-      print('⚠️ [ParadigmEegSessionTracker] 无 storagePath，跳过 block$blockIndex 清单');
+      print(
+          '⚠️ [ParadigmEegSessionTracker] 无 storagePath，跳过 block$blockIndex 清单');
       return;
     }
 
@@ -91,6 +129,7 @@ class ParadigmEegSessionTracker {
       'cloudStoragePrefix': storageFolder != null && storageFolder.isNotEmpty
           ? 'record/$storageFolder'
           : null,
+      ..._runContext,
     };
 
     _blocks.add(entry);
@@ -142,14 +181,15 @@ class ParadigmEegSessionTracker {
       'blockCount': _blocks.length,
       'blocks': List<Map<String, dynamic>>.from(_blocks),
       'writtenAtMs': DateTime.now().millisecondsSinceEpoch,
-      'note':
-          '同一 sessionId 的多个 eeg 文件夹通过 blockIndex / storageFolder 区分；'
+      ..._runContext,
+      'note': '同一 sessionId 的多个 eeg 文件夹通过 blockIndex / storageFolder 区分；'
           '优先读取各文件夹内 paradigm_eeg_block.json 或 info.txt 中 PARADIGM_EEG_BLOCK_JSON 行。',
     };
   }
 
   /// Documents/eeg_session_index/<sessionId>.json — 数据管理页索引
-  Future<void> _writeDocumentsSessionIndex({Map<String, dynamic>? payload}) async {
+  Future<void> _writeDocumentsSessionIndex(
+      {Map<String, dynamic>? payload}) async {
     final sessionId = _sessionId;
     if (sessionId == null || sessionId.isEmpty) return;
     try {
@@ -183,7 +223,9 @@ class ParadigmEegSessionTracker {
       final name = entity.path.split(RegExp(r'[\\/]')).last;
       final isBeh = name.endsWith('_behavioral_records') ||
           name == 'fear_image_records' ||
-          name == 'eeg_baseline_records';
+          name == 'eeg_baseline_records' ||
+          name == 'combo_battery_records' ||
+          name == 'personal_eeg_calib_behavioral_records';
       if (!isBeh) continue;
 
       await for (final fileEntity in entity.list()) {
@@ -198,7 +240,13 @@ class ParadigmEegSessionTracker {
           final sid = data['session_id']?.toString() ??
               data['sessionId']?.toString() ??
               '';
-          if (sid != sessionId) continue;
+          final rid = data['record_id']?.toString() ??
+              data['recordId']?.toString() ??
+              '';
+          final matchSession = sid == sessionId;
+          final matchRecord =
+              _behavioralRecordId != null && rid == _behavioralRecordId;
+          if (!matchSession && !matchRecord) continue;
           data['eeg_session_meta'] = meta;
           data['update_time'] = DateTime.now().millisecondsSinceEpoch;
           await fileEntity.writeAsString(jsonEncode(data));
@@ -214,7 +262,10 @@ class ParadigmEegSessionTracker {
     return {
       if (_sessionId != null) 'eegSessionId': _sessionId,
       if (_totalBlocks != null) 'eegTotalBlocks': _totalBlocks,
+      if (_behavioralRecordId != null)
+        'behavioralRecordId': _behavioralRecordId,
       'eegBlockManifests': List<Map<String, dynamic>>.from(_blocks),
+      ..._runContext,
     };
   }
 

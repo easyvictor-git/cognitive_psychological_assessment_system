@@ -19,6 +19,12 @@ class ParadigmTutorialCopy {
     return '${durationMs(minMs)}～${durationMs(maxMs)}';
   }
 
+  /// 有教学视频时，说明页 2～3 条要点即可（细节在视频与练习中）。
+  static const videoBriefFooter = '详细操作请观看接下来的教学视频。';
+
+  static List<String> stepsWithTeachingVideo(List<String> brief) =>
+      [...brief, videoBriefFooter];
+
   static String practiceThenFormal({
     required bool enablePractice,
     required int practiceCount,

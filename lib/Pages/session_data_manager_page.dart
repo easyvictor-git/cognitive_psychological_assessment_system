@@ -28,10 +28,13 @@ class _SessionDataManagerPageState extends State<SessionDataManagerPage> {
   String? _error;
   List<SessionDataRecord> _all = const [];
   String _query = '';
+
   /// 空 = 全部范式；非空 = 多选范式 code
   final Set<String> _selectedParadigms = {};
+
   /// null = 同步全部；synced / pending
   String? _syncFilter;
+
   /// 空 = 全部被试；非空 = 多选 guineaPigId
   final Set<String> _selectedSubjects = {};
   String _docsRoot = '';
@@ -42,6 +45,7 @@ class _SessionDataManagerPageState extends State<SessionDataManagerPage> {
   final Set<String> _checkedRecordKeys = {};
   bool get _selectMode => _selectKind != _SelectKind.none;
   SessionExportLayout _exportLayout = SessionExportLayout.paradigmThenSubject;
+  SessionVideoExportMode _videoExportMode = SessionVideoExportMode.none;
 
   @override
   void initState() {
@@ -82,7 +86,8 @@ class _SessionDataManagerPageState extends State<SessionDataManagerPage> {
     try {
       final docs = await SessionDataCatalog.documentsRoot();
       final exportRoot = await SessionDataCatalog.exportStorageRoot();
-      final list = await SessionDataCatalog.scan(subjectNameById: _subjectNames());
+      final list =
+          await SessionDataCatalog.scan(subjectNameById: _subjectNames());
       if (!mounted) return;
       setState(() {
         _docsRoot = docs;
@@ -278,8 +283,8 @@ class _SessionDataManagerPageState extends State<SessionDataManagerPage> {
                 icon: const Icon(CupertinoIcons.gear, size: 16),
                 label: Text(
                   _exportLayout == SessionExportLayout.paradigmThenSubject
-                      ? '设置:范式→被试'
-                      : '设置:被试→范式',
+                      ? '设置:范式→被试 · ${_videoExportMode.shortLabel}'
+                      : '设置:被试→范式 · ${_videoExportMode.shortLabel}',
                 ),
               ),
               OutlinedButton.icon(
@@ -344,8 +349,7 @@ class _SessionDataManagerPageState extends State<SessionDataManagerPage> {
     final keys = filtered.map(_recordKey).toSet();
     final selectedCount =
         _checkedRecordKeys.where((k) => keys.contains(k)).length;
-    final allSelected =
-        filtered.isNotEmpty && selectedCount == filtered.length;
+    final allSelected = filtered.isNotEmpty && selectedCount == filtered.length;
     final isReport = _selectKind == _SelectKind.report;
 
     return Container(
@@ -380,7 +384,9 @@ class _SessionDataManagerPageState extends State<SessionDataManagerPage> {
             ),
             onPressed: selectedCount == 0
                 ? null
-                : (isReport ? _batchExportSelectedReports : _batchExportSelected),
+                : (isReport
+                    ? _batchExportSelectedReports
+                    : _batchExportSelected),
             icon: Icon(
               isReport
                   ? CupertinoIcons.doc_text
@@ -395,38 +401,86 @@ class _SessionDataManagerPageState extends State<SessionDataManagerPage> {
   }
 
   Future<void> _openExportSettings() async {
-    final result = await showDialog<SessionExportLayout>(
+    final result = await showDialog<
+        ({
+          SessionExportLayout layout,
+          SessionVideoExportMode video,
+        })>(
       context: context,
       builder: (ctx) {
         var layout = _exportLayout;
+        var video = _videoExportMode;
         return StatefulBuilder(
           builder: (context, setLocal) {
             return AlertDialog(
-              title: const Text('导出目录结构'),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  RadioListTile<SessionExportLayout>(
-                    value: SessionExportLayout.paradigmThenSubject,
-                    groupValue: layout,
-                    title: const Text('范式 → 被试'),
-                    subtitle: const Text('STROOP/张三/会话包/…'),
-                    onChanged: (v) => setLocal(() => layout = v!),
-                  ),
-                  RadioListTile<SessionExportLayout>(
-                    value: SessionExportLayout.subjectThenParadigm,
-                    groupValue: layout,
-                    title: const Text('被试 → 范式'),
-                    subtitle: const Text('张三/STROOP/会话包/…'),
-                    onChanged: (v) => setLocal(() => layout = v!),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    '每次导出会新建「内部存储/Documents/认知心理评估/session_exports/yyyyMMdd_n」。'
-                    '会话包仍用「时间_范式_被试_id」命名。',
-                    style: TextStyle(fontSize: 12, color: _MgrColors.textSub),
-                  ),
-                ],
+              title: const Text('导出设置'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      '目录结构',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                        color: _MgrColors.textSub,
+                      ),
+                    ),
+                    RadioListTile<SessionExportLayout>(
+                      value: SessionExportLayout.paradigmThenSubject,
+                      groupValue: layout,
+                      title: const Text('范式 → 被试'),
+                      subtitle: const Text('STROOP/张三/会话包/…'),
+                      onChanged: (v) => setLocal(() => layout = v!),
+                    ),
+                    RadioListTile<SessionExportLayout>(
+                      value: SessionExportLayout.subjectThenParadigm,
+                      groupValue: layout,
+                      title: const Text('被试 → 范式'),
+                      subtitle: const Text('张三/STROOP/会话包/…'),
+                      onChanged: (v) => setLocal(() => layout = v!),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      '视频导出',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                        color: _MgrColors.textSub,
+                      ),
+                    ),
+                    RadioListTile<SessionVideoExportMode>(
+                      value: SessionVideoExportMode.none,
+                      groupValue: video,
+                      title: const Text('不导出视频'),
+                      subtitle: const Text('只导出行为学 / EEG（默认）'),
+                      onChanged: (v) => setLocal(() => video = v!),
+                    ),
+                    RadioListTile<SessionVideoExportMode>(
+                      value: SessionVideoExportMode.videoOnly,
+                      groupValue: video,
+                      title: const Text('只导出视频'),
+                      subtitle: const Text(
+                        '含被试/范式/sessionId/storageFolder 等配对信息，便于对接云端其它数据',
+                      ),
+                      onChanged: (v) => setLocal(() => video = v!),
+                    ),
+                    RadioListTile<SessionVideoExportMode>(
+                      value: SessionVideoExportMode.all,
+                      groupValue: video,
+                      title: const Text('全部导出'),
+                      subtitle: const Text('行为学 + EEG + 本地视频'),
+                      onChanged: (v) => setLocal(() => video = v!),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      '每次导出会新建「内部存储/Documents/认知心理评估/session_exports/yyyyMMdd_n」。'
+                      '视频仅本地保留、不上云；「只导出视频」时务必保留 video_pairing.json。',
+                      style: TextStyle(fontSize: 12, color: _MgrColors.textSub),
+                    ),
+                  ],
+                ),
               ),
               actions: [
                 TextButton(
@@ -434,7 +488,10 @@ class _SessionDataManagerPageState extends State<SessionDataManagerPage> {
                   child: const Text('取消'),
                 ),
                 ElevatedButton(
-                  onPressed: () => Navigator.pop(ctx, layout),
+                  onPressed: () => Navigator.pop(
+                    ctx,
+                    (layout: layout, video: video),
+                  ),
                   child: const Text('确定'),
                 ),
               ],
@@ -444,13 +501,17 @@ class _SessionDataManagerPageState extends State<SessionDataManagerPage> {
       },
     );
     if (result != null && mounted) {
-      setState(() => _exportLayout = result);
+      setState(() {
+        _exportLayout = result.layout;
+        _videoExportMode = result.video;
+      });
     }
   }
 
   Future<void> _batchExportSelected() async {
     final keys = _checkedRecordKeys.toSet();
-    final records = _filtered.where((r) => keys.contains(_recordKey(r))).toList();
+    final records =
+        _filtered.where((r) => keys.contains(_recordKey(r))).toList();
     if (records.isEmpty) {
       EasyLoading.showToast('请先勾选要导出的会话');
       return;
@@ -460,6 +521,7 @@ class _SessionDataManagerPageState extends State<SessionDataManagerPage> {
       final batch = await SessionDataCatalog.exportBatch(
         records,
         layout: _exportLayout,
+        videoMode: _videoExportMode,
       );
       EasyLoading.dismiss();
       if (!mounted) return;
@@ -468,7 +530,7 @@ class _SessionDataManagerPageState extends State<SessionDataManagerPage> {
         builder: (ctx) => AlertDialog(
           title: const Text('批量导出完成'),
           content: SelectableText(
-            '共 ${records.length} 条\n批次目录：\n${batch.path}',
+            '所选记录已导出；RXWK 总清单会自动包含同会话量表、范式和质控记录。\n批次目录：\n${batch.path}',
           ),
           actions: [
             TextButton(
@@ -656,9 +718,8 @@ class _SessionDataManagerPageState extends State<SessionDataManagerPage> {
                     backgroundColor: Colors.red[700],
                     foregroundColor: Colors.white,
                   ),
-                  onPressed: selected.isEmpty
-                      ? null
-                      : () => Navigator.pop(ctx, true),
+                  onPressed:
+                      selected.isEmpty ? null : () => Navigator.pop(ctx, true),
                   child: Text('下一步（已选 ${selected.length}）'),
                 ),
               ],
@@ -746,7 +807,6 @@ class _SessionDataManagerPageState extends State<SessionDataManagerPage> {
       EasyLoading.showToast('删除失败：$e');
     }
   }
-
 
   Widget _buildHeader(int count) {
     return Container(
@@ -1001,6 +1061,7 @@ class _SessionDataManagerPageState extends State<SessionDataManagerPage> {
               record: record,
               scrollController: controller,
               exportLayout: _exportLayout,
+              videoExportMode: _videoExportMode,
               onExported: () {},
             );
           },
@@ -1157,9 +1218,8 @@ class _PickTile extends StatelessWidget {
     final borderColor = selected
         ? _MgrColors.primaryBlue
         : (dashed ? _MgrColors.textSub : const Color(0xFFCBD5E0));
-    final bg = selected
-        ? _MgrColors.primaryBlue.withOpacity(0.08)
-        : Colors.white;
+    final bg =
+        selected ? _MgrColors.primaryBlue.withOpacity(0.08) : Colors.white;
 
     return Material(
       color: bg,
@@ -1197,9 +1257,8 @@ class _PickTile extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: selected
-                        ? _MgrColors.primaryBlue
-                        : _MgrColors.textMain,
+                    color:
+                        selected ? _MgrColors.primaryBlue : _MgrColors.textMain,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -1239,8 +1298,8 @@ class _DashedRRectPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = strokeWidth;
     final rrect = RRect.fromRectAndRadius(
-      Rect.fromLTWH(strokeWidth / 2, strokeWidth / 2,
-          size.width - strokeWidth, size.height - strokeWidth),
+      Rect.fromLTWH(strokeWidth / 2, strokeWidth / 2, size.width - strokeWidth,
+          size.height - strokeWidth),
       Radius.circular(radius),
     );
     final path = Path()..addRRect(rrect);
@@ -1347,7 +1406,8 @@ class _SessionCard extends StatelessWidget {
                     record.eegBlocks.isEmpty
                         ? 'EEG 路径未关联（未必没录）'
                         : 'EEG ${record.eegBlocks.length} 块'
-                            '${record.hasLocalEeg ? '（本地可打开）' : '（本地目录缺失）'}',
+                            '${record.hasLocalEeg ? '（本地可打开）' : '（本地目录缺失）'}'
+                            '${record.hasLocalVideo ? ' · 有视频' : ''}',
                     style: TextStyle(
                       fontSize: 12,
                       color: record.hasLocalEeg
@@ -1384,7 +1444,8 @@ class _StatusPill extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w600),
+        style:
+            TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w600),
       ),
     );
   }
@@ -1396,12 +1457,14 @@ class _SessionDetailSheet extends StatefulWidget {
     required this.scrollController,
     required this.onExported,
     required this.exportLayout,
+    required this.videoExportMode,
   });
 
   final SessionDataRecord record;
   final ScrollController scrollController;
   final VoidCallback onExported;
   final SessionExportLayout exportLayout;
+  final SessionVideoExportMode videoExportMode;
 
   @override
   State<_SessionDetailSheet> createState() => _SessionDetailSheetState();
@@ -1436,6 +1499,7 @@ class _SessionDetailSheetState extends State<_SessionDetailSheet> {
       final batch = await SessionDataCatalog.exportBatch(
         [record],
         layout: widget.exportLayout,
+        videoMode: widget.videoExportMode,
       );
       widget.onExported();
       if (!mounted) return;
@@ -1540,7 +1604,8 @@ class _SessionDetailSheetState extends State<_SessionDetailSheet> {
             '这通常不代表没录脑电：脑电在 SDK 录制目录，行为学 JSON 以前没写 storagePath。\n'
             '请点右上角刷新；若仍没有，再完整跑一次该范式（新版本会回写路径）。'
             '云端一般仍有 record/<folder>/。',
-            style: TextStyle(fontSize: 12, color: _MgrColors.textSub, height: 1.4),
+            style:
+                TextStyle(fontSize: 12, color: _MgrColors.textSub, height: 1.4),
           )
         else
           ...r.eegBlocks.map((b) {
@@ -1622,7 +1687,12 @@ class _SessionDetailSheetState extends State<_SessionDetailSheet> {
                     ),
                   )
                 : const Icon(CupertinoIcons.square_arrow_down),
-            label: Text(_exporting ? '导出中…' : '导出数据包（行为 + EEG）'),
+            label: Text(_exporting
+                ? '导出中…'
+                : (record.paradigmCode == 'COGNITIVE_BATTERY' &&
+                        record.comboProtocolId == 'combo_rxwk_breast_study'
+                    ? '导出 RXWK 整套（含量表）'
+                    : '导出数据包（结果 + EEG）')),
           ),
         ),
       ],

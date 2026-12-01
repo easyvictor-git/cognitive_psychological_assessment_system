@@ -1,11 +1,12 @@
 # 云端数据自动拉取协议（脚本 / 分析端）
 
-> **更新**：2026-08-23  
-> **适用 App 版本**：≥ 1.0.7（含 ERP 字段升级、多 Block manifest、`EOG_CALIB` 等）  
+> **更新**：2026-08-27
+> **适用 App 版本**：≥ 1.0.7（含 ERP 字段升级、多 Block manifest、LeadOff 与组合总清单）
 > **代码真源**：`lib/Controller/*_behavior_controller.dart`、`lib/Common/Utils/paradigm_eeg_session_tracker.dart`、SDK `epstudio_server_flutter` 的 `data_record_service.dart` / `sync_task_service.dart`
 
 本文档面向 **Python / MATLAB 批处理脚本**，说明如何从 Supabase **拉取行为学 + EEG**，并与本地 App 导出格式对齐。  
 本地目录结构见 [DATA_STORAGE_README.md](DATA_STORAGE_README.md)；Trial 对齐见 [EEG_TRIAL_ALIGNMENT_README.md](EEG_TRIAL_ALIGNMENT_README.md)。
+六院整套流程的一页式聚合、对账与质控契约见 [SIXTH_HOSPITAL_DATA_PIPELINE.md](SIXTH_HOSPITAL_DATA_PIPELINE.md)。
 
 ---
 
@@ -115,6 +116,9 @@ q = (
 | 恐惧图片 | `FearImage` | `trials` + `meta`（**不是** `FEARIMAGE`） |
 | EEG 基线 | `EEG_EyesClosed` / `EEG_EyesOpen` / `EEG_CornerSaccade` | `segments` + `meta`（**无** `trials`） |
 | 眼电校准 | `EOG_CALIB` | `segments` + `phaseMarkers` + `meta` |
+| 个体化脑电校准 | `EEG_PERSONAL_CALIB` | `phases` + `events` + `aborted` + `meta` |
+| 阻抗检测 | `LEADOFF` | `measurement` + `meta`（无 EEG block） |
+| 综合评估总清单 | `COGNITIVE_BATTERY` | `plannedItems` + `completedItems` + `leadOffMeasurements` + `status` + `meta` |
 
 ### 3.3 `trials_data.meta` 公共字段
 
@@ -149,14 +153,19 @@ q = (
 | `FearImage` | `fear_image_records` | `1.0` |
 | `FLANKER` | `flanker_behavioral_records` | `1.0` |
 | `DMS` | `dms_behavioral_records` | `1.0` |
-| `DOTPROBE` | `dotprobe_behavioral_records` | `1.0` |
+| `DOTPROBE` | `dotprobe_behavioral_records` | `2.0` |
 | `TMT` | `tmt_behavioral_records` | `1.0` |
-| `IGT` | `igt_behavioral_records` | `1.0` |
+| `IGT` | `igt_behavioral_records` | `2.0` |
 | `RT` | `rt_behavioral_records` | `1.0` |
 | `MOTOR` | `motor_behavioral_records` | `1.0` |
 | `SOC` | `soc_behavioral_records` | `1.1` |
 | `EEG_EyesClosed` / `EEG_EyesOpen` / `EEG_CornerSaccade` | `eeg_baseline_records` | `1.0` |
 | `EOG_CALIB` | `eog_calib_behavioral_records` | `1.0.0` |
+| `EEG_PERSONAL_CALIB` | `personal_eeg_calib_behavioral_records` | `1.0.0-pilot` |
+| `LEADOFF` | `lead_off_records` | `1.0.0` |
+| `COGNITIVE_BATTERY` | `combo_battery_records` | `1.0.0` |
+| `PHQ9` | `phq9_behavioral_records` | `1.0.0`（RXWK科研镜像） |
+| `GAD7` | `gad7_behavioral_records` | `1.0.0`（RXWK科研镜像） |
 
 本地数据管理页用的展示码 `FEARIMAGE` / `EEGBASELINE` **不等于** 云端 `paradigm_name`。
 
@@ -280,13 +289,67 @@ App 内 SDK 下载逻辑见 `sync_task_service.downloadDataRecord()`：先同步
 
 ## 8. 推荐拉取流程（全范式）
 
+### 8.1 拉取一整套六院认知测试（推荐入口）
+
+以下步骤只适用于会产生数据的**正式六院认知测评**。2026-09-01 起，“六院认知测评速度版”是零采集 UI 预览，不写总清单、行为行或 EEG；下载脚本应忽略它。
+
+| 预设 | `trials_data.meta.comboProtocolId` |
+|------|--------------------------------------|
+| 六院认知测试（正式） | `combo_sixth_hospital_battery` |
+| 六院认知测评速度版（UI预览） | `combo_sixth_hospital_speed_test`（不应出现在云端） |
+| 高原测评（正式） | `combo_high_altitude_battery` |
+| 记忆与决策脑电评估（正式） | `combo_memory_decision_eeg_battery` |
+| RXWK乳腺课题（正式） | `combo_rxwk_breast_study` |
+
+完整对账表、LeadOff、校准字段见 [SIXTH_HOSPITAL_DATA_PIPELINE.md](SIXTH_HOSPITAL_DATA_PIPELINE.md)。
+
+```text
+1. 查询 paradigm_name = COGNITIVE_BATTERY，按 subject_id / create_time 选择一次组合。
+2. 读取 trials_data.meta.comboSessionId、comboProtocolId、plannedItems、
+   completedItems、leadOffMeasurements、status。
+3. 查询同一被试和本次时间窗内全部 t_behavioral_records；保留
+   trials_data.meta.comboSessionId == 该 comboSessionId 的行。
+4. 对 EEG_PERSONAL_CALIB、三段 EEG_EyesClosed、GONOGO、RVP、CGT、WCST、NBACK：
+   按各行 meta.eegBlockManifests 下载 record/<storageFolder>/。
+5. 对 LEADOFF：只保存 measurement JSON；它没有 EEG Storage 文件夹。
+6. 用 COGNITIVE_BATTERY.plannedItems 对账：发现缺项、status != completed、
+   子范式无 eegBlockManifests 或 LeadOff quality=critical/error 时，标记该组合需要质控。
+```
+
+若云端出现 `comboProtocolId=combo_sixth_hospital_speed_test` 的新数据，应视为旧版本或异常运行单独隔离，不能与当前正式数据合并。
+
+### 8.1.1 拉取一整套高原测评
+
+高原测评同样以 `COGNITIVE_BATTERY` 为入口，筛选
+`trials_data.meta.comboProtocolId == combo_high_altitude_battery`，读取其
+`comboSessionId` 后拉取同一会话的 `EEG_PERSONAL_CALIB`、`GONOGO`、
+`NBACK`、`EEG_EyesClosed`、`RVP` 和全部 `LEADOFF`。详细顺序、时间口径与
+预期字段见 [HIGH_ALTITUDE_BATTERY_PRESET_README.md](HIGH_ALTITUDE_BATTERY_PRESET_README.md)。
+
+### 8.1.2 拉取记忆与决策 / RXWK 组合
+
+两者仍以 `COGNITIVE_BATTERY` 为入口：
+
+- `combo_memory_decision_eeg_battery`：应聚合 `LEADOFF`、`EEG_PERSONAL_CALIB`、`EEG_EyesOpen`、`EEG_EyesClosed`、`PAL`、`NBACK`、`IGT`。
+- `combo_rxwk_breast_study`：应聚合 `LEADOFF`、`EEG_PERSONAL_CALIB`、`PHQ9`、`GAD7`、`EEG_EyesClosed`、`RT`、`DOTPROBE`、`NBACK`，并结合总清单 `completedItems` 对账。
+
+2026-11-03 起，PHQ9/GAD7 与范式同样写入 `t_behavioral_records`，载荷为 `meta`、`report`、`answers`、`questionScores`、`answerTimestamps`、`trials`；`meta.schemaVersion=1`、`meta.recordKind=clinical_scale`。两者没有 EEG block，下载器应直接保存量表 JSON，**不执行缺 manifest 的 EEG 时间邻近回退**。`trials` 是逐题回答记录，含 `questionIndex`、`question`、`answerLabel`、`score`、`answeredAtMs`。
+
+原 `t_evaluation_records.report_data` 临床报告通道保留。旧 RXWK 若无 PHQ9/GAD7 科研镜像，优先从同一组合总清单的 `completedItems`（`scaleId=phq_9` / `gad_7`）恢复 `data.questionScores`、`data.totalScore`、`data.level`、`data.interpretation`；再按 `report_data.comboSessionId` 查询 `t_evaluation_records` 补查。只把“没有镜像”标为格式代际差异，不能据此判定量表未完成。新旧通道用同一个报告 ID 去重。
+
+乳腺点探测下载后必须校验 `meta.stimulusSetId` 或 trial 内 `stimulusSetId` 为 `breast_cancer_words_v1_20261030`；IGT 必须校验 `meta.protocolId=igt_classic_10_card_schedule_repeated_v1`。详见 [MEMORY_DECISION_BATTERY_PRESET_README.md](MEMORY_DECISION_BATTERY_PRESET_README.md) 与 [RXWK_BREAST_STUDY_PRESET_README.md](RXWK_BREAST_STUDY_PRESET_README.md)。
+
+PostgREST/Supabase 对 JSONB 的服务端过滤语法可能随网关配置不同。最稳妥的批处理方式是先按 `subject_id` 和组合起止时间拉取候选行，再在 Python 中比较 `row["trials_data"]["meta"]["comboSessionId"]`。不要把各子范式自己的 `session_id` 当成组合 ID。
+
+### 8.2 拉取任意单范式
+
 ```text
 1. 解析 server.json / 环境变量
 2. 查询 t_behavioral_records（按 subject / 时间 / paradigm_name 过滤）
 3. 对每一行：
    a. 保存 trials_data → behavioral_<paradigm>_<session_id>.json
    b. 读取 trials_data.meta.eegBlockManifests
-   c. 若无 manifest → 回退 §7 用 subject_id + 时间查 t_data_record.folder
+   c. PHQ9/GAD7 是量表，无 EEG，跳过 Storage；其它范式若无 manifest → 回退 §7 用 subject_id + 时间查 t_data_record.folder
    d. 对每个 manifest → 下载 Storage record/<folder>/ 下 CSV/EDF/info.txt
 4. 写 sidecar manifest（对齐 App 导出格式，便于与本地 session_exports 合并）：
 ```

@@ -20,11 +20,16 @@ class DotProbeTrialData {
   final bool isMiss;
   final int? fixationOnset;
   final int? stimulusOnset;
+  final int? stimulusOffset;
   final int? probeOnset;
+  final int? probeOffset;
   final int? responseOnset;
   final int trialEnd;
   final int? rt;
   final int trialSeed;
+  final String pairId;
+  final String pairType;
+  final String stimulusSetId;
 
   DotProbeTrialData({
     required this.trialIndex,
@@ -41,11 +46,16 @@ class DotProbeTrialData {
     required this.isMiss,
     this.fixationOnset,
     this.stimulusOnset,
+    this.stimulusOffset,
     this.probeOnset,
+    this.probeOffset,
     this.responseOnset,
     required this.trialEnd,
     this.rt,
     required this.trialSeed,
+    this.pairId = 'generic',
+    this.pairType = 'generic_emotional',
+    this.stimulusSetId = 'generic_v1',
   });
 
   Map<String, dynamic> toJson() => {
@@ -63,11 +73,16 @@ class DotProbeTrialData {
         'isMiss': isMiss,
         if (fixationOnset != null) 'fixationOnset': fixationOnset,
         if (stimulusOnset != null) 'stimulusOnset': stimulusOnset,
+        if (stimulusOffset != null) 'stimulusOffset': stimulusOffset,
         if (probeOnset != null) 'probeOnset': probeOnset,
+        if (probeOffset != null) 'probeOffset': probeOffset,
         if (responseOnset != null) 'responseOnset': responseOnset,
         'trialEnd': trialEnd,
         if (rt != null) 'rt': rt,
         'trialSeed': trialSeed,
+        'pairId': pairId,
+        'pairType': pairType,
+        'stimulusSetId': stimulusSetId,
       };
 }
 
@@ -105,6 +120,7 @@ class DotProbeReportData {
   final List<DotProbeTrialData> trials;
   final List<DotProbeConditionSummary> summaryByCondition;
   final double? attentionBiasRtMs;
+  final Map<String, double?> attentionBiasByPairType;
 
   DotProbeReportData({
     required this.recordId,
@@ -119,23 +135,28 @@ class DotProbeReportData {
     required this.trials,
     required this.summaryByCondition,
     this.attentionBiasRtMs,
+    this.attentionBiasByPairType = const {},
   });
 }
 
 class DotProbeBehaviorController {
-  static final DotProbeBehaviorController _instance = DotProbeBehaviorController._internal();
+  static final DotProbeBehaviorController _instance =
+      DotProbeBehaviorController._internal();
   factory DotProbeBehaviorController() => _instance;
   DotProbeBehaviorController._internal();
 
   static const _tableName = 'dotprobe_behavioral_records';
   static const _cloudTableName = 't_behavioral_records';
 
-  static List<DotProbeConditionSummary> computeSummaryByCondition(List<DotProbeTrialData> trials) {
+  static List<DotProbeConditionSummary> computeSummaryByCondition(
+      List<DotProbeTrialData> trials) {
     final formal = trials.where((t) => !t.isPractice).toList();
     return ['congruent', 'incongruent'].map((cond) {
       final allCond = formal.where((t) => t.condition == cond).toList();
       final withRt = allCond.where((t) => t.rt != null && !t.isMiss).toList();
-      final acc = allCond.isEmpty ? 0.0 : allCond.where((t) => t.isCorrect).length / allCond.length;
+      final acc = allCond.isEmpty
+          ? 0.0
+          : allCond.where((t) => t.isCorrect).length / allCond.length;
       final rts = withRt.map((t) => t.rt!).toList();
       return DotProbeConditionSummary(
         condition: cond,
@@ -149,9 +170,25 @@ class DotProbeBehaviorController {
   static double? computeAttentionBiasRt(List<DotProbeTrialData> trials) {
     final summary = computeSummaryByCondition(trials);
     final cong = summary.where((s) => s.condition == 'congruent').firstOrNull;
-    final incong = summary.where((s) => s.condition == 'incongruent').firstOrNull;
+    final incong =
+        summary.where((s) => s.condition == 'incongruent').firstOrNull;
     if (cong?.rtMean == null || incong?.rtMean == null) return null;
     return incong!.rtMean! - cong!.rtMean!;
+  }
+
+  static Map<String, double?> computeAttentionBiasByPairType(
+      List<DotProbeTrialData> trials) {
+    final result = <String, double?>{};
+    final types = trials
+        .where((t) => !t.isPractice && t.pairType != 'neutral_neutral')
+        .map((t) => t.pairType)
+        .toSet();
+    for (final type in types) {
+      result[type] = computeAttentionBiasRt(
+        trials.where((t) => !t.isPractice && t.pairType == type).toList(),
+      );
+    }
+    return result;
   }
 
   Future<String> _getStoragePath() async {
@@ -176,14 +213,18 @@ class DotProbeBehaviorController {
       'practice_trials': report.practiceTrials,
       'session_meta': report.sessionMeta,
       'trial_data': report.trials.map((t) => t.toJson()).toList(),
-      'summary_by_condition': report.summaryByCondition.map((s) => s.toJson()).toList(),
-      if (report.attentionBiasRtMs != null) 'attention_bias_rt_ms': report.attentionBiasRtMs,
+      'summary_by_condition':
+          report.summaryByCondition.map((s) => s.toJson()).toList(),
+      if (report.attentionBiasRtMs != null)
+        'attention_bias_rt_ms': report.attentionBiasRtMs,
+      'attention_bias_by_pair_type': report.attentionBiasByPairType,
       'sync_status': 0,
       'create_time': nowMs,
       'update_time': nowMs,
       'cloud_table': _cloudTableName,
     };
-    await File('${await _getStoragePath()}/$id.json').writeAsString(jsonEncode(data));
+    await File('${await _getStoragePath()}/$id.json')
+        .writeAsString(jsonEncode(data));
     return id;
   }
 
@@ -198,17 +239,20 @@ class DotProbeBehaviorController {
       final filePath = '$recordingFolderPath/DOTPROBE_$safeName.json';
       final data = {
         'paradigm': 'DOTPROBE',
-        'version': '1.0',
+        'version': '2.0',
         'subject': patientName,
         'meta': {
           ...report.sessionMeta,
           'totalTrials': report.totalTrials,
           'formalTrials': report.formalTrials,
           'recordId': report.recordId,
-          if (report.attentionBiasRtMs != null) 'attentionBiasRtMs': report.attentionBiasRtMs,
+          if (report.attentionBiasRtMs != null)
+            'attentionBiasRtMs': report.attentionBiasRtMs,
+          'attentionBiasByPairType': report.attentionBiasByPairType,
           if (eegSessionMeta != null) ...eegSessionMeta,
         },
-        'summaryByCondition': report.summaryByCondition.map((s) => s.toJson()).toList(),
+        'summaryByCondition':
+            report.summaryByCondition.map((s) => s.toJson()).toList(),
         'trials': report.trials.map((t) => t.toJson()).toList(),
       };
       await File(filePath).writeAsString(jsonEncode(data));
@@ -218,19 +262,21 @@ class DotProbeBehaviorController {
     }
   }
 
-  Future<bool> uploadToCloud(String localId, {Map<String, dynamic>? eegSessionMeta}) async {
+  Future<bool> uploadToCloud(String localId,
+      {Map<String, dynamic>? eegSessionMeta}) async {
     if (!AppOfflineMode.allowCloudUpload) return true; // online mode only
     try {
       final file = File('${await _getStoragePath()}/$localId.json');
       if (!await file.exists()) return false;
-      final localData = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+      final localData =
+          jsonDecode(await file.readAsString()) as Map<String, dynamic>;
       final result = await EPStudioCtl.instance.supabaseCtl.dbInsert(
         _cloudTableName,
         {
           'subjectId': localData['guinea_pig_id']?.toString() ?? '',
           'sessionId': localData['session_id']?.toString() ?? '',
           'paradigmName': 'DOTPROBE',
-          'paradigmVersion': '1.0',
+          'paradigmVersion': '2.0',
           'trialsData': {
             'meta': {
               ...?localData['session_meta'] as Map<String, dynamic>?,
@@ -238,6 +284,7 @@ class DotProbeBehaviorController {
               if (eegSessionMeta != null) ...eegSessionMeta,
             },
             'summaryByCondition': localData['summary_by_condition'],
+            'attentionBiasByPairType': localData['attention_bias_by_pair_type'],
             'trials': localData['trial_data'],
           },
         },

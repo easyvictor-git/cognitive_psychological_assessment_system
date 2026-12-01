@@ -1,10 +1,13 @@
 import 'package:cognitive_psychological_assessment_system/Enums/Scale/scale.dart';
-import 'package:cognitive_psychological_assessment_system/main.dart';
 import 'package:epstudio_ctl_flutter/epstudio_ctl_flutter.dart';
 import 'package:epstudio_base_flutter/epstudio_base_flutter.dart' as base;
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import '../../Model/report_model.dart';
+import '../../Common/Utils/app_offline_mode.dart';
+import '../../Common/Utils/research_combo_protocols.dart';
+import '../../Controller/clinical_scale_record_controller.dart';
+import '../../States/combo_assessment_manager.dart';
 import 'Components/ScaleReportContent/scale_report_content.dart';
 
 void main() {
@@ -17,10 +20,10 @@ void main() {
 class AppScrollBehavior extends MaterialScrollBehavior {
   @override
   Set<PointerDeviceKind> get dragDevices => {
-    PointerDeviceKind.touch,
-    PointerDeviceKind.mouse,
-    PointerDeviceKind.trackpad,
-  };
+        PointerDeviceKind.touch,
+        PointerDeviceKind.mouse,
+        PointerDeviceKind.trackpad,
+      };
 }
 
 // ----------------------
@@ -99,8 +102,10 @@ class PHQ9AssessmentPage extends StatefulWidget {
 
 class _PHQ9AssessmentPageState extends State<PHQ9AssessmentPage> {
   final Map<int, int> _answers = {};
-  final Map<int, int> _answerTimestamps = {};  // 记录每道题的答题时间戳
+  final Map<int, int> _answerTimestamps = {}; // 记录每道题的答题时间戳
   final ScrollController _scrollController = ScrollController();
+  final int _startedAtMs = DateTime.now().millisecondsSinceEpoch;
+  bool _submitting = false;
 
   int get totalScore => _answers.values.fold(0, (sum, score) => sum + score);
   bool get isComplete => _answers.length == questionsData.length;
@@ -142,6 +147,7 @@ class _PHQ9AssessmentPageState extends State<PHQ9AssessmentPage> {
 
   // 提交并跳转到结果页
   Future<void> _submit() async {
+    if (_submitting) return;
     if (!isComplete) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -175,25 +181,70 @@ class _PHQ9AssessmentPageState extends State<PHQ9AssessmentPage> {
         color: resultData['color'],
         desc: resultData['desc'],
         questionScores: questionScores,
-        AIDesc: ''
-    );
+        AIDesc: '');
     var res = GuineaPigCtl.instance.getCurrentGuineaPig();
     // print("res getCurrentGuineaPig : ${res}");
     GuineaPig? guineaPig;
     if (res.data != null) {
       guineaPig = res.data;
     }
+    final combo = ComboAssessmentManager();
+    final isRxwk = widget.isInComboMode &&
+        combo.currentProtocolId == kRxwkBreastStudyComboId;
+    Map<String, dynamic>? researchRecord;
+    final reportPayload = {
+      ...reportModel.toJson(),
+      if (combo.isInComboMode) ...{
+        'comboProtocolId': combo.currentProtocolId,
+        'comboProtocolName': combo.currentProtocolName,
+        'comboSessionId': combo.currentSessionId,
+      },
+    };
+    if (isRxwk) {
+      setState(() => _submitting = true);
+      researchRecord = ClinicalScaleRecordController.buildRecord(
+        code: 'PHQ9',
+        recordId: id,
+        subjectId: guineaPig?.id ?? '',
+        subjectName: guineaPig?.name ?? '',
+        startTimeMs: _startedAtMs,
+        endTimeMs: DateTime.now().millisecondsSinceEpoch,
+        report: reportPayload,
+        questions: questionsData,
+        optionLabels: optionsData.map((o) => o['label'].toString()).toList(),
+        questionScores: questionScores,
+        answerTimestamps: _answerTimestamps,
+        comboMeta: {
+          'comboProtocolId': combo.currentProtocolId,
+          'comboProtocolName': combo.currentProtocolName,
+          'comboSessionId': combo.currentSessionId,
+        },
+      );
+      try {
+        await ClinicalScaleRecordController().saveToLocal(researchRecord);
+      } catch (e) {
+        if (!mounted) return;
+        setState(() => _submitting = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('量表本地保存失败，请重试：$e')),
+        );
+        return;
+      }
+      ClinicalScaleRecordController().uploadToCloud(researchRecord);
+    }
     EvaluationRecordsVO recordsVO = EvaluationRecordsVO(
         id: id,
-        evaluationName : name,
+        evaluationName: name,
         evaluationType: evaluationType,
-        subjects: {guineaPig?.id ?? "" : {}},
-        reportData : reportModel.toJson(),
+        subjects: {guineaPig?.id ?? "": {}},
+        reportData: reportPayload,
         startTime: nowTime,
-        endTime: nowTime
-    );
+        endTime: nowTime);
 
-    addEvaluationRecord(recordsVO);
+    if (!isRxwk || AppOfflineMode.allowCloudUpload) {
+      addEvaluationRecord(recordsVO);
+    }
+    if (!mounted) return;
 
     if (widget.isInComboMode) {
       // 组合模式：显示提交成功弹窗
@@ -202,7 +253,8 @@ class _PHQ9AssessmentPageState extends State<PHQ9AssessmentPage> {
         barrierDismissible: false,
         builder: (BuildContext context) {
           return Dialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             child: Container(
               padding: const EdgeInsets.all(32),
               width: 400,
@@ -251,6 +303,13 @@ class _PHQ9AssessmentPageState extends State<PHQ9AssessmentPage> {
                           print('totalScore: $totalScore');
                           print('scaleName: $name');
                           widget.onCompleted!({
+                            if (researchRecord != null) ...{
+                              'localRecordId': id,
+                              'sessionId': id,
+                              'paradigmCode': 'PHQ9',
+                              'report': reportPayload,
+                              'sessionMeta': researchRecord['session_meta'],
+                            },
                             'id': id,
                             'totalScore': totalScore,
                             'answers': Map.from(_answers),
@@ -276,7 +335,8 @@ class _PHQ9AssessmentPageState extends State<PHQ9AssessmentPage> {
                       ),
                       child: const Text(
                         "下一步",
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.bold),
                       ),
                     ),
                   ),
@@ -306,7 +366,8 @@ class _PHQ9AssessmentPageState extends State<PHQ9AssessmentPage> {
         setState(() {
           _answers.clear();
           _scrollController.animateTo(0,
-              duration: const Duration(milliseconds: 10), curve: Curves.easeOut);
+              duration: const Duration(milliseconds: 10),
+              curve: Curves.easeOut);
         });
       }
     }
@@ -314,16 +375,18 @@ class _PHQ9AssessmentPageState extends State<PHQ9AssessmentPage> {
 
   String evaluationType = "evaluationClinicalScales";
 
-  addEvaluationRecord(EvaluationRecordsVO recordsVO) async {
-    var result = await EPStudioCtl.instance.supabaseCtl.addEvaluationRecord(recordsVO);
-    print("result 添加评估报告: ${result}");
-    if (result.result) {
+  Future<void> addEvaluationRecord(EvaluationRecordsVO recordsVO) async {
+    try {
+      final result =
+          await EPStudioCtl.instance.supabaseCtl.addEvaluationRecord(recordsVO);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(result.result ? '报告已上传' : '临床报告上传失败'),
+      ));
+    } catch (_) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('报告已上传')),
-      );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('报告上传失败')),
+        const SnackBar(content: Text('临床报告上传失败，请检查网络')),
       );
     }
   }
@@ -351,7 +414,7 @@ class _PHQ9AssessmentPageState extends State<PHQ9AssessmentPage> {
               children: [
                 Text('PHQ-9 抑郁症筛查',
                     style:
-                    TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                        TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 Text('Depression Screening',
                     style: TextStyle(fontSize: 12, color: Colors.grey)),
               ],
@@ -383,9 +446,11 @@ class _PHQ9AssessmentPageState extends State<PHQ9AssessmentPage> {
                   selectedScore: _answers[index],
                   activeColor: primaryColor,
                   onSelect: (score) {
+                    if (_submitting) return;
                     setState(() {
                       _answers[index] = score;
-                      _answerTimestamps[index] = DateTime.now().millisecondsSinceEpoch;
+                      _answerTimestamps[index] =
+                          DateTime.now().millisecondsSinceEpoch;
                     });
                   },
                 );
@@ -434,19 +499,20 @@ class _PHQ9AssessmentPageState extends State<PHQ9AssessmentPage> {
             ),
             const Spacer(),
             ElevatedButton(
-              onPressed: _submit,
+              onPressed: _submitting ? null : _submit,
               style: ElevatedButton.styleFrom(
                 backgroundColor: primaryColor,
                 foregroundColor: Colors.white,
                 padding:
-                const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+                    const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
                 elevation: 0,
               ),
               child: Text(widget.isInComboMode ? "提交" : "查看结果",
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  style: const TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.bold)),
             ),
           ],
         ),
@@ -464,7 +530,7 @@ class AssessmentResultPage extends StatefulWidget {
   final Map<String, dynamic> resultData;
   final List<int> questionScores;
   final String id;
-  final Map<int, int>? answerTimestamps;  // 改为可选参数
+  final Map<int, int>? answerTimestamps; // 改为可选参数
 
   const AssessmentResultPage({
     super.key,
@@ -473,7 +539,7 @@ class AssessmentResultPage extends StatefulWidget {
     required this.resultData,
     required this.questionScores,
     required this.id,
-    this.answerTimestamps,  // 可选参数
+    this.answerTimestamps, // 可选参数
   });
 
   @override
@@ -666,7 +732,7 @@ class QuestionCard extends StatelessWidget {
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
                     margin:
-                    const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+                        const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
                     padding: const EdgeInsets.symmetric(
                         vertical: 12, horizontal: 16),
                     decoration: BoxDecoration(

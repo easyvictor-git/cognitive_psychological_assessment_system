@@ -1,4 +1,5 @@
 import 'package:cognitive_psychological_assessment_system/Pages/session_data_manager_page.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/cloud_batch_report_page.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/ComboAssessment/combo_assessment_config_page.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/Setings/task_settings.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/config.dart';
@@ -43,6 +44,7 @@ import 'package:cognitive_psychological_assessment_system/Pages/sst_game.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/fear_image_task.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/eeg_baseline_game.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/eog_calib_game.dart';
+import 'package:cognitive_psychological_assessment_system/Pages/personal_eeg_calib_game.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/eeg_record_game.dart';
 import 'package:cognitive_psychological_assessment_system/Pages/mot_game.dart';
 import 'package:flutter/material.dart';
@@ -90,6 +92,12 @@ final GoRouter router = GoRouter(
       path: '/session_data_manager',
       builder: (BuildContext context, GoRouterState state) =>
           const SessionDataManagerPage(),
+    ),
+    // 云端下载数据 → App 同款 PDF（电脑批量）
+    GoRoute(
+      path: '/cloud_batch_report',
+      builder: (BuildContext context, GoRouterState state) =>
+          const CloudBatchReportPage(),
     ),
     // 测评总控台
     GoRoute(
@@ -496,6 +504,16 @@ final GoRouter router = GoRouter(
       path: '/eog_calib_view',
       builder: (BuildContext context, GoRouterState state) =>
           const EogCalibPage(),
+    ),
+    GoRoute(
+      path: '/eeg_calib_view',
+      builder: (BuildContext context, GoRouterState state) =>
+          const PersonalEegCalibPage(),
+    ),
+    GoRoute(
+      path: '/personal_eeg_calib_view',
+      builder: (BuildContext context, GoRouterState state) =>
+          const PersonalEegCalibPage(),
     ),
     GoRoute(
       path: '/eeg_record_view',

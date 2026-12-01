@@ -217,10 +217,9 @@ class NbackTaskConfig {
       String letter;
 
       if (nLevel == 0) {
+        final target = zeroBackTargetLetter.trim().toUpperCase();
         isTarget = rng.nextDouble() < targetRatio;
-        letter = isTarget
-            ? zeroBackTargetLetter
-            : _randomNonTargetLetter(rng, zeroBackTargetLetter);
+        letter = isTarget ? target : _randomNonTargetLetter(rng, target);
       } else if (i >= nLevel && rng.nextDouble() < targetRatio) {
         isTarget = true;
         letter = stream[i - nLevel];
@@ -232,9 +231,10 @@ class NbackTaskConfig {
       }
 
       stream.add(letter);
+      final targetLetter = zeroBackTargetLetter.trim().toUpperCase();
       final comparisonLetter = nLevel > 0 && i >= nLevel
           ? stream[i - nLevel]
-          : (nLevel == 0 ? zeroBackTargetLetter : null);
+          : (nLevel == 0 ? targetLetter : null);
       var lureType = isTarget ? 'target' : 'non_lure';
       int? lureDistance;
       if (!isTarget && nLevel > 0 && i < nLevel) {
@@ -261,7 +261,7 @@ class NbackTaskConfig {
         nLevel: nLevel,
         letter: letter,
         isTarget: nLevel == 0
-            ? letter == zeroBackTargetLetter
+            ? letter == targetLetter
             : (i >= nLevel && letter == stream[i - nLevel]),
         trialSeed: rng.nextInt(1 << 31),
         segmentIndex: segmentIndex,
@@ -345,7 +345,12 @@ class NbackTaskConfig {
           [0, 1, 2],
       totalBlocks: (json['totalBlocks'] as num?)?.toInt() ?? 2,
       targetRatio: (json['targetRatio'] as num?)?.toDouble() ?? 0.3,
-      zeroBackTargetLetter: json['zeroBackTargetLetter'] as String? ?? 'X',
+      zeroBackTargetLetter: () {
+        final raw = ((json['zeroBackTargetLetter'] as String?) ?? 'X')
+            .trim()
+            .toUpperCase();
+        return raw.isEmpty ? 'X' : raw.substring(0, 1);
+      }(),
       enablePractice: json['enablePractice'] as bool? ?? true,
       practiceTrials: (json['practiceTrials'] as num?)?.toInt() ?? 10,
       practiceNLevel: (json['practiceNLevel'] as num?)?.toInt() ?? 1,
@@ -421,6 +426,26 @@ class NbackPresets {
         practiceNLevel: 1,
         fixationDurationMs: 500,
         stimulusDisplayMs: 500,
+        isiDurationMs: 1500,
+        responseWindowMs: 2000,
+      );
+
+  /// 乳腺外科 RXWK 课题固定协议（2026-10-30）。
+  static NbackTaskConfig rxwkBreastStudy() => NbackTaskConfig(
+        presetLabel: 'RXWK乳腺专项',
+        difficultyScheduleMode: NbackDifficultyScheduleMode.customList,
+        customNLevels: const [0, 2],
+        trialsPerDifficultyLevel: 36,
+        totalBlocks: 1,
+        targetRatio: 0.30,
+        zeroBackTargetLetter: 'X',
+        enablePractice: true,
+        practiceTrials: 12,
+        practiceNLevel: 2,
+        practiceShowFeedback: true,
+        formalShowFeedback: false,
+        fixationDurationMs: 500,
+        stimulusDisplayMs: 800,
         isiDurationMs: 1500,
         responseWindowMs: 2000,
       );

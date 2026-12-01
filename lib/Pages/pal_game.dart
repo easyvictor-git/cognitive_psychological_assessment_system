@@ -515,19 +515,42 @@ class _PalConfigViewState extends State<PalConfigView> {
 
 class PalTutorialView extends StatelessWidget {
   final PalTaskConfig config;
+  final bool isInComboMode;
+  final void Function(Map<String, dynamic> data)? onCompleted;
+  final String? teachingVideoAsset;
+  final String? startButtonLabel;
+  final bool previewOnly;
 
-  const PalTutorialView({super.key, required this.config});
+  const PalTutorialView({
+    super.key,
+    required this.config,
+    this.isInComboMode = false,
+    this.onCompleted,
+    this.teachingVideoAsset,
+    this.startButtonLabel,
+    this.previewOnly = false,
+  });
 
   Future<void> _start(BuildContext context) async {
     await startParadigmFromTutorial(
       context,
-      gamePage: PalGameEngine(config: config),
+      gamePage: PalGameEngine(
+        config: config,
+        isInComboMode: isInComboMode,
+        onCompleted: onCompleted,
+      ),
+      teachingVideoAsset: teachingVideoAsset,
+      previewOnly: previewOnly,
+      onPreviewCompleted: onCompleted,
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return ParadigmTutorialPage(
+      automaticallyImplyLeading: !isInComboMode,
+      startButtonLabel: startButtonLabel ??
+          (teachingVideoAsset == null ? '进入范式练习和范式' : '进入教学视频'),
       title: '图形位置记忆',
       subtitle: '记住每个图形藏在哪个盒子里。',
       steps: [
@@ -566,8 +589,15 @@ enum _PalPhase {
 
 class PalGameEngine extends StatefulWidget {
   final PalTaskConfig config;
+  final bool isInComboMode;
+  final void Function(Map<String, dynamic> data)? onCompleted;
 
-  const PalGameEngine({super.key, required this.config});
+  const PalGameEngine({
+    super.key,
+    required this.config,
+    this.isInComboMode = false,
+    this.onCompleted,
+  });
 
   @override
   State<PalGameEngine> createState() => _PalGameEngineState();
@@ -1183,7 +1213,7 @@ class _PalGameEngineState extends State<PalGameEngine> {
           .writeSessionManifestTo(recordingPath);
     }
     await RecordManager.instance.safeStopRecord();
-    EasyLoading.show(status: '报告生成中...');
+    EasyLoading.show(status: widget.isInComboMode ? '保存数据中...' : '报告生成中...');
 
     final report = PalReportData(
       recordId: recordId,
@@ -1217,6 +1247,27 @@ class _PalGameEngineState extends State<PalGameEngine> {
     final participantId = report.guineaPigId;
     if (participantId != null && participantId.isNotEmpty) {
       await _controller.uploadToCloud(localId, eegSessionMeta: eegMeta);
+    }
+
+    if (widget.isInComboMode && widget.onCompleted != null) {
+      ParadigmEegSessionTracker.instance.clear();
+      if (EasyLoading.isShow) EasyLoading.dismiss();
+      if (!mounted) return;
+      final cb = widget.onCompleted!;
+      Navigator.of(context).pop();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        cb({
+          'paradigmId': 'pal',
+          'name': 'PAL 图形位置记忆',
+          'recordId': report.recordId,
+          'localRecordId': localId,
+          'sessionId': report.sessionId,
+          'formalTrials': report.formalTrials,
+          'stageAttempts': report.stageAttempts.length,
+          'eegBlockManifests': eegMeta['eegBlockManifests'],
+        });
+      });
+      return;
     }
 
     ParadigmDisplayEegResult? eegResult;

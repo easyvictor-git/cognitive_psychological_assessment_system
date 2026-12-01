@@ -29,6 +29,7 @@ import '../Pages/fear_image_task.dart';
 import '../Pages/eeg_baseline_game.dart';
 import '../Pages/eog_calib_game.dart';
 import '../Pages/eeg_record_game.dart';
+import '../Pages/personal_eeg_calib_game.dart';
 
 import '../Pages/rvp_game.dart';
 import '../Pages/dms_game.dart';
@@ -338,6 +339,8 @@ class GameUtils {
         return const EogCalibPage();
       case '/eeg_record_view':
         return const EegRecordPage();
+      case '/eeg_calib_view':
+        return const PersonalEegCalibPage();
       case '/match':
         return const MatchPage();
       case '/mole':

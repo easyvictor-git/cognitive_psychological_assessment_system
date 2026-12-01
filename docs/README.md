@@ -1,6 +1,6 @@
 # 项目文档索引
 
-> **更新**：2026-08-26  
+> **更新**：2026-10-30  
 > 按用途分区；**Trial 级 EEG 对齐**以 [EEG_TRIAL_ALIGNMENT_README.md](EEG_TRIAL_ALIGNMENT_README.md) 为准。  
 > **综合报告**以 [PARADIGM_REPORT_README.md](PARADIGM_REPORT_README.md) 为准。  
 > **暑研/设计表备份**见 [参考资料.md](参考资料.md)。
@@ -29,6 +29,9 @@
 | **[PARADIGMS_MASTER_README.md](PARADIGMS_MASTER_README.md)** | **19 范式总手册**（路由、医生指南、ERP 对比、报告状态） |
 | **[BASIC_BATTERY_PRESET_README.md](BASIC_BATTERY_PRESET_README.md)** | **基础版约20分钟参数、时间预算、文献依据与可比性边界** |
 | **[SIXTH_HOSPITAL_BATTERY_PRESET_README.md](SIXTH_HOSPITAL_BATTERY_PRESET_README.md)** | **六院最终7项、均值约50分钟预算、2秒CGT与ERP/静息安排** |
+| **[HIGH_ALTITUDE_BATTERY_PRESET_README.md](HIGH_ALTITUDE_BATTERY_PRESET_README.md)** | **高原测评：180秒校准、Go/No-Go、N-back、闭眼静息、RVP及数据聚合** |
+| **[MEMORY_DECISION_BATTERY_PRESET_README.md](MEMORY_DECISION_BATTERY_PRESET_README.md)** | **记忆与决策脑电评估：180秒校准、双静息、PAL、N-back、经典 IGT** |
+| **[RXWK_BREAST_STUDY_PRESET_README.md](RXWK_BREAST_STUDY_PRESET_README.md)** | **乳腺课题：量表、10秒闭眼、RT、固定词表点探测与 N-back** |
 | **[PARADIGM_REPORT_README.md](PARADIGM_REPORT_README.md)** | **行为+脑电综合报告**（共享壳、图表2、各范式入口） |
 | **[参考资料.md](参考资料.md)** | 参数表 xlsx / 报告设计表 / 暑研说明 **本地备份** |
 | [PARADIGM_BUILD_GUIDE.md](PARADIGM_BUILD_GUIDE.md) | 规划 → 脚手架 → 实现 |
@@ -45,6 +48,7 @@
 | **[EEG_TRIAL_ALIGNMENT_README.md](EEG_TRIAL_ALIGNMENT_README.md)** | JSON + CSV 对齐、多 Block 索引 |
 | [DATA_STORAGE_README.md](DATA_STORAGE_README.md) | 本地/云端/录制目录、上传路径 |
 | **[CLOUD_DATA_DOWNLOAD.md](CLOUD_DATA_DOWNLOAD.md)** | **云端批处理拉取协议（Python 脚本）** |
+| **[SIXTH_HOSPITAL_DATA_PIPELINE.md](SIXTH_HOSPITAL_DATA_PIPELINE.md)** | **六院正式版：comboSessionId 聚合、对账、给脚本的最短指令；速度版为零采集UI预览** |
 
 ---
 
@@ -104,4 +108,4 @@
 | EEG 与 trial 对齐 | [EEG_TRIAL_ALIGNMENT_README](EEG_TRIAL_ALIGNMENT_README.md) |
 | 数据存哪 | [DATA_STORAGE_README](DATA_STORAGE_README.md) |
 
-*索引更新：2026-08-16*
+*索引更新：2026-10-30*

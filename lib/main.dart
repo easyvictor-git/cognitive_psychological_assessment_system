@@ -27,6 +27,7 @@ import 'Routers/router.dart'; // 引入iOS风格组件库
 import 'States/global_state.dart';
 import 'Common/Utils/app_offline_mode.dart';
 import 'Common/Utils/local_subject_store.dart';
+import 'Common/Utils/video_record_prefs.dart';
 
 // 导入游戏页面
 import 'Pages/match.dart';
@@ -89,8 +90,8 @@ class _BypassCertHttpOverrides extends HttpOverrides {
 ///
 /// 范式/EEG 是否上云仍由 [AppOfflineMode.allowParadigmCloudUpload] 等业务闸门控制。
 void applySdkRemoteAuthForMode(AppNetworkMode mode) {
-  final needRemoteAuth = mode == AppNetworkMode.online ||
-      mode == AppNetworkMode.localDeferred;
+  final needRemoteAuth =
+      mode == AppNetworkMode.online || mode == AppNetworkMode.localDeferred;
   AppConfig.instance.isSyncToRemote = needRemoteAuth;
   print(
     '🌐 [Main] AppConfig.isSyncToRemote=$needRemoteAuth '
@@ -221,11 +222,13 @@ Future<void> main() async {
 
   print('🔥 [Main] ===== 应用启动 =====');
 
-  await EPStudioCtl.instance.initLogger(saveLog: true, color: true, level: Level.verbose);
+  await EPStudioCtl.instance
+      .initLogger(saveLog: true, color: true, level: Level.verbose);
   await EPStudioCtl.instance.init();
   print('✅ [Main] EPStudioCtl 初始化完成');
 
   await AppOfflineMode.instance.load();
+  await VideoRecordPrefs.instance.load();
   final mode = AppOfflineMode.instance.mode;
   print('🌐 [Main] 联网模式: ${mode.title}');
   // server.json 会被 init 读入；此处按当前模式覆盖，保证联网走 Supabase 登录
@@ -250,7 +253,7 @@ Future<void> main() async {
   }
 
   var color = false;
-  assert((){
+  assert(() {
     color = true;
     return true;
   }());
@@ -281,8 +284,8 @@ class DoctorPadApp extends StatefulWidget {
   State<DoctorPadApp> createState() => _DoctorPadAppState();
 }
 
-class _DoctorPadAppState extends State<DoctorPadApp> with WidgetsBindingObserver {
-
+class _DoctorPadAppState extends State<DoctorPadApp>
+    with WidgetsBindingObserver {
   var ctl = EPStudioSdkFlutter.instance;
   var logger = SDKLogger.instance.frontLogger;
   String msg = "";
@@ -391,7 +394,10 @@ class _DoctorPadAppState extends State<DoctorPadApp> with WidgetsBindingObserver
           ),
           // 全局字体统一样式
           textTheme: const TextTheme(
-            displayLarge: TextStyle(color: AppColors.textMain, fontWeight: FontWeight.w700, letterSpacing: -0.8),
+            displayLarge: TextStyle(
+                color: AppColors.textMain,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.8),
             bodyLarge: TextStyle(color: AppColors.textMain, fontSize: 16),
             bodyMedium: TextStyle(color: AppColors.textSub, fontSize: 14),
           ),
@@ -407,7 +413,11 @@ class Patient {
   final String name;
   final String info;
   int severityRating;
-  Patient({required this.id, required this.name, required this.info, this.severityRating = 0});
+  Patient(
+      {required this.id,
+      required this.name,
+      required this.info,
+      this.severityRating = 0});
 }
 
 // ================= 主控制台框架 =================
@@ -445,7 +455,7 @@ class _MainDashboardState extends State<MainDashboard> {
     initApplicationScene();
   }
 
-  initApplicationScene() async{
+  initApplicationScene() async {
     if (!AppOfflineMode.instance.allowParadigmCloudUpload) return;
     await EPStudioCtl.instance.supabaseCtl.init([SceneName.EEG]);
   }
@@ -476,8 +486,7 @@ class _MainDashboardState extends State<MainDashboard> {
       TrainingPage(onCheckPatient: _ensurePatientSelected),
       AdminPage(
           currentPlayer: _currentPatient,
-          onPatientChanged: (p) => setCurrentPatient(p)
-      ),
+          onPatientChanged: (p) => setCurrentPatient(p)),
       const DashboardLevel1(),
       const BluetoothPage(),
     ];
@@ -523,7 +532,10 @@ class _MainDashboardState extends State<MainDashboard> {
             // 根据搜索关键词过滤患者列表
             List<dynamic> filteredPatients = allPatients.where((patient) {
               if (searchKeyword.isEmpty) return true;
-              return patient.name?.toLowerCase().contains(searchKeyword.toLowerCase()) ?? false;
+              return patient.name
+                      ?.toLowerCase()
+                      .contains(searchKeyword.toLowerCase()) ??
+                  false;
             }).toList();
 
             return AlertDialog(
@@ -551,13 +563,13 @@ class _MainDashboardState extends State<MainDashboard> {
                           prefixIcon: const Icon(Icons.search),
                           suffixIcon: searchKeyword.isNotEmpty
                               ? IconButton(
-                            icon: const Icon(Icons.clear),
-                            onPressed: () {
-                              setState(() {
-                                searchKeyword = '';
-                              });
-                            },
-                          )
+                                  icon: const Icon(Icons.clear),
+                                  onPressed: () {
+                                    setState(() {
+                                      searchKeyword = '';
+                                    });
+                                  },
+                                )
                               : null,
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(8),
@@ -572,98 +584,115 @@ class _MainDashboardState extends State<MainDashboard> {
                         padding: const EdgeInsets.only(bottom: 8),
                         child: Text(
                           '找到 ${filteredPatients.length} 个结果',
-                          style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                          style:
+                              TextStyle(fontSize: 12, color: Colors.grey[600]),
                         ),
                       ),
                     Expanded(
                       child: filteredPatients.isEmpty
                           ? Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.search_off, size: 48, color: Colors.grey[400]),
-                            const SizedBox(height: 8),
-                            Text(
-                              '未找到匹配的患者',
-                              style: TextStyle(color: Colors.grey[600]),
-                            ),
-                          ],
-                        ),
-                      )
-                          : ListView.builder(
-                        itemCount: filteredPatients.length,
-                        padding: EdgeInsets.zero,
-                        itemBuilder: (context, index) {
-                          var patient = filteredPatients[index];
-                          // 性别映射：云端 varchar 兼容 MALE/FEMALE/M/F
-                          String gender = patient.gender ?? '';
-                          if (gender.toUpperCase() == 'MALE' || gender.toUpperCase() == 'M') {
-                            gender = '男';
-                          } else if (gender.toUpperCase() == 'FEMALE' || gender.toUpperCase() == 'F') {
-                            gender = '女';
-                          }
-
-                          bool isSelected = selectedPatient?.id == patient.id;
-
-                          return GestureDetector(
-                            onTap: () {
-                              setState(() {
-                                selectedPatient = Patient(
-                                  id: patient.id,
-                                  name: patient.name,
-                                  info: '$gender ${patient.age}岁',
-                                  severityRating: 0,
-                                );
-                              });
-                            },
-                            child: Container(
-                              margin: const EdgeInsets.only(bottom: 8),
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                border: Border.all(
-                                  color: isSelected ? Colors.blue : Colors.grey[300]!,
-                                  width: 1,
-                                ),
-                                borderRadius: BorderRadius.circular(8),
-                                color: isSelected ? Colors.blue.withOpacity(0.1) : Colors.transparent,
-                              ),
-                              child: Row(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Checkbox(
-                                    value: isSelected,
-                                    onChanged: (value) {
-                                      if (value == true) {
-                                        setState(() {
-                                          selectedPatient = Patient(
-                                            id: patient.id,
-                                            name: patient.name,
-                                            info: '$gender ${patient.age}岁',
-                                            severityRating: 0,
-                                          );
-                                        });
-                                      } else {
-                                        setState(() {
-                                          selectedPatient = null;
-                                        });
-                                      }
-                                    },
+                                  Icon(Icons.search_off,
+                                      size: 48, color: Colors.grey[400]),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    '未找到匹配的患者',
+                                    style: TextStyle(color: Colors.grey[600]),
                                   ),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                ],
+                              ),
+                            )
+                          : ListView.builder(
+                              itemCount: filteredPatients.length,
+                              padding: EdgeInsets.zero,
+                              itemBuilder: (context, index) {
+                                var patient = filteredPatients[index];
+                                // 性别映射：云端 varchar 兼容 MALE/FEMALE/M/F
+                                String gender = patient.gender ?? '';
+                                if (gender.toUpperCase() == 'MALE' ||
+                                    gender.toUpperCase() == 'M') {
+                                  gender = '男';
+                                } else if (gender.toUpperCase() == 'FEMALE' ||
+                                    gender.toUpperCase() == 'F') {
+                                  gender = '女';
+                                }
+
+                                bool isSelected =
+                                    selectedPatient?.id == patient.id;
+
+                                return GestureDetector(
+                                  onTap: () {
+                                    setState(() {
+                                      selectedPatient = Patient(
+                                        id: patient.id,
+                                        name: patient.name,
+                                        info: '$gender ${patient.age}岁',
+                                        severityRating: 0,
+                                      );
+                                    });
+                                  },
+                                  child: Container(
+                                    margin: const EdgeInsets.only(bottom: 8),
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      border: Border.all(
+                                        color: isSelected
+                                            ? Colors.blue
+                                            : Colors.grey[300]!,
+                                        width: 1,
+                                      ),
+                                      borderRadius: BorderRadius.circular(8),
+                                      color: isSelected
+                                          ? Colors.blue.withOpacity(0.1)
+                                          : Colors.transparent,
+                                    ),
+                                    child: Row(
                                       children: [
-                                        Text(patient.name, style: const TextStyle(fontWeight: FontWeight.w500)),
-                                        Text('ID: ${patient.id}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                                        Checkbox(
+                                          value: isSelected,
+                                          onChanged: (value) {
+                                            if (value == true) {
+                                              setState(() {
+                                                selectedPatient = Patient(
+                                                  id: patient.id,
+                                                  name: patient.name,
+                                                  info:
+                                                      '$gender ${patient.age}岁',
+                                                  severityRating: 0,
+                                                );
+                                              });
+                                            } else {
+                                              setState(() {
+                                                selectedPatient = null;
+                                              });
+                                            }
+                                          },
+                                        ),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(patient.name,
+                                                  style: const TextStyle(
+                                                      fontWeight:
+                                                          FontWeight.w500)),
+                                              Text('ID: ${patient.id}',
+                                                  style: const TextStyle(
+                                                      fontSize: 12,
+                                                      color: Colors.grey)),
+                                            ],
+                                          ),
+                                        ),
+                                        Text('$gender ${patient.age}岁'),
                                       ],
                                     ),
                                   ),
-                                  Text('$gender ${patient.age}岁'),
-                                ],
-                              ),
+                                );
+                              },
                             ),
-                          );
-                        },
-                      ),
                     ),
                   ],
                 ),
@@ -709,7 +738,15 @@ class _MainDashboardState extends State<MainDashboard> {
   @override
   Widget build(BuildContext context) {
     final currentPages = _getCurrentPages();
-    final pageTitles = ['综合评估', '综合评估管理', '评估中心', '数字疗法', '系统设置', '患者管理', '蓝牙监测'];
+    final pageTitles = [
+      '综合评估',
+      '综合评估管理',
+      '评估中心',
+      '数字疗法',
+      '系统设置',
+      '患者管理',
+      '蓝牙监测'
+    ];
 
     return Scaffold(
       body: Row(
@@ -718,22 +755,30 @@ class _MainDashboardState extends State<MainDashboard> {
           Container(
             width: 80,
             // 关键修复：color 必须放在 decoration 内部
-            decoration: BoxDecoration(
-                color: Colors.white,
-                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10, offset: const Offset(2,0))]
-            ),
+            decoration: BoxDecoration(color: Colors.white, boxShadow: [
+              BoxShadow(
+                  color: Colors.black.withOpacity(0.03),
+                  blurRadius: 10,
+                  offset: const Offset(2, 0))
+            ]),
             child: Column(
               children: [
                 const SizedBox(height: 50),
-                const Icon(CupertinoIcons.waveform_path_ecg, color: AppColors.primaryBlue, size: 32),
+                const Icon(CupertinoIcons.waveform_path_ecg,
+                    color: AppColors.primaryBlue, size: 32),
                 const SizedBox(height: 40),
                 _buildNavItem(0, Icons.assessment_outlined, Icons.assessment),
                 _buildNavItem(1, Icons.layers_outlined, Icons.layers),
-                _buildNavItem(2, CupertinoIcons.doc_text, CupertinoIcons.doc_text_fill),
-                _buildNavItem(3, CupertinoIcons.game_controller, CupertinoIcons.game_controller_solid),
-                _buildNavItem(4, CupertinoIcons.gear, CupertinoIcons.gear_solid),
-                _buildNavItem(5, CupertinoIcons.person_3, CupertinoIcons.person_3_fill),
-                _buildNavItem(6, CupertinoIcons.waveform_path_ecg, CupertinoIcons.waveform_path_ecg),
+                _buildNavItem(
+                    2, CupertinoIcons.doc_text, CupertinoIcons.doc_text_fill),
+                _buildNavItem(3, CupertinoIcons.game_controller,
+                    CupertinoIcons.game_controller_solid),
+                _buildNavItem(
+                    4, CupertinoIcons.gear, CupertinoIcons.gear_solid),
+                _buildNavItem(
+                    5, CupertinoIcons.person_3, CupertinoIcons.person_3_fill),
+                _buildNavItem(6, CupertinoIcons.waveform_path_ecg,
+                    CupertinoIcons.waveform_path_ecg),
                 const Spacer(),
                 const Padding(
                   padding: EdgeInsets.only(bottom: 30),
@@ -751,93 +796,121 @@ class _MainDashboardState extends State<MainDashboard> {
             child: Column(
               children: [
                 // 顶部 Header
-                _selectedIndex == 3 ? Container() : Container(
-                  padding: const EdgeInsets.fromLTRB(40, 50, 40, 20),
-                  color: AppColors.bg,
-                  child: Row(
-                    children: [
-                      Text(
-                        pageTitles[_selectedIndex],
-                        style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800, color: AppColors.textMain, letterSpacing: -1),
-                      ),
-                      const SizedBox(width: 12),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: AppOfflineMode.instance.mode == AppNetworkMode.online
-                              ? AppColors.primaryBlue.withOpacity(0.12)
-                              : Colors.orange.withOpacity(0.12),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          AppOfflineMode.instance.bannerLabel,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: AppOfflineMode.instance.mode == AppNetworkMode.online
-                                ? AppColors.primaryBlue
-                                : Colors.orange.shade800,
-                          ),
-                        ),
-                      ),
-                      const Spacer(),
-                      // 患者显示胶囊
-                      GestureDetector(
-                        onTap: () {
-                          if(_currentPatient != null) {
-                            setCurrentPatient(null);
-                          } else _showPatientDialog();
-                        },
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                                color: _currentPatient == null ? Colors.transparent : AppColors.primaryBlue.withOpacity(0.3)
+                _selectedIndex == 3
+                    ? Container()
+                    : Container(
+                        padding: const EdgeInsets.fromLTRB(40, 50, 40, 20),
+                        color: AppColors.bg,
+                        child: Row(
+                          children: [
+                            Text(
+                              pageTitles[_selectedIndex],
+                              style: const TextStyle(
+                                  fontSize: 32,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.textMain,
+                                  letterSpacing: -1),
                             ),
-                            boxShadow: [
-                              BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 4, offset: const Offset(0, 2))
-                            ],
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                _currentPatient == null ? CupertinoIcons.person_add : CupertinoIcons.person_crop_square_fill,
-                                size: 16,
-                                color: _currentPatient == null ? Colors.grey : AppColors.primaryBlue,
+                            const SizedBox(width: 12),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: AppOfflineMode.instance.mode ==
+                                        AppNetworkMode.online
+                                    ? AppColors.primaryBlue.withOpacity(0.12)
+                                    : Colors.orange.withOpacity(0.12),
+                                borderRadius: BorderRadius.circular(6),
                               ),
-                              const SizedBox(width: 8),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    _currentPatient == null ? "选择档案" : _currentPatient!.name,
-                                    style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 13,
-                                        color: _currentPatient == null ? Colors.grey[700] : AppColors.primaryBlue
+                              child: Text(
+                                AppOfflineMode.instance.bannerLabel,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppOfflineMode.instance.mode ==
+                                          AppNetworkMode.online
+                                      ? AppColors.primaryBlue
+                                      : Colors.orange.shade800,
+                                ),
+                              ),
+                            ),
+                            const Spacer(),
+                            // 患者显示胶囊
+                            GestureDetector(
+                              onTap: () {
+                                if (_currentPatient != null) {
+                                  setCurrentPatient(null);
+                                } else
+                                  _showPatientDialog();
+                              },
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 200),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 16, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                      color: _currentPatient == null
+                                          ? Colors.transparent
+                                          : AppColors.primaryBlue
+                                              .withOpacity(0.3)),
+                                  boxShadow: [
+                                    BoxShadow(
+                                        color: Colors.black.withOpacity(0.03),
+                                        blurRadius: 4,
+                                        offset: const Offset(0, 2))
+                                  ],
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      _currentPatient == null
+                                          ? CupertinoIcons.person_add
+                                          : CupertinoIcons
+                                              .person_crop_square_fill,
+                                      size: 16,
+                                      color: _currentPatient == null
+                                          ? Colors.grey
+                                          : AppColors.primaryBlue,
                                     ),
-                                  ),
-                                  if (_currentPatient != null)
-                                    Text(
-                                      _currentPatient!.info,
-                                      style: const TextStyle(fontSize: 10, color: AppColors.textSub),
-                                    )
-                                ],
+                                    const SizedBox(width: 8),
+                                    Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          _currentPatient == null
+                                              ? "选择档案"
+                                              : _currentPatient!.name,
+                                          style: TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 13,
+                                              color: _currentPatient == null
+                                                  ? Colors.grey[700]
+                                                  : AppColors.primaryBlue),
+                                        ),
+                                        if (_currentPatient != null)
+                                          Text(
+                                            _currentPatient!.info,
+                                            style: const TextStyle(
+                                                fontSize: 10,
+                                                color: AppColors.textSub),
+                                          )
+                                      ],
+                                    ),
+                                    if (_currentPatient != null) ...[
+                                      const SizedBox(width: 12),
+                                      const Icon(CupertinoIcons.xmark,
+                                          size: 14, color: Colors.grey)
+                                    ]
+                                  ],
+                                ),
                               ),
-                              if (_currentPatient != null) ...[
-                                const SizedBox(width: 12),
-                                const Icon(CupertinoIcons.xmark, size: 14, color: Colors.grey)
-                              ]
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
-                ),
                 Expanded(child: currentPages[_selectedIndex]),
               ],
             ),
@@ -860,11 +933,8 @@ class _MainDashboardState extends State<MainDashboard> {
           color: isSelected ? AppColors.primaryBlue : Colors.transparent,
           borderRadius: BorderRadius.circular(12),
         ),
-        child: Icon(
-            isSelected ? activeIcon : icon,
-            color: isSelected ? Colors.white : Colors.grey[400],
-            size: 22
-        ),
+        child: Icon(isSelected ? activeIcon : icon,
+            color: isSelected ? Colors.white : Colors.grey[400], size: 22),
       ),
     );
   }
@@ -880,7 +950,6 @@ class AssessmentPage extends StatefulWidget {
 }
 
 class _AssessmentPageState extends State<AssessmentPage> {
-
   @override
   void initState() {
     super.initState();
@@ -888,7 +957,6 @@ class _AssessmentPageState extends State<AssessmentPage> {
 
   @override
   Widget build(BuildContext context) {
-
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.only(left: 40, right: 40, bottom: 64),
@@ -911,27 +979,35 @@ class _AssessmentPageState extends State<AssessmentPage> {
                 foregroundColor: Colors.teal,
                 side: const BorderSide(color: Colors.teal),
                 padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
               ),
             ),
           ),
 
           const SizedBox(height: 40),
-          _buildSectionHeader("临床量表 (Clinical Scales)", CupertinoIcons.doc_text_search),
+          _buildSectionHeader(
+              "临床量表 (Clinical Scales)", CupertinoIcons.doc_text_search),
           Wrap(
             spacing: 16,
             runSpacing: 16,
-            children: Scale.values.map((item) => _buildScaleItemTile(item, globalState, context: context)).toList(),
+            children: Scale.values
+                .map((item) =>
+                    _buildScaleItemTile(item, globalState, context: context))
+                .toList(),
           ),
 
           const SizedBox(height: 40),
-          _buildSectionHeader("认知任务 (Cognitive Tasks)", CupertinoIcons.game_controller),
+          _buildSectionHeader(
+              "认知任务 (Cognitive Tasks)", CupertinoIcons.game_controller),
           Wrap(
             spacing: 16,
             runSpacing: 16,
-            children: taskItems.map((item) => _buildGameItemTile(item, globalState, context: context)).toList(),
+            children: taskItems
+                .map((item) =>
+                    _buildGameItemTile(item, globalState, context: context))
+                .toList(),
           ),
-
         ],
       ),
     );
@@ -956,7 +1032,10 @@ class _AssessmentPageState extends State<AssessmentPage> {
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: color.withOpacity(0.4)),
           boxShadow: [
-            BoxShadow(color: color.withOpacity(0.1), blurRadius: 6, offset: const Offset(0, 2))
+            BoxShadow(
+                color: color.withOpacity(0.1),
+                blurRadius: 6,
+                offset: const Offset(0, 2))
           ],
         ),
         child: Column(
@@ -965,7 +1044,8 @@ class _AssessmentPageState extends State<AssessmentPage> {
             Icon(icon, size: 22, color: color.withOpacity(0.8)),
             const Spacer(),
             Text(title,
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: color),
+                style: TextStyle(
+                    fontSize: 14, fontWeight: FontWeight.bold, color: color),
                 maxLines: 1),
             Text(sub,
                 style: TextStyle(fontSize: 10, color: color.withOpacity(0.6)),
@@ -984,13 +1064,19 @@ class _AssessmentPageState extends State<AssessmentPage> {
         children: [
           Icon(icon, size: 20, color: AppColors.textMain),
           const SizedBox(width: 8),
-          Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textMain)),
+          Text(title,
+              style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textMain)),
         ],
       ),
     );
   }
 
-  Widget _buildProtocolCard(ComboSetupData combo, String subtitle, VoidCallback onTap, {bool isDisabled = false}) {
+  Widget _buildProtocolCard(
+      ComboSetupData combo, String subtitle, VoidCallback onTap,
+      {bool isDisabled = false}) {
     return GestureDetector(
       onTap: isDisabled ? null : onTap,
       child: Stack(
@@ -1002,33 +1088,52 @@ class _AssessmentPageState extends State<AssessmentPage> {
             decoration: BoxDecoration(
                 color: isDisabled ? Colors.grey[50] : Colors.white,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: isDisabled ? Colors.grey[200]! : Colors.grey.withOpacity(0.1)),
-                boxShadow: isDisabled ? [] : [
-                  BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4))
-                ]
-            ),
+                border: Border.all(
+                    color: isDisabled
+                        ? Colors.grey[200]!
+                        : Colors.grey.withOpacity(0.1)),
+                boxShadow: isDisabled
+                    ? []
+                    : [
+                        BoxShadow(
+                            color: Colors.black.withOpacity(0.02),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4))
+                      ]),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                      color: isDisabled ? Colors.grey[100]! : combo.color.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(4)
-                  ),
+                      color: isDisabled
+                          ? Colors.grey[100]!
+                          : combo.color.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(4)),
                   child: Text(
                     "PROTOCOL",
                     style: TextStyle(
                         fontSize: 9,
                         color: isDisabled ? Colors.grey[400]! : combo.color,
                         fontWeight: FontWeight.bold,
-                        letterSpacing: 0.5
-                    ),
+                        letterSpacing: 0.5),
                   ),
                 ),
                 const Spacer(),
-                Text(combo.title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: isDisabled ? Colors.grey[400]! : AppColors.textMain)),
-                Text(subtitle, style: TextStyle(fontSize: 12, color: isDisabled ? Colors.grey[400]! : AppColors.textSub)),
+                Text(combo.title,
+                    style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: isDisabled
+                            ? Colors.grey[400]!
+                            : AppColors.textMain)),
+                Text(subtitle,
+                    style: TextStyle(
+                        fontSize: 12,
+                        color: isDisabled
+                            ? Colors.grey[400]!
+                            : AppColors.textSub)),
               ],
             ),
           ),
@@ -1065,7 +1170,8 @@ class _AssessmentPageState extends State<AssessmentPage> {
     );
   }
 
-  Widget _buildScaleItemTile(Scale item, GlobalState globalState, {required BuildContext context}) {
+  Widget _buildScaleItemTile(Scale item, GlobalState globalState,
+      {required BuildContext context}) {
     return GestureDetector(
       onTap: () async {
         Patient? guineaPig = GlobalState.getInstance().currentPatient;
@@ -1106,7 +1212,10 @@ class _AssessmentPageState extends State<AssessmentPage> {
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: Colors.transparent),
           boxShadow: [
-            BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 6, offset: const Offset(0, 2))
+            BoxShadow(
+                color: Colors.black.withOpacity(0.03),
+                blurRadius: 6,
+                offset: const Offset(0, 2))
           ],
         ),
         child: Column(
@@ -1116,7 +1225,10 @@ class _AssessmentPageState extends State<AssessmentPage> {
             const Spacer(),
             Text(
               item.title,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.textMain),
+              style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textMain),
               maxLines: 1,
             ),
             Text(
@@ -1131,7 +1243,8 @@ class _AssessmentPageState extends State<AssessmentPage> {
     );
   }
 
-  Widget _buildGameItemTile(Map<String, dynamic> item, GlobalState globalState, {required BuildContext context}) {
+  Widget _buildGameItemTile(Map<String, dynamic> item, GlobalState globalState,
+      {required BuildContext context}) {
     return GestureDetector(
       onTap: () async {
         // 处理临床量表的特殊导航
@@ -1168,17 +1281,24 @@ class _AssessmentPageState extends State<AssessmentPage> {
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: Colors.transparent),
           boxShadow: [
-            BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 6, offset: const Offset(0, 2))
+            BoxShadow(
+                color: Colors.black.withOpacity(0.03),
+                blurRadius: 6,
+                offset: const Offset(0, 2))
           ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(item['icon'] as IconData, size: 22, color: (item['color'] as Color).withOpacity(0.8)),
+            Icon(item['icon'] as IconData,
+                size: 22, color: (item['color'] as Color).withOpacity(0.8)),
             const Spacer(),
             Text(
               item['title'] as String,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.textMain),
+              style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textMain),
               maxLines: 1,
             ),
             Text(
@@ -1210,11 +1330,15 @@ class TrainingPage extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 20),
           child: Row(
             children: [
-              const Icon(CupertinoIcons.checkmark_shield_fill, color: AppColors.activeGreen, size: 18),
+              const Icon(CupertinoIcons.checkmark_shield_fill,
+                  color: AppColors.activeGreen, size: 18),
               const SizedBox(width: 8),
               Text(
                 "处方化数字疗法 (DTx Prescriptions)",
-                style: TextStyle(color: Colors.grey[600], fontWeight: FontWeight.bold, fontSize: 13),
+                style: TextStyle(
+                    color: Colors.grey[600],
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13),
               ),
             ],
           ),
@@ -1229,8 +1353,18 @@ class TrainingPage extends StatelessWidget {
           icon: CupertinoIcons.sun_max_fill,
           description: "基于 CBT 认知行为疗法的数字化干预，旨在调节负面情绪偏向。",
           tasks: [
-            {'name': 'CBM 认知偏差矫正', 'time': '15 min', 'tag': '每日必做', 'icon': Icons.tune},
-            {'name': 'ABM 积极关注训练', 'time': '10 min', 'tag': '强化', 'icon': Icons.filter_center_focus},
+            {
+              'name': 'CBM 认知偏差矫正',
+              'time': '15 min',
+              'tag': '每日必做',
+              'icon': Icons.tune
+            },
+            {
+              'name': 'ABM 积极关注训练',
+              'time': '10 min',
+              'tag': '强化',
+              'icon': Icons.filter_center_focus
+            },
           ],
         ),
 
@@ -1243,8 +1377,18 @@ class TrainingPage extends StatelessWidget {
           icon: CupertinoIcons.compass_fill,
           description: "通过模拟面部表情与复杂社交情境，训练心智理论 (ToM) 能力。",
           tasks: [
-            {'name': '面部情绪解码', 'time': '10 min', 'tag': '核心能力', 'icon': Icons.face_retouching_natural},
-            {'name': 'ToM 情境推演', 'time': '20 min', 'tag': '以及难度', 'icon': Icons.psychology},
+            {
+              'name': '面部情绪解码',
+              'time': '10 min',
+              'tag': '核心能力',
+              'icon': Icons.face_retouching_natural
+            },
+            {
+              'name': 'ToM 情境推演',
+              'time': '20 min',
+              'tag': '以及难度',
+              'icon': Icons.psychology
+            },
           ],
         ),
 
@@ -1257,14 +1401,54 @@ class TrainingPage extends StatelessWidget {
           icon: CupertinoIcons.layers_alt_fill,
           description: "针对 MCI 人群的执行功能与工作记忆强化训练。",
           tasks: [
-            {'name': 'N-Back 记忆刷新', 'time': '12 min', 'tag': '金标准', 'icon': Icons.memory},
-            {'name': '海马体空间导航', 'time': '15 min', 'tag': '视觉空间', 'icon': Icons.map_outlined},
-            {'name': '双重任务干扰', 'time': '8 min', 'tag': '注意分配', 'icon': Icons.splitscreen},
-            {'name': '拾光相册', 'time': '10 min', 'tag': '记忆配对', 'icon': Icons.photo_library},
-            {'name': '打地鼠', 'time': '8 min', 'tag': '反应速度', 'icon': Icons.sports_esports},
-            {'name': '拾光拼图', 'time': '12 min', 'tag': '空间认知', 'icon': Icons.image},
-            {'name': '九宫寻序', 'time': '10 min', 'tag': '注意力', 'icon': Icons.grid_4x4},
-            {'name': '数独', 'time': '15 min', 'tag': '逻辑推理', 'icon': Icons.grid_3x3},
+            {
+              'name': 'N-Back 记忆刷新',
+              'time': '12 min',
+              'tag': '金标准',
+              'icon': Icons.memory
+            },
+            {
+              'name': '海马体空间导航',
+              'time': '15 min',
+              'tag': '视觉空间',
+              'icon': Icons.map_outlined
+            },
+            {
+              'name': '双重任务干扰',
+              'time': '8 min',
+              'tag': '注意分配',
+              'icon': Icons.splitscreen
+            },
+            {
+              'name': '拾光相册',
+              'time': '10 min',
+              'tag': '记忆配对',
+              'icon': Icons.photo_library
+            },
+            {
+              'name': '打地鼠',
+              'time': '8 min',
+              'tag': '反应速度',
+              'icon': Icons.sports_esports
+            },
+            {
+              'name': '拾光拼图',
+              'time': '12 min',
+              'tag': '空间认知',
+              'icon': Icons.image
+            },
+            {
+              'name': '九宫寻序',
+              'time': '10 min',
+              'tag': '注意力',
+              'icon': Icons.grid_4x4
+            },
+            {
+              'name': '数独',
+              'time': '15 min',
+              'tag': '逻辑推理',
+              'icon': Icons.grid_3x3
+            },
           ],
         ),
       ],
@@ -1272,14 +1456,14 @@ class TrainingPage extends StatelessWidget {
   }
 
   Widget _buildMedicalCard(
-      BuildContext context, {
-        required String title,
-        required String category,
-        required Color accentColor,
-        required IconData icon,
-        required String description,
-        required List<Map<String, dynamic>> tasks,
-      }) {
+    BuildContext context, {
+    required String title,
+    required String category,
+    required Color accentColor,
+    required IconData icon,
+    required String description,
+    required List<Map<String, dynamic>> tasks,
+  }) {
     return Container(
       margin: const EdgeInsets.only(bottom: 24),
       decoration: BoxDecoration(
@@ -1287,7 +1471,10 @@ class TrainingPage extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         // 统一的阴影风格，和评估中心一致
         boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10, offset: const Offset(0, 4)),
+          BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 10,
+              offset: const Offset(0, 4)),
         ],
         border: Border.all(color: Colors.grey.withOpacity(0.15)),
       ),
@@ -1320,19 +1507,27 @@ class TrainingPage extends StatelessWidget {
                         children: [
                           Text(
                             title,
-                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textMain),
+                            style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.textMain),
                           ),
                           const SizedBox(width: 8),
                           // 类别标签
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 2),
                             decoration: BoxDecoration(
-                              border: Border.all(color: accentColor.withOpacity(0.3)),
+                              border: Border.all(
+                                  color: accentColor.withOpacity(0.3)),
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
                               category,
-                              style: TextStyle(fontSize: 10, color: accentColor, fontWeight: FontWeight.w600),
+                              style: TextStyle(
+                                  fontSize: 10,
+                                  color: accentColor,
+                                  fontWeight: FontWeight.w600),
                             ),
                           )
                         ],
@@ -1340,7 +1535,10 @@ class TrainingPage extends StatelessWidget {
                       const SizedBox(height: 6),
                       Text(
                         description,
-                        style: const TextStyle(fontSize: 13, color: AppColors.textSub, height: 1.4),
+                        style: const TextStyle(
+                            fontSize: 13,
+                            color: AppColors.textSub,
+                            height: 1.4),
                       ),
                     ],
                   ),
@@ -1357,7 +1555,11 @@ class TrainingPage extends StatelessWidget {
             shrinkWrap: true, // 关键：让ListView在Column中自适应高度
             physics: const NeverScrollableScrollPhysics(), // 禁止内部滚动
             itemCount: tasks.length,
-            separatorBuilder: (c, i) => Divider(height: 1, indent: 24, endIndent: 24, color: Colors.grey.withOpacity(0.05)),
+            separatorBuilder: (c, i) => Divider(
+                height: 1,
+                indent: 24,
+                endIndent: 24,
+                color: Colors.grey.withOpacity(0.05)),
             itemBuilder: (ctx, index) {
               final task = tasks[index];
               return InkWell(
@@ -1371,32 +1573,30 @@ class TrainingPage extends StatelessWidget {
                     // 从数字疗法进入，设置为非设置模式
                     globalState.updateFromSetting(false);
                     // 直接进入游戏
-                    Navigator.push(
-                      ctx,
-                      MaterialPageRoute(builder: (context) {
-                        switch(task['name']) {
-                          case '拾光相册':
-                            return const MatchPage();
-                          case '打地鼠':
-                            return const MolePage();
-                          case '拾光拼图':
-                            return const PuzzleGamePage();
-                          case '九宫寻序':
-                            return const SchulteGamePage();
-                          case '数独':
-                            return const SudokuGamePage();
-                          default:
-                            return Container();
-                        }
-                      })
-                    );
+                    Navigator.push(ctx, MaterialPageRoute(builder: (context) {
+                      switch (task['name']) {
+                        case '拾光相册':
+                          return const MatchPage();
+                        case '打地鼠':
+                          return const MolePage();
+                        case '拾光拼图':
+                          return const PuzzleGamePage();
+                        case '九宫寻序':
+                          return const SchulteGamePage();
+                        case '数独':
+                          return const SudokuGamePage();
+                        default:
+                          return Container();
+                      }
+                    }));
                   } else {
                     // 其他任务仍然需要选择患者档案
                     onCheckPatient(() {});
                   }
                 },
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
                   child: Row(
                     children: [
                       Icon(task['icon'], size: 20, color: Colors.grey[400]),
@@ -1407,19 +1607,31 @@ class TrainingPage extends StatelessWidget {
                           children: [
                             Text(
                               task['name'],
-                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: AppColors.textMain),
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 15,
+                                  color: AppColors.textMain),
                             ),
                             const SizedBox(height: 2),
                             Row(
                               children: [
-                                Icon(Icons.access_time, size: 12, color: Colors.grey[400]),
+                                Icon(Icons.access_time,
+                                    size: 12, color: Colors.grey[400]),
                                 const SizedBox(width: 4),
-                                Text(task['time'], style: TextStyle(fontSize: 12, color: Colors.grey[500])),
+                                Text(task['time'],
+                                    style: TextStyle(
+                                        fontSize: 12, color: Colors.grey[500])),
                                 const SizedBox(width: 12),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                                  decoration: BoxDecoration(color: Colors.grey[100], borderRadius: BorderRadius.circular(4)),
-                                  child: Text(task['tag'], style: TextStyle(fontSize: 10, color: Colors.grey[600])),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 6, vertical: 1),
+                                  decoration: BoxDecoration(
+                                      color: Colors.grey[100],
+                                      borderRadius: BorderRadius.circular(4)),
+                                  child: Text(task['tag'],
+                                      style: TextStyle(
+                                          fontSize: 10,
+                                          color: Colors.grey[600])),
                                 )
                               ],
                             )
@@ -1428,16 +1640,25 @@ class TrainingPage extends StatelessWidget {
                       ),
                       // 启动按钮
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 8),
                         decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: accentColor.withOpacity(0.5)),
-                            boxShadow: [BoxShadow(color: accentColor.withOpacity(0.1), blurRadius: 4, offset:const Offset(0, 2))]
-                        ),
+                            border:
+                                Border.all(color: accentColor.withOpacity(0.5)),
+                            boxShadow: [
+                              BoxShadow(
+                                  color: accentColor.withOpacity(0.1),
+                                  blurRadius: 4,
+                                  offset: const Offset(0, 2))
+                            ]),
                         child: Text(
                           "开始",
-                          style: TextStyle(color: accentColor, fontWeight: FontWeight.bold, fontSize: 12),
+                          style: TextStyle(
+                              color: accentColor,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12),
                         ),
                       )
                     ],
@@ -1457,21 +1678,34 @@ class TrainingPage extends StatelessWidget {
 typedef ShowDeviceSelectionDialogCallback = void Function(String address);
 
 class AdminPage extends StatefulWidget {
-  const AdminPage({super.key, this.currentPlayer, required this.onPatientChanged});
+  const AdminPage(
+      {super.key, this.currentPlayer, required this.onPatientChanged});
   final Patient? currentPlayer;
   final Function(Patient?) onPatientChanged;
 
   @override
   State<AdminPage> createState() => _AdminPageState();
 }
-class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMixin{
+
+class _AdminPageState extends State<AdminPage>
+    with SingleTickerProviderStateMixin {
   String version = '';
 
   @override
   void initState() {
-    // TODO: implement initState
     super.initState();
+    VideoRecordPrefs.instance.addListener(_onVideoPrefChanged);
     getAppVersion();
+  }
+
+  @override
+  void dispose() {
+    VideoRecordPrefs.instance.removeListener(_onVideoPrefChanged);
+    super.dispose();
+  }
+
+  void _onVideoPrefChanged() {
+    if (mounted) setState(() {});
   }
 
   Future getAppVersion() async {
@@ -1483,16 +1717,23 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
 
   @override
   Widget build(BuildContext context) {
-
     return ListView(
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.symmetric(horizontal: 40),
       children: [
         const SizedBox(height: 8),
-        const Text("SESSION DATA", style: TextStyle(color: AppColors.textSub, fontWeight: FontWeight.bold, fontSize: 12, letterSpacing: 1.5)),
+        const Text("SESSION DATA",
+            style: TextStyle(
+                color: AppColors.textSub,
+                fontWeight: FontWeight.bold,
+                fontSize: 12,
+                letterSpacing: 1.5)),
         const SizedBox(height: 12),
         Container(
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.withOpacity(0.1))),
+          decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.grey.withOpacity(0.1))),
           child: Column(
             children: [
               _buildSettingItem(
@@ -1500,31 +1741,43 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
                   title: "Active Patient",
                   value: widget.currentPlayer?.name ?? "None Selected",
                   isFirst: true,
-                  context: context
-              ),
-              Padding(padding: const EdgeInsets.only(left: 56), child: Divider(height: 1, color: Colors.grey[100])),
+                  context: context),
+              Padding(
+                  padding: const EdgeInsets.only(left: 56),
+                  child: Divider(height: 1, color: Colors.grey[100])),
               _buildSettingItem(
                   icon: CupertinoIcons.waveform,
                   title: "Severity Index",
-                  value: widget.currentPlayer != null ? "Level ${widget.currentPlayer!.severityRating}" : "-",
-                  context: context
-              ),
-              Padding(padding: const EdgeInsets.only(left: 56), child: Divider(height: 1, color: Colors.grey[100])),
+                  value: widget.currentPlayer != null
+                      ? "Level ${widget.currentPlayer!.severityRating}"
+                      : "-",
+                  context: context),
+              Padding(
+                  padding: const EdgeInsets.only(left: 56),
+                  child: Divider(height: 1, color: Colors.grey[100])),
               _buildSettingItem(
                   icon: CupertinoIcons.settings,
                   title: "Task Settings",
-                  value: widget.currentPlayer != null ? "Level ${widget.currentPlayer!.severityRating}" : "-",
-                  context: context
-              ),
+                  value: widget.currentPlayer != null
+                      ? "Level ${widget.currentPlayer!.severityRating}"
+                      : "-",
+                  context: context),
             ],
           ),
         ),
-
         const SizedBox(height: 32),
-        const Text("NETWORK", style: TextStyle(color: AppColors.textSub, fontWeight: FontWeight.bold, fontSize: 12, letterSpacing: 1.5)),
+        const Text("NETWORK",
+            style: TextStyle(
+                color: AppColors.textSub,
+                fontWeight: FontWeight.bold,
+                fontSize: 12,
+                letterSpacing: 1.5)),
         const SizedBox(height: 12),
         Container(
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.withOpacity(0.1))),
+          decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.grey.withOpacity(0.1))),
           child: Column(
             children: [
               _buildSettingItem(
@@ -1540,20 +1793,67 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
                   alignment: Alignment.centerLeft,
                   child: Text(
                     AppOfflineMode.instance.mode.subtitle,
-                    style: const TextStyle(fontSize: 12, color: AppColors.textSub, height: 1.35),
+                    style: const TextStyle(
+                        fontSize: 12, color: AppColors.textSub, height: 1.35),
                   ),
                 ),
               ),
             ],
           ),
         ),
-
         const SizedBox(height: 32),
-        const Text("DATA EXPORT", style: TextStyle(color: AppColors.textSub, fontWeight: FontWeight.bold, fontSize: 12, letterSpacing: 1.5)),
+        const Text("RECORDING",
+            style: TextStyle(
+                color: AppColors.textSub,
+                fontWeight: FontWeight.bold,
+                fontSize: 12,
+                letterSpacing: 1.5)),
         const SizedBox(height: 12),
-
         Container(
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.withOpacity(0.1))),
+          decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.grey.withOpacity(0.1))),
+          child: SwitchListTile(
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+            secondary: const Icon(CupertinoIcons.videocam,
+                color: AppColors.textMain, size: 22),
+            title: const Text('采集时录视频',
+                style: TextStyle(
+                    fontWeight: FontWeight.w500,
+                    fontSize: 15,
+                    color: AppColors.textMain)),
+            subtitle: Text(
+              VideoRecordPrefs.instance.sessionOverrideActive
+                  ? (VideoRecordPrefs.instance.sessionOverrideEnabled == true
+                      ? '当前组合已开启录像（仅本地）'
+                      : '当前组合已禁止录像；优先于系统总开关')
+                  : (VideoRecordPrefs.instance.enabled
+                      ? '前置摄像头，视频仅本地保留、不上云'
+                      : '默认关闭；综合评估可在各方案运行设置中单独开启'),
+              style: const TextStyle(fontSize: 12, color: AppColors.textSub),
+            ),
+            value: VideoRecordPrefs.instance.enabled,
+            activeColor: AppColors.primaryBlue,
+            onChanged: (v) async {
+              await VideoRecordPrefs.instance.setEnabled(v);
+            },
+          ),
+        ),
+        const SizedBox(height: 32),
+        const Text("DATA EXPORT",
+            style: TextStyle(
+                color: AppColors.textSub,
+                fontWeight: FontWeight.bold,
+                fontSize: 12,
+                letterSpacing: 1.5)),
+        const SizedBox(height: 12),
+        Container(
+          decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.grey.withOpacity(0.1))),
           child: Column(
             children: [
               _buildSettingItem(
@@ -1563,11 +1863,32 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
                 isFirst: true,
                 context: context,
               ),
-              Padding(padding: const EdgeInsets.only(left: 56), child: Divider(height: 1, color: Colors.grey[100])),
-              _buildSettingItem(icon: CupertinoIcons.doc_chart, title: "Export to CSV", context: context),
-              Padding(padding: const EdgeInsets.only(left: 56), child: Divider(height: 1, color: Colors.grey[100])),
-              _buildSettingItem(icon: CupertinoIcons.share, title: "Share Report", context: context),
-              Padding(padding: const EdgeInsets.only(left: 56), child: Divider(height: 1, color: Colors.grey[100])),
+              Padding(
+                  padding: const EdgeInsets.only(left: 56),
+                  child: Divider(height: 1, color: Colors.grey[100])),
+              _buildSettingItem(
+                icon: CupertinoIcons.doc_on_doc,
+                title: "云端批量报告",
+                value: "下载目录→PDF",
+                context: context,
+              ),
+              Padding(
+                  padding: const EdgeInsets.only(left: 56),
+                  child: Divider(height: 1, color: Colors.grey[100])),
+              _buildSettingItem(
+                  icon: CupertinoIcons.doc_chart,
+                  title: "Export to CSV",
+                  context: context),
+              Padding(
+                  padding: const EdgeInsets.only(left: 56),
+                  child: Divider(height: 1, color: Colors.grey[100])),
+              _buildSettingItem(
+                  icon: CupertinoIcons.share,
+                  title: "Share Report",
+                  context: context),
+              Padding(
+                  padding: const EdgeInsets.only(left: 56),
+                  child: Divider(height: 1, color: Colors.grey[100])),
               _buildSettingItem(
                 icon: CupertinoIcons.info_circle,
                 title: "Version",
@@ -1597,18 +1918,23 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
                 return ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(
-                    selected ? CupertinoIcons.checkmark_circle_fill : CupertinoIcons.circle,
+                    selected
+                        ? CupertinoIcons.checkmark_circle_fill
+                        : CupertinoIcons.circle,
                     color: selected ? AppColors.primaryBlue : Colors.grey,
                   ),
-                  title: Text(m.title, style: const TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle: Text(m.subtitle, style: const TextStyle(fontSize: 12)),
+                  title: Text(m.title,
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle:
+                      Text(m.subtitle, style: const TextStyle(fontSize: 12)),
                   onTap: () => Navigator.pop(ctx, m),
                 );
               }).toList(),
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
           ],
         );
       },
@@ -1660,32 +1986,40 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
     }
   }
 
-  Widget _buildSettingItem({
-    required IconData icon,
-    required String title,
-    required BuildContext context,
-    String? value,
-    bool isFirst = false
-  }) {
+  Widget _buildSettingItem(
+      {required IconData icon,
+      required String title,
+      required BuildContext context,
+      String? value,
+      bool isFirst = false}) {
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
       leading: Icon(icon, color: AppColors.textMain, size: 22),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 15, color: AppColors.textMain)),
+      title: Text(title,
+          style: const TextStyle(
+              fontWeight: FontWeight.w500,
+              fontSize: 15,
+              color: AppColors.textMain)),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (value != null) Text(value, style: const TextStyle(color: AppColors.textSub, fontSize: 15)),
+          if (value != null)
+            Text(value,
+                style: const TextStyle(color: AppColors.textSub, fontSize: 15)),
           const SizedBox(width: 8),
-          const Icon(CupertinoIcons.chevron_forward, size: 14, color: Colors.grey),
+          const Icon(CupertinoIcons.chevron_forward,
+              size: 14, color: Colors.grey),
         ],
       ),
-      onTap: (){
+      onTap: () {
         if (title == "联网模式") {
           _showNetworkModePicker();
         } else if (title == "Task Settings") {
           context.push("/task_settings");
         } else if (title == "数据管理") {
           context.push("/session_data_manager");
+        } else if (title == "云端批量报告") {
+          context.push("/cloud_batch_report");
         } else if (title == "Active Patient") {
           // 显示患者选择对话框
           // 从 GlobalStates 获取患者列表
@@ -1696,7 +2030,9 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
             final bc = (b.createTime ?? b.updateTime ?? '').toString();
             final byTime = bc.compareTo(ac);
             if (byTime != 0) return byTime;
-            return (b.name ?? '').toString().compareTo((a.name ?? '').toString());
+            return (b.name ?? '')
+                .toString()
+                .compareTo((a.name ?? '').toString());
           });
 
           showDialog(
@@ -1732,13 +2068,16 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
                                 var patient = patients[index];
                                 // 性别映射：云端 varchar 兼容 MALE/FEMALE/M/F
                                 String gender = patient.gender ?? '';
-                                if (gender.toUpperCase() == 'MALE' || gender.toUpperCase() == 'M') {
+                                if (gender.toUpperCase() == 'MALE' ||
+                                    gender.toUpperCase() == 'M') {
                                   gender = '男';
-                                } else if (gender.toUpperCase() == 'FEMALE' || gender.toUpperCase() == 'F') {
+                                } else if (gender.toUpperCase() == 'FEMALE' ||
+                                    gender.toUpperCase() == 'F') {
                                   gender = '女';
                                 }
 
-                                bool isSelected = selectedPatient?.id == patient.id;
+                                bool isSelected =
+                                    selectedPatient?.id == patient.id;
 
                                 return GestureDetector(
                                   onTap: () {
@@ -1756,11 +2095,15 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
                                     padding: const EdgeInsets.all(12),
                                     decoration: BoxDecoration(
                                       border: Border.all(
-                                        color: isSelected ? Colors.blue : Colors.grey,
+                                        color: isSelected
+                                            ? Colors.blue
+                                            : Colors.grey,
                                         width: 1,
                                       ),
                                       borderRadius: BorderRadius.circular(8),
-                                      color: isSelected ? Colors.blue.withOpacity(0.1) : Colors.transparent,
+                                      color: isSelected
+                                          ? Colors.blue.withOpacity(0.1)
+                                          : Colors.transparent,
                                     ),
                                     child: Row(
                                       children: [
@@ -1772,7 +2115,8 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
                                                 selectedPatient = Patient(
                                                   id: patient.id,
                                                   name: patient.name,
-                                                  info: '${gender} ${patient.age}岁',
+                                                  info:
+                                                      '${gender} ${patient.age}岁',
                                                   severityRating: 0,
                                                 );
                                               });
@@ -1785,10 +2129,17 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
                                         ),
                                         Expanded(
                                           child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
                                             children: [
-                                              Text(patient.name, style: const TextStyle(fontWeight: FontWeight.w500)),
-                                              Text('ID: ${patient.id}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                                              Text(patient.name,
+                                                  style: const TextStyle(
+                                                      fontWeight:
+                                                          FontWeight.w500)),
+                                              Text('ID: ${patient.id}',
+                                                  style: const TextStyle(
+                                                      fontSize: 12,
+                                                      color: Colors.grey)),
                                             ],
                                           ),
                                         ),
